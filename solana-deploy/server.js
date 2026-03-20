@@ -397,8 +397,29 @@ app.post('/auth/forgot-password', forgotPasswordLimiter, async (req, res) => {
       saveUsers(users);
       audit('admin_temp_password_set', { userId: adminUser.id });
     } else {
-      // Admin user not in users.json yet (bootstrap-only scenario) — still send email
-      audit('admin_temp_password_no_record', { email: normalEmail });
+      // Admin user not in users.json — create a minimal active record so login works.
+      // This happens when bootstrap used a different SEED_ADMIN_EMAIL than ADMIN_EMAIL.
+      const newAdminId = 'admin-' + crypto.randomBytes(4).toString('hex');
+      const newAdmin = {
+        id:               newAdminId,
+        email:            adminEmail,
+        name:             'Marc',
+        passwordHash:     tempHash,
+        tempPasswordExp:  tempExpiry,
+        role:             'superadmin',
+        color:            '#3C0A37',
+        accountStatus:    'active',
+        approvalStatus:   'approved',
+        emailVerifiedAt:  Date.now(),
+        approvedBy:       'system',
+        approvedAt:       Date.now(),
+        deniedAt:         null,
+        deniedBy:         null,
+        createdAt:        Date.now(),
+      };
+      users.push(newAdmin);
+      saveUsers(users);
+      audit('admin_user_created_on_reset', { userId: newAdminId, email: adminEmail });
     }
 
     const emailResult = await sendEmail({
