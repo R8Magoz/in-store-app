@@ -44,6 +44,44 @@ const CORS_ORIGIN  = process.env.CORS_ORIGIN  || '*';
 const TOKEN_SECRET = process.env.TOKEN_SECRET || crypto.randomBytes(32).toString('hex');
 const BCRYPT_ROUNDS = 12;
 
+// ── SESSION TOKEN HELPERS ────────────────────────────────────────────────────
+// Lightweight signed session token: base64(payload).HMAC
+// Used to authorize admin actions without exposing ADMIN_KEY to the browser.
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
+
+function signSessionToken(userId, role) {
+  const payload = Buffer.from(JSON.stringify({ userId, role, exp: Date.now() + SESSION_TTL_MS })).toString('base64url');
+  const sig = crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('hex');
+  return `${payload}.${sig}`;
+}
+
+function verifySessionToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig) return null;
+  const expected = crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('hex');
+  if (sig !== expected) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    if (Date.now() > data.exp) return null; // expired
+    return data;
+  } catch { return null; }
+}
+
+function requireAdminSession(req, res, next) {
+  // Accept either X-Admin-Key (legacy/pending-users panel) OR Bearer session token
+  const key = req.headers['x-admin-key'];
+  if (key && key === ADMIN_KEY) return next();
+
+  const auth = req.headers['authorization'] || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
+  const session = verifySessionToken(token);
+  if (session && (session.role === 'admin' || session.role === 'superadmin')) return next();
+
+  audit('failed_admin_session', { ip: req.ip, path: req.path });
+  return res.status(403).json({ error: 'No autorizado.' });
+}
+
 // ── SEED GUARD ─────────────────────────────────────────────────────────────
 // ALLOW_SEED must be set to 'true' in env for any seed/bootstrap endpoint to work.
 // Never set this in production.
@@ -352,9 +390,10 @@ app.post('/auth/login', loginLimiter, async (req, res) => {
 
   audit('login_success', { userId: user.id, email: normalEmail });
 
-  // Return safe user object — never return passwordHash
+  // Return safe user object + short-lived session token for admin actions
   const { passwordHash: _, ...safeUser } = user;
-  res.json({ ok: true, user: safeUser });
+  const sessionToken = signSessionToken(user.id, user.role);
+  res.json({ ok: true, user: safeUser, sessionToken });
 });
 
 // ── ADMIN ENDPOINTS ───────────────────────────────────────────────────────────
@@ -468,7 +507,7 @@ app.post('/auth/forgot-password', forgotPasswordLimiter, async (req, res) => {
  * Creates a new active user with a bcrypt-hashed temporary password.
  * Sets mustChangePassword: true so the user is forced to change on first login.
  */
-app.post('/admin/users/create', requireAdmin, async (req, res) => {
+app.post('/admin/users/create', requireAdminSession, async (req, res) => {
   const { name, email, tempPassword, role, title, phone, color } = req.body || {};
 
   if (!name || !email || !tempPassword) {
