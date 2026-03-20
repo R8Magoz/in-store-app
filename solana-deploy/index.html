@@ -66,6 +66,9 @@ const TR = {
     "action.newExpense": "New expense",
     "action.addBill": "Add bill",
     "action.addUser": "+ Add user",
+    "label.tempPassword": "Temporary password",
+    "label.tempPasswordHint": "User must change it after first login.",
+    "msg.tempPwRequired": "Set a temporary password (min. 8 characters).",
     "action.approve": "Approve",
     "action.reject": "Reject",
     "action.save": "Save",
@@ -193,6 +196,14 @@ const TR = {
     "msg.passwordTooShort": "Password must be at least 6 characters.",
     "msg.passwordWrong": "Current password is incorrect.",
     "msg.passwordChanged": "Password changed successfully.",
+    "forceChange.title": "Change your password",
+    "forceChange.subtitle": "Your account uses a temporary password. Please set a new one to continue.",
+    "forceChange.newPw": "New password",
+    "forceChange.confirmPw": "Confirm new password",
+    "forceChange.submit": "Set password and continue",
+    "forceChange.mismatch": "Passwords do not match.",
+    "forceChange.tooShort": "Password must be at least 8 characters.",
+    "forceChange.common": "Password is too common. Choose a stronger one.",
     "msg.passwordNoExisting": "No password set. Enter a new password to protect your account.",
     "msg.billApprovalNeeded": "Bill submitted – awaiting approval.",
     "msg.deleteUser": "Delete",
@@ -259,6 +270,7 @@ const TR = {
     "login.title": "Sign in",
     "login.loginSubtitle": "Access your workspace",
     "login.createAccount": "Create account",
+    "login.adminManaged": "Accounts are created by the administrator. Contact your admin to get access.",
     "login.forgotPassword": "Forgot password?",
     "login.forgotHelp": "If you cannot access your account, you can request password assistance. For managed accounts, the request will be reviewed by the administrator.",
     "login.requestPasswordHelp": "Request password assistance",
@@ -412,6 +424,9 @@ const TR = {
     "action.newExpense": "Nuevo gasto",
     "action.addBill": "Añadir factura",
     "action.addUser": "+ Añadir usuario",
+    "label.tempPassword": "Contraseña temporal",
+    "label.tempPasswordHint": "El usuario deberá cambiarla tras el primer inicio de sesión.",
+    "msg.tempPwRequired": "Establece una contraseña temporal (mín. 8 caracteres).",
     "action.approve": "Aprobar",
     "action.reject": "Rechazar",
     "action.save": "Guardar",
@@ -539,6 +554,14 @@ const TR = {
     "msg.passwordTooShort": "Mínimo 6 caracteres.",
     "msg.passwordWrong": "Contraseña actual incorrecta.",
     "msg.passwordChanged": "Contraseña cambiada correctamente.",
+    "forceChange.title": "Cambia tu contraseña",
+    "forceChange.subtitle": "Tu cuenta usa una contraseña temporal. Establece una nueva para continuar.",
+    "forceChange.newPw": "Nueva contraseña",
+    "forceChange.confirmPw": "Confirmar contraseña",
+    "forceChange.submit": "Establecer contraseña y continuar",
+    "forceChange.mismatch": "Las contraseñas no coinciden.",
+    "forceChange.tooShort": "Mínimo 8 caracteres.",
+    "forceChange.common": "Contraseña demasiado común. Elige una más segura.",
     "msg.passwordNoExisting": "Sin contraseña. Introduce una para proteger tu cuenta.",
     "msg.billApprovalNeeded": "Factura enviada – pendiente de aprobación.",
     "msg.deleteUser": "Eliminar",
@@ -605,6 +628,7 @@ const TR = {
     "login.title": "Iniciar sesión",
     "login.loginSubtitle": "Accede a tu espacio de gestión",
     "login.createAccount": "Crear cuenta",
+    "login.adminManaged": "Las cuentas son creadas por el administrador. Contacta con tu admin para obtener acceso.",
     "login.forgotPassword": "¿Olvidaste tu contraseña?",
     "login.forgotHelp": "Si no puedes acceder a tu cuenta, puedes solicitar asistencia de contraseña. Para cuentas gestionadas, la solicitud será revisada por el administrador.",
     "login.requestPasswordHelp": "Solicitar asistencia de contraseña",
@@ -1423,6 +1447,65 @@ function SignupScreen({lang, onBack}){
   );
 }
 
+/* ── FORCE PASSWORD CHANGE ──────────────────────────────────────────────────
+   Shown immediately after login when user.mustChangePassword === true.
+   Blocks all app access until a new password is set.
+─────────────────────────────────────────────────────────────────────────── */
+function ForcePasswordChange({user, passwords, savePasswords, saveUsers, users, onDone, lang}){
+  const t=React.useMemo(()=>mkT(lang||"es"),[lang]);
+  const [nw,setNw]=useState("");
+  const [cn,setCn]=useState("");
+  const [msg,setMsg]=useState("");
+  const [ok,setOk]=useState(false);
+
+  const doChange=()=>{
+    setMsg("");
+    if(nw.length<8){setMsg(t("forceChange.tooShort"));return;}
+    if(COMMON_PASSWORDS.has(nw.toLowerCase())){setMsg(t("forceChange.common"));return;}
+    if(nw!==cn){setMsg(t("forceChange.mismatch"));return;}
+    // Save new password
+    savePasswords({...passwords,[user.id]:nw});
+    // Clear mustChangePassword flag on the user record
+    const updated=users.map(u=>u.id===user.id?{...u,mustChangePassword:false}:u);
+    saveUsers(updated);
+    appLog("info","forced_password_changed",{userId:user.id});
+    setOk(true);
+    setTimeout(()=>onDone({...user,mustChangePassword:false}),600);
+  };
+
+  return(
+    <div style={AUTH.page}>
+      <div style={{width:"100%",maxWidth:400}}>
+        <div style={AUTH.logoWrap}>
+          <SolanaLogo theme="dark" size="md"/>
+          <h1 style={AUTH.title}>{t("forceChange.title")}</h1>
+          <p style={AUTH.subtitle}>{t("forceChange.subtitle")}</p>
+        </div>
+        <div style={AUTH.card}>
+          <div style={{marginBottom:12}}>
+            <label style={AUTH.lbl}>{t("forceChange.newPw")}</label>
+            <input className="auth-inp" style={AUTH.inp} type="password" value={nw}
+              onChange={e=>{setNw(e.target.value);setMsg("");}}
+              onKeyDown={e=>e.key==="Enter"&&doChange()} autoFocus/>
+          </div>
+          <div style={{marginBottom:16}}>
+            <label style={AUTH.lbl}>{t("forceChange.confirmPw")}</label>
+            <input className="auth-inp" style={AUTH.inp} type="password" value={cn}
+              onChange={e=>{setCn(e.target.value);setMsg("");}}
+              onKeyDown={e=>e.key==="Enter"&&doChange()}/>
+          </div>
+          {msg&&<div style={AUTH.errorBanner}>{msg}</div>}
+          {ok&&<div style={{...AUTH.infoBanner,marginBottom:10,fontSize:11}}>✓ {t("msg.passwordChanged")}</div>}
+          <button style={AUTH.btnPrimary} onClick={doChange} disabled={ok}>
+            {t("forceChange.submit")}
+          </button>
+        </div>
+        <div style={AUTH.muted}>Solana · Vilanova i la Geltrú · est. 2026</div>
+      </div>
+    </div>
+  );
+}
+
 /* ── LOGIN ─────────────────────────────────────────────────────────────────── */
 function LoginScreen({ users, onLogin, passwords, lang }) {
   const tl = React.useMemo(() => mkT(lang || "es"), [lang]);
@@ -1696,32 +1779,9 @@ function LoginScreen({ users, onLogin, passwords, lang }) {
           {/* Divider */}
           <div style={AUTH.divider} />
 
-          {/* Create account */}
-          <div style={{ textAlign: "center" }}>
-            <button
-              type="button"
-              onClick={() => { setScreen("signup"); clearMessages(); }}
-              style={{
-                ...AUTH.btnPrimary,
-                background: "transparent",
-                color: "#3C0A37",
-                border: "1.5px solid #DDD6CC",
-                fontSize: 13,
-                padding: "10px",
-                fontWeight: 600
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.borderColor = "#3C0A37";
-                // Assuming GL is defined in your environment (e.g., a color constant)
-                e.currentTarget.style.background = typeof GL !== 'undefined' ? GL : "#f0f0f0";
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.borderColor = "#DDD6CC";
-                e.currentTarget.style.background = "transparent";
-              }}
-            >
-              {tl("login.createAccount")}
-            </button>
+          {/* Admin-managed accounts notice */}
+          <div style={{textAlign:"center",padding:"10px 12px",borderRadius:9,background:"#F5F0EA",fontSize:11,color:"#6B7B72",lineHeight:1.5}}>
+            {tl("login.adminManaged")}
           </div>
         </div>
 
@@ -3081,7 +3141,7 @@ function SettingsView(){
   const [editId,setEditId]=useState(null);
   const [ef,setEf]=useState({});
   const [addU,setAddU]=useState(false);
-  const [nu,setNu]=useState({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280"});
+  const [nu,setNu]=useState({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280",tempPw:""});
   const [delC,setDelC]=useState(null);
   const [dSelf,setDSelf]=useState(false);
   const [kSaved,setKSaved]=useState(false);
@@ -3136,7 +3196,6 @@ function SettingsView(){
       {/* ── Team members ── */}
       {isSA&&<AccordionSection title={t("settings.accordion.team")}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
-            <div style={{fontWeight:600,fontSize:13}}>{t("settings.teamMembers")}</div>
             <button className="btn-sm" style={{fontSize:10}} onClick={()=>{setAddU(v=>!v);setEditId(null);}}>{t("action.addUser")}</button>
           </div>
           {addU&&(
@@ -3147,9 +3206,24 @@ function SettingsView(){
                 <div><label className="lbl">{t("label.role")}</label><select className="inp" style={{fontSize:13}} value={nu.role} onChange={e=>setNu(p=>({...p,role:e.target.value}))}><option value="user">{t("role.user")}</option><option value="admin">{t("role.admin")}</option></select></div>
                 <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.email")}</label><input className="inp" style={{fontSize:13}} type="email" value={nu.email} onChange={e=>setNu(p=>({...p,email:e.target.value}))} placeholder="email@example.com"/></div>
                 <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.phone")}</label><input className="inp" style={{fontSize:13}} value={nu.phone} onChange={e=>setNu(p=>({...p,phone:e.target.value}))} placeholder="+34..."/></div>
+                <div style={{gridColumn:"1/-1",marginTop:4}}>
+                  <label className="lbl">{t("label.tempPassword")}</label>
+                  <input className="inp" style={{fontSize:13}} type="password" value={nu.tempPw||""} onChange={e=>setNu(p=>({...p,tempPw:e.target.value}))} placeholder="••••••••"/>
+                  <div style={{fontSize:9,color:"#9CAA9F",marginTop:3}}>{t("label.tempPasswordHint")}</div>
+                </div>
               </div>
               <div style={{display:"flex",gap:7,marginTop:8}}>
-                <button className="btn-primary" style={{flex:1,fontSize:12,padding:"6px 10px"}} onClick={()=>{if(!nu.name)return;saveUsers([...users,{id:nu.name.toLowerCase().replace(/\s+/g,"-")+"-"+Date.now(),...nu}]);setNu({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280"});setAddU(false);}}>{t("action.add")}</button>
+                <button className="btn-primary" style={{flex:1,fontSize:12,padding:"6px 10px"}} onClick={()=>{
+                  if(!nu.name)return;
+                  if(!nu.tempPw||nu.tempPw.length<8){alert(t("msg.tempPwRequired"));return;}
+                  const newId=nu.name.toLowerCase().replace(/\s+/g,"-")+"-"+Date.now();
+                  const newUser={id:newId,...nu,mustChangePassword:true};
+                  delete newUser.tempPw;
+                  saveUsers([...users,newUser]);
+                  savePasswords({...passwords,[newId]:nu.tempPw});
+                  setNu({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280",tempPw:""});
+                  setAddU(false);
+                }}>{t("action.add")}</button>
                 <button className="btn-secondary" style={{flex:1,fontSize:12,padding:"6px 10px"}} onClick={()=>setAddU(false)}>{t("action.cancel")}</button>
               </div>
             </div>
@@ -3227,7 +3301,6 @@ function SettingsView(){
       {/* ── Categories ── */}
       {isSA&&<AccordionSection title={t("settings.accordion.categories")}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
-            <div style={{fontWeight:600,fontSize:13}}>{t("settings.categories")}</div>
             <button className="btn-sm" style={{fontSize:10}} onClick={()=>{setAddCat(v=>!v);setCatEdit(null);}}>{t("action.addCategory")}</button>
           </div>
           <p style={{fontSize:10,color:"#9CAA9F",marginBottom:10,lineHeight:1.4}}>{t("settings.defaultApprovers")}</p>
@@ -3588,6 +3661,12 @@ function SolanaExpenses(){
   /* ── EARLY RETURN — after all hooks, before derived values that need user ── */
   if(!appReady)return<div style={{minHeight:"100vh",background:"#3C0A37",display:"flex",alignItems:"center",justifyContent:"center"}}><div style={{opacity:0.6}}><SolanaLogo theme="light" size="lg"/></div></div>;
   if(!user)return<LoginScreen users={users} onLogin={u=>{appLog("info","auth:login",{userId:u.id,role:u.role});setUser(u);}} passwords={passwords} lang={lang}/>;
+  // F3: Force password change for users created with a temporary password
+  if(user.mustChangePassword)return<ForcePasswordChange
+    user={user} passwords={passwords} savePasswords={savePasswords}
+    saveUsers={saveUsers} users={users} lang={lang}
+    onDone={updated=>{setUser(updated);appLog("info","auth:forced_pw_done",{userId:updated.id});}}
+  />;
   // auth:session logged only at login transition — not on every render
 
   /* ── DERIVED (user is guaranteed set below this line) ────────────────────── */
