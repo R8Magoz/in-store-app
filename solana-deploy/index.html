@@ -1527,9 +1527,7 @@ function LoginScreen({ users, onLogin, passwords, lang }) {
   };
 
   /* ── Route to sub-screens ── */
-  if (screen === "signup") return (
-    <SignupScreen lang={lang} onBack={() => { setScreen("login"); clearMessages(); }} />
-  );
+  // signup screen intentionally unreachable — accounts are created by superadmin
   if (screen === "status" && statusType) return (
     <AuthStatusCard
       statusType={statusType}
@@ -3141,7 +3139,8 @@ function SettingsView(){
   const [editId,setEditId]=useState(null);
   const [ef,setEf]=useState({});
   const [addU,setAddU]=useState(false);
-  const [nu,setNu]=useState({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280",tempPw:"",showTempPw:false});
+  const [nu,setNu]=useState({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280",tempPw:"",showTempPw:false,adminKey:(()=>{try{return localStorage.getItem("sol-admin-key")||"";}catch(e){return "";}})()});
+  const [nuErr,setNuErr]=useState("");
   const [delC,setDelC]=useState(null);
   const [dSelf,setDSelf]=useState(false);
   const [kSaved,setKSaved]=useState(false);
@@ -3216,16 +3215,26 @@ function SettingsView(){
                   </div>
                   <div style={{fontSize:9,color:"#9CAA9F",marginTop:3}}>{t("label.tempPasswordHint")}</div>
                 </div>
+                {AUTH_URL&&<div style={{gridColumn:"1/-1",marginTop:4}}>
+                  <label className="lbl">Clave de administración</label>
+                  <input className="inp" style={{fontSize:13}} type="password" value={nu.adminKey||""} onChange={e=>{const v=e.target.value;setNu(p=>({...p,adminKey:v}));try{localStorage.setItem("sol-admin-key",v);}catch{}}} placeholder="x-admin-key"/>
+                  <div style={{fontSize:9,color:"#9CAA9F",marginTop:3}}>Solo necesaria la primera vez. Se guarda automáticamente.</div>
+                </div>}
               </div>
+              {nuErr&&<div style={{padding:"6px 9px",borderRadius:6,background:"#FEE2E2",color:"#991B1B",fontSize:11,marginTop:6}}>{nuErr}</div>}
               <div style={{display:"flex",gap:7,marginTop:8}}>
                 <button className="btn-primary" style={{flex:1,fontSize:12,padding:"6px 10px"}} onClick={async()=>{
                   if(!nu.name)return;
-                  if(!nu.tempPw||nu.tempPw.length<8){alert(t("msg.tempPwRequired"));return;}
+                  setNuErr("");
+                  if(!nu.name){setNuErr("El nombre es obligatorio.");return;}
+                  if(!nu.email){setNuErr("El correo es obligatorio.");return;}
+                  if(!nu.tempPw||nu.tempPw.length<8){setNuErr(t("msg.tempPwRequired"));return;}
                   const newId=nu.name.toLowerCase().replace(/\s+/g,"-")+"-"+Date.now();
-                  // Try to persist to backend auth server first (login uses bcrypt on backend)
                   if(AUTH_URL){
-                    const adminKey=localStorage.getItem("sol-admin-key")||"";
-                    if(!adminKey){alert("Necesitas introducir la clave de administración en 'Usuarios pendientes' primero.");return;}
+                    const adminKey=(nu.adminKey||"").trim();
+                    if(!adminKey){setNuErr("Introduce la clave de administración para crear el usuario en el servidor.");return;}
+                    // Persist key for reuse
+                    try{localStorage.setItem("sol-admin-key",adminKey);}catch{}
                     try{
                       const r=await fetch(AUTH_URL+"/admin/users/create",{
                         method:"POST",
@@ -3233,24 +3242,23 @@ function SettingsView(){
                         body:JSON.stringify({name:nu.name,email:nu.email,tempPassword:nu.tempPw,role:nu.role,title:nu.title,phone:nu.phone,color:nu.color})
                       });
                       const d=await r.json();
-                      if(!r.ok){alert(d.error||"Error al crear usuario en el servidor.");return;}
-                      // Merge the server-created user record into local state (server assigns the id)
+                      if(!r.ok){setNuErr(d.error||"Error al crear usuario en el servidor.");return;}
                       saveUsers([...users,{...d.user}]);
                     }catch{
-                      // Server unreachable — fall back to local-only creation
+                      // Server unreachable — local-only fallback
                       const newUser={id:newId,...nu,mustChangePassword:true};
-                      delete newUser.showTempPw; delete newUser.tempPw;
+                      delete newUser.showTempPw;delete newUser.tempPw;delete newUser.adminKey;
                       saveUsers([...users,newUser]);
                       savePasswords({...passwords,[newId]:nu.tempPw});
                     }
                   } else {
-                    // Local-only mode
                     const newUser={id:newId,...nu,mustChangePassword:true};
-                    delete newUser.showTempPw; delete newUser.tempPw;
+                    delete newUser.showTempPw;delete newUser.tempPw;delete newUser.adminKey;
                     saveUsers([...users,newUser]);
                     savePasswords({...passwords,[newId]:nu.tempPw});
                   }
-                  setNu({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280",tempPw:"",showTempPw:false});
+                  setNu({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280",tempPw:"",showTempPw:false,adminKey:nu.adminKey});
+                  setNuErr("");
                   setAddU(false);
                 }}>{t("action.add")}</button>
                 <button className="btn-secondary" style={{flex:1,fontSize:12,padding:"6px 10px"}} onClick={()=>setAddU(false)}>{t("action.cancel")}</button>
@@ -3396,7 +3404,6 @@ function SettingsView(){
       </AccordionSection>
 
       {/* ── Admin tools ── */}
-      {isSA&&<AdminReadme/>}
       {isAdm&&<AppLogViewer/>}
 
       {/* ── Danger zone ── */}
