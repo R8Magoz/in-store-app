@@ -60,7 +60,6 @@ const resend = RESEND_KEY ? new Resend(RESEND_KEY) : null;
 // ── FLAT-FILE STORAGE ─────────────────────────────────────────────────────────
 const DATA_DIR   = path.join(__dirname, 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
-const TOKENS_FILE = path.join(DATA_DIR, 'tokens.json');
 const AUDIT_FILE  = path.join(DATA_DIR, 'audit.log');
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -70,8 +69,6 @@ const writeJSON = (file, data) => fs.writeFileSync(file, JSON.stringify(data, nu
 
 const getUsers  = ()  => readJSON(USERS_FILE,  []);
 const saveUsers = (u) => writeJSON(USERS_FILE, u);
-const getTokens = ()  => readJSON(TOKENS_FILE, []);
-const saveTokens = (t) => writeJSON(TOKENS_FILE, t);
 
 /** Structured audit log — append-only */
 function audit(event, data = {}) {
@@ -80,33 +77,7 @@ function audit(event, data = {}) {
   console.log('[AUDIT]', event, data);
 }
 
-// ── TOKEN HELPERS ─────────────────────────────────────────────────────────────
-const TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
-
-function createToken(userId, type) {
-  const raw   = crypto.randomBytes(32).toString('hex');
-  const hmac  = crypto.createHmac('sha256', TOKEN_SECRET).update(raw).digest('hex');
-  const token = `${raw}.${hmac}`;
-  const tokens = getTokens().filter(t => !(t.userId === userId && t.type === type)); // revoke old
-  tokens.push({ userId, type, token, createdAt: Date.now(), expiresAt: Date.now() + TOKEN_TTL_MS });
-  saveTokens(tokens);
-  return token;
-}
-
-function consumeToken(token, type) {
-  const tokens = getTokens();
-  const idx = tokens.findIndex(t => t.token === token && t.type === type);
-  if (idx === -1) return null;
-  const entry = tokens[idx];
-  if (Date.now() > entry.expiresAt) {
-    tokens.splice(idx, 1);
-    saveTokens(tokens);
-    return null; // expired
-  }
-  tokens.splice(idx, 1); // one-time use
-  saveTokens(tokens);
-  return entry.userId;
-}
+// Token helpers removed — email verification flow not used in this version.
 
 // ── PASSWORD STRENGTH ─────────────────────────────────────────────────────────
 const COMMON_PASSWORDS = new Set([
@@ -152,29 +123,19 @@ const emailBase = (content) => `
   </div>
 </div></body></html>`;
 
-const verificationEmailHtml = (name, link) => emailBase(`
-  <p style="font-size:15px;font-weight:600;margin-bottom:8px">Hola${name ? ' ' + name : ''},</p>
-  <p style="font-size:13px;line-height:1.6;color:#4B5E52;margin-bottom:20px">
-    Gracias por registrarte en Solana. Confirma tu dirección de correo para continuar.
-  </p>
-  <a href="${link}" style="display:inline-block;background:#1C3A2F;color:#fff;text-decoration:none;padding:12px 24px;border-radius:7px;font-size:14px;font-weight:600">
-    Verificar correo electrónico
-  </a>
-  <p style="font-size:11px;color:#9CAA9F;margin-top:16px">Este enlace caduca en 24 horas.</p>
-  <p style="font-size:11px;color:#9CAA9F">Si no solicitaste esta cuenta, ignora este mensaje.</p>`);
+// verificationEmailHtml removed — no email verification in this version.
 
 const adminNotificationHtml = (user) => emailBase(`
   <p style="font-size:15px;font-weight:600;margin-bottom:8px">Nueva solicitud de acceso</p>
   <p style="font-size:13px;line-height:1.6;color:#4B5E52;margin-bottom:16px">
-    Un usuario ha verificado su correo y está esperando aprobación de administrador.
+    Un usuario ha solicitado acceso y está esperando aprobación.
   </p>
   <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:20px">
     <tr><td style="padding:6px 0;color:#9CAA9F;width:120px">Nombre</td><td style="padding:6px 0;font-weight:500">${user.name || '—'}</td></tr>
     <tr><td style="padding:6px 0;color:#9CAA9F">Email</td><td style="padding:6px 0;font-weight:500">${user.email}</td></tr>
     <tr><td style="padding:6px 0;color:#9CAA9F">Solicitado</td><td style="padding:6px 0">${new Date(user.createdAt).toLocaleString('es-ES')}</td></tr>
-    <tr><td style="padding:6px 0;color:#9CAA9F">Verificado</td><td style="padding:6px 0">${new Date(user.emailVerifiedAt).toLocaleString('es-ES')}</td></tr>
   </table>
-  <p style="font-size:12px;color:#4B5E52;margin-bottom:12px">Para aprobar o denegar, accede al panel de administración de Solana → Ajustes → Usuarios pendientes.</p>
+  <p style="font-size:12px;color:#4B5E52;margin-bottom:12px">Para aprobar o denegar: Solana → Ajustes → Usuarios pendientes de aprobación.</p>
   <p style="font-size:11px;color:#9CAA9F">ID de usuario: <code>${user.id}</code></p>`);
 
 const accessGrantedHtml = (name) => emailBase(`
@@ -193,7 +154,39 @@ const accessDeniedHtml = (name) => emailBase(`
     Si crees que esto es un error, contacta con el administrador.
   </p>`);
 
-// ── EXPRESS APP ───────────────────────────────────────────────────────────────
+// ── FORGOT-PASSWORD EMAIL TEMPLATES ──────────────────────────────────────────
+
+const passwordResetEmailHtml = (tempPassword) => emailBase(`
+  <p style="font-size:15px;font-weight:600;margin-bottom:8px">Restablecimiento de contraseña — Solana</p>
+  <p style="font-size:13px;line-height:1.6;color:#4B5E52;margin-bottom:16px">
+    Has solicitado un restablecimiento de contraseña. A continuación encontrarás una contraseña temporal
+    que puedes usar para acceder y cambiarla desde Ajustes.
+  </p>
+  <div style="background:#F5F0EA;border-radius:8px;padding:14px 18px;margin-bottom:20px;text-align:center">
+    <div style="font-size:10px;color:#9CAA9F;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:6px">Contraseña temporal</div>
+    <code style="font-size:22px;font-weight:700;color:#3C0A37;letter-spacing:0.12em">${tempPassword}</code>
+  </div>
+  <p style="font-size:12px;color:#4B5E52;margin-bottom:8px">
+    Una vez que accedas, ve a <strong>Ajustes → Contraseña</strong> para establecer una nueva contraseña permanente.
+  </p>
+  <p style="font-size:11px;color:#9CAA9F">Esta contraseña temporal caduca en 24 horas. Si no solicitaste esto, ignora este mensaje.</p>
+  <a href="${APP_URL}" style="display:inline-block;margin-top:16px;background:#3C0A37;color:#fff;text-decoration:none;padding:10px 22px;border-radius:7px;font-size:13px;font-weight:600">
+    Entrar en Solana →
+  </a>`);
+
+const passwordAssistanceNotificationHtml = (requestingEmail) => emailBase(`
+  <p style="font-size:15px;font-weight:600;margin-bottom:8px">Solicitud de asistencia de contraseña</p>
+  <p style="font-size:13px;line-height:1.6;color:#4B5E52;margin-bottom:16px">
+    Un usuario ha solicitado asistencia con su contraseña en Solana.
+  </p>
+  <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:20px">
+    <tr><td style="padding:6px 0;color:#9CAA9F;width:120px">Email solicitante</td><td style="padding:6px 0;font-weight:500">${requestingEmail}</td></tr>
+    <tr><td style="padding:6px 0;color:#9CAA9F">Hora</td><td style="padding:6px 0">${new Date().toLocaleString('es-ES')}</td></tr>
+  </table>
+  <p style="font-size:12px;color:#4B5E52;margin-bottom:12px">
+    El usuario no ha recibido ningún correo de restablecimiento. Puedes ayudarle cambiando su contraseña
+    manualmente desde <strong>Ajustes → Miembros del equipo</strong>, o contactándole directamente.
+  </p>`);
 const app = express();
 
 app.use(cors({ origin: CORS_ORIGIN, credentials: true }));
@@ -215,9 +208,11 @@ const loginLimiter = rateLimit({
   standardHeaders: true, legacyHeaders: false,
 });
 
-const verifyLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, max: 10,
-  message: { error: 'Demasiados intentos de verificación.' },
+// verifyLimiter removed — /auth/verify not used in this version.
+
+const forgotPasswordLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, max: 5,
+  message: { error: 'Demasiados intentos. Inténtalo en una hora.' },
   standardHeaders: true, legacyHeaders: false,
 });
 
@@ -245,8 +240,8 @@ function requireAdmin(req, res, next) {
 /**
  * POST /auth/signup
  * Body: { email, password, name? }
- * Creates a pending_email_verification user and sends verification email.
- * Returns a generic response whether or not the email already exists.
+ * Creates user in pending_admin_approval state immediately — no email verification.
+ * Notifies admin by email. Returns generic success response.
  */
 app.post('/auth/signup', signupLimiter, async (req, res) => {
   const { email, password, name } = req.body || {};
@@ -267,7 +262,7 @@ app.post('/auth/signup', signupLimiter, async (req, res) => {
     // Already registered — return generic message
     return res.json({ ok: true, message: 'Solicitud recibida. Un administrador aprobará tu acceso en breve.' });
   }
- 
+
   // New user — skip email verification, go straight to pending_admin_approval
   // (small trusted team, admin approves manually via Settings panel)
   const hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
@@ -289,11 +284,11 @@ app.post('/auth/signup', signupLimiter, async (req, res) => {
     deniedBy: null,
     createdAt: now,
   };
- 
+
   users.push(newUser);
   saveUsers(users);
-  audit('signup_auto_verified', { userId, email: normalEmail });
- 
+  audit('signup_requested', { userId, email: normalEmail });
+
   // Notify admin by email (best effort — does not block signup)
   await sendEmail({
     to: ADMIN_EMAIL,
@@ -301,48 +296,14 @@ app.post('/auth/signup', signupLimiter, async (req, res) => {
     html: adminNotificationHtml(newUser),
     logEvent: 'admin_notification_sent', logData: { userId, userEmail: normalEmail },
   });
- 
+
   res.json({ ok: true, message: 'Solicitud recibida. Un administrador aprobará tu acceso en breve.' });
 });
-  
-/**
- * GET /auth/verify?token=…
- * Validates the email verification token.
- * On success, moves user to pending_admin_approval and notifies admin.
- * Returns HTML page (redirect-friendly for email clients).
- */
-app.get('/auth/verify', verifyLimiter, async (req, res) => {
-  const { token } = req.query;
-  if (!token) return res.status(400).send(verifyPageHtml('error', 'Enlace inválido.'));
 
-  const userId = consumeToken(token, 'email_verify');
-  if (!userId) {
-    audit('email_verify_failed', { reason: 'invalid_or_expired_token' });
-    return res.send(verifyPageHtml('error', 'El enlace ha caducado o ya fue usado. Regístrate de nuevo.'));
-  }
-
-  const users = getUsers();
-  const user  = users.find(u => u.id === userId);
-  if (!user) return res.send(verifyPageHtml('error', 'Usuario no encontrado.'));
-
-  if (user.accountStatus === 'active') {
-    return res.send(verifyPageHtml('already_active', 'Tu cuenta ya está activa.'));
-  }
-
-  user.emailVerifiedAt = Date.now();
-  user.accountStatus   = 'pending_admin_approval';
-  saveUsers(users);
-  audit('email_verified', { userId, email: user.email });
-
-  // Notify admin
-  await sendEmail({
-    to: ADMIN_EMAIL,
-    subject: `[Solana] Nueva cuenta pendiente de aprobación: ${user.email}`,
-    html: adminNotificationHtml(user),
-    logEvent: 'admin_notification_sent', logData: { userId, userEmail: user.email },
-  });
-
-  res.send(verifyPageHtml('pending', user.name));
+// /auth/verify route removed — email verification not used in this version.
+// If a stale link is clicked, return 410 Gone.
+app.get('/auth/verify', (req, res) => {
+  res.status(410).send('<html><body style="font-family:sans-serif;padding:40px;text-align:center"><h2>Enlace no válido</h2><p>Este enlace ya no está activo. El acceso se gestiona directamente por el administrador.</p></body></html>');
 });
 
 /**
@@ -370,13 +331,6 @@ app.post('/auth/login', loginLimiter, async (req, res) => {
   }
 
   // Status-specific gates — enforced server-side
-  if (user.accountStatus === 'pending_email_verification') {
-    audit('login_blocked', { userId: user.id, reason: 'email_not_verified' });
-    return res.status(403).json({
-      error: 'Debes verificar tu correo antes de acceder. Revisa tu bandeja de entrada.',
-      code: 'EMAIL_NOT_VERIFIED',
-    });
-  }
   if (user.accountStatus === 'pending_admin_approval') {
     audit('login_blocked', { userId: user.id, reason: 'pending_admin_approval' });
     return res.status(403).json({
@@ -404,6 +358,88 @@ app.post('/auth/login', loginLimiter, async (req, res) => {
 });
 
 // ── ADMIN ENDPOINTS ───────────────────────────────────────────────────────────
+
+/**
+ * POST /auth/forgot-password
+ * Body: { email }
+ *
+ * - If email === ADMIN_EMAIL: generate a temporary password, set it on the user record,
+ *   and send it via Resend to ADMIN_EMAIL.
+ * - If email !== ADMIN_EMAIL: send a notification to ADMIN_EMAIL only.
+ *   The requesting user receives no direct email (Resend is restricted to ADMIN_EMAIL).
+ *
+ * Always returns 200 with a { ok, message } payload so the frontend can display
+ * the correct feedback. Never leaks whether the email exists in the system.
+ */
+app.post('/auth/forgot-password', forgotPasswordLimiter, async (req, res) => {
+  const { email } = req.body || {};
+  if (!email || typeof email !== 'string') {
+    return res.status(400).json({ error: 'Email requerido.' });
+  }
+
+  const normalEmail = email.trim().toLowerCase();
+  const adminEmail  = (ADMIN_EMAIL || '').trim().toLowerCase();
+
+  audit('forgot_password_requested', { email: normalEmail, ip: req.ip });
+
+  if (normalEmail === adminEmail) {
+    // ── Admin path: generate temp password, update record, email it ──────────
+    const tempPassword = crypto.randomBytes(6).toString('hex'); // 12-char hex, readable
+    const tempHash     = await bcrypt.hash(tempPassword, BCRYPT_ROUNDS);
+    const tempExpiry   = Date.now() + 24 * 60 * 60 * 1000; // 24 h
+
+    const users = getUsers();
+    const adminUser = users.find(u => (u.email || '').toLowerCase() === adminEmail);
+
+    if (adminUser) {
+      adminUser.passwordHash    = tempHash;
+      adminUser.tempPasswordExp = tempExpiry;
+      saveUsers(users);
+      audit('admin_temp_password_set', { userId: adminUser.id });
+    } else {
+      // Admin user not in users.json yet (bootstrap-only scenario) — still send email
+      audit('admin_temp_password_no_record', { email: normalEmail });
+    }
+
+    const emailResult = await sendEmail({
+      to: ADMIN_EMAIL,
+      subject: '[Solana] Contraseña temporal — restablecimiento solicitado',
+      html: passwordResetEmailHtml(tempPassword),
+      logEvent: 'password_reset_email_sent',
+      logData: { to: ADMIN_EMAIL },
+    });
+
+    if (!emailResult.ok && !emailResult.stub) {
+      audit('password_reset_email_failed', { error: emailResult.error });
+      return res.status(500).json({ error: 'No se pudo enviar el correo de restablecimiento. Inténtalo de nuevo.' });
+    }
+
+    return res.json({
+      ok: true,
+      message: 'Se ha enviado una contraseña temporal al correo del administrador.',
+    });
+
+  } else {
+    // ── Non-admin path: notify admin, no email to the requesting user ─────────
+    const emailResult = await sendEmail({
+      to: ADMIN_EMAIL,
+      subject: `[Solana] Solicitud de asistencia de contraseña — ${normalEmail}`,
+      html: passwordAssistanceNotificationHtml(normalEmail),
+      logEvent: 'password_assistance_notification_sent',
+      logData: { requestingEmail: normalEmail },
+    });
+
+    if (!emailResult.ok && !emailResult.stub) {
+      audit('password_assistance_notification_failed', { error: emailResult.error });
+      // Don't expose the failure to the requesting user — return success-like response
+    }
+
+    return res.json({
+      ok: true,
+      message: 'Tu solicitud ha sido enviada al administrador.',
+    });
+  }
+});
 
 /**
  * GET /admin/users/pending
@@ -721,32 +757,7 @@ app.get('/admin/seed/status', requireAdmin, (req, res) => {
 app.get('/health', (req, res) => res.json({ ok: true, ts: new Date().toISOString() }));
 
 // ── VERIFY PAGE HTML ──────────────────────────────────────────────────────────
-function verifyPageHtml(state, nameOrMsg) {
-  const messages = {
-    pending: `
-      <h2 style="color:#1C3A2F;margin-bottom:8px">✓ Correo verificado</h2>
-      <p style="color:#4B5E52;font-size:14px;line-height:1.6">
-        Gracias${nameOrMsg ? ', ' + nameOrMsg : ''}. Tu correo ha sido verificado.<br><br>
-        <strong>Tu cuenta está pendiente de aprobación por el administrador.</strong><br>
-        Te enviaremos un correo cuando tu acceso esté listo.
-      </p>`,
-    already_active: `<h2 style="color:#1C3A2F">Ya estás activo</h2><p style="color:#4B5E52">${nameOrMsg}</p>`,
-    error: `<h2 style="color:#991B1B">Error de verificación</h2><p style="color:#4B5E52">${nameOrMsg}</p>`,
-  };
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8">
-    <title>Solana – Verificación</title>
-    <style>body{font-family:'DM Sans',Arial,sans-serif;background:#1C3A2F;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}</style>
-  </head><body>
-    <div style="background:#fff;border-radius:12px;padding:40px;max-width:420px;width:90%;box-shadow:0 4px 24px rgba(0,0,0,0.18)">
-      <div style="font-family:Georgia,serif;font-size:26px;color:#1C3A2F;margin-bottom:4px;letter-spacing:0.06em">SOLANA</div>
-      <div style="font-size:10px;color:#9CAA9F;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:24px">Gestión de Gastos</div>
-      ${messages[state] || messages.error}
-      <a href="${APP_URL}" style="display:inline-block;margin-top:20px;background:#1C3A2F;color:#fff;text-decoration:none;padding:10px 20px;border-radius:7px;font-size:13px;font-weight:600">
-        Volver a la app →
-      </a>
-    </div>
-  </body></html>`;
-}
+// verifyPageHtml removed — email verification not used in this version.
 
 // ── START ─────────────────────────────────────────────────────────────────────
 app.listen(PORT, () => {
