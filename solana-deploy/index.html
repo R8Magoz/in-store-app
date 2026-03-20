@@ -217,7 +217,7 @@ const TR = {
     "msg.scanNetworkErr": "Network error while scanning.",
     "settings.title": "Settings",
     "settings.aiScanning": "AI Receipt Scanning",
-    "settings.aiDesc": "Add your Anthropic API key to enable automatic receipt scanning.",
+    "settings.aiDesc": "Receipt scanning is powered by AI on the server. No API key required on your device.",
     "settings.teamMembers": "Team Members",
     "settings.pendingUsers": "Pending Approval",
     "settings.noPendingUsers": "No users waiting for approval.",
@@ -575,7 +575,7 @@ const TR = {
     "msg.scanNetworkErr": "Error de red durante el escaneo.",
     "settings.title": "Ajustes",
     "settings.aiScanning": "Escaneo de Recibos con IA",
-    "settings.aiDesc": "Añade tu clave API de Anthropic para habilitar el escaneo de recibos.",
+    "settings.aiDesc": "El escaneo de recibos funciona a través del servidor. No se requiere clave API en tu dispositivo.",
     "settings.teamMembers": "Miembros del equipo",
     "settings.pendingUsers": "Pendientes de aprobación",
     "settings.noPendingUsers": "No hay usuarios esperando aprobación.",
@@ -1457,21 +1457,40 @@ function ForcePasswordChange({user, passwords, savePasswords, saveUsers, users, 
   const [cn,setCn]=useState("");
   const [msg,setMsg]=useState("");
   const [ok,setOk]=useState(false);
+  const [showNw,setShowNw]=useState(false);
+  const [showCn,setShowCn]=useState(false);
 
-  const doChange=()=>{
+  const doChange=async()=>{
     setMsg("");
     if(nw.length<8){setMsg(t("forceChange.tooShort"));return;}
     if(COMMON_PASSWORDS.has(nw.toLowerCase())){setMsg(t("forceChange.common"));return;}
     if(nw!==cn){setMsg(t("forceChange.mismatch"));return;}
-    // Save new password
+
+    // 1. Persist to backend (clears mustChangePassword in users.json — prevents loop on next login)
+    if(AUTH_URL){
+      const sessionToken=(()=>{try{return sessionStorage.getItem("sol-session-token")||"";}catch(e){return "";}})();
+      if(sessionToken){
+        try{
+          const r=await fetch(AUTH_URL+"/auth/change-password",{
+            method:"POST",
+            headers:{"Content-Type":"application/json","Authorization":"Bearer "+sessionToken},
+            body:JSON.stringify({userId:user.id,newPassword:nw})
+          });
+          if(!r.ok){const d=await r.json();setMsg(d.error||t("forceChange.tooShort"));return;}
+        }catch{/* server unreachable — fall through to local-only save */}
+      }
+    }
+
+    // 2. Update local password store and user record (keeps local fallback in sync)
     savePasswords({...passwords,[user.id]:nw});
-    // Clear mustChangePassword flag on the user record
     const updated=users.map(u=>u.id===user.id?{...u,mustChangePassword:false}:u);
     saveUsers(updated);
     appLog("info","forced_password_changed",{userId:user.id});
     setOk(true);
     setTimeout(()=>onDone({...user,mustChangePassword:false}),600);
   };
+
+  const toggleStyle={position:"absolute",right:10,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",color:"#9CAA9F",fontSize:11,cursor:"pointer",fontFamily:"inherit",fontWeight:600,padding:"2px 4px"};
 
   return(
     <div style={AUTH.page}>
@@ -1484,15 +1503,21 @@ function ForcePasswordChange({user, passwords, savePasswords, saveUsers, users, 
         <div style={AUTH.card}>
           <div style={{marginBottom:12}}>
             <label style={AUTH.lbl}>{t("forceChange.newPw")}</label>
-            <input className="auth-inp" style={AUTH.inp} type="password" value={nw}
-              onChange={e=>{setNw(e.target.value);setMsg("");}}
-              onKeyDown={e=>e.key==="Enter"&&doChange()} autoFocus/>
+            <div style={{position:"relative"}}>
+              <input className="auth-inp" style={{...AUTH.inp,paddingRight:52}} type={showNw?"text":"password"} value={nw}
+                onChange={e=>{setNw(e.target.value);setMsg("");}}
+                onKeyDown={e=>e.key==="Enter"&&doChange()} autoFocus/>
+              <button type="button" style={toggleStyle} onClick={()=>setShowNw(v=>!v)}>{showNw?t("login.hidePw")||"Ocultar":t("login.showPw")||"Ver"}</button>
+            </div>
           </div>
           <div style={{marginBottom:16}}>
             <label style={AUTH.lbl}>{t("forceChange.confirmPw")}</label>
-            <input className="auth-inp" style={AUTH.inp} type="password" value={cn}
-              onChange={e=>{setCn(e.target.value);setMsg("");}}
-              onKeyDown={e=>e.key==="Enter"&&doChange()}/>
+            <div style={{position:"relative"}}>
+              <input className="auth-inp" style={{...AUTH.inp,paddingRight:52}} type={showCn?"text":"password"} value={cn}
+                onChange={e=>{setCn(e.target.value);setMsg("");}}
+                onKeyDown={e=>e.key==="Enter"&&doChange()}/>
+              <button type="button" style={toggleStyle} onClick={()=>setShowCn(v=>!v)}>{showCn?t("login.hidePw")||"Ocultar":t("login.showPw")||"Ver"}</button>
+            </div>
           </div>
           {msg&&<div style={AUTH.errorBanner}>{msg}</div>}
           {ok&&<div style={{...AUTH.infoBanner,marginBottom:10,fontSize:11}}>✓ {t("msg.passwordChanged")}</div>}
@@ -3189,10 +3214,7 @@ function SettingsView(){
       {/* ── AI Scanning ── */}
       <AccordionSection title={t("settings.accordion.ai")}>
 
-          <p style={{fontSize:11,color:"#6B7B72",lineHeight:1.5,marginBottom:9}}>{t("settings.aiDesc")} <a href="https://console.anthropic.com" target="_blank" style={{color:T}}>console.anthropic.com</a></p>
-          <label className="lbl">{t("label.apiKey")}</label>
-          <input className="inp" type="password" placeholder="sk-ant-..." value={apiKey} onChange={e=>setApiKey(e.target.value)} style={{marginBottom:8}}/>
-          <button className="btn-primary" style={{fontSize:12,padding:"6px 12px"}} onClick={saveKey}>{kSaved?t("settings.keySaved"):t("action.saveKey")}</button>
+          <p style={{fontSize:11,color:"#6B7B72",lineHeight:1.5}}>{t("settings.aiDesc")}</p>
       </AccordionSection>
 
       {/* ── Team members ── */}
@@ -3562,25 +3584,25 @@ function SolanaExpenses(){
     r.readAsDataURL(f);e.target.value="";
   };
   const doScan=async(b64,type)=>{
-    if(!apiKey){setScanMsg(t("msg.noApiKey"));return;}
+    if(!AUTH_URL){setScanMsg(t("msg.noApiKey"));return;}
     setScanning(true);setScanMsg(t("msg.scanning"));
+    const sessionToken=(()=>{try{return sessionStorage.getItem("sol-session-token")||"";}catch(e){return "";}})();
+    if(!sessionToken){setScanMsg(t("msg.noApiKey"));setScanning(false);return;}
     const controller=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),15000); // 15s max
+    const timeout=setTimeout(()=>controller.abort(),20000);
     try{
-      const isPdf=type.includes("pdf");
-      const res=await fetch("https://api.anthropic.com/v1/messages",{signal:controller.signal,method:"POST",headers:{"Content-Type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:400,messages:[{role:"user",content:[
-        isPdf?{type:"document",source:{type:"base64",media_type:"application/pdf",data:b64}}:{type:"image",source:{type:"base64",media_type:type,data:b64}},
-        {type:"text",text:'Extract receipt data. Return ONLY valid JSON no markdown: {"amount":number,"description":"string","date":"YYYY-MM-DD","category":"Equipment|Supplies|Marketing|Legal|Rent|Software|Food & Beverage|Travel|Other"}'}
-      ]}]})});
+      const res=await fetch(AUTH_URL+"/ai/scan-receipt",{signal:controller.signal,method:"POST",
+        headers:{"Content-Type":"application/json","Authorization":"Bearer "+sessionToken},
+        body:JSON.stringify({b64,mediaType:type})});
       clearTimeout(timeout);
       if(!res.ok){
-        const msg=res.status===401?t("msg.scanKeyRejected"):res.status===429?t("msg.scanRateLimited"):`API error (${res.status})`;
+        const d=await res.json().catch(()=>({}));
+        const msg=d.error||`Error (${res.status})`;
         appLog("warn","scan_api_error",{status:res.status,msg});
         setScanMsg(msg);setScanning(false);return;
       }
       const data=await res.json();
-      const txt=(data.content?.find(b=>b.type==="text")?.text||"").replace(/```json|```/g,"").trim();
-      const p=JSON.parse(txt);
+      const p=data.result||{};
       setForm(prev=>({...prev,amount:p.amount!==undefined?String(p.amount):prev.amount,description:p.description||prev.description,date:p.date||prev.date,category:p.category||prev.category}));
       setScanMsg(t("msg.scanned"));
     }catch(e){
