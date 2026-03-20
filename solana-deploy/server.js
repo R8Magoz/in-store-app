@@ -264,24 +264,15 @@ app.post('/auth/signup', signupLimiter, async (req, res) => {
   const existing = users.find(u => u.email === normalEmail);
 
   if (existing) {
-    // Generic response — do not reveal whether email is registered
-    // But still send a verification email if the account is in a re-verifiable state
-    if (existing.accountStatus === 'pending_email_verification') {
-      const token = createToken(existing.id, 'email_verify');
-      const link  = `${APP_URL}/auth/verify?token=${token}`;
-      await sendEmail({
-        to: normalEmail, subject: 'Verifica tu correo – Solana',
-        html: verificationEmailHtml(existing.name, link),
-        logEvent: 'verification_email_sent', logData: { userId: existing.id },
-      });
-    }
-    // Always return the same message
-    return res.json({ ok: true, message: 'Si el correo es válido, recibirás un enlace de verificación.' });
+    // Already registered — return generic message
+    return res.json({ ok: true, message: 'Solicitud recibida. Un administrador aprobará tu acceso en breve.' });
   }
-
-  // New user
+ 
+  // New user — skip email verification, go straight to pending_admin_approval
+  // (small trusted team, admin approves manually via Settings panel)
   const hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
   const userId = 'u_' + crypto.randomBytes(8).toString('hex');
+  const now = Date.now();
   const newUser = {
     id: userId,
     email: normalEmail,
@@ -289,31 +280,31 @@ app.post('/auth/signup', signupLimiter, async (req, res) => {
     passwordHash: hash,
     role: 'user',
     color: '#6B7280',
-    accountStatus: 'pending_email_verification', // pending_email_verification | pending_admin_approval | active | denied
-    approvalStatus: 'pending',                   // pending | approved | denied
-    emailVerifiedAt: null,
+    accountStatus: 'pending_admin_approval', // skip email verification
+    approvalStatus: 'pending',
+    emailVerifiedAt: now,                    // mark as verified immediately
     approvedBy: null,
     approvedAt: null,
     deniedAt: null,
     deniedBy: null,
-    createdAt: Date.now(),
+    createdAt: now,
   };
-
+ 
   users.push(newUser);
   saveUsers(users);
-
-  const token = createToken(userId, 'email_verify');
-  const link  = `${APP_URL}/auth/verify?token=${token}`;
-
+  audit('signup_auto_verified', { userId, email: normalEmail });
+ 
+  // Notify admin by email (best effort — does not block signup)
   await sendEmail({
-    to: normalEmail, subject: 'Verifica tu correo – Solana',
-    html: verificationEmailHtml(newUser.name, link),
-    logEvent: 'verification_email_sent', logData: { userId },
+    to: ADMIN_EMAIL,
+    subject: `[Solana] Nueva cuenta pendiente de aprobación: ${normalEmail}`,
+    html: adminNotificationHtml(newUser),
+    logEvent: 'admin_notification_sent', logData: { userId, userEmail: normalEmail },
   });
-
-  res.json({ ok: true, message: 'Si el correo es válido, recibirás un enlace de verificación.' });
+ 
+  res.json({ ok: true, message: 'Solicitud recibida. Un administrador aprobará tu acceso en breve.' });
 });
-
+  
 /**
  * GET /auth/verify?token=…
  * Validates the email verification token.
