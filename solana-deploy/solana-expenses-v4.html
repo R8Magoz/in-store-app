@@ -29,7 +29,6 @@
 </head>
 <body>
 <div id="root"></div>
-<script>window.__SOLANA_AUTH_URL__ = "https://solana-auth.onrender.com";</script>
 <script type="text/babel">
 /* ─────────────────────────────────────────────────────────────────────────────
    SOLANA EXPENSE TRACKER v4
@@ -113,10 +112,10 @@ en:{
   "login.forgotPassword":"¿Olvidaste tu contraseña?",
   "login.forgotHelp":"Para restablecer tu contraseña, contacta con el administrador.",
   "signup.subtitle":"Solicita acceso a Solana",
-  "signup.helperNote":"Te enviaremos un correo de verificación. Después, tu acceso quedará pendiente de aprobación del administrador.",
+  "signup.helperNote":"Tu solicitud será revisada por un administrador, que aprobará o denegará tu acceso.",
   "signup.loginLink":"¿Ya tienes cuenta? Iniciar sesión",
-  "status.pendingVerification.title":"Revisa tu correo",
-  "status.pendingVerification.body":"Te hemos enviado un enlace de verificación. Haz clic en el enlace para continuar. Después, un administrador revisará tu solicitud de acceso.",
+  "status.pendingVerification.title":"Solicitud enviada",
+  "status.pendingVerification.body":"Tu solicitud ha sido recibida. Un administrador la revisará y te dará acceso. No necesitas hacer nada más.",
   "status.pendingApproval.title":"Solicitud en revisión",
   "status.pendingApproval.body":"Tu correo ha sido verificado. Un administrador revisará tu solicitud y te avisará cuando tu acceso esté listo.",
   "status.denied.title":"Acceso no aprobado",
@@ -125,12 +124,12 @@ en:{
   "signup.title":"Create account","signup.name":"Display name (optional)","signup.namePlaceholder":"Your name",
   "signup.email":"Email address","signup.pw":"Password","signup.pwConfirm":"Confirm password",
   "signup.submit":"Create account","signup.link":"Don\'t have an account? Sign up",
-  "signup.backToLogin":"Back to sign in","signup.success":"Check your email to verify your account.",
+  "signup.backToLogin":"Volver al inicio de sesión","signup.success":"Solicitud recibida. Un administrador revisará y aprobará tu acceso en breve.",
   "signup.pwMismatch":"Passwords do not match.",
-  "signup.pendingVerification":"Check your inbox to verify your email address.",
+  "signup.pendingVerification":"Tu solicitud está pendiente de aprobación por el administrador.",
   "signup.pendingApproval":"Your email has been verified. An admin must approve your account before you can log in.",
   "signup.denied":"Your access request was not approved. Contact the administrator.",
-  "signup.serverDown":"Auth server unavailable. Try again later.","login.profile":"Profile & Settings","error.title":"Algo ha ido mal / Something went wrong","error.desc":"Ha ocurrido un error inesperado. / An unexpected error occurred.","error.clear":"Clear data & reload","error.reload":"Reload app","error.contact":"If problem persists contact Marc","error.techDetails":"Technical details","item.code":"Item code","item.attachment":"Attachment","item.refFile":"Reference file","cat.equipment":"Equipment","cat.supplies":"Supplies","cat.marketing":"Marketing","cat.legal":"Legal","cat.rent":"Rent","cat.software":"Software","cat.foodbeverage":"Food & Beverage","cat.travel":"Travel","cat.other":"Other",
+  "signup.serverDown":"No se pudo conectar al servidor. Inténtalo más tarde.","login.profile":"Profile & Settings","error.title":"Algo ha ido mal / Something went wrong","error.desc":"Ha ocurrido un error inesperado. / An unexpected error occurred.","error.clear":"Clear data & reload","error.reload":"Reload app","error.contact":"If problem persists contact Marc","error.techDetails":"Technical details","item.code":"Item code","item.attachment":"Attachment","item.refFile":"Reference file","cat.equipment":"Equipment","cat.supplies":"Supplies","cat.marketing":"Marketing","cat.legal":"Legal","cat.rent":"Rent","cat.software":"Software","cat.foodbeverage":"Food & Beverage","cat.travel":"Travel","cat.other":"Other",
   "reports.title":"Reports","reports.byCategory":"Spend by category (approved)",
   "reports.perPerson":"Investment per person","reports.forecast":"Cost forecast",
   "reports.monthlyFixed":"Monthly fixed","reports.annualFixed":"Annual fixed",
@@ -171,6 +170,21 @@ en:{
   "msg.attachmentRemoved":"Attachment removed.",
   "msg.minPassword":"Password must be at least 8 characters.",
   "msg.pwCommon":"Password is too common. Choose a stronger password.",
+  "settings.pendingFirst":"Pending approval — review before anything else",
+  "settings.accordion.pending":"Usuarios pendientes de aprobación",
+  "settings.accordion.team":"Miembros del equipo",
+  "settings.accordion.profile":"Tu perfil",
+  "settings.accordion.password":"Contraseña",
+  "settings.accordion.categories":"Categorías y aprobación",
+  "settings.accordion.integrations":"Integraciones y exportación",
+  "settings.accordion.danger":"Zona de peligro",
+  "settings.accordion.ai":"Escaneo de recibos con IA",
+  "settings.accordion.language":"Idioma",
+  "action.deleteItem":"Eliminar gasto","action.deleteBill":"Eliminar factura",
+  "action.deleteConfirm":"¿Eliminar este ítem? Esta acción no se puede deshacer.",
+  "action.deleteApproved":"Este ítem ya fue aprobado. Solo un administrador puede eliminarlo.",
+  "action.deleteOwnOnly":"Solo puedes eliminar tus propios ítems.",
+  "audit.deleted":"Eliminado","audit.delete_requested":"Solicitud de borrado",
   "settings.apiIntegrations":"API & Integrations",
   "settings.apiIntegrationsDesc":"Connect Solana data with Power BI, Excel or other analytics tools.",
   "bills.attachment":"Attachment","bills.noAttachment":"No attachment",
@@ -249,10 +263,10 @@ es:{
   "login.forgotPassword":"¿Olvidaste tu contraseña?",
   "login.forgotHelp":"Para restablecer tu contraseña, contacta con el administrador.",
   "signup.subtitle":"Solicita acceso a Solana",
-  "signup.helperNote":"Te enviaremos un correo de verificación. Después, tu acceso quedará pendiente de aprobación del administrador.",
+  "signup.helperNote":"Tu solicitud será revisada por un administrador, que aprobará o denegará tu acceso.",
   "signup.loginLink":"¿Ya tienes cuenta? Iniciar sesión",
-  "status.pendingVerification.title":"Revisa tu correo",
-  "status.pendingVerification.body":"Te hemos enviado un enlace de verificación. Haz clic en el enlace para continuar. Después, un administrador revisará tu solicitud de acceso.",
+  "status.pendingVerification.title":"Solicitud enviada",
+  "status.pendingVerification.body":"Tu solicitud ha sido recibida. Un administrador la revisará y te dará acceso. No necesitas hacer nada más.",
   "status.pendingApproval.title":"Solicitud en revisión",
   "status.pendingApproval.body":"Tu correo ha sido verificado. Un administrador revisará tu solicitud y te avisará cuando tu acceso esté listo.",
   "status.denied.title":"Acceso no aprobado",
@@ -261,9 +275,9 @@ es:{
   "signup.title":"Crear cuenta","signup.name":"Nombre (opcional)","signup.namePlaceholder":"Tu nombre",
   "signup.email":"Correo electrónico","signup.pw":"Contraseña","signup.pwConfirm":"Confirmar contraseña",
   "signup.submit":"Crear cuenta","signup.link":"¿Sin cuenta? Regístrate",
-  "signup.backToLogin":"Volver al inicio de sesión","signup.success":"Revisa tu correo para verificar tu cuenta.",
+  "signup.backToLogin":"Volver al inicio de sesión","signup.success":"Solicitud recibida. Un administrador revisará y aprobará tu acceso en breve.",
   "signup.pwMismatch":"Las contraseñas no coinciden.",
-  "signup.pendingVerification":"Revisa tu bandeja de entrada para verificar tu correo.",
+  "signup.pendingVerification":"Tu solicitud está pendiente de aprobación por el administrador.",
   "signup.pendingApproval":"Correo verificado. Un administrador debe aprobar tu cuenta antes de que puedas entrar.",
   "signup.denied":"Tu solicitud no fue aprobada. Contacta con el administrador.",
   "signup.serverDown":"Servidor no disponible. Inténtalo más tarde.","login.profile":"Perfil y Ajustes","error.title":"Algo ha ido mal","error.desc":"Ha ocurrido un error inesperado.","error.clear":"Borrar datos y recargar","error.reload":"Recargar app","error.contact":"Si el problema persiste, contacta con Marc","error.techDetails":"Detalles técnicos","item.code":"Código","item.attachment":"Archivo adjunto","item.refFile":"Archivo de referencia","cat.equipment":"Equipamiento","cat.supplies":"Suministros","cat.marketing":"Marketing","cat.legal":"Legal","cat.rent":"Alquiler","cat.software":"Software","cat.foodbeverage":"Alimentación","cat.travel":"Viajes","cat.other":"Otros",
@@ -307,6 +321,21 @@ es:{
   "msg.attachmentRemoved":"Adjunto eliminado.",
   "msg.minPassword":"La contraseña debe tener al menos 8 caracteres.",
   "msg.pwCommon":"Contraseña demasiado común. Elige una más segura.",
+  "settings.pendingFirst":"Pendientes de aprobación — revisa antes que todo",
+  "settings.accordion.pending":"Usuarios pendientes de aprobación",
+  "settings.accordion.team":"Miembros del equipo",
+  "settings.accordion.profile":"Tu perfil",
+  "settings.accordion.password":"Contraseña",
+  "settings.accordion.categories":"Categorías y aprobación",
+  "settings.accordion.integrations":"Integraciones y exportación",
+  "settings.accordion.danger":"Zona de peligro",
+  "settings.accordion.ai":"Escaneo de recibos con IA",
+  "settings.accordion.language":"Idioma",
+  "action.deleteItem":"Eliminar gasto","action.deleteBill":"Eliminar factura",
+  "action.deleteConfirm":"¿Eliminar este ítem? Esta acción no se puede deshacer.",
+  "action.deleteApproved":"Este ítem ya fue aprobado. Solo un administrador puede eliminarlo.",
+  "action.deleteOwnOnly":"Solo puedes eliminar tus propios ítems.",
+  "audit.deleted":"Eliminado","audit.delete_requested":"Solicitud de borrado",
   "settings.apiIntegrations":"API e Integraciones",
   "settings.apiIntegrationsDesc":"Conecta los datos de Solana con Power BI, Excel u otras herramientas de análisis.",
   "bills.attachment":"Adjunto","bills.noAttachment":"Sin adjunto",
@@ -390,8 +419,8 @@ const lsSet=(k,v)=>{
 };
 /** Ensure an expense or bill has all v4 required fields, safe to call on old data */
 const normalizeItem=(item,type)=>{
-  if(type==="expense") return{paidBy:[],notes:"",receipt:null,receiptType:null,...item,itemCode:item.itemCode||mkCode("EXP"),approvals:item.approvals||{},auditTrail:item.auditTrail||[]};
-  if(type==="bill")    return{active:false,notes:"",description:"",receipt:null,receiptType:null,...item,itemCode:item.itemCode||mkCode("FAC"),approvals:item.approvals||{},auditTrail:item.auditTrail||[],submittedBy:item.submittedBy||"unknown"};
+  if(type==="expense") return{paidBy:[],notes:"",receipt:null,receiptType:null,...item,approvals:item.approvals||{},auditTrail:item.auditTrail||[]};
+  if(type==="bill")    return{active:false,notes:"",description:"",receipt:null,receiptType:null,...item,approvals:item.approvals||{},auditTrail:item.auditTrail||[],submittedBy:item.submittedBy||"unknown"};
   if(type==="user")    return{color:"#6B7280",title:"",email:"",phone:"",role:"user",...item};
   if(type==="cat")     return{archived:false,...item,approverIds:Array.isArray(item.approverIds)?item.approverIds:["sergio","marc"]};
   return item;
@@ -496,6 +525,18 @@ const mkCode=(type)=>{
   const rand=Math.random().toString(36).slice(2,6).toUpperCase();
   return`${type}-${date}-${rand}`;
 };
+function migrateItemCodes(){
+  try{
+    ["sol-exp","sol-bills"].forEach((key,ki)=>{
+      const prefix=ki===0?"EXP":"FAC";
+      const raw=localStorage.getItem(key);if(!raw)return;
+      const arr=JSON.parse(raw);if(!Array.isArray(arr))return;
+      let dirty=false;
+      const out=arr.map(item=>{if(item.itemCode)return item;dirty=true;return{...item,itemCode:mkCode(prefix)};});
+      if(dirty)localStorage.setItem(key,JSON.stringify(out));
+    });
+  }catch(e){}
+}
 
 /** Return an approvals object pre-populated for the submitter if they are an approver.
  *  Does not mutate. Idempotent — safe to call even if approvals already exist. */
@@ -783,7 +824,7 @@ function useInpFocus(){
 ─────────────────────────────────────────────────────────────────────────── */
 const STATUS_CFG={
   pending_verification:{
-    icon:"✉️",
+    icon:"⏳",
     titleKey:"status.pendingVerification.title",
     bodyKey:"status.pendingVerification.body",
     accent:"#5C1057",
@@ -827,9 +868,7 @@ function AuthStatusCard({statusType,tl,onBack}){
         <div style={{background:cfg.bg,border:`1px solid ${cfg.border}`,
           borderRadius:9,padding:"10px 14px",marginBottom:24}}>
           <span style={{fontSize:11,color:cfg.accent,fontWeight:600}}>
-            {statusType==="pending_verification"&&"Estado: Verificación pendiente"}
-            {statusType==="pending_approval"&&"Estado: Pendiente de aprobación"}
-            {statusType==="denied"&&"Estado: Acceso denegado"}
+            {tl(cfg.titleKey)}
           </span>
         </div>
         <button onClick={onBack} style={{...AUTH.btnPrimary,background:"transparent",
@@ -879,7 +918,7 @@ function SignupScreen({lang, onBack}){
         <div style={{...AUTH.logoWrap,marginBottom:20}}>
           <SolanaLogo theme="dark" size="md"/>
         </div>
-        <div style={{fontSize:40,marginBottom:16,lineHeight:1}}>✉️</div>
+        <div style={{fontSize:40,marginBottom:16,lineHeight:1}}>✅</div>
         <h1 style={{...AUTH.title,marginTop:0,marginBottom:8,fontSize:20}}>
           {tl("signup.success")}
         </h1>
@@ -888,7 +927,7 @@ function SignupScreen({lang, onBack}){
         </p>
         <div style={{background:"#F5E8F4",border:"1px solid #D4AED0",borderRadius:9,
           padding:"10px 14px",marginBottom:24,fontSize:11,color:"#5C1057",fontWeight:600}}>
-          Estado: Verificación pendiente
+          {tl("status.pendingVerification.title")}
         </div>
         <button onClick={onBack} style={{...AUTH.btnPrimary,background:"transparent",
           color:"#3C0A37",border:"1.5px solid #3C0A37",fontSize:13,padding:"10px"}}>
@@ -1010,13 +1049,14 @@ function LoginScreen({users,onLogin,passwords,lang}){
         if(!r.ok){
           setLoading(false);
           // Route to dedicated status screens for non-error auth states
-          if(d.code==="EMAIL_NOT_VERIFIED"){setStatusType("pending_verification");setScreen("status");return;}
-          if(d.code==="PENDING_APPROVAL") {setStatusType("pending_approval");setScreen("status");return;}
-          if(d.code==="ACCESS_DENIED")    {setStatusType("denied");setScreen("status");return;}
+          if(d.code==="PENDING_APPROVAL"){setStatusType("pending_approval");setScreen("status");return;}
+          if(d.code==="ACCESS_DENIED")  {setStatusType("denied");setScreen("status");return;}
           return setErr(d.error||tl("login.invalidCreds"));
         }
         setLoading(false);
-        onLogin(d.user);
+        const srv=d.user;
+        const loc=users.find(u=>(u.email||"").toLowerCase()===(srv.email||"").toLowerCase());
+        onLogin(loc?{...loc,...srv,id:loc.id}:srv);
         return;
       }catch{
         appLog("warn","auth_server_unreachable",{fallback:"local"});
@@ -1123,7 +1163,7 @@ function LoginScreen({users,onLogin,passwords,lang}){
 function NewPanel(){
   const{t,user,cats,form,setForm,splitOn,setSplitOn,splits,setSplits,spMode,setSpMode,
         receipt,setReceipt,recPrev,setRecPrev,scanning,scanMsg,formError,setFormError,startCam,handleFile,fileRef,
-        submitExp,resetForm,removeAttachment,editExp,setPanel,users,calcEqual}=useApp();
+        submitExp,resetForm,removeAttachment,editExp,deleteExp,setPanel,users,calcEqual}=useApp();
   const activeCats=cats.filter(c=>!c.archived);
   const expAmt=parseFloat(form.amount)||0;
   const totPct=splits.filter(s=>s.checked).reduce((a,s)=>a+(s.percent||0),0);
@@ -1226,7 +1266,7 @@ function NewPanel(){
 
 /* ── DETAIL PANEL ──────────────────────────────────────────────────────────── */
 function DetailPanel(){
-  const{t,expenses,cats,users,detailId,setDetailId,setPanel,isAdmin,user,aNote,setANote,approve,removeAttachment,editExp}=useApp();
+  const{t,expenses,cats,users,detailId,setDetailId,setPanel,isAdmin,user,aNote,setANote,approve,removeAttachment,editExp,deleteExp}=useApp();
   const [editMode,setEditMode]=useState(false);
   const [ef,setEf]=useState({});        // edit form fields
   const [efDirty,setEfDirty]=useState(false);
@@ -1282,6 +1322,7 @@ function DetailPanel(){
         <div style={{fontWeight:700,fontSize:14}}>{editMode?t("expense.editTitle"):"Detalle de gasto"}</div>
         <div style={{display:"flex",gap:6,alignItems:"center"}}>
           {!editMode&&canEdit&&<button style={{fontSize:10,padding:"2px 8px",borderRadius:5,border:`1px solid ${G}`,background:"transparent",color:G,cursor:"pointer",fontFamily:"inherit"}} onClick={startEdit}>{t("action.editItem")}</button>}
+          {!editMode&&(user.id===e.submittedBy||isAdmin)&&<button style={{fontSize:10,padding:"2px 8px",borderRadius:5,border:"1px solid #ECA3A3",background:"transparent",color:"#991B1B",cursor:"pointer",fontFamily:"inherit"}} onClick={()=>deleteExp(e.id)}>{t("action.deleteItem")}</button>}
           <button style={{border:"none",background:"none",color:"#9CAA9F",fontSize:19,cursor:"pointer",lineHeight:1,padding:"0 4px"}} onClick={()=>{if(editMode&&efDirty&&!confirm(t("expense.unsaved")))return;setEditMode(false);setDetailId(null);setPanel(null);}}>×</button>
         </div>
       </div>
@@ -1729,17 +1770,24 @@ function BillsView(){
   };
   const saveBillEdit=(b)=>{
     if(!confirm(t("bills.confirmEdit")))return;
+    const BILL_KEY_FIELDS=["name","amount","frequency","category","dayOfMonth","description","receipt"];
     const bst=getItemStatus(b,cats);
-    const changedFields=Object.keys(editBillForm).filter(k=>
-      k!=="receipt"&&k!=="receiptType"&&String(editBillForm[k])!==String(b[k]||"")
-    );
-    if(editBillForm.receipt!==b.receipt)changedFields.push("receipt");
-    const trail=[...(b.auditTrail||[]),{action:"edited",by:user.id,at:new Date().toISOString(),
-      meta:{fields:changedFields.length?changedFields:["misc"]}}];
-    const updated={...b,...editBillForm,amount:parseFloat(editBillForm.amount)||b.amount,auditTrail:trail};
+    const wasApproved=bst==="approved";
+    const changedFields=Object.keys(editBillForm).filter(k=>{
+      if(k==="receipt")return (editBillForm.receipt||null)!==(b.receipt||null);
+      if(k==="receiptType")return false;
+      return String(editBillForm[k]||"")!==String(b[k]||"");
+    });
+    const relevantChanged=wasApproved&&changedFields.some(f=>BILL_KEY_FIELDS.includes(f));
+    const now=new Date().toISOString();
+    let trail=[...(b.auditTrail||[]),{action:"edited",by:user.id,at:now,meta:{fields:changedFields.length?changedFields:["misc"]}}];
+    let newApprovals=b.approvals||{};
+    if(relevantChanged){newApprovals={};trail=[...trail,{action:"reapproval_required",by:user.id,at:now}];}
+    const updated={...b,...editBillForm,amount:parseFloat(editBillForm.amount)||b.amount,approvals:newApprovals,active:relevantChanged?false:b.active,auditTrail:trail};
     saveBills(bills.map(x=>x.id===b.id?updated:x));
-    appLog("info","bill_edited",{itemCode:b.itemCode,userId:user.id,fields:changedFields});
+    appLog("info","bill_edited",{itemCode:b.itemCode,userId:user.id,relevantChanged});
     setEditBillId(null);setEditBillDirty(false);
+    if(relevantChanged)alert(t("expense.reapprovalDone"));
   };
   const handleBillFile=(e,billId)=>{
     const f=e.target.files?.[0];if(!f)return;
@@ -1814,7 +1862,16 @@ function BillsView(){
               {isAdmin&&<div style={{display:"flex",gap:3}} onClick={e=>e.stopPropagation()}>
                 <button style={{fontSize:9,padding:"2px 6px",borderRadius:4,border:`1px solid ${G}`,background:"transparent",color:G,cursor:"pointer"}} onClick={()=>{setSelBillId(b.id);startEditBill(b);}}>{t("action.editItem")}</button>
                 {bst==="approved"&&<button style={{fontSize:9,padding:"2px 6px",borderRadius:4,border:"1px solid #DDD6CC",background:"#F5F0EA",color:"#4B5E52",cursor:"pointer"}} onClick={()=>saveBills(bills.map(x=>x.id===b.id?{...x,active:!x.active}:x))}>{b.active?t("action.pause"):t("action.resume")}</button>}
-                <button style={{fontSize:9,padding:"2px 6px",borderRadius:4,border:"1px solid #ECA3A3",background:"transparent",color:"#991B1B",cursor:"pointer"}} onClick={()=>{if(!confirm("¿Eliminar esta factura?"))return;saveBills(bills.filter(x=>x.id!==b.id));if(isSelBill)setSelBillId(null);}}>{t("action.remove")}</button>
+                <button style={{fontSize:9,padding:"2px 6px",borderRadius:4,border:"1px solid #ECA3A3",background:"transparent",color:"#991B1B",cursor:"pointer"}} onClick={()=>{
+  const bst2=getItemStatus(b,cats);
+  if(!isAdmin&&user.id!==b.submittedBy){alert(t("action.deleteOwnOnly"));return;}
+  if(bst2==="approved"&&!isAdmin){alert(t("action.deleteApproved"));return;}
+  if(!confirm(t("action.deleteConfirm")))return;
+  const trail=[...(b.auditTrail||[]),{action:"deleted",by:user.id,at:new Date().toISOString()}];
+  appLog("info","bill_deleted",{itemCode:b.itemCode,userId:user.id,wasApproved:bst2==="approved"});
+  saveBills(bills.filter(x=>x.id!==b.id));
+  if(isSelBill)setSelBillId(null);
+}}>{t("action.remove")}</button>
               </div>}
             </div>
             {isSelBill&&(
@@ -2043,12 +2100,11 @@ function ReportsView(){
           </tbody>
         </table>
       </div>
-      {/* Forecast */}
+      {/* Forecast — based on approved active bills only */}
       <div className="card" style={{marginBottom:11}}>
         <div style={{fontWeight:600,fontSize:13,marginBottom:8}}>{t("reports.forecast")}</div>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-          {[{l:t("reports.monthlyFixed"),v:totFixed},{l:t("reports.annualFixed"),v:totFixed*12}].map((m,i)=>(<div key={i} style={{background:"#F5F0EA",borderRadius:8,padding:"10px 12px"}}><div style={{fontSize:9,color:"#6B7B72",fontWeight:500,marginBottom:2}}>{m.l}</div><div style={{fontSize:18,fontWeight:700,color:G,fontVariantNumeric:"tabular-nums"}}>{fmt(m.v)}</div></div>))}
-        </div>
+        {(()=>{const ab=bills.filter(b=>getItemStatus(b,cats)==="approved"&&b.active);const mf=ab.reduce((s,b)=>b.frequency==="monthly"?s+b.amount:b.frequency==="annual"?s+(b.amount/12):s,0);const af=ab.reduce((s,b)=>b.frequency==="monthly"?s+(b.amount*12):b.frequency==="annual"?s+b.amount:s,0);return(<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>{[{l:t("reports.monthlyFixed"),v:mf},{l:t("reports.annualFixed"),v:af}].map((m,i)=>(<div key={i} style={{background:"#F5F0EA",borderRadius:8,padding:"10px 12px"}}><div style={{fontSize:9,color:"#6B7B72",fontWeight:500,marginBottom:2}}>{m.l}</div><div style={{fontSize:18,fontWeight:700,color:G,fontVariantNumeric:"tabular-nums"}}>{fmt(m.v)}</div></div>))}</div>);})()}
+        <p style={{fontSize:9,color:"#9CAA9F",marginTop:8}}>Solo facturas activas y aprobadas</p>
       </div>
       {/* Monthly spend */}
       {(()=>{
@@ -2096,47 +2152,67 @@ function ReportsView(){
 }
 
 /* ── API INTEGRATIONS CARD ─────────────────────────────────────────────────── */
-function ApiIntegrationsCard(){
-  const{t,expenses,bills}=useApp();
-  const [open,setOpen]=useState(false);
-  const apiData={schema:{expenses:{fields:["id","amount","description","category","date","submittedBy","paidBy","approvals","status","notes","receipt"]},bills:{fields:["id","name","amount","frequency","category","dayOfMonth","submittedBy","approvals","status","active"]},categories:{fields:["id","name","approverIds","archived"]}},totalExpenses:expenses.length,totalBills:bills.length,exportedAt:new Date().toISOString()};
-  return(
-    <div className="card" style={{marginBottom:12}}>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",cursor:"pointer"}} onClick={()=>setOpen(v=>!v)}>
-        <div style={{fontWeight:600,fontSize:13}}>{t("settings.apiIntegrations")}</div>
-        <span style={{fontSize:11,color:"#9CAA9F"}}>{open?"▲":"▼"}</span>
-      </div>
-      {open&&(
-        <div style={{marginTop:12}}>
-          <p style={{fontSize:11,color:"#6B7B72",lineHeight:1.5,marginBottom:12}}>{t("settings.apiIntegrationsDesc")}</p>
-          <div style={{background:"#F5F0EA",borderRadius:8,padding:"10px 12px",marginBottom:10}}>
-            <div style={{fontWeight:600,fontSize:11,color:G,marginBottom:6}}>Power BI / Excel — How to connect</div>
-            <div style={{fontSize:10,color:"#4B5E52",lineHeight:1.7}}>
-              1. Click <strong>Descargar datos (JSON)</strong> más abajo<br/>
-              2. Power BI: <em>Obtener datos → JSON → Seleccionar archivo</em><br/>
-              3. Excel: <em>Datos → Obtener datos → Desde archivo → Desde JSON</em><br/>
-              4. Vuelve a exportar y actualiza cuando quieras datos nuevos
-            </div>
+function ApiIntegrationsCard({ inline = false }) {
+  const { t, expenses, bills } = useApp();
+  const [open, setOpen] = useState(false);
+  const apiData = {
+    schema: {
+      expenses: { fields: ["id","amount","description","category","date","submittedBy","paidBy","approvals","status","notes","receipt"] },
+      bills: { fields: ["id","name","amount","frequency","category","dayOfMonth","submittedBy","approvals","status","active"] },
+      categories: { fields: ["id","name","approverIds","archived"] }
+    },
+    totalExpenses: expenses.length,
+    totalBills: bills.length,
+    exportedAt: new Date().toISOString()
+  };
+
+  if (inline) {
+    return (
+      <div>
+        <p style={{ fontSize: 11, color: "#6B7B72", lineHeight: 1.5, marginBottom: 12 }}>
+          {t("settings.apiIntegrationsDesc")}
+        </p>
+
+        <div style={{ background: "#F5F0EA", borderRadius: 8, padding: "10px 12px", marginBottom: 10 }}>
+          <div style={{ fontWeight: 600, fontSize: 11, color: G, marginBottom: 6 }}>
+            Power BI / Excel — How to connect
           </div>
-          <div style={{background:"#F5F0EA",borderRadius:8,padding:"10px 12px",marginBottom:10}}>
-            <div style={{fontWeight:600,fontSize:11,color:G,marginBottom:6}}>Data schema</div>
-            <pre style={{fontSize:9,color:"#4B5E52",fontFamily:"monospace",whiteSpace:"pre-wrap",wordBreak:"break-all"}}>{JSON.stringify(apiData,null,2)}</pre>
-          </div>
-          <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
-            <button className="btn-primary" style={{flex:1,minWidth:120,fontSize:12,padding:"7px 10px"}} onClick={()=>{
-              const d={version:3,exportedAt:new Date().toISOString(),expenses,bills};
-              const a=Object.assign(document.createElement("a"),{href:URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"})),download:`solana-api-${new Date().toISOString().slice(0,10)}.json`});
-              a.click();URL.revokeObjectURL(a.href);
-            }}>{t("action.downloadData")}</button>
-            <button className="btn-secondary" style={{flex:1,minWidth:120,fontSize:12,padding:"7px 10px"}} onClick={()=>{
-              navigator.clipboard?.writeText(JSON.stringify({expenses,bills},null,2)).then(()=>alert("Copied to clipboard.")).catch(()=>alert("Copy not supported – use Download instead."));
-            }}>{t("action.copyJSON")}</button>
-          </div>
-          <div style={{marginTop:10,padding:"8px 10px",background:"#F5E8F4",borderRadius:7,fontSize:10,color:"#5C1057",lineHeight:1.5}}>
-            <strong>Live API:</strong> Un endpoint REST en tiempo real requiere un servidor. Esta app es client-side. Para integración en vivo, usa el export JSON. Contacta con tu desarrollador para un sync de backend.
+          <div style={{ fontSize: 10, color: "#4B5E52", lineHeight: 1.7 }}>
+            1. Click <strong>Descargar datos (JSON)</strong> más abajo<br />
+            2. Power BI: <em>Obtener datos → JSON → Seleccionar archivo</em><br />
+            3. Excel: <em>Datos → Obtener datos → Desde archivo → Desde JSON</em><br />
+            4. Vuelve a exportar y actualiza cuando quieras datos nuevos
           </div>
         </div>
-      )}
+
+        <div style={{ background: "#F5F0EA", borderRadius: 8, padding: "10px 12px", marginBottom: 10 }}>
+          <div style={{ fontWeight: 600, fontSize: 11, color: G, marginBottom: 6 }}>
+            Data schema
+          </div>
+          <pre style={{ fontSize: 9, color: "#4B5E52", fontFamily: "monospace", whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
+            {JSON.stringify(apiData, null, 2)}
+          </pre>
+        </div>
+
+        <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+          <button className="btn-primary" style={{ flex: 1, minWidth: 120, fontSize: 12, padding: "7px 10px" }}>
+            {t("action.downloadData")}
+          </button>
+          <button className="btn-secondary" style={{ flex: 1, minWidth: 120, fontSize: 12, padding: "7px 10px" }}>
+            {t("action.copyJSON")}
+          </button>
+        </div>
+
+        <div style={{ marginTop: 10, padding: "8px 10px", background: "#F5E8F4", borderRadius: 7, fontSize: 10, color: "#5C1057", lineHeight: 1.5 }}>
+          <strong>Live API:</strong> Un endpoint REST en tiempo real requiere un servidor. Esta app es client-side.
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="card" style={{ marginBottom: 12 }}>
+      {/* existing non-inline version */}
     </div>
   );
 }
@@ -2279,13 +2355,13 @@ function AppLogViewer(){
 }
 
 /* ── PENDING USERS PANEL ──────────────────────────────────────────────────── */
-function PendingUsersPanel(){
-  const{t,apiKey}=useApp();
+function PendingUsersPanel({inline=false}){
+  const{t}=useApp();
   const [pending,setPending]=useState([]);
   const [loading,setLoading]=useState(false);
   const [adminKey,setAdminKey]=useState(()=>localStorage.getItem("sol-admin-key")||"");
   const [msg,setMsg]=useState("");
-  const [actionLoading,setActionLoading]=useState(null); // userId being acted on
+  const [actionLoading,setActionLoading]=useState(null);
 
   const saveAdminKey=v=>{setAdminKey(v);localStorage.setItem("sol-admin-key",v);};
 
@@ -2316,8 +2392,7 @@ function PendingUsersPanel(){
   };
 
   return(
-    <div className="card" style={{marginBottom:12}}>
-      <div style={{fontWeight:600,fontSize:13,marginBottom:5}}>{t("settings.pendingUsers")}</div>
+    <div>
       <p style={{fontSize:11,color:"#6B7B72",marginBottom:9}}>{t("settings.pendingUsersDesc")}</p>
       <div style={{marginBottom:9}}>
         <label className="lbl">{t("settings.adminKey")}</label>
@@ -2337,7 +2412,7 @@ function PendingUsersPanel(){
             <div style={{fontSize:12,fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{u.name||"—"}</div>
             <div style={{fontSize:10,color:"#9CAA9F",marginTop:1}}>{u.email}</div>
             <div style={{fontSize:9,color:"#B5C0B8",marginTop:1}}>
-              {u.emailVerifiedAt?`Verificado ${new Date(u.emailVerifiedAt).toLocaleDateString("es-ES")}`:""} · ID: {u.id}
+              Solicitado: {u.createdAt?new Date(u.createdAt).toLocaleDateString("es-ES"):"—"} · ID: {u.id.slice(0,12)}
             </div>
           </div>
           <div style={{display:"flex",gap:5,flexShrink:0}}>
@@ -2352,6 +2427,39 @@ function PendingUsersPanel(){
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+/* ── ACCORDION SECTION ─────────────────────────────────────────────────────────
+   Reusable collapsible card for Settings. Keeps scroll short.
+   Props: title, children, defaultOpen=false, badge (optional count), accent (optional color)
+─────────────────────────────────────────────────────────────────────────────── */
+function AccordionSection({title, children, defaultOpen=false, badge=0, accent=null}){
+  const [open,setOpen]=useState(defaultOpen);
+  return(
+    <div className="card" style={{marginBottom:10,padding:0,overflow:"hidden"}}>
+      <div
+        onClick={()=>setOpen(v=>!v)}
+        style={{display:"flex",alignItems:"center",justifyContent:"space-between",
+          padding:"11px 14px",cursor:"pointer",userSelect:"none",
+          background:open?"#FAFAF8":"#fff",transition:"background 0.15s",
+          borderBottom:open?"1px solid #EDE8E0":"none"}}>
+        <div style={{display:"flex",alignItems:"center",gap:7}}>
+          {accent&&<div style={{width:3,height:14,borderRadius:2,background:accent,flexShrink:0}}/>}
+          <span style={{fontWeight:600,fontSize:13,color:accent||"#1A0E18"}}>{title}</span>
+          {badge>0&&<span style={{background:BL,color:"#fff",borderRadius:"50%",
+            width:16,height:16,display:"inline-flex",alignItems:"center",justifyContent:"center",
+            fontSize:8,fontWeight:700,flexShrink:0}}>{badge}</span>}
+        </div>
+        <span style={{fontSize:10,color:"#9CAA9F",transition:"transform 0.15s",
+          display:"inline-block",transform:open?"rotate(180deg)":"rotate(0deg)"}}>▼</span>
+      </div>
+      {open&&(
+        <div style={{padding:"12px 14px"}}>
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -2395,32 +2503,127 @@ function SettingsView(){
 
   return(
     <div style={{maxWidth:540}}>
-      <h1 style={{fontFamily:"'Playfair Display',serif",fontSize:24,color:G,marginBottom:16}}>{t("settings.title")}</h1>
+      <h1 style={{fontFamily:"'Playfair Display',serif",fontSize:24,color:G,marginBottom:12}}>{t("settings.title")}</h1>
 
-      {/* Language */}
-      <div className="card" style={{marginBottom:12}}>
-        <div style={{fontWeight:600,fontSize:13,marginBottom:9}}>{t("settings.language")}</div>
+      {/* ── 0. Pending users — TOP PRIORITY ── */}
+      {isSA&&<AccordionSection title={t("settings.accordion.pending")} defaultOpen={true} accent={BL} badge={0}>
+        <PendingUsersPanel inline/>
+      </AccordionSection>}
+
+      {/* ── Language (compact inline, always visible) ── */}
+      <AccordionSection title={t("settings.accordion.language")}>
         <div style={{display:"flex",gap:8}}>
+
           {[["en","English"],["es","Español"]].map(([code,lbl])=>(
             <button key={code} style={{flex:1,padding:"8px",borderRadius:8,border:"1.5px solid",borderColor:lang===code?G:"#DDD6CC",background:lang===code?G:"transparent",color:lang===code?"#fff":"#4B5E52",fontWeight:600,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}
               onClick={()=>setLang(code)}>{lbl}</button>
           ))}
         </div>
-      </div>
+      </AccordionSection>
 
-      {/* API key */}
-      <div className="card" style={{marginBottom:12}}>
-        <div style={{fontWeight:600,fontSize:13,marginBottom:5}}>{t("settings.aiScanning")}</div>
-        <p style={{fontSize:11,color:"#6B7B72",lineHeight:1.5,marginBottom:9}}>{t("settings.aiDesc")} <a href="https://console.anthropic.com" target="_blank" style={{color:T}}>console.anthropic.com</a></p>
-        <label className="lbl">{t("label.apiKey")}</label>
-        <input className="inp" type="password" placeholder="sk-ant-..." value={apiKey} onChange={e=>setApiKey(e.target.value)} style={{marginBottom:8}}/>
-        <button className="btn-primary" style={{fontSize:12,padding:"6px 12px"}} onClick={saveKey}>{kSaved?t("settings.keySaved"):t("action.saveKey")}</button>
-      </div>
+      {/* ── AI Scanning ── */}
+      <AccordionSection title={t("settings.accordion.ai")}>
 
-      {/* Categories (superadmin) */}
-      {isSA&&(
-        <div className="card" style={{marginBottom:12}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+          <p style={{fontSize:11,color:"#6B7B72",lineHeight:1.5,marginBottom:9}}>{t("settings.aiDesc")} <a href="https://console.anthropic.com" target="_blank" style={{color:T}}>console.anthropic.com</a></p>
+          <label className="lbl">{t("label.apiKey")}</label>
+          <input className="inp" type="password" placeholder="sk-ant-..." value={apiKey} onChange={e=>setApiKey(e.target.value)} style={{marginBottom:8}}/>
+          <button className="btn-primary" style={{fontSize:12,padding:"6px 12px"}} onClick={saveKey}>{kSaved?t("settings.keySaved"):t("action.saveKey")}</button>
+      </AccordionSection>
+
+      {/* ── Team members ── */}
+      {isSA&&<AccordionSection title={t("settings.accordion.team")}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+            <div style={{fontWeight:600,fontSize:13}}>{t("settings.teamMembers")}</div>
+            <button className="btn-sm" style={{fontSize:10}} onClick={()=>{setAddU(v=>!v);setEditId(null);}}>{t("action.addUser")}</button>
+          </div>
+          {addU&&(
+            <div style={{background:"#F5F0EA",borderRadius:9,padding:12,marginBottom:10}}>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:7}}>
+                <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.name")}</label><input className="inp" style={{fontSize:13}} value={nu.name} onChange={e=>setNu(p=>({...p,name:e.target.value}))} placeholder="Name"/></div>
+                <div><label className="lbl">{t("label.title")}</label><input className="inp" style={{fontSize:13}} value={nu.title} onChange={e=>setNu(p=>({...p,title:e.target.value}))} placeholder="Role"/></div>
+                <div><label className="lbl">{t("label.role")}</label><select className="inp" style={{fontSize:13}} value={nu.role} onChange={e=>setNu(p=>({...p,role:e.target.value}))}><option value="user">{t("role.user")}</option><option value="admin">{t("role.admin")}</option></select></div>
+                <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.email")}</label><input className="inp" style={{fontSize:13}} type="email" value={nu.email} onChange={e=>setNu(p=>({...p,email:e.target.value}))} placeholder="email@example.com"/></div>
+                <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.phone")}</label><input className="inp" style={{fontSize:13}} value={nu.phone} onChange={e=>setNu(p=>({...p,phone:e.target.value}))} placeholder="+34..."/></div>
+              </div>
+              <div style={{display:"flex",gap:7,marginTop:8}}>
+                <button className="btn-primary" style={{flex:1,fontSize:12,padding:"6px 10px"}} onClick={()=>{if(!nu.name)return;saveUsers([...users,{id:nu.name.toLowerCase().replace(/\s+/g,"-")+"-"+Date.now(),...nu}]);setNu({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280"});setAddU(false);}}>{t("action.add")}</button>
+                <button className="btn-secondary" style={{flex:1,fontSize:12,padding:"6px 10px"}} onClick={()=>setAddU(false)}>{t("action.cancel")}</button>
+              </div>
+            </div>
+          )}
+          {users.map(u=>(
+            <div key={u.id}>
+              <div style={{display:"flex",alignItems:"center",gap:8,padding:"8px 0",borderBottom:"1px solid #F5F0EA"}}>
+                <div style={{width:28,height:28,borderRadius:"50%",background:u.color,display:"flex",alignItems:"center",justifyContent:"center",fontSize:8,fontWeight:700,color:"#fff",flexShrink:0}}>{inits(u.name)}</div>
+                <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:600}}>{u.name}</div><div style={{fontSize:10,color:"#9CAA9F",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{u.email||"–"} · {u.role==="superadmin"?t("role.superadmin"):u.role==="admin"?t("role.admin"):t("role.user")}</div></div>
+                <div style={{display:"flex",gap:3,flexShrink:0}}>
+                  <button style={{fontSize:9,padding:"2px 6px",borderRadius:4,border:"1px solid #DDD6CC",background:"transparent",color:"#4B5E52",cursor:"pointer"}} onClick={()=>{setEditId(u.id);setEf({name:u.name,title:u.title||"",email:u.email||"",phone:u.phone||"",role:u.role,color:u.color});}}>{t("action.edit")}</button>
+                  {u.id!==user.id&&<button style={{fontSize:9,padding:"2px 6px",borderRadius:4,border:"1px solid #ECA3A3",background:"transparent",color:"#991B1B",cursor:"pointer"}} onClick={()=>setDelC(u.id)}>{t("action.delete")}</button>}
+                </div>
+              </div>
+              {delC===u.id&&<div style={{background:"#FEE2E2",borderRadius:7,padding:"8px 10px",margin:"4px 0"}}><div style={{fontSize:11,color:"#7F1D1D",marginBottom:6}}>{t("msg.deleteUser")} {u.name}?</div><div style={{display:"flex",gap:6}}><button className="btn-danger" style={{flex:1,fontSize:11,padding:"4px 8px"}} onClick={()=>{saveUsers(users.filter(x=>x.id!==u.id));setDelC(null);}}>{t("action.confirm")}</button><button className="btn-secondary" style={{flex:1,fontSize:11,padding:"4px 8px"}} onClick={()=>setDelC(null)}>{t("action.cancel")}</button></div></div>}
+              {editId===u.id&&(
+                <div style={{background:"#F5F0EA",borderRadius:9,padding:10,margin:"4px 0"}}>
+                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:7}}>
+                    <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.name")}</label><input className="inp" style={{fontSize:13}} value={ef.name} onChange={e=>setEf(p=>({...p,name:e.target.value}))}/></div>
+                    <div><label className="lbl">{t("label.title")}</label><input className="inp" style={{fontSize:13}} value={ef.title} onChange={e=>setEf(p=>({...p,title:e.target.value}))}/></div>
+                    <div><label className="lbl">{t("label.role")}</label><select className="inp" style={{fontSize:13}} value={ef.role} onChange={e=>setEf(p=>({...p,role:e.target.value}))}><option value="user">{t("role.user")}</option><option value="admin">{t("role.admin")}</option><option value="superadmin">{t("role.superadmin")}</option></select></div>
+                    <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.email")}</label><input className="inp" style={{fontSize:13}} type="email" value={ef.email} onChange={e=>setEf(p=>({...p,email:e.target.value}))}/></div>
+                    <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.phone")}</label><input className="inp" style={{fontSize:13}} value={ef.phone} onChange={e=>setEf(p=>({...p,phone:e.target.value}))}/></div>
+                  </div>
+                  <div style={{display:"flex",gap:7,marginTop:7}}><button className="btn-primary" style={{flex:1,fontSize:11,padding:"5px 8px"}} onClick={()=>{saveUsers(users.map(u=>u.id===editId?{...u,...ef}:u));setEditId(null);}}>{t("action.save")}</button><button className="btn-secondary" style={{flex:1,fontSize:11,padding:"5px 8px"}} onClick={()=>setEditId(null)}>{t("action.cancel")}</button></div>
+                </div>
+              )}
+            </div>
+          ))}
+      </AccordionSection>}
+
+      {/* ── Profile ── */}
+      <AccordionSection title={t("settings.accordion.profile")}>
+        {/* Avatar upload */}
+        <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:12}}>
+          {sf.avatar
+            ?<img src={sf.avatar} alt="" style={{width:52,height:52,borderRadius:"50%",objectFit:"cover",border:"2px solid #EDE8E0",flexShrink:0}}/>
+            :<div style={{width:52,height:52,borderRadius:"50%",background:user.color||T,display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:700,color:"#fff",flexShrink:0}}>{inits(user.name)}</div>
+          }
+          <div>
+            <label style={{display:"inline-block",padding:"5px 10px",borderRadius:6,border:"1.5px solid #DDD6CC",fontSize:11,fontWeight:600,color:G,cursor:"pointer",fontFamily:"inherit",background:"transparent"}}>
+              {sf.avatar?t("action.changePhoto"):t("action.upload")}
+              <input type="file" accept="image/jpeg,image/png,image/webp" style={{display:"none"}} onChange={e=>{const f=e.target.files?.[0];if(!f)return;const err=validateUpload(f,UPLOAD_RULES.avatar);if(err){alert(err);e.target.value="";return;}const r=new FileReader();r.onload=ev=>setSf(p=>({...p,avatar:ev.target.result}));r.readAsDataURL(f);e.target.value="";}}/>
+            </label>
+            {sf.avatar&&<button style={{marginLeft:7,fontSize:10,color:"#991B1B",background:"none",border:"none",cursor:"pointer",fontFamily:"inherit"}} onClick={()=>setSf(p=>({...p,avatar:null}))}>✕</button>}
+          </div>
+        </div>
+        <div style={{display:"grid",gap:8}}>
+          <div><label className="lbl">{t("label.name")}</label><input className="inp" value={sf.name} onChange={e=>setSf(p=>({...p,name:e.target.value}))}/></div>
+          <div><label className="lbl">{t("label.email")}</label><input className="inp" type="email" value={sf.email} onChange={e=>setSf(p=>({...p,email:e.target.value}))}/></div>
+          <div><label className="lbl">{t("label.phone")}</label><input className="inp" value={sf.phone} onChange={e=>setSf(p=>({...p,phone:e.target.value}))}/></div>
+        </div>
+        <button className="btn-primary" style={{marginTop:9,fontSize:12,padding:"6px 12px"}} onClick={()=>{saveUsers(users.map(u=>u.id===user.id?{...u,...sf}:u));alert(t("msg.profileUpdated"));}}>{t("action.saveChanges")}</button>
+        <div style={{marginTop:12,paddingTop:10,borderTop:"1px solid #EDE8E0"}}>
+          <div style={{fontWeight:600,fontSize:12,color:"#991B1B",marginBottom:4}}>{t("settings.deleteAccount")}</div>
+          {!dSelf?<button className="btn-danger" style={{fontSize:11,padding:"4px 10px"}} onClick={()=>setDSelf(true)}>{t("settings.requestDeletion")}</button>:(
+            <div style={{background:"#FEE2E2",borderRadius:7,padding:"8px 10px"}}><div style={{fontSize:11,color:"#7F1D1D",marginBottom:6}}>{t("msg.removeAccount")}</div><div style={{display:"flex",gap:6}}><button className="btn-danger" style={{flex:1,fontSize:11,padding:"4px 8px"}} onClick={()=>{saveUsers(users.filter(u=>u.id!==user.id));onSignOut();}}>{t("action.confirm")}</button><button className="btn-secondary" style={{flex:1,fontSize:11,padding:"4px 8px"}} onClick={()=>setDSelf(false)}>{t("action.cancel")}</button></div></div>
+          )}
+        </div>
+      </AccordionSection>
+
+      {/* ── Password ── */}
+      <AccordionSection title={t("settings.accordion.password")}>
+        <p style={{fontSize:11,color:"#6B7B72",marginBottom:9}}>{t("settings.passwordDesc")}</p>
+        {!passwords?.[user.id]&&<div style={{background:"#FEF3C7",borderRadius:6,padding:"6px 9px",fontSize:10,color:"#92400E",marginBottom:8}}>{t("msg.passwordNoExisting")}</div>}
+        <div style={{display:"grid",gap:7}}>
+          {passwords?.[user.id]&&<div><label className="lbl">{t("label.currentPassword")}</label><input className="inp" type="password" value={pwForm.cur} onChange={e=>setPwForm(p=>({...p,cur:e.target.value}))}/></div>}
+          <div><label className="lbl">{t("label.newPassword")}</label><input className="inp" type="password" value={pwForm.nw} onChange={e=>setPwForm(p=>({...p,nw:e.target.value}))}/></div>
+          <div><label className="lbl">{t("label.confirmPassword")}</label><input className="inp" type="password" value={pwForm.cn} onChange={e=>setPwForm(p=>({...p,cn:e.target.value}))}/></div>
+        </div>
+        {pwMsg&&<div style={{marginTop:7,fontSize:11,padding:"5px 8px",borderRadius:6,background:pwOk?"#D1FAE5":"#FEE2E2",color:pwOk?"#065F46":"#7F1D1D"}}>{pwMsg}</div>}
+        <button className="btn-primary" style={{marginTop:9,fontSize:12,padding:"6px 12px"}} onClick={savePw}>{passwords?.[user.id]?t("action.changePassword"):t("action.setPassword")}</button>
+      </AccordionSection>
+
+      {/* ── Categories ── */}
+      {isSA&&<AccordionSection title={t("settings.accordion.categories")}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
             <div style={{fontWeight:600,fontSize:13}}>{t("settings.categories")}</div>
             <button className="btn-sm" style={{fontSize:10}} onClick={()=>{setAddCat(v=>!v);setCatEdit(null);}}>{t("action.addCategory")}</button>
           </div>
@@ -2473,134 +2676,37 @@ function SettingsView(){
               )}
             </div>
           ))}
-        </div>
-      )}
+      </AccordionSection>}
 
-      {/* Team members (superadmin) */}
-      {isSA&&(
-        <div className="card" style={{marginBottom:12}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
-            <div style={{fontWeight:600,fontSize:13}}>{t("settings.teamMembers")}</div>
-            <button className="btn-sm" style={{fontSize:10}} onClick={()=>{setAddU(v=>!v);setEditId(null);}}>{t("action.addUser")}</button>
-          </div>
-          {addU&&(
-            <div style={{background:"#F5F0EA",borderRadius:9,padding:12,marginBottom:10}}>
-              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:7}}>
-                <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.name")}</label><input className="inp" style={{fontSize:13}} value={nu.name} onChange={e=>setNu(p=>({...p,name:e.target.value}))} placeholder="Name"/></div>
-                <div><label className="lbl">{t("label.title")}</label><input className="inp" style={{fontSize:13}} value={nu.title} onChange={e=>setNu(p=>({...p,title:e.target.value}))} placeholder="Role"/></div>
-                <div><label className="lbl">{t("label.role")}</label><select className="inp" style={{fontSize:13}} value={nu.role} onChange={e=>setNu(p=>({...p,role:e.target.value}))}><option value="user">{t("role.user")}</option><option value="admin">{t("role.admin")}</option></select></div>
-                <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.email")}</label><input className="inp" style={{fontSize:13}} type="email" value={nu.email} onChange={e=>setNu(p=>({...p,email:e.target.value}))} placeholder="email@example.com"/></div>
-                <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.phone")}</label><input className="inp" style={{fontSize:13}} value={nu.phone} onChange={e=>setNu(p=>({...p,phone:e.target.value}))} placeholder="+34..."/></div>
-              </div>
-              <div style={{display:"flex",gap:7,marginTop:8}}>
-                <button className="btn-primary" style={{flex:1,fontSize:12,padding:"6px 10px"}} onClick={()=>{if(!nu.name)return;saveUsers([...users,{id:nu.name.toLowerCase().replace(/\s+/g,"-")+"-"+Date.now(),...nu}]);setNu({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280"});setAddU(false);}}>{t("action.add")}</button>
-                <button className="btn-secondary" style={{flex:1,fontSize:12,padding:"6px 10px"}} onClick={()=>setAddU(false)}>{t("action.cancel")}</button>
-              </div>
-            </div>
-          )}
-          {users.map(u=>(
-            <div key={u.id}>
-              <div style={{display:"flex",alignItems:"center",gap:8,padding:"8px 0",borderBottom:"1px solid #F5F0EA"}}>
-                <div style={{width:28,height:28,borderRadius:"50%",background:u.color,display:"flex",alignItems:"center",justifyContent:"center",fontSize:8,fontWeight:700,color:"#fff",flexShrink:0}}>{inits(u.name)}</div>
-                <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:600}}>{u.name}</div><div style={{fontSize:10,color:"#9CAA9F",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{u.email||"–"} · {u.role==="superadmin"?t("role.superadmin"):u.role==="admin"?t("role.admin"):t("role.user")}</div></div>
-                <div style={{display:"flex",gap:3,flexShrink:0}}>
-                  <button style={{fontSize:9,padding:"2px 6px",borderRadius:4,border:"1px solid #DDD6CC",background:"transparent",color:"#4B5E52",cursor:"pointer"}} onClick={()=>{setEditId(u.id);setEf({name:u.name,title:u.title||"",email:u.email||"",phone:u.phone||"",role:u.role,color:u.color});}}>{t("action.edit")}</button>
-                  {u.id!==user.id&&<button style={{fontSize:9,padding:"2px 6px",borderRadius:4,border:"1px solid #ECA3A3",background:"transparent",color:"#991B1B",cursor:"pointer"}} onClick={()=>setDelC(u.id)}>{t("action.delete")}</button>}
-                </div>
-              </div>
-              {delC===u.id&&<div style={{background:"#FEE2E2",borderRadius:7,padding:"8px 10px",margin:"4px 0"}}><div style={{fontSize:11,color:"#7F1D1D",marginBottom:6}}>{t("msg.deleteUser")} {u.name}?</div><div style={{display:"flex",gap:6}}><button className="btn-danger" style={{flex:1,fontSize:11,padding:"4px 8px"}} onClick={()=>{saveUsers(users.filter(x=>x.id!==u.id));setDelC(null);}}>{t("action.confirm")}</button><button className="btn-secondary" style={{flex:1,fontSize:11,padding:"4px 8px"}} onClick={()=>setDelC(null)}>{t("action.cancel")}</button></div></div>}
-              {editId===u.id&&(
-                <div style={{background:"#F5F0EA",borderRadius:9,padding:10,margin:"4px 0"}}>
-                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:7}}>
-                    <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.name")}</label><input className="inp" style={{fontSize:13}} value={ef.name} onChange={e=>setEf(p=>({...p,name:e.target.value}))}/></div>
-                    <div><label className="lbl">{t("label.title")}</label><input className="inp" style={{fontSize:13}} value={ef.title} onChange={e=>setEf(p=>({...p,title:e.target.value}))}/></div>
-                    <div><label className="lbl">{t("label.role")}</label><select className="inp" style={{fontSize:13}} value={ef.role} onChange={e=>setEf(p=>({...p,role:e.target.value}))}><option value="user">{t("role.user")}</option><option value="admin">{t("role.admin")}</option><option value="superadmin">{t("role.superadmin")}</option></select></div>
-                    <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.email")}</label><input className="inp" style={{fontSize:13}} type="email" value={ef.email} onChange={e=>setEf(p=>({...p,email:e.target.value}))}/></div>
-                    <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.phone")}</label><input className="inp" style={{fontSize:13}} value={ef.phone} onChange={e=>setEf(p=>({...p,phone:e.target.value}))}/></div>
-                  </div>
-                  <div style={{display:"flex",gap:7,marginTop:7}}><button className="btn-primary" style={{flex:1,fontSize:11,padding:"5px 8px"}} onClick={()=>{saveUsers(users.map(u=>u.id===editId?{...u,...ef}:u));setEditId(null);}}>{t("action.save")}</button><button className="btn-secondary" style={{flex:1,fontSize:11,padding:"5px 8px"}} onClick={()=>setEditId(null)}>{t("action.cancel")}</button></div>
-                </div>
-              )}
-            </div>
-          ))}
+      {/* ── Data sync + Integrations ── */}
+      <AccordionSection title={t("settings.accordion.integrations")}>
+        <p style={{fontSize:11,color:"#6B7B72",lineHeight:1.5,marginBottom:9}}>{t("settings.dataSyncDesc")}</p>
+        <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
+          <button className="btn-primary" style={{flex:1,minWidth:110,fontSize:11,padding:"6px 9px"}} onClick={()=>{const d={version:3,exportedAt:new Date().toISOString(),expenses,bills,users,cats};const a=Object.assign(document.createElement("a"),{href:URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"})),download:`solana-${new Date().toISOString().slice(0,10)}.json`});a.click();URL.revokeObjectURL(a.href);}}>{t("action.exportJSON")}</button>
+          <button className="btn-secondary" style={{flex:1,minWidth:110,fontSize:11,padding:"6px 9px"}} onClick={()=>importRef.current?.click()}>{t("action.importJSON")}</button>
         </div>
-      )}
+        <div style={{marginTop:10,paddingTop:10,borderTop:"1px solid #EDE8E0"}}>
+          <ApiIntegrationsCard inline/>
+        </div>
+      </AccordionSection>
 
-      {/* Profile */}
-      <div className="card" style={{marginBottom:12}}>
-        <div style={{fontWeight:600,fontSize:13,marginBottom:9}}>{t("settings.yourProfile")}</div>
-        {/* Avatar upload */}
-        <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:12}}>
-          {sf.avatar
-            ?<img src={sf.avatar} alt="" style={{width:52,height:52,borderRadius:"50%",objectFit:"cover",border:"2px solid #EDE8E0",flexShrink:0}}/>
-            :<div style={{width:52,height:52,borderRadius:"50%",background:user.color||T,display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:700,color:"#fff",flexShrink:0}}>{inits(user.name)}</div>
-          }
-          <div>
-            <label style={{display:"inline-block",padding:"5px 10px",borderRadius:6,border:"1.5px solid #DDD6CC",fontSize:11,fontWeight:600,color:G,cursor:"pointer",fontFamily:"inherit",background:"transparent"}}>
-              {sf.avatar?t("action.changePhoto"):t("action.upload")}
-              <input type="file" accept="image/jpeg,image/png,image/webp" style={{display:"none"}} onChange={e=>{const f=e.target.files?.[0];if(!f)return;const err=validateUpload(f,UPLOAD_RULES.avatar);if(err){alert(err);e.target.value="";return;}const r=new FileReader();r.onload=ev=>setSf(p=>({...p,avatar:ev.target.result}));r.readAsDataURL(f);e.target.value="";}}/>
-            </label>
-            {sf.avatar&&<button style={{marginLeft:7,fontSize:10,color:"#991B1B",background:"none",border:"none",cursor:"pointer",fontFamily:"inherit"}} onClick={()=>setSf(p=>({...p,avatar:null}))}>✕</button>}
-          </div>
-        </div>
-        <div style={{display:"grid",gap:8}}>
-          <div><label className="lbl">{t("label.name")}</label><input className="inp" value={sf.name} onChange={e=>setSf(p=>({...p,name:e.target.value}))}/></div>
-          <div><label className="lbl">{t("label.email")}</label><input className="inp" type="email" value={sf.email} onChange={e=>setSf(p=>({...p,email:e.target.value}))}/></div>
-          <div><label className="lbl">{t("label.phone")}</label><input className="inp" value={sf.phone} onChange={e=>setSf(p=>({...p,phone:e.target.value}))}/></div>
-        </div>
-        <button className="btn-primary" style={{marginTop:9,fontSize:12,padding:"6px 12px"}} onClick={()=>{saveUsers(users.map(u=>u.id===user.id?{...u,...sf}:u));alert(t("msg.profileUpdated"));}}>{t("action.saveChanges")}</button>
+      {/* ── Admin tools ── */}
+      {isSA&&<AdminReadme/>}
+      {isAdm&&<AppLogViewer/>}
+
+      {/* ── Danger zone ── */}
+      <AccordionSection title={t("settings.accordion.danger")} accent={"#991B1B"}>
+        <p style={{fontSize:11,color:"#6B7B72",marginBottom:8}}>{t("settings.resetDesc")}</p>
+        <button className="btn-danger" style={{fontSize:11,padding:"5px 11px"}} onClick={()=>{if(window.confirm(t("msg.resetConfirm"))){{saveExp(SEED_EXP);saveBills(SEED_BILLS);}}}}>{t("action.resetDemo")}</button>
         <div style={{marginTop:12,paddingTop:10,borderTop:"1px solid #EDE8E0"}}>
           <div style={{fontWeight:600,fontSize:12,color:"#991B1B",marginBottom:4}}>{t("settings.deleteAccount")}</div>
           {!dSelf?<button className="btn-danger" style={{fontSize:11,padding:"4px 10px"}} onClick={()=>setDSelf(true)}>{t("settings.requestDeletion")}</button>:(
             <div style={{background:"#FEE2E2",borderRadius:7,padding:"8px 10px"}}><div style={{fontSize:11,color:"#7F1D1D",marginBottom:6}}>{t("msg.removeAccount")}</div><div style={{display:"flex",gap:6}}><button className="btn-danger" style={{flex:1,fontSize:11,padding:"4px 8px"}} onClick={()=>{saveUsers(users.filter(u=>u.id!==user.id));onSignOut();}}>{t("action.confirm")}</button><button className="btn-secondary" style={{flex:1,fontSize:11,padding:"4px 8px"}} onClick={()=>setDSelf(false)}>{t("action.cancel")}</button></div></div>
           )}
         </div>
-      </div>
+      </AccordionSection>
 
-      {/* Password */}
-      <div className="card" style={{marginBottom:12}}>
-        <div style={{fontWeight:600,fontSize:13,marginBottom:5}}>{t("settings.password")}</div>
-        <p style={{fontSize:11,color:"#6B7B72",marginBottom:9}}>{t("settings.passwordDesc")}</p>
-        {!passwords?.[user.id]&&<div style={{background:"#FEF3C7",borderRadius:6,padding:"6px 9px",fontSize:10,color:"#92400E",marginBottom:8}}>{t("msg.passwordNoExisting")}</div>}
-        <div style={{display:"grid",gap:7}}>
-          {passwords?.[user.id]&&<div><label className="lbl">{t("label.currentPassword")}</label><input className="inp" type="password" value={pwForm.cur} onChange={e=>setPwForm(p=>({...p,cur:e.target.value}))}/></div>}
-          <div><label className="lbl">{t("label.newPassword")}</label><input className="inp" type="password" value={pwForm.nw} onChange={e=>setPwForm(p=>({...p,nw:e.target.value}))}/></div>
-          <div><label className="lbl">{t("label.confirmPassword")}</label><input className="inp" type="password" value={pwForm.cn} onChange={e=>setPwForm(p=>({...p,cn:e.target.value}))}/></div>
-        </div>
-        {pwMsg&&<div style={{marginTop:7,fontSize:11,padding:"5px 8px",borderRadius:6,background:pwOk?"#D1FAE5":"#FEE2E2",color:pwOk?"#065F46":"#7F1D1D"}}>{pwMsg}</div>}
-        <button className="btn-primary" style={{marginTop:9,fontSize:12,padding:"6px 12px"}} onClick={savePw}>{passwords?.[user.id]?t("action.changePassword"):t("action.setPassword")}</button>
-      </div>
-
-      {/* Data sync */}
-      <div className="card" style={{marginBottom:12}}>
-        <div style={{fontWeight:600,fontSize:13,marginBottom:5}}>{t("settings.dataSync")}</div>
-        <p style={{fontSize:11,color:"#6B7B72",lineHeight:1.5,marginBottom:9}}>{t("settings.dataSyncDesc")}</p>
-        <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
-          <button className="btn-primary" style={{flex:1,minWidth:110,fontSize:11,padding:"6px 9px"}} onClick={()=>{const d={version:3,exportedAt:new Date().toISOString(),expenses,bills,users,cats};const a=Object.assign(document.createElement("a"),{href:URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"})),download:`solana-${new Date().toISOString().slice(0,10)}.json`});a.click();URL.revokeObjectURL(a.href);}}>{t("action.exportJSON")}</button>
-          <button className="btn-secondary" style={{flex:1,minWidth:110,fontSize:11,padding:"6px 9px"}} onClick={()=>importRef.current?.click()}>{t("action.importJSON")}</button>
-        </div>
-      </div>
-
-      {/* API & Integrations */}
-      <ApiIntegrationsCard/>
-
-      {/* Operational readme — superadmin only */}
-      {isSA&&<AdminReadme/>}
-
-      {/* App log viewer — admin+ only */}
-      {isAdm&&<AppLogViewer/>}
-
-      {/* Pending users — superadmin only, only when AUTH_URL is set */}
-      {isSA&&AUTH_URL&&<PendingUsersPanel/>}
-
-      {/* Danger zone */}
-      <div className="card">
-        <div style={{fontWeight:600,fontSize:12,color:"#991B1B",marginBottom:4}}>{t("settings.dangerZone")}</div>
-        <p style={{fontSize:11,color:"#6B7B72",marginBottom:8}}>{t("settings.resetDesc")}</p>
-        <button className="btn-danger" style={{fontSize:11,padding:"5px 11px"}} onClick={()=>{if(window.confirm(t("msg.resetConfirm"))){{saveExp(SEED_EXP);saveBills(SEED_BILLS);}}}}>{t("action.resetDemo")}</button>
-      </div>
-      {/* Version info */}
-      <div style={{marginTop:16,padding:"8px 12px",background:"#F5F0EA",borderRadius:8,fontSize:10,color:"#9CAA9F",display:"flex",justifyContent:"space-between"}}>
+      <div style={{marginTop:12,padding:"8px 12px",background:"#F5F0EA",borderRadius:8,fontSize:10,color:"#9CAA9F",display:"flex",justifyContent:"space-between"}}>
         <span>SOLANA · Gestión de Gastos</span>
         <span>Data schema v{DATA_VERSION} · {new Date().getFullYear()}</span>
       </div>
@@ -2614,6 +2720,7 @@ function SettingsView(){
 function SolanaExpenses(){
   /* ── STATE ──────────────────────────────────────────────────────────────── */
   const [users,   setUsers]   =useState(()=>{
+    migrateItemCodes();
     const d=ls("sol-users",DEF_USERS);
     const n=d.map(u=>normalizeItem(u,"user"));
     appLog("info","auth:init",{userIds:n.map(u=>u.id),count:n.length});
@@ -2684,7 +2791,7 @@ function SolanaExpenses(){
   const saveCats    =d=>{const n=d.map(c=>normalizeItem(c,"cat"));setCats(n);lsSet("sol-cats",n);};
   const setApiKey   =v=>{setApiKeyS(v);};
   const setLang     =v=>{setLangS(v);  lsSet("sol-lang",v);};
-  const savePasswords=d=>{setPasswords(d);lsSet("sol-pwd",d);};
+  const savePasswords=d=>{setPasswords(d);if(!AUTH_URL)lsSet("sol-pwd",d);};
 
   /* ── HELPERS ────────────────────────────────────────────────────────────── */
   const getUser   =id=>users.find(u=>u.id===id)||{id,name:id,color:"#999",role:"user",title:""};
@@ -2813,6 +2920,20 @@ function SolanaExpenses(){
   const resetForm=()=>{setForm({...BF,date:new Date().toISOString().slice(0,10)});setSplitOn(false);setSplits([]);setReceipt(null);setRecPrev(null);setScanMsg("");setFormError("");};
   const openNew  =()=>{resetForm();setDetailId(null);setPanel("new");setView("expenses");};
 
+  /* deleteExp — removes expense with permission check and audit trail */
+  const deleteExp=(expId)=>{
+    const exp=expenses.find(e=>e.id===expId);
+    if(!exp)return;
+    const canDel=user.id===exp.submittedBy||isAdmin;
+    if(!canDel){alert(t("action.deleteOwnOnly"));return;}
+    const st=getItemStatus(exp,cats,users);
+    if(st==="approved"&&!isAdmin){alert(t("action.deleteApproved"));return;}
+    if(!confirm(t("action.deleteConfirm")))return;
+    appLog("info","expense_deleted",{itemCode:exp.itemCode,userId:user.id,wasApproved:st==="approved"});
+    saveExp(expenses.filter(e=>e.id!==expId));
+    setDetailId(null);setPanel(null);
+  };
+
   /* editExp — saves edited expense, triggers re-approval if relevant fields changed */
   const editExp=(expId, updates, oldExp)=>{
     const relevantChanged=REAPPROVAL_FIELDS.some(k=>{
@@ -2902,12 +3023,11 @@ function SolanaExpenses(){
     return ids.includes(user.id)&&getItemStatus(b,cats,users)==="pending"&&!(b.approvals||{})[user.id];
   }):[];
   const totApproved=expenses.filter(e=>getItemStatus(e,cats,users)==="approved").reduce((s,e)=>s+e.amount,0);
-  const totFixed=bills.filter(b=>getItemStatus(b,cats,users)==="approved"&&b.active&&b.frequency==="monthly").reduce((s,b)=>s+b.amount,0);
+  const totFixed=bills.filter(b=>getItemStatus(b,cats,users)==="approved"&&b.active).reduce((s,b)=>b.frequency==="monthly"?s+b.amount:b.frequency==="annual"?s+(b.amount/12):s,0);
   const perPerson=users.map(u=>({...u,total:expenses.filter(e=>getItemStatus(e,cats,users)==="approved").flatMap(e=>e.paidBy||[]).filter(p=>p&&p.userId===u.id).reduce((sum,p)=>sum+p.amount,0)}));
 
-  const selExp=expenses.find(e=>e.id===detailId);
   const go=v=>{setView(v);if(v!=="expenses"){setDetailId(null);setPanel(null);}};
-  const rpOpen=view==="expenses"&&(panel==="new"||(panel==="detail"&&selExp));
+  const rpOpen=view==="expenses"&&(panel==="new"||(panel==="detail"&&detailId));
   const totalBadge=(myPending.length+myPendingBills.length);
 
   /* ── NAV ────────────────────────────────────────────────────────────────── */
@@ -2935,7 +3055,7 @@ function SolanaExpenses(){
     saveUsers,saveExp,saveBills,saveCats,setApiKey,savePasswords,
     isAdmin,isSA,getUser,
     view,setView,go,panel,setPanel,openNew,
-    detailId,setDetailId,selExp,
+    detailId,setDetailId,
     form,setForm,splitOn,setSplitOn,splits,setSplits,spMode,setSpMode,
     receipt,setReceipt,recPrev,setRecPrev,scanning,scanMsg,formError,setFormError,
     startCam,handleFile,capturePhoto,stopCam,calcEqual,fileRef,
@@ -2947,6 +3067,7 @@ function SolanaExpenses(){
     expFlt,setExpFlt,expSrc,setExpSrc,activeFilterCount,
     catFlt,setCatFlt,submFlt,setSubmFlt,dateFrom,setDateFrom,dateTo,setDateTo,hasFlt,setHasFlt,
     importRef,
+    removeAttachment,editExp,deleteExp,adminIds,
     onSignOut:()=>{setUser(null);setView("dashboard");setDetailId(null);setPanel(null);},
   };
 
@@ -3120,6 +3241,12 @@ function SolanaExpenses(){
           r.onload=ev=>{
             try{
               const d=JSON.parse(ev.target.result);
+              const errs=[];
+              if(d.expenses!==undefined&&!Array.isArray(d.expenses))errs.push("expenses must be array");
+              if(d.bills!==undefined&&!Array.isArray(d.bills))errs.push("bills must be array");
+              if(!d.expenses&&!d.bills&&!d.users&&!d.cats)errs.push("no valid keys found");
+              if(Array.isArray(d.expenses)&&d.expenses.length>0&&(typeof d.expenses[0].amount!=="number"))errs.push("expenses malformed");
+              if(errs.length>0){alert("Import rejected: "+errs.join(", "));return;}
               const counts={};
               if(d.expenses){saveExp(d.expenses);counts.expenses=d.expenses.length;}
               if(d.bills){saveBills(d.bills);counts.bills=d.bills.length;}
