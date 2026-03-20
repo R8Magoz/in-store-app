@@ -463,10 +463,61 @@ app.post('/auth/forgot-password', forgotPasswordLimiter, async (req, res) => {
 });
 
 /**
- * GET /admin/users/pending
- * Lists users awaiting approval.
- * Protected by X-Admin-Key header.
+ * POST /admin/users/create
+ * Body: { name, email, tempPassword, role?, title?, phone?, color? }
+ * Creates a new active user with a bcrypt-hashed temporary password.
+ * Sets mustChangePassword: true so the user is forced to change on first login.
  */
+app.post('/admin/users/create', requireAdmin, async (req, res) => {
+  const { name, email, tempPassword, role, title, phone, color } = req.body || {};
+
+  if (!name || !email || !tempPassword) {
+    return res.status(400).json({ error: 'name, email y tempPassword son obligatorios.' });
+  }
+
+  const normalEmail = email.trim().toLowerCase();
+  const pwError = checkPassword(tempPassword);
+  if (pwError) return res.status(400).json({ error: pwError });
+
+  const users = getUsers();
+  if (users.find(u => u.email === normalEmail)) {
+    return res.status(409).json({ error: `Ya existe un usuario con el email ${normalEmail}.` });
+  }
+
+  const userId = (name.toLowerCase().replace(/\s+/g, '-') + '-' + Date.now());
+  const passwordHash = await bcrypt.hash(tempPassword, BCRYPT_ROUNDS);
+  const now = Date.now();
+
+  const newUser = {
+    id:               userId,
+    email:            normalEmail,
+    name:             name.trim(),
+    title:            title || '',
+    phone:            phone || '',
+    role:             role || 'user',
+    color:            color || '#6B7280',
+    passwordHash,
+    mustChangePassword: true,
+    accountStatus:    'active',
+    approvalStatus:   'approved',
+    emailVerifiedAt:  now,
+    approvedBy:       'superadmin',
+    approvedAt:       now,
+    deniedAt:         null,
+    deniedBy:         null,
+    createdAt:        now,
+  };
+
+  users.push(newUser);
+  saveUsers(users);
+  audit('admin_created_user', { userId, email: normalEmail, role: newUser.role });
+
+  // Return safe user (no passwordHash)
+  const { passwordHash: _, ...safeUser } = newUser;
+  res.json({ ok: true, user: safeUser });
+});
+
+
 app.get('/admin/users/pending', requireAdmin, (req, res) => {
   const users = getUsers()
     .filter(u => u.accountStatus === 'pending_admin_approval')
