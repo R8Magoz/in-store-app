@@ -1580,7 +1580,10 @@ function LoginScreen({ users, onLogin, passwords, lang }) {
         setLoading(false);
         const srv = d.user;
         const loc = users.find(u => (u.email || "").toLowerCase() === (srv.email || "").toLowerCase());
-        
+        // Store session token in memory (not localStorage) for admin actions
+        if (d.sessionToken) {
+          try { sessionStorage.setItem("sol-session-token", d.sessionToken); } catch(e) {}
+        }
         onLogin(loc ? { ...loc, ...srv, id: loc.id } : srv);
         return;
       } catch {
@@ -2761,7 +2764,7 @@ function ReportsView(){
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:11}}>
           <thead><tr style={{borderBottom:"1.5px solid #EDE8E0"}}>{[t("label.name"),t("label.role"),t("reports.total")||"Invested"].map(h=><th key={h} style={{padding:"4px 6px",textAlign:"left",fontSize:8,color:"#9CAA9F",fontWeight:600,textTransform:"uppercase",letterSpacing:"0.05em"}}>{h}</th>)}</tr></thead>
           <tbody>
-            {perPerson.sort((a,b)=>b.total-a.total).map(u=>(<tr key={u.id} style={{borderBottom:"1px solid #F5F0EA"}}><td style={{padding:"6px 6px",fontWeight:500}}>{u.name}</td><td style={{padding:"6px 6px",color:"#9CAA9F"}}>{u.role}</td><td style={{padding:"6px 6px",fontWeight:700,color:G,fontVariantNumeric:"tabular-nums"}}>{fmt(u.total)}</td></tr>))}
+            {perPerson.map(u=>(<tr key={u.id} style={{borderBottom:"1px solid #F5F0EA"}}><td style={{padding:"6px 6px",fontWeight:500}}>{u.name}</td><td style={{padding:"6px 6px",color:"#9CAA9F"}}>{u.role}</td><td style={{padding:"6px 6px",fontWeight:700,color:G,fontVariantNumeric:"tabular-nums"}}>{fmt(u.total)}</td></tr>))}
             <tr style={{borderTop:"2px solid #EDE8E0"}}><td colSpan={2} style={{padding:"6px 6px",fontWeight:700}}>{t("reports.total")}</td><td style={{padding:"6px 6px",fontWeight:800,color:T,fontSize:13,fontVariantNumeric:"tabular-nums"}}>{fmt(totApproved)}</td></tr>
           </tbody>
         </table>
@@ -3139,7 +3142,7 @@ function SettingsView(){
   const [editId,setEditId]=useState(null);
   const [ef,setEf]=useState({});
   const [addU,setAddU]=useState(false);
-  const [nu,setNu]=useState({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280",tempPw:"",showTempPw:false,adminKey:(()=>{try{return localStorage.getItem("sol-admin-key")||"";}catch(e){return "";}})()});
+  const [nu,setNu]=useState({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280",tempPw:"",showTempPw:false});
   const [nuErr,setNuErr]=useState("");
   const [delC,setDelC]=useState(null);
   const [dSelf,setDSelf]=useState(false);
@@ -3215,11 +3218,7 @@ function SettingsView(){
                   </div>
                   <div style={{fontSize:9,color:"#9CAA9F",marginTop:3}}>{t("label.tempPasswordHint")}</div>
                 </div>
-                {AUTH_URL&&<div style={{gridColumn:"1/-1",marginTop:4}}>
-                  <label className="lbl">Clave de administración</label>
-                  <input className="inp" style={{fontSize:13}} type="password" value={nu.adminKey||""} onChange={e=>{const v=e.target.value;setNu(p=>({...p,adminKey:v}));try{localStorage.setItem("sol-admin-key",v);}catch{}}} placeholder="x-admin-key"/>
-                  <div style={{fontSize:9,color:"#9CAA9F",marginTop:3}}>Solo necesaria la primera vez. Se guarda automáticamente.</div>
-                </div>}
+
               </div>
               {nuErr&&<div style={{padding:"6px 9px",borderRadius:6,background:"#FEE2E2",color:"#991B1B",fontSize:11,marginTop:6}}>{nuErr}</div>}
               <div style={{display:"flex",gap:7,marginTop:8}}>
@@ -3231,14 +3230,13 @@ function SettingsView(){
                   if(!nu.tempPw||nu.tempPw.length<8){setNuErr(t("msg.tempPwRequired"));return;}
                   const newId=nu.name.toLowerCase().replace(/\s+/g,"-")+"-"+Date.now();
                   if(AUTH_URL){
-                    const adminKey=(nu.adminKey||"").trim();
-                    if(!adminKey){setNuErr("Introduce la clave de administración para crear el usuario en el servidor.");return;}
-                    // Persist key for reuse
-                    try{localStorage.setItem("sol-admin-key",adminKey);}catch{}
+                    // Use session token (set at login) — no admin key needed in UI
+                    const sessionToken=(()=>{try{return sessionStorage.getItem("sol-session-token")||"";}catch(e){return "";}})();
+                    if(!sessionToken){setNuErr("Tu sesión ha expirado. Cierra sesión y vuelve a entrar para crear usuarios.");return;}
                     try{
                       const r=await fetch(AUTH_URL+"/admin/users/create",{
                         method:"POST",
-                        headers:{"Content-Type":"application/json","x-admin-key":adminKey},
+                        headers:{"Content-Type":"application/json","Authorization":"Bearer "+sessionToken},
                         body:JSON.stringify({name:nu.name,email:nu.email,tempPassword:nu.tempPw,role:nu.role,title:nu.title,phone:nu.phone,color:nu.color})
                       });
                       const d=await r.json();
@@ -3257,7 +3255,7 @@ function SettingsView(){
                     saveUsers([...users,newUser]);
                     savePasswords({...passwords,[newId]:nu.tempPw});
                   }
-                  setNu({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280",tempPw:"",showTempPw:false,adminKey:nu.adminKey});
+                  setNu({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280",tempPw:"",showTempPw:false,adminKey:""});
                   setNuErr("");
                   setAddU(false);
                 }}>{t("action.add")}</button>
@@ -3391,8 +3389,8 @@ function SettingsView(){
           ))}
       </AccordionSection>}
 
-      {/* ── Data sync + Integrations ── */}
-      <AccordionSection title={t("settings.accordion.integrations")}>
+      {/* ── Data sync + Integrations — admin+ only ── */}
+      {isAdm&&<AccordionSection title={t("settings.accordion.integrations")}>
         <p style={{fontSize:11,color:"#6B7B72",lineHeight:1.5,marginBottom:9}}>{t("settings.dataSyncDesc")}</p>
         <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
           <button className="btn-primary" style={{flex:1,minWidth:110,fontSize:11,padding:"6px 9px"}} onClick={()=>{const d={version:3,exportedAt:new Date().toISOString(),expenses,bills,users,cats};const a=Object.assign(document.createElement("a"),{href:URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"})),download:`solana-${new Date().toISOString().slice(0,10)}.json`});a.click();URL.revokeObjectURL(a.href);}}>{t("action.exportJSON")}</button>
@@ -3401,7 +3399,7 @@ function SettingsView(){
         <div style={{marginTop:10,paddingTop:10,borderTop:"1px solid #EDE8E0"}}>
           <ApiIntegrationsCard inline/>
         </div>
-      </AccordionSection>
+      </AccordionSection>}
 
       {/* ── Admin tools ── */}
       {isAdm&&<AppLogViewer/>}
@@ -3742,7 +3740,7 @@ function SolanaExpenses(){
   }):[];
   const totApproved=expenses.filter(e=>getItemStatus(e,cats,users)==="approved").reduce((s,e)=>s+e.amount,0);
   const totFixed=bills.filter(b=>getItemStatus(b,cats,users)==="approved"&&b.active).reduce((s,b)=>b.frequency==="monthly"?s+b.amount:b.frequency==="annual"?s+(b.amount/12):s,0);
-  const perPerson=users.map(u=>({...u,total:expenses.filter(e=>getItemStatus(e,cats,users)==="approved").flatMap(e=>e.paidBy||[]).filter(p=>p&&p.userId===u.id).reduce((sum,p)=>sum+p.amount,0)}));
+  const perPerson=users.map(u=>({...u,total:expenses.filter(e=>getItemStatus(e,cats,users)==="approved").flatMap(e=>e.paidBy||[]).filter(p=>p&&p.userId===u.id).reduce((sum,p)=>sum+p.amount,0)})).sort((a,b)=>b.total-a.total);
 
   const go=v=>{setView(v);if(v!=="expenses"){setDetailId(null);setPanel(null);}};
   const rpOpen=view==="expenses"&&(panel==="new"||(panel==="detail"&&detailId));
