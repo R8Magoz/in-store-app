@@ -3141,7 +3141,7 @@ function SettingsView(){
   const [editId,setEditId]=useState(null);
   const [ef,setEf]=useState({});
   const [addU,setAddU]=useState(false);
-  const [nu,setNu]=useState({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280",tempPw:""});
+  const [nu,setNu]=useState({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280",tempPw:"",showTempPw:false});
   const [delC,setDelC]=useState(null);
   const [dSelf,setDSelf]=useState(false);
   const [kSaved,setKSaved]=useState(false);
@@ -3208,20 +3208,49 @@ function SettingsView(){
                 <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.phone")}</label><input className="inp" style={{fontSize:13}} value={nu.phone} onChange={e=>setNu(p=>({...p,phone:e.target.value}))} placeholder="+34..."/></div>
                 <div style={{gridColumn:"1/-1",marginTop:4}}>
                   <label className="lbl">{t("label.tempPassword")}</label>
-                  <input className="inp" style={{fontSize:13}} type="password" value={nu.tempPw||""} onChange={e=>setNu(p=>({...p,tempPw:e.target.value}))} placeholder="••••••••"/>
+                  <div style={{position:"relative"}}>
+                    <input className="inp" style={{fontSize:13,paddingRight:52}} type={nu.showTempPw?"text":"password"} value={nu.tempPw||""} onChange={e=>setNu(p=>({...p,tempPw:e.target.value}))} placeholder="mín. 8 caracteres"/>
+                    <button type="button" style={{position:"absolute",right:8,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",color:"#9CAA9F",fontSize:11,cursor:"pointer",fontFamily:"inherit",fontWeight:600,padding:"2px 4px"}} onClick={()=>setNu(p=>({...p,showTempPw:!p.showTempPw}))}>
+                      {nu.showTempPw?t("login.hidePw")||"Ocultar":t("login.showPw")||"Ver"}
+                    </button>
+                  </div>
                   <div style={{fontSize:9,color:"#9CAA9F",marginTop:3}}>{t("label.tempPasswordHint")}</div>
                 </div>
               </div>
               <div style={{display:"flex",gap:7,marginTop:8}}>
-                <button className="btn-primary" style={{flex:1,fontSize:12,padding:"6px 10px"}} onClick={()=>{
+                <button className="btn-primary" style={{flex:1,fontSize:12,padding:"6px 10px"}} onClick={async()=>{
                   if(!nu.name)return;
                   if(!nu.tempPw||nu.tempPw.length<8){alert(t("msg.tempPwRequired"));return;}
                   const newId=nu.name.toLowerCase().replace(/\s+/g,"-")+"-"+Date.now();
-                  const newUser={id:newId,...nu,mustChangePassword:true};
-                  delete newUser.tempPw;
-                  saveUsers([...users,newUser]);
-                  savePasswords({...passwords,[newId]:nu.tempPw});
-                  setNu({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280",tempPw:""});
+                  // Try to persist to backend auth server first (login uses bcrypt on backend)
+                  if(AUTH_URL){
+                    const adminKey=localStorage.getItem("sol-admin-key")||"";
+                    if(!adminKey){alert("Necesitas introducir la clave de administración en 'Usuarios pendientes' primero.");return;}
+                    try{
+                      const r=await fetch(AUTH_URL+"/admin/users/create",{
+                        method:"POST",
+                        headers:{"Content-Type":"application/json","x-admin-key":adminKey},
+                        body:JSON.stringify({name:nu.name,email:nu.email,tempPassword:nu.tempPw,role:nu.role,title:nu.title,phone:nu.phone,color:nu.color})
+                      });
+                      const d=await r.json();
+                      if(!r.ok){alert(d.error||"Error al crear usuario en el servidor.");return;}
+                      // Merge the server-created user record into local state (server assigns the id)
+                      saveUsers([...users,{...d.user}]);
+                    }catch{
+                      // Server unreachable — fall back to local-only creation
+                      const newUser={id:newId,...nu,mustChangePassword:true};
+                      delete newUser.showTempPw; delete newUser.tempPw;
+                      saveUsers([...users,newUser]);
+                      savePasswords({...passwords,[newId]:nu.tempPw});
+                    }
+                  } else {
+                    // Local-only mode
+                    const newUser={id:newId,...nu,mustChangePassword:true};
+                    delete newUser.showTempPw; delete newUser.tempPw;
+                    saveUsers([...users,newUser]);
+                    savePasswords({...passwords,[newId]:nu.tempPw});
+                  }
+                  setNu({name:"",title:"",email:"",phone:"",role:"user",color:"#6B7280",tempPw:"",showTempPw:false});
                   setAddU(false);
                 }}>{t("action.add")}</button>
                 <button className="btn-secondary" style={{flex:1,fontSize:12,padding:"6px 10px"}} onClick={()=>setAddU(false)}>{t("action.cancel")}</button>
