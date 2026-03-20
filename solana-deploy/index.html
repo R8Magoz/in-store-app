@@ -1543,7 +1543,8 @@ function LoginScreen({ users, onLogin, passwords, lang }) {
         return;
       }
 
-      setForgotMsg(tl("login.forgotSuccess"));
+      const d = await r.json();
+      setForgotMsg(d.message || tl("login.forgotSuccess"));
     } catch {
       setForgotMsg(tl("login.forgotError"));
     }
