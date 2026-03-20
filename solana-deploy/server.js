@@ -396,6 +396,40 @@ app.post('/auth/login', loginLimiter, async (req, res) => {
   res.json({ ok: true, user: safeUser, sessionToken });
 });
 
+/**
+ * POST /auth/change-password
+ * Body: { userId, newPassword }
+ * Auth: Bearer session token — user can only change their own password.
+ * Hashes the new password, saves to users.json, clears mustChangePassword.
+ * This is the authoritative fix for the force-change loop: clearing the flag
+ * in the backend means next login won't re-hydrate mustChangePassword: true.
+ */
+app.post('/auth/change-password', async (req, res) => {
+  const { userId, newPassword } = req.body || {};
+  if (!userId || !newPassword) return res.status(400).json({ error: 'userId y newPassword son obligatorios.' });
+
+  const auth = req.headers['authorization'] || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
+  const session = verifySessionToken(token);
+  if (!session || session.userId !== userId) {
+    return res.status(403).json({ error: 'No autorizado.' });
+  }
+
+  const pwError = checkPassword(newPassword);
+  if (pwError) return res.status(400).json({ error: pwError });
+
+  const users = getUsers();
+  const user = users.find(u => u.id === userId);
+  if (!user) return res.status(404).json({ error: 'Usuario no encontrado.' });
+
+  user.passwordHash       = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+  user.mustChangePassword = false;
+  delete user.tempPasswordExp;
+  saveUsers(users);
+  audit('password_changed', { userId, ip: req.ip });
+  res.json({ ok: true, message: 'Contraseña actualizada.' });
+});
+
 // ── ADMIN ENDPOINTS ───────────────────────────────────────────────────────────
 
 /**
@@ -865,6 +899,74 @@ app.get('/admin/seed/status', requireAdmin, (req, res) => {
 });
 
 // ── HEALTH ────────────────────────────────────────────────────────────────────
+// ── AI ENDPOINTS ─────────────────────────────────────────────────────────────
+
+/**
+ * POST /ai/scan-receipt
+ * Body: { b64, mediaType }
+ * Auth: Bearer session token (any authenticated user)
+ * Proxies to Anthropic Claude. ANTHROPIC_API_KEY never leaves the server.
+ */
+app.post('/ai/scan-receipt', scanLimiter, async (req, res) => {
+  const auth = req.headers['authorization'] || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
+  const session = verifySessionToken(token);
+  if (!session) return res.status(403).json({ error: 'No autorizado.' });
+
+  if (!ANTHROPIC_API_KEY) {
+    return res.status(503).json({ error: 'Escaneo no disponible — configura ANTHROPIC_API_KEY en Render.' });
+  }
+
+  const { b64, mediaType } = req.body || {};
+  if (!b64 || typeof b64 !== 'string') return res.status(400).json({ error: 'Falta b64.' });
+
+  const ALLOWED = ['image/jpeg','image/png','image/webp','application/pdf'];
+  const mime = (mediaType || 'image/jpeg').toLowerCase();
+  if (!ALLOWED.includes(mime)) return res.status(400).json({ error: `Tipo no soportado: ${mime}` });
+  if (b64.length > 5_600_000) return res.status(413).json({ error: 'Archivo demasiado grande (max ~4 MB).' });
+
+  const isPdf = mime === 'application/pdf';
+  const block = isPdf
+    ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: b64 } }
+    : { type: 'image',    source: { type: 'base64', media_type: mime,               data: b64 } };
+
+  try {
+    const apiRes = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type':      'application/json',
+        'x-api-key':         ANTHROPIC_API_KEY,
+        'anthropic-version': '2023-06-01',
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 400,
+        messages: [{ role: 'user', content: [
+          block,
+          { type: 'text', text: 'Extract receipt data. Return ONLY valid JSON no markdown: {"amount":number,"description":"string","date":"YYYY-MM-DD","category":"Equipment|Supplies|Marketing|Legal|Rent|Software|Food & Beverage|Travel|Other"}' }
+        ]}]
+      })
+    });
+
+    if (!apiRes.ok) {
+      const errMsg = apiRes.status === 401 ? 'Clave API inválida en servidor.' :
+                     apiRes.status === 429 ? 'Límite de API alcanzado.' :
+                     `Error API (${apiRes.status})`;
+      audit('scan_api_error', { status: apiRes.status, userId: session.userId });
+      return res.status(502).json({ error: errMsg });
+    }
+
+    const data = await apiRes.json();
+    const txt = (data.content?.find(b => b.type === 'text')?.text || '').replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(txt);
+    audit('scan_success', { userId: session.userId });
+    res.json({ ok: true, result: parsed });
+  } catch (err) {
+    audit('scan_error', { userId: session.userId, error: err.message });
+    res.status(500).json({ error: 'Error al procesar el escaneo.' });
+  }
+});
+
 app.get('/health', (req, res) => res.json({ ok: true, ts: new Date().toISOString() }));
 
 // ── VERIFY PAGE HTML ──────────────────────────────────────────────────────────
