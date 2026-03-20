@@ -1406,103 +1406,102 @@ function SignupScreen({lang, onBack}){
 }
 
 /* ── LOGIN ─────────────────────────────────────────────────────────────────── */
-function LoginScreen({users,onLogin,passwords,lang}){
-  const tl=React.useMemo(()=>mkT(lang||"es"),[lang]);
-  const [screen,setScreen]=useState("login"); // "login" | "signup" | "status"
-  const [statusType,setStatusType]=useState(null); // "pending_verification"|"pending_approval"|"denied"
-  const [forgotOpen,setForgotOpen]=useState(false);
-  const [forgotMsg,setForgotMsg]=useState("");
-  const [email,setEmail]=useState("");
-  const [pw,setPw]=useState("");
-  const [showPw,setShowPw]=useState(false);
-  const [loading,setLoading]=useState(false);
-  const [err,setErr]=useState("");
-  const emailF=useInpFocus(), pwF=useInpFocus();
+function LoginScreen({ users, onLogin, passwords, lang }) {
+  const tl = React.useMemo(() => mkT(lang || "es"), [lang]);
+  const [screen, setScreen] = useState("login"); // "login" | "signup" | "status"
+  const [statusType, setStatusType] = useState(null); // "pending_verification"|"pending_approval"|"denied"
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotMsg, setForgotMsg] = useState("");
+  const [email, setEmail] = useState("");
+  const [pw, setPw] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState("");
+  const emailF = useInpFocus(), pwF = useInpFocus();
+
+  // Helper to clear stray messages when the user interacts
+  const clearMessages = () => {
+    setErr("");
+    setForgotMsg("");
+  };
 
   /* ── Route to sub-screens ── */
-  if(screen==="signup")return(
-    <SignupScreen lang={lang} onBack={()=>{setScreen("login");setErr("");setForgotMsg("");}}/>
+  if (screen === "signup") return (
+    <SignupScreen lang={lang} onBack={() => { setScreen("login"); clearMessages(); }} />
   );
-  if(screen==="status"&&statusType)return(
+  if (screen === "status" && statusType) return (
     <AuthStatusCard
       statusType={statusType}
       tl={tl}
-      onBack={()=>{setScreen("login");setStatusType(null);setErr("");setForgotMsg("");}}
+      onBack={() => { setScreen("login"); setStatusType(null); clearMessages(); }}
     />
   );
 
   /* ── Login ── */
-  const doLogin=async()=>{
-    if(!email.trim()||!pw){
+  const doLogin = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !pw) {
       setErr(tl("login.invalidCreds"));
       return;
     }
 
     setLoading(true);
-    setErr("");
-    setForgotMsg("");
+    clearMessages();
 
-    if(AUTH_URL){
-      try{
-        const r=await fetch(AUTH_URL+"/auth/login",{
-          method:"POST",
-          headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({
-            email:email.trim().toLowerCase(),
-            password:pw
+    // 1. Try Remote Auth (Render backend)
+    if (typeof AUTH_URL !== "undefined" && AUTH_URL) {
+      try {
+        const r = await fetch(AUTH_URL + "/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: cleanEmail,
+            password: pw
           })
         });
 
-        const d=await r.json();
+        const d = await r.json();
 
-        if(!r.ok){
+        if (!r.ok) {
           setLoading(false);
-
-          if(d.code==="PENDING_APPROVAL"){
+          if (d.code === "PENDING_APPROVAL") {
             setStatusType("pending_approval");
             setScreen("status");
             return;
           }
-
-          if(d.code==="ACCESS_DENIED"){
+          if (d.code === "ACCESS_DENIED") {
             setStatusType("denied");
             setScreen("status");
             return;
           }
-
-          setErr(d.error||tl("login.invalidCreds"));
+          setErr(d.error || tl("login.invalidCreds"));
           return;
         }
 
         setLoading(false);
-
-        const srv=d.user;
-        const loc=users.find(
-          u=>(u.email||"").toLowerCase()===(srv.email||"").toLowerCase()
-        );
-
-        onLogin(loc ? {...loc,...srv,id:loc.id} : srv);
+        const srv = d.user;
+        const loc = users.find(u => (u.email || "").toLowerCase() === (srv.email || "").toLowerCase());
+        
+        onLogin(loc ? { ...loc, ...srv, id: loc.id } : srv);
         return;
-      }catch{
-        appLog("warn","auth_server_unreachable",{fallback:"local"});
+      } catch {
+        appLog("warn", "auth_server_unreachable", { fallback: "local" });
+        // Falls through to local fallback if server is unreachable
       }
     }
 
-    /* ── Local fallback ── */
-    await new Promise(r=>setTimeout(r,280));
+    // 2. Local fallback
+    await new Promise(r => setTimeout(r, 280));
+    const u = users.find(u => (u.email || "").toLowerCase() === cleanEmail);
 
-    const u=users.find(
-      u=>(u.email||"").toLowerCase()===email.trim().toLowerCase()
-    );
-
-    if(!u){
+    if (!u) {
       setLoading(false);
       setErr(tl("login.invalidCreds"));
       return;
     }
 
-    const stored=passwords?.[u.id];
-    if(stored && pw!==stored){
+    const stored = passwords?.[u.id];
+    if (stored && pw !== stored) {
       setLoading(false);
       setErr(tl("login.invalidCreds"));
       return;
@@ -1513,37 +1512,39 @@ function LoginScreen({users,onLogin,passwords,lang}){
   };
 
   /* ── Forgot password ── */
-  const doForgotPassword=async()=>{
-    if(!email.trim()){
+  const doForgotPassword = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
       setForgotMsg(tl("login.enterEmailFirst"));
       return;
     }
 
     setLoading(true);
-    setErr("");
-    setForgotMsg("");
+    clearMessages();
 
-    try{
-      if(!AUTH_URL){
+    try {
+      if (typeof AUTH_URL === "undefined" || !AUTH_URL) {
         setForgotMsg(tl("login.forgotUnavailable"));
         setLoading(false);
         return;
       }
 
-      const r=await fetch(AUTH_URL+"/auth/forgot-password",{
-        method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({email:email.trim().toLowerCase()})
+      const r = await fetch(AUTH_URL + "/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanEmail })
       });
 
-      if(!r.ok){
-        setForgotMsg(tl("login.forgotError"));
+      if (!r.ok) {
+        const d = await r.json();
+        // Try to show specific server error, otherwise generic error
+        setForgotMsg(d.error || tl("login.forgotError"));
         setLoading(false);
         return;
       }
 
       setForgotMsg(tl("login.forgotSuccess"));
-    }catch{
+    } catch {
       setForgotMsg(tl("login.forgotError"));
     }
 
@@ -1551,95 +1552,95 @@ function LoginScreen({users,onLogin,passwords,lang}){
   };
 
   /* ── Login form ── */
-  return(
+  return (
     <div style={AUTH.page}>
-      <div style={{width:"100%",maxWidth:400}}>
+      <div style={{ width: "100%", maxWidth: 400 }}>
         {/* Logo + heading */}
         <div style={AUTH.logoWrap}>
-          <SolanaLogo theme="dark" size="md"/>
+          <SolanaLogo theme="dark" size="md" />
           <h1 style={AUTH.title}>{tl("login.title")}</h1>
           <p style={AUTH.subtitle}>{tl("login.loginSubtitle")}</p>
         </div>
 
         <div style={AUTH.card}>
           {/* Email */}
-          <div style={{marginBottom:14}}>
+          <div style={{ marginBottom: 14 }}>
             <label style={AUTH.lbl}>{tl("login.email")}</label>
             <input
               {...emailF}
               type="email"
               placeholder={tl("login.enterEmail")}
               value={email}
-              onChange={e=>{
+              onChange={e => {
                 setEmail(e.target.value);
-                setErr("");
-                setForgotMsg("");
+                clearMessages(); // Clear errors when typing
               }}
-              onKeyDown={e=>e.key==="Enter"&&doLogin()}
+              onKeyDown={e => e.key === "Enter" && doLogin()}
               autoFocus
               autoComplete="email"
             />
           </div>
 
           {/* Password */}
-          <div style={{marginBottom:6,position:"relative"}}>
+          <div style={{ marginBottom: 6, position: "relative" }}>
             <label style={AUTH.lbl}>{tl("login.password")}</label>
             <input
               {...pwF}
-              style={{...pwF.style,paddingRight:58}}
-              type={showPw?"text":"password"}
+              style={{ ...pwF.style, paddingRight: 58 }}
+              type={showPw ? "text" : "password"}
               placeholder={tl("login.enterPassword")}
               value={pw}
-              onChange={e=>{
+              onChange={e => {
                 setPw(e.target.value);
-                setErr("");
+                setErr(""); 
               }}
-              onKeyDown={e=>e.key==="Enter"&&doLogin()}
+              onKeyDown={e => e.key === "Enter" && doLogin()}
               autoComplete="current-password"
             />
             <button
               type="button"
               style={{
-                position:"absolute",
-                right:10,
-                bottom:10,
-                background:"none",
-                border:"none",
-                color:"#9CAA9F",
-                fontSize:11,
-                cursor:"pointer",
-                fontFamily:"inherit",
-                fontWeight:600,
-                padding:"2px 4px"
+                position: "absolute",
+                right: 10,
+                bottom: 10,
+                background: "none",
+                border: "none",
+                color: "#9CAA9F",
+                fontSize: 11,
+                cursor: "pointer",
+                fontFamily: "inherit",
+                fontWeight: 600,
+                padding: "2px 4px"
               }}
-              onClick={()=>setShowPw(v=>!v)}
+              onClick={() => setShowPw(v => !v)}
             >
-              {showPw?tl("login.hidePw"):tl("login.showPw")}
+              {showPw ? tl("login.hidePw") : tl("login.showPw")}
             </button>
           </div>
 
-          {/* Forgot password */}
-          <div style={{textAlign:"right",marginBottom:18}}>
+          {/* Forgot password Toggle */}
+          <div style={{ textAlign: "right", marginBottom: 18 }}>
             <button
               type="button"
-              onClick={()=>{setForgotOpen(v=>!v);setForgotMsg("");}}
-              style={{...AUTH.link,fontSize:11,color:"#8A7A87"}}
+              onClick={() => { setForgotOpen(v => !v); clearMessages(); }}
+              style={{ ...AUTH.link, fontSize: 11, color: "#8A7A87" }}
             >
               {tl("login.forgotPassword")}
             </button>
           </div>
 
-          {forgotOpen&&(
-            <div style={{...AUTH.infoBanner,marginBottom:14,fontSize:11}}>
-              <div style={{marginBottom:8}}>
+          {/* Forgot Password Section */}
+          {forgotOpen && (
+            <div style={{ ...AUTH.infoBanner, marginBottom: 14, fontSize: 11 }}>
+              <div style={{ marginBottom: 8 }}>
                 {tl("login.forgotHelp")}
               </div>
               <button
                 type="button"
                 style={
                   loading
-                    ? {...AUTH.btnPrimary,...AUTH.btnPrimaryLoading,padding:"9px 12px",fontSize:12}
-                    : {...AUTH.btnPrimary,padding:"9px 12px",fontSize:12}
+                    ? { ...AUTH.btnPrimary, ...AUTH.btnPrimaryLoading, padding: "9px 12px", fontSize: 12 }
+                    : { ...AUTH.btnPrimary, padding: "9px 12px", fontSize: 12 }
                 }
                 onClick={doForgotPassword}
                 disabled={!email.trim() || loading}
@@ -1647,57 +1648,58 @@ function LoginScreen({users,onLogin,passwords,lang}){
                 {tl("login.requestPasswordHelp")}
               </button>
 
-              {forgotMsg&&(
-                <div style={{marginTop:8,fontSize:11,color:"#5C1057"}}>
+              {forgotMsg && (
+                <div style={{ marginTop: 8, fontSize: 11, color: "#5C1057" }}>
                   {forgotMsg}
                 </div>
               )}
             </div>
           )}
 
-          {/* Error */}
-          {err&&<div style={AUTH.errorBanner}>{err}</div>}
+          {/* Error Banner */}
+          {err && <div style={AUTH.errorBanner}>{err}</div>}
 
           {/* Submit */}
           <button
             type="button"
-            style={loading?{...AUTH.btnPrimary,...AUTH.btnPrimaryLoading}:AUTH.btnPrimary}
-            onMouseEnter={e=>{
-              if(!loading)Object.assign(e.currentTarget.style,AUTH.btnPrimaryHover);
+            style={loading ? { ...AUTH.btnPrimary, ...AUTH.btnPrimaryLoading } : AUTH.btnPrimary}
+            onMouseEnter={e => {
+              if (!loading) Object.assign(e.currentTarget.style, AUTH.btnPrimaryHover);
             }}
-            onMouseLeave={e=>{
-              if(!loading)e.currentTarget.style.background="#3C0A37";
+            onMouseLeave={e => {
+              if (!loading) e.currentTarget.style.background = "#3C0A37";
             }}
             onClick={doLogin}
             disabled={loading}
           >
-            {loading?tl("login.signingIn"):tl("login.signIn")}
+            {loading ? tl("login.signingIn") : tl("login.signIn")}
           </button>
 
           {/* Divider */}
-          <div style={AUTH.divider}/>
+          <div style={AUTH.divider} />
 
           {/* Create account */}
-          <div style={{textAlign:"center"}}>
+          <div style={{ textAlign: "center" }}>
             <button
               type="button"
-              onClick={()=>{setScreen("signup");setErr("");setForgotMsg("");}}
+              onClick={() => { setScreen("signup"); clearMessages(); }}
               style={{
                 ...AUTH.btnPrimary,
-                background:"transparent",
-                color:"#3C0A37",
-                border:"1.5px solid #DDD6CC",
-                fontSize:13,
-                padding:"10px",
-                fontWeight:600
+                background: "transparent",
+                color: "#3C0A37",
+                border: "1.5px solid #DDD6CC",
+                fontSize: 13,
+                padding: "10px",
+                fontWeight: 600
               }}
-              onMouseEnter={e=>{
-                e.currentTarget.style.borderColor="#3C0A37";
-                e.currentTarget.style.background=GL;
+              onMouseEnter={e => {
+                e.currentTarget.style.borderColor = "#3C0A37";
+                // Assuming GL is defined in your environment (e.g., a color constant)
+                e.currentTarget.style.background = typeof GL !== 'undefined' ? GL : "#f0f0f0";
               }}
-              onMouseLeave={e=>{
-                e.currentTarget.style.borderColor="#DDD6CC";
-                e.currentTarget.style.background="transparent";
+              onMouseLeave={e => {
+                e.currentTarget.style.borderColor = "#DDD6CC";
+                e.currentTarget.style.background = "transparent";
               }}
             >
               {tl("login.createAccount")}
@@ -1710,6 +1712,7 @@ function LoginScreen({users,onLogin,passwords,lang}){
     </div>
   );
 }
+  
   
 /* ── NEW EXPENSE PANEL ─────────────────────────────────────────────────────── */
 function NewPanel(){
