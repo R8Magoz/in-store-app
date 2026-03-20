@@ -53,310 +53,738 @@ const BL = "#7A4F9A"; // muted violet for notification badges
 const ADMIN_IDS=["sergio","marc"]; // default fallback approvers
 
 /* ── TRANSLATIONS ──────────────────────────────────────────────────────────── */
-const TR={
-en:{
-  "nav.dashboard":"Dashboard","nav.expenses":"Expenses","nav.approvals":"Approvals",
-  "nav.bills":"Bills","nav.receipts":"Receipt Log","nav.reports":"Reports",
-  "nav.settings":"Settings","nav.signOut":"Sign out",
-  "action.newExpense":"New expense","action.addBill":"Add bill","action.addUser":"+ Add user",
-  "action.approve":"Approve","action.reject":"Reject","action.save":"Save",
-  "action.cancel":"Cancel","action.delete":"Delete","action.edit":"Edit","action.add":"Add",
-  "action.submit":"Submit Expense","action.submitBill":"Submit Bill","action.exportCSV":"Export CSV","action.exportJSON":"Export JSON",
-  "action.importJSON":"Import JSON","action.scanCamera":"Scan Camera","action.uploadFile":"Upload File",
-  "action.capturePhoto":"Capture Photo","action.saveKey":"Save key","action.addExpense":"Add Expense","action.restore":"Restore","action.archive":"Archive","action.upload":"Upload photo","action.changePhoto":"Change photo",
-  "action.resetDemo":"Reset to demo","action.confirm":"Confirm","action.saveChanges":"Save changes",
-  "action.changePassword":"Change password","action.setPassword":"Set password","action.viewAll":"View all",
-  "action.review":"Review","action.pause":"Pause","action.resume":"Resume","action.remove":"Remove",
-  "action.addCategory":"+ Add category","action.copyJSON":"Copy JSON","action.downloadData":"Download Data",
-  "label.amount":"Amount (EUR)","label.description":"Description","label.category":"Category",
-  "label.date":"Date","label.notes":"Notes","label.paidBy":"Paid by","label.status":"Status",
-  "label.by":"By","label.approval":"Approval","label.frequency":"Frequency",
-  "label.dayOfMonth":"Day of month","label.name":"Name","label.title":"Title",
-  "label.email":"Email","label.phone":"Phone","label.role":"Role","label.receipt":"Receipt",
-  "label.activity":"Activity","label.decision":"Decision","label.note":"Note (optional)",
-  "label.splitExpense":"Split expense","label.divideTeam":"Divide among team","label.apiKey":"API Key",
-  "label.currentPassword":"Current password","label.newPassword":"New password",
-  "label.confirmPassword":"Confirm new password","label.approvers":"Approvers",
-  "label.categoryName":"Category name","label.billName":"Bill name","label.language":"Language",
-  "label.monthly":"Monthly","label.annual":"Annual","label.optional":"Optional...",
-  "status.approved":"Approved","status.rejected":"Rejected","status.pending":"Pending",
-  "status.active":"Active","status.paused":"Paused",
-  "filter.all":"All","filter.pending":"Pending","filter.approved":"Approved","filter.rejected":"Rejected",
-  "role.superadmin":"Super Admin","role.admin":"Admin","role.user":"User",
-  "empty.expenses":"No expenses found","empty.bills":"No bills yet",
-  "empty.receipts":"No receipts yet. Scan or upload when adding an expense.",
-  "empty.approvals":"All clear – no pending approvals",
-  "msg.profileUpdated":"Profile updated.","msg.invalidFile":"Invalid file.",
-  "msg.importSuccess":"Imported successfully.","msg.splitMustTotal100":"Split % must total 100%",
-  "msg.valueMustMatch":"Values must total ","msg.resetConfirm":"Reset all data to demo?",
-  "msg.removeAccount":"Remove your account from this device. Are you sure?",
-  "msg.scanned":"Scanned. Review fields below.","msg.scanning":"Reading receipt...","msg.pdfUploaded":"PDF uploaded",
-  "msg.noApiKey":"No API key in Settings. Fill in manually.",
-  "msg.cameraUnavailable":"Camera unavailable. Try uploading a file.","msg.uploaded":"Uploaded – scanning...",
-  "msg.passwordMismatch":"Passwords do not match.",
-  "msg.passwordTooShort":"Password must be at least 6 characters.",
-  "msg.passwordWrong":"Current password is incorrect.",
-  "msg.passwordChanged":"Password changed successfully.",
-  "msg.passwordNoExisting":"No password set. Enter a new password to protect your account.",
-  "msg.billApprovalNeeded":"Bill submitted – awaiting approval.",
-  "msg.deleteUser":"Delete","msg.archiveCategory":"Archive this category?",
-  "settings.title":"Settings","settings.aiScanning":"AI Receipt Scanning",
-  "settings.aiDesc":"Add your Anthropic API key to enable automatic receipt scanning.",
-  "settings.teamMembers":"Team Members","settings.pendingUsers":"Pending Approval","settings.noPendingUsers":"No users waiting for approval.","settings.approveUser":"Approve","settings.denyUser":"Deny","settings.adminKey":"Admin API key","settings.pendingUsersDesc":"Users who verified their email and are waiting for your approval.","settings.yourProfile":"Your profile",
-  "settings.deleteAccount":"Delete my account","settings.requestDeletion":"Request deletion",
-  "settings.dataSync":"Data Sync","settings.dataSyncDesc":"Data is stored on this device. Export JSON to share with the team.",
-  "settings.dangerZone":"Danger Zone","settings.resetDesc":"Reset all data back to demo data.",
-  "settings.categories":"Categories & Approval Rules","settings.language":"Language",
-  "settings.password":"Password","settings.passwordDesc":"Protect your account with a password.",
-  "settings.newCategory":"New category","settings.editCategory":"Edit category",
-  "settings.defaultApprovers":"Default approvers (used when no category rule matches)","settings.categoryName.placeholder":"Category name","settings.approversLabel":"Approvers:","settings.noApprovers":"none","settings.restoreCategory":"Restore this category?","settings.keySaved":"Saved!","login.email":"Email","login.password":"Password","login.enterEmail":"Enter your email","login.enterPassword":"Enter your password","login.signingIn":"Signing in…","login.invalidCreds":"Incorrect email or password","login.showPw":"Show","login.hidePw":"Hide","login.subtitle":"Expense Tracker","login.back":"Back","login.signIn":"Iniciar sesión",
-  "login.title":"Iniciar sesión","login.loginSubtitle":"Accede a tu espacio de gestión",
-  "login.createAccount":"¿No tienes cuenta? Crear cuenta",
-  "login.forgotPassword":"¿Olvidaste tu contraseña?",
-  "login.forgotHelp":"Para restablecer tu contraseña, contacta con el administrador.",
-  "signup.subtitle":"Solicita acceso a Solana",
-  "signup.helperNote":"Tu solicitud será revisada por un administrador, que aprobará o denegará tu acceso.",
-  "signup.loginLink":"¿Ya tienes cuenta? Iniciar sesión",
-  "status.pendingVerification.title":"Solicitud enviada",
-  "status.pendingVerification.body":"Tu solicitud ha sido recibida. Un administrador la revisará y te dará acceso. No necesitas hacer nada más.",
-  "status.pendingApproval.title":"Solicitud en revisión",
-  "status.pendingApproval.body":"Tu correo ha sido verificado. Un administrador revisará tu solicitud y te avisará cuando tu acceso esté listo.",
-  "status.denied.title":"Acceso no aprobado",
-  "status.denied.body":"Tu solicitud de acceso no ha sido aprobada en este momento. Si crees que es un error, contacta con el administrador.",
-  "status.backToLogin":"Volver al inicio de sesión",
-  "signup.title":"Create account","signup.name":"Display name (optional)","signup.namePlaceholder":"Your name",
-  "signup.email":"Email address","signup.pw":"Password","signup.pwConfirm":"Confirm password",
-  "signup.submit":"Create account","signup.link":"Don\'t have an account? Sign up",
-  "signup.backToLogin":"Volver al inicio de sesión","signup.success":"Solicitud recibida. Un administrador revisará y aprobará tu acceso en breve.",
-  "signup.pwMismatch":"Passwords do not match.",
-  "signup.pendingVerification":"Tu solicitud está pendiente de aprobación por el administrador.",
-  "signup.pendingApproval":"Your email has been verified. An admin must approve your account before you can log in.",
-  "signup.denied":"Your access request was not approved. Contact the administrator.",
-  "signup.serverDown":"No se pudo conectar al servidor. Inténtalo más tarde.","login.profile":"Profile & Settings","error.title":"Algo ha ido mal / Something went wrong","error.desc":"Ha ocurrido un error inesperado. / An unexpected error occurred.","error.clear":"Clear data & reload","error.reload":"Reload app","error.contact":"If problem persists contact Marc","error.techDetails":"Technical details","item.code":"Item code","item.attachment":"Attachment","item.refFile":"Reference file","cat.equipment":"Equipment","cat.supplies":"Supplies","cat.marketing":"Marketing","cat.legal":"Legal","cat.rent":"Rent","cat.software":"Software","cat.foodbeverage":"Food & Beverage","cat.travel":"Travel","cat.other":"Other",
-  "reports.title":"Reports","reports.byCategory":"Spend by category (approved)",
-  "reports.perPerson":"Investment per person","reports.forecast":"Cost forecast",
-  "reports.monthlyFixed":"Monthly fixed","reports.annualFixed":"Annual fixed",
-  "reports.calendar":"Payment Calendar","reports.api":"API & Integrations",
-  "reports.apiDesc":"Connect to external analytics tools such as Power BI.",
-  "reports.noApproved":"No approved expenses yet","reports.total":"Total",
-  "reports.allData":"All data","reports.filteredData":"Filtered data","reports.approvedOnly":"Approved only","reports.pendingOnly":"Pending only",
-  "bills.dueNext30":"Due in the next 30 days","bills.dueToday":"Due today",
-  "bills.dueTomorrow":"Due tomorrow","bills.inDays":"In {{n}} days",
-  "bills.perMonth":"mo","bills.perYear":"yr","bills.day":"Day",
-  "bills.summary":"Monthly: {{monthly}} · Annual: {{annual}}",
-  "bills.approvalNote":"Bill requires approval before becoming active.",
-  "bills.newBill":"New bill","bills.detail":"Bill detail","bills.description":"Description","bills.descPlaceholder":"Internal notes or purpose of this bill",
-  "bills.submittedBy":"Submitted by","bills.autoApproved":"Auto-approved (submitter)",
-  "dash.welcome":"Welcome back","dash.totalInvested":"Total invested",
-  "dash.thisMonth":"This month","dash.pending":"Pending","dash.monthlyFixed":"Monthly fixed",
-  "dash.recentExpenses":"Recent expenses","dash.investByPerson":"Investment by person",
-  "dash.awaitingApproval":"expense(s) awaiting your approval",
-  "dash.billsAwaitingApproval":"bill(s) awaiting your approval",
-  "dash.bothMustApprove":"Both admins must approve","dash.review":"Review",
-  "dash.addBill":"Add Bill","dash.addExpense":"Add Expense",
-  "dash.logCost":"Log a new cost","dash.recurringCost":"Recurring cost",
-  "form.newExpense":"New Expense","form.receiptOptional":"Receipt (optional)",
-  "form.splitEq":"Equal","form.splitPct":"By %","form.splitEur":"By €",
-  "cal.mon":"Mon","cal.tue":"Tue","cal.wed":"Wed","cal.thu":"Thu",
-  "cal.fri":"Fri","cal.sat":"Sat","cal.sun":"Sun",
-  "session.expiredTitle":"Session expired","session.expiredMsg":"You have been signed out due to inactivity.",
-  "session.warningMsg":"Your session will expire in {n} minutes due to inactivity.",
-  "session.stayLoggedIn":"Stay logged in",
-  "filter.submitter":"Submitter","filter.category":"Category","filter.dateFrom":"From",
-  "filter.dateTo":"To","filter.hasAttachment":"Has attachment","filter.noAttachment":"No attachment",
-  "filter.anyAttachment":"Any","filter.clearFilters":"Clear filters",
-  "filter.codeSearch":"Search by code or description",
-  "label.itemCode":"Item code","action.copyCode":"Copy code","action.codeCopied":"Copied!",
-  "audit.attachment_uploaded":"Attachment uploaded","audit.attachment_removed":"Attachment removed",
-  "audit.exported":"Exported","audit.submitted":"Submitted","audit.approved":"Approved",
-  "audit.rejected":"Rejected","audit.edited":"Edited",
-  "msg.attachmentRemoved":"Attachment removed.",
-  "msg.minPassword":"Password must be at least 8 characters.",
-  "msg.pwCommon":"Password is too common. Choose a stronger password.",
-  "settings.pendingFirst":"Pending approval — review before anything else",
-  "settings.accordion.pending":"Usuarios pendientes de aprobación",
-  "settings.accordion.team":"Miembros del equipo",
-  "settings.accordion.profile":"Tu perfil",
-  "settings.accordion.password":"Contraseña",
-  "settings.accordion.categories":"Categorías y aprobación",
-  "settings.accordion.integrations":"Integraciones y exportación",
-  "settings.accordion.danger":"Zona de peligro",
-  "settings.accordion.ai":"Escaneo de recibos con IA",
-  "settings.accordion.language":"Idioma",
-  "action.deleteItem":"Eliminar gasto","action.deleteBill":"Eliminar factura",
-  "action.deleteConfirm":"¿Eliminar este ítem? Esta acción no se puede deshacer.",
-  "action.deleteApproved":"Este ítem ya fue aprobado. Solo un administrador puede eliminarlo.",
-  "action.deleteOwnOnly":"Solo puedes eliminar tus propios ítems.",
-  "audit.deleted":"Eliminado","audit.delete_requested":"Solicitud de borrado",
-  "settings.apiIntegrations":"API & Integrations",
-  "settings.apiIntegrationsDesc":"Connect Solana data with Power BI, Excel or other analytics tools.",
-  "bills.attachment":"Attachment","bills.noAttachment":"No attachment",
-  "bills.editBill":"Edit bill","bills.saveChanges":"Save changes",
-  "bills.confirmEdit":"Save changes to this bill?","bills.reapproval":"This bill was approved. Editing may require re-approval.",
-  "expense.editTitle":"Edit expense","expense.confirmEdit":"Save changes to this expense?",
-  "expense.reapprovalWarning":"This expense was approved. Changes to key fields will reset approval and require re-review.",
-  "expense.reapprovalDone":"Expense reset to pending — re-approval required.",
-  "expense.noPermission":"You can only edit your own expenses.",
-  "expense.edited":"Edited","expense.unsaved":"You have unsaved changes. Discard them?",
-  "audit.edited":"Edited","audit.reapproval_required":"Reset to pending (re-approval required)",
-  "dash.upcomingBills":"Próximas facturas (15 días)","dash.noBillsSoon":"No upcoming bills in the next 15 days.",
-  "dash.dueIn":"Due in {n} days","dash.dueToday":"Due today","dash.dueTomorrow":"Due tomorrow",
-  "reports.monthlySpend":"Gasto real por mes","reports.noMonthlyData":"No approved expenses yet.",
-  "person.drillTitle":"Inversión de {name}","person.expenses":"Gastos atribuidos","person.bills":"Facturas enviadas",
-  "person.noExpenses":"No expenses attributed.","person.noBills":"No bills submitted.",
-  "action.editItem":"Editar","action.openFile":"Abrir archivo","action.downloadFile":"Descargar",
-},
-es:{
-  "nav.dashboard":"Panel","nav.expenses":"Gastos","nav.approvals":"Aprobaciones",
-  "nav.bills":"Facturas","nav.receipts":"Recibos","nav.reports":"Informes",
-  "nav.settings":"Ajustes","nav.signOut":"Cerrar sesión",
-  "action.newExpense":"Nuevo gasto","action.addBill":"Añadir factura","action.addUser":"+ Añadir usuario",
-  "action.approve":"Aprobar","action.reject":"Rechazar","action.save":"Guardar",
-  "action.cancel":"Cancelar","action.delete":"Eliminar","action.edit":"Editar","action.add":"Añadir",
-  "action.submit":"Enviar Gasto","action.submitBill":"Enviar Factura","action.exportCSV":"Exportar CSV","action.exportJSON":"Exportar JSON",
-  "action.importJSON":"Importar JSON","action.scanCamera":"Escanear","action.uploadFile":"Subir Archivo",
-  "action.capturePhoto":"Capturar Foto","action.saveKey":"Guardar clave","action.addExpense":"Añadir Gasto","action.restore":"Restaurar","action.archive":"Archivar","action.upload":"Subir foto","action.changePhoto":"Cambiar foto",
-  "action.resetDemo":"Restaurar demo","action.confirm":"Confirmar","action.saveChanges":"Guardar cambios",
-  "action.changePassword":"Cambiar contraseña","action.setPassword":"Establecer contraseña","action.viewAll":"Ver todo",
-  "action.review":"Revisar","action.pause":"Pausar","action.resume":"Reanudar","action.remove":"Eliminar",
-  "action.addCategory":"+ Añadir categoría","action.copyJSON":"Copiar JSON","action.downloadData":"Descargar datos",
-  "label.amount":"Importe (EUR)","label.description":"Descripción","label.category":"Categoría",
-  "label.date":"Fecha","label.notes":"Notas","label.paidBy":"Pagado por","label.status":"Estado",
-  "label.by":"Por","label.approval":"Aprobación","label.frequency":"Frecuencia",
-  "label.dayOfMonth":"Día del mes","label.name":"Nombre","label.title":"Título",
-  "label.email":"Correo electrónico","label.phone":"Teléfono","label.role":"Rol","label.receipt":"Recibo",
-  "label.activity":"Actividad","label.decision":"Decisión","label.note":"Nota (opcional)",
-  "label.splitExpense":"Dividir gasto","label.divideTeam":"Dividir entre el equipo","label.apiKey":"Clave API",
-  "label.currentPassword":"Contraseña actual","label.newPassword":"Nueva contraseña",
-  "label.confirmPassword":"Confirmar contraseña","label.approvers":"Aprobadores",
-  "label.categoryName":"Nombre de categoría","label.billName":"Nombre de factura","label.language":"Idioma",
-  "label.monthly":"Mensual","label.annual":"Anual","label.optional":"Opcional...",
-  "status.approved":"Aprobado","status.rejected":"Rechazado","status.pending":"Pendiente",
-  "status.active":"Activo","status.paused":"Pausado",
-  "filter.all":"Todos","filter.pending":"Pendiente","filter.approved":"Aprobado","filter.rejected":"Rechazado",
-  "role.superadmin":"Super Admin","role.admin":"Admin","role.user":"Usuario",
-  "empty.expenses":"No se encontraron gastos","empty.bills":"Sin facturas todavía",
-  "empty.receipts":"Sin recibos. Escanea o sube uno al añadir un gasto.",
-  "empty.approvals":"Todo al día – sin aprobaciones pendientes",
-  "msg.profileUpdated":"Perfil actualizado.","msg.invalidFile":"Archivo no válido.",
-  "msg.importSuccess":"Importado correctamente.","msg.splitMustTotal100":"Los porcentajes deben sumar 100%",
-  "msg.valueMustMatch":"Los valores deben sumar ","msg.resetConfirm":"¿Restablecer todos los datos al demo?",
-  "msg.removeAccount":"¿Eliminar tu cuenta de este dispositivo?",
-  "msg.scanned":"Escaneado. Revisa los campos.","msg.scanning":"Leyendo recibo...","msg.pdfUploaded":"PDF subido",
-  "msg.noApiKey":"Sin clave API en Ajustes. Completa manualmente.",
-  "msg.cameraUnavailable":"Cámara no disponible. Intenta subir un archivo.","msg.uploaded":"Subido – escaneando...",
-  "msg.passwordMismatch":"Las contraseñas no coinciden.",
-  "msg.passwordTooShort":"Mínimo 6 caracteres.","msg.passwordWrong":"Contraseña actual incorrecta.",
-  "msg.passwordChanged":"Contraseña cambiada correctamente.",
-  "msg.passwordNoExisting":"Sin contraseña. Introduce una para proteger tu cuenta.",
-  "msg.billApprovalNeeded":"Factura enviada – pendiente de aprobación.",
-  "msg.deleteUser":"Eliminar","msg.archiveCategory":"¿Archivar esta categoría?",
-  "settings.title":"Ajustes","settings.aiScanning":"Escaneo de Recibos con IA",
-  "settings.aiDesc":"Añade tu clave API de Anthropic para habilitar el escaneo de recibos.",
-  "settings.teamMembers":"Miembros del equipo","settings.pendingUsers":"Pendientes de aprobación","settings.noPendingUsers":"No hay usuarios esperando aprobación.","settings.approveUser":"Aprobar","settings.denyUser":"Denegar","settings.adminKey":"Clave de administración","settings.pendingUsersDesc":"Usuarios que han verificado su correo y esperan aprobación.","settings.yourProfile":"Tu perfil",
-  "settings.deleteAccount":"Eliminar mi cuenta","settings.requestDeletion":"Solicitar eliminación",
-  "settings.dataSync":"Sincronización","settings.dataSyncDesc":"Datos almacenados localmente. Exporta JSON y comparte con el equipo.",
-  "settings.dangerZone":"Zona de peligro","settings.resetDesc":"Restablecer todos los datos al demo.",
-  "settings.categories":"Categorías y Reglas de Aprobación","settings.language":"Idioma",
-  "settings.password":"Contraseña","settings.passwordDesc":"Protege tu cuenta con una contraseña.",
-  "settings.newCategory":"Nueva categoría","settings.editCategory":"Editar categoría",
-  "settings.defaultApprovers":"Aprobadores por defecto (cuando no hay regla para la categoría)","settings.categoryName.placeholder":"Nombre de la categoría","settings.approversLabel":"Aprobadores:","settings.noApprovers":"ninguno","settings.restoreCategory":"¿Restaurar esta categoría?","settings.keySaved":"¡Guardado!","login.email":"Correo electrónico","login.password":"Contraseña","login.enterEmail":"Introduce tu correo","login.enterPassword":"Introduce tu contraseña","login.signingIn":"Iniciando sesión…","login.invalidCreds":"Correo o contraseña incorrectos","login.showPw":"Ver","login.hidePw":"Ocultar","login.subtitle":"Gestión de Gastos","login.back":"Volver","login.signIn":"Iniciar sesión",
-  "login.title":"Iniciar sesión","login.loginSubtitle":"Accede a tu espacio de gestión",
-  "login.createAccount":"¿No tienes cuenta? Crear cuenta",
-  "login.forgotPassword":"¿Olvidaste tu contraseña?",
-  "login.forgotHelp":"Para restablecer tu contraseña, contacta con el administrador.",
-  "signup.subtitle":"Solicita acceso a Solana",
-  "signup.helperNote":"Tu solicitud será revisada por un administrador, que aprobará o denegará tu acceso.",
-  "signup.loginLink":"¿Ya tienes cuenta? Iniciar sesión",
-  "status.pendingVerification.title":"Solicitud enviada",
-  "status.pendingVerification.body":"Tu solicitud ha sido recibida. Un administrador la revisará y te dará acceso. No necesitas hacer nada más.",
-  "status.pendingApproval.title":"Solicitud en revisión",
-  "status.pendingApproval.body":"Tu correo ha sido verificado. Un administrador revisará tu solicitud y te avisará cuando tu acceso esté listo.",
-  "status.denied.title":"Acceso no aprobado",
-  "status.denied.body":"Tu solicitud de acceso no ha sido aprobada en este momento. Si crees que es un error, contacta con el administrador.",
-  "status.backToLogin":"Volver al inicio de sesión",
-  "signup.title":"Crear cuenta","signup.name":"Nombre (opcional)","signup.namePlaceholder":"Tu nombre",
-  "signup.email":"Correo electrónico","signup.pw":"Contraseña","signup.pwConfirm":"Confirmar contraseña",
-  "signup.submit":"Crear cuenta","signup.link":"¿Sin cuenta? Regístrate",
-  "signup.backToLogin":"Volver al inicio de sesión","signup.success":"Solicitud recibida. Un administrador revisará y aprobará tu acceso en breve.",
-  "signup.pwMismatch":"Las contraseñas no coinciden.",
-  "signup.pendingVerification":"Tu solicitud está pendiente de aprobación por el administrador.",
-  "signup.pendingApproval":"Correo verificado. Un administrador debe aprobar tu cuenta antes de que puedas entrar.",
-  "signup.denied":"Tu solicitud no fue aprobada. Contacta con el administrador.",
-  "signup.serverDown":"Servidor no disponible. Inténtalo más tarde.","login.profile":"Perfil y Ajustes","error.title":"Algo ha ido mal","error.desc":"Ha ocurrido un error inesperado.","error.clear":"Borrar datos y recargar","error.reload":"Recargar app","error.contact":"Si el problema persiste, contacta con Marc","error.techDetails":"Detalles técnicos","item.code":"Código","item.attachment":"Archivo adjunto","item.refFile":"Archivo de referencia","cat.equipment":"Equipamiento","cat.supplies":"Suministros","cat.marketing":"Marketing","cat.legal":"Legal","cat.rent":"Alquiler","cat.software":"Software","cat.foodbeverage":"Alimentación","cat.travel":"Viajes","cat.other":"Otros",
-  "reports.title":"Informes","reports.byCategory":"Gasto por categoría (aprobados)",
-  "reports.perPerson":"Inversión por persona","reports.forecast":"Previsión de costes",
-  "reports.monthlyFixed":"Mensual fijo","reports.annualFixed":"Anual fijo",
-  "reports.calendar":"Calendario de Pagos","reports.api":"API e Integraciones",
-  "reports.apiDesc":"Conecta con herramientas externas como Power BI.",
-  "reports.noApproved":"Sin gastos aprobados todavía","reports.total":"Total",
-  "reports.allData":"Todos los datos","reports.filteredData":"Datos filtrados","reports.approvedOnly":"Solo aprobados","reports.pendingOnly":"Solo pendientes",
-  "bills.dueNext30":"Vencimiento en los próximos 30 días","bills.dueToday":"Vence hoy",
-  "bills.dueTomorrow":"Vence mañana","bills.inDays":"En {{n}} días",
-  "bills.perMonth":"mes","bills.perYear":"año","bills.day":"Día",
-  "bills.summary":"Mensual: {{monthly}} · Anual: {{annual}}",
-  "bills.approvalNote":"La factura requiere aprobación antes de activarse.",
-  "bills.newBill":"Nueva factura","bills.detail":"Detalle de factura","bills.description":"Descripción","bills.descPlaceholder":"Notas internas o propósito de esta factura",
-  "bills.submittedBy":"Enviado por","bills.autoApproved":"Autoaprobado (remitente)",
-  "dash.welcome":"Bienvenido","dash.totalInvested":"Total invertido",
-  "dash.thisMonth":"Este mes","dash.pending":"Pendiente","dash.monthlyFixed":"Coste mensual",
-  "dash.recentExpenses":"Gastos recientes","dash.investByPerson":"Inversión por persona",
-  "dash.awaitingApproval":"gasto(s) pendiente(s) de tu aprobación",
-  "dash.billsAwaitingApproval":"factura(s) pendiente(s) de tu aprobación",
-  "dash.bothMustApprove":"Ambos admins deben aprobar","dash.review":"Revisar",
-  "dash.addBill":"Añadir Factura","dash.addExpense":"Añadir Gasto",
-  "dash.logCost":"Registrar un nuevo coste","dash.recurringCost":"Coste recurrente",
-  "form.newExpense":"Nuevo Gasto","form.receiptOptional":"Recibo (opcional)",
-  "form.splitEq":"Igual","form.splitPct":"Por %","form.splitEur":"Por €",
-  "cal.mon":"Lun","cal.tue":"Mar","cal.wed":"Mié","cal.thu":"Jue",
-  "cal.fri":"Vie","cal.sat":"Sáb","cal.sun":"Dom",
-  "session.expiredTitle":"Sesión caducada","session.expiredMsg":"Has sido desconectado por inactividad.",
-  "session.warningMsg":"Tu sesión caducará en {n} minutos por inactividad.",
-  "session.stayLoggedIn":"Seguir conectado",
-  "filter.submitter":"Enviado por","filter.category":"Categoría","filter.dateFrom":"Desde",
-  "filter.dateTo":"Hasta","filter.hasAttachment":"Con adjunto","filter.noAttachment":"Sin adjunto",
-  "filter.anyAttachment":"Cualquiera","filter.clearFilters":"Limpiar filtros",
-  "filter.codeSearch":"Buscar por código o descripción",
-  "label.itemCode":"Código de ítem","action.copyCode":"Copiar código","action.codeCopied":"¡Copiado!",
-  "audit.attachment_uploaded":"Adjunto subido","audit.attachment_removed":"Adjunto eliminado",
-  "audit.exported":"Exportado","audit.submitted":"Enviado","audit.approved":"Aprobado",
-  "audit.rejected":"Rechazado","audit.edited":"Editado",
-  "msg.attachmentRemoved":"Adjunto eliminado.",
-  "msg.minPassword":"La contraseña debe tener al menos 8 caracteres.",
-  "msg.pwCommon":"Contraseña demasiado común. Elige una más segura.",
-  "settings.pendingFirst":"Pendientes de aprobación — revisa antes que todo",
-  "settings.accordion.pending":"Usuarios pendientes de aprobación",
-  "settings.accordion.team":"Miembros del equipo",
-  "settings.accordion.profile":"Tu perfil",
-  "settings.accordion.password":"Contraseña",
-  "settings.accordion.categories":"Categorías y aprobación",
-  "settings.accordion.integrations":"Integraciones y exportación",
-  "settings.accordion.danger":"Zona de peligro",
-  "settings.accordion.ai":"Escaneo de recibos con IA",
-  "settings.accordion.language":"Idioma",
-  "action.deleteItem":"Eliminar gasto","action.deleteBill":"Eliminar factura",
-  "action.deleteConfirm":"¿Eliminar este ítem? Esta acción no se puede deshacer.",
-  "action.deleteApproved":"Este ítem ya fue aprobado. Solo un administrador puede eliminarlo.",
-  "action.deleteOwnOnly":"Solo puedes eliminar tus propios ítems.",
-  "audit.deleted":"Eliminado","audit.delete_requested":"Solicitud de borrado",
-  "settings.apiIntegrations":"API e Integraciones",
-  "settings.apiIntegrationsDesc":"Conecta los datos de Solana con Power BI, Excel u otras herramientas de análisis.",
-  "bills.attachment":"Adjunto","bills.noAttachment":"Sin adjunto",
-  "bills.editBill":"Editar factura","bills.saveChanges":"Guardar cambios",
-  "bills.confirmEdit":"¿Guardar cambios en esta factura?","bills.reapproval":"Esta factura estaba aprobada. Editar puede requerir reaprobación.",
-  "expense.editTitle":"Editar gasto","expense.confirmEdit":"¿Guardar cambios en este gasto?",
-  "expense.reapprovalWarning":"Este gasto estaba aprobado. Los cambios en campos clave resetearán la aprobación y requerirán revisión.",
-  "expense.reapprovalDone":"Gasto vuelto a pendiente — se requiere reaprobación.",
-  "expense.noPermission":"Solo puedes editar tus propios gastos.",
-  "expense.edited":"Editado","expense.unsaved":"Tienes cambios sin guardar. ¿Descartarlos?",
-  "audit.edited":"Editado","audit.reapproval_required":"Vuelto a pendiente (reaprobación requerida)",
-  "dash.upcomingBills":"Próximas facturas (15 días)","dash.noBillsSoon":"No hay facturas en los próximos 15 días.",
-  "dash.dueIn":"Vence en {n} días","dash.dueToday":"Vence hoy","dash.dueTomorrow":"Vence mañana",
-  "reports.monthlySpend":"Gasto real por mes","reports.noMonthlyData":"Sin gastos aprobados todavía.",
-  "person.drillTitle":"Inversión de {name}","person.expenses":"Gastos atribuidos","person.bills":"Facturas enviadas",
-  "person.noExpenses":"Sin gastos atribuidos.","person.noBills":"Sin facturas enviadas.",
-  "action.editItem":"Editar","action.openFile":"Abrir archivo","action.downloadFile":"Descargar",
-}};
+const TR = {
+  en: {
+    "nav.dashboard": "Dashboard",
+    "nav.expenses": "Expenses",
+    "nav.approvals": "Approvals",
+    "nav.bills": "Bills",
+    "nav.receipts": "Receipt Log",
+    "nav.reports": "Reports",
+    "nav.settings": "Settings",
+    "nav.signOut": "Sign out",
+
+    "action.newExpense": "New expense",
+    "action.addBill": "Add bill",
+    "action.addUser": "+ Add user",
+    "action.approve": "Approve",
+    "action.reject": "Reject",
+    "action.save": "Save",
+    "action.cancel": "Cancel",
+    "action.delete": "Delete",
+    "action.edit": "Edit",
+    "action.add": "Add",
+    "action.submit": "Submit Expense",
+    "action.submitBill": "Submit Bill",
+    "action.exportCSV": "Export CSV",
+    "action.exportJSON": "Export JSON",
+    "action.importJSON": "Import JSON",
+    "action.scanCamera": "Scan Camera",
+    "action.uploadFile": "Upload File",
+    "action.capturePhoto": "Capture Photo",
+    "action.saveKey": "Save key",
+    "action.addExpense": "Add Expense",
+    "action.restore": "Restore",
+    "action.archive": "Archive",
+    "action.upload": "Upload photo",
+    "action.changePhoto": "Change photo",
+    "action.resetDemo": "Reset to demo",
+    "action.confirm": "Confirm",
+    "action.saveChanges": "Save changes",
+    "action.changePassword": "Change password",
+    "action.setPassword": "Set password",
+    "action.viewAll": "View all",
+    "action.review": "Review",
+    "action.pause": "Pause",
+    "action.resume": "Resume",
+    "action.remove": "Remove",
+    "action.addCategory": "+ Add category",
+    "action.copyJSON": "Copy JSON",
+    "action.downloadData": "Download Data",
+    "action.copyCode": "Copy code",
+    "action.codeCopied": "Copied!",
+    "action.deleteItem": "Delete expense",
+    "action.deleteBill": "Delete bill",
+    "action.deleteConfirm": "Delete this item? This action cannot be undone.",
+    "action.deleteApproved": "This item has already been approved. Only an administrator can delete it.",
+    "action.deleteOwnOnly": "You can only delete your own items.",
+    "action.editItem": "Edit",
+    "action.openFile": "Open file",
+    "action.downloadFile": "Download",
+
+    "label.amount": "Amount (EUR)",
+    "label.description": "Description",
+    "label.category": "Category",
+    "label.date": "Date",
+    "label.notes": "Notes",
+    "label.paidBy": "Paid by",
+    "label.status": "Status",
+    "label.by": "By",
+    "label.approval": "Approval",
+    "label.frequency": "Frequency",
+    "label.dayOfMonth": "Day of month",
+    "label.name": "Name",
+    "label.title": "Title",
+    "label.email": "Email",
+    "label.phone": "Phone",
+    "label.role": "Role",
+    "label.receipt": "Receipt",
+    "label.activity": "Activity",
+    "label.decision": "Decision",
+    "label.note": "Note (optional)",
+    "label.splitExpense": "Split expense",
+    "label.divideTeam": "Divide among team",
+    "label.apiKey": "API Key",
+    "label.currentPassword": "Current password",
+    "label.newPassword": "New password",
+    "label.confirmPassword": "Confirm new password",
+    "label.approvers": "Approvers",
+    "label.categoryName": "Category name",
+    "label.billName": "Bill name",
+    "label.language": "Language",
+    "label.monthly": "Monthly",
+    "label.annual": "Annual",
+    "label.optional": "Optional...",
+    "label.itemCode": "Item code",
+
+    "status.approved": "Approved",
+    "status.rejected": "Rejected",
+    "status.pending": "Pending",
+    "status.active": "Active",
+    "status.paused": "Paused",
+    "status.pendingVerification.title": "Request sent",
+    "status.pendingVerification.body": "Your request has been received. An administrator will review it and grant access if approved. No further action is needed.",
+    "status.pendingApproval.title": "Request under review",
+    "status.pendingApproval.body": "Your email has been verified. An administrator will review your request and notify you when access is ready.",
+    "status.denied.title": "Access not approved",
+    "status.denied.body": "Your access request was not approved at this time. If you believe this is an error, please contact the administrator.",
+    "status.backToLogin": "Back to sign in",
+
+    "filter.all": "All",
+    "filter.pending": "Pending",
+    "filter.approved": "Approved",
+    "filter.rejected": "Rejected",
+    "filter.submitter": "Submitter",
+    "filter.category": "Category",
+    "filter.dateFrom": "From",
+    "filter.dateTo": "To",
+    "filter.hasAttachment": "Has attachment",
+    "filter.noAttachment": "No attachment",
+    "filter.anyAttachment": "Any",
+    "filter.clearFilters": "Clear filters",
+    "filter.codeSearch": "Search by code or description",
+
+    "role.superadmin": "Super Admin",
+    "role.admin": "Admin",
+    "role.user": "User",
+
+    "empty.expenses": "No expenses found",
+    "empty.bills": "No bills yet",
+    "empty.receipts": "No receipts yet. Scan or upload when adding an expense.",
+    "empty.approvals": "All clear – no pending approvals",
+
+    "msg.profileUpdated": "Profile updated.",
+    "msg.invalidFile": "Invalid file.",
+    "msg.importSuccess": "Imported successfully.",
+    "msg.splitMustTotal100": "Split % must total 100%",
+    "msg.valueMustMatch": "Values must total ",
+    "msg.resetConfirm": "Reset all data to demo?",
+    "msg.removeAccount": "Remove your account from this device. Are you sure?",
+    "msg.scanned": "Scanned. Review fields below.",
+    "msg.scanning": "Reading receipt...",
+    "msg.pdfUploaded": "PDF uploaded",
+    "msg.noApiKey": "No API key in Settings. Fill in manually.",
+    "msg.cameraUnavailable": "Camera unavailable. Try uploading a file.",
+    "msg.uploaded": "Uploaded – scanning...",
+    "msg.passwordMismatch": "Passwords do not match.",
+    "msg.passwordTooShort": "Password must be at least 6 characters.",
+    "msg.passwordWrong": "Current password is incorrect.",
+    "msg.passwordChanged": "Password changed successfully.",
+    "msg.passwordNoExisting": "No password set. Enter a new password to protect your account.",
+    "msg.billApprovalNeeded": "Bill submitted – awaiting approval.",
+    "msg.deleteUser": "Delete",
+    "msg.archiveCategory": "Archive this category?",
+    "msg.attachmentRemoved": "Attachment removed.",
+    "msg.minPassword": "Password must be at least 8 characters.",
+    "msg.pwCommon": "Password is too common. Choose a stronger password.",
+
+    "settings.title": "Settings",
+    "settings.aiScanning": "AI Receipt Scanning",
+    "settings.aiDesc": "Add your Anthropic API key to enable automatic receipt scanning.",
+    "settings.teamMembers": "Team Members",
+    "settings.pendingUsers": "Pending Approval",
+    "settings.noPendingUsers": "No users waiting for approval.",
+    "settings.approveUser": "Approve",
+    "settings.denyUser": "Deny",
+    "settings.adminKey": "Admin API key",
+    "settings.pendingUsersDesc": "Users who verified their email and are waiting for your approval.",
+    "settings.yourProfile": "Your profile",
+    "settings.deleteAccount": "Delete my account",
+    "settings.requestDeletion": "Request deletion",
+    "settings.dataSync": "Data Sync",
+    "settings.dataSyncDesc": "Data is stored on this device. Export JSON to share with the team.",
+    "settings.dangerZone": "Danger Zone",
+    "settings.resetDesc": "Reset all data back to demo data.",
+    "settings.categories": "Categories & Approval Rules",
+    "settings.language": "Language",
+    "settings.password": "Password",
+    "settings.passwordDesc": "Protect your account with a password.",
+    "settings.newCategory": "New category",
+    "settings.editCategory": "Edit category",
+    "settings.defaultApprovers": "Default approvers (used when no category rule matches)",
+    "settings.categoryName.placeholder": "Category name",
+    "settings.approversLabel": "Approvers:",
+    "settings.noApprovers": "none",
+    "settings.restoreCategory": "Restore this category?",
+    "settings.keySaved": "Saved!",
+    "settings.pendingFirst": "Pending approval — review before anything else",
+    "settings.accordion.pending": "Pending approvals",
+    "settings.accordion.team": "Team members",
+    "settings.accordion.profile": "Your profile",
+    "settings.accordion.password": "Password",
+    "settings.accordion.categories": "Categories & approvals",
+    "settings.accordion.integrations": "Integrations & export",
+    "settings.accordion.danger": "Danger zone",
+    "settings.accordion.ai": "AI receipt scanning",
+    "settings.accordion.language": "Language",
+    "settings.apiIntegrations": "API & Integrations",
+    "settings.apiIntegrationsDesc": "Connect Solana data with Power BI, Excel or other analytics tools.",
+
+    "login.email": "Email",
+    "login.password": "Password",
+    "login.enterEmail": "Enter your email",
+    "login.enterPassword": "Enter your password",
+    "login.signingIn": "Signing in…",
+    "login.invalidCreds": "Incorrect email or password",
+    "login.showPw": "Show",
+    "login.hidePw": "Hide",
+    "login.subtitle": "Expense Tracker",
+    "login.back": "Back",
+    "login.signIn": "Sign in",
+    "login.title": "Sign in",
+    "login.loginSubtitle": "Access your workspace",
+    "login.createAccount": "Create account",
+    "login.forgotPassword": "Forgot password?",
+    "login.forgotHelp": "If you cannot access your account, you can request password assistance. For managed accounts, the request will be reviewed by the administrator.",
+    "login.requestPasswordHelp": "Request password assistance",
+    "login.enterEmailFirst": "Enter your email first.",
+    "login.forgotUnavailable": "Password assistance is currently unavailable.",
+    "login.forgotSuccess": "If the email is recognized, password assistance has been initiated.",
+    "login.forgotError": "Unable to process the request right now.",
+    "login.profile": "Profile & Settings",
+
+    "signup.subtitle": "Request access to Solana",
+    "signup.helperNote": "Your request will be reviewed by an administrator, who will approve or deny your access.",
+    "signup.loginLink": "Already have an account? Sign in",
+    "signup.title": "Create account",
+    "signup.name": "Display name (optional)",
+    "signup.namePlaceholder": "Your name",
+    "signup.email": "Email address",
+    "signup.pw": "Password",
+    "signup.pwConfirm": "Confirm password",
+    "signup.submit": "Create account",
+    "signup.link": "Don’t have an account? Sign up",
+    "signup.backToLogin": "Back to sign in",
+    "signup.success": "Request received. An administrator will review and approve your access shortly.",
+    "signup.pwMismatch": "Passwords do not match.",
+    "signup.pendingVerification": "Your request is pending administrator approval.",
+    "signup.pendingApproval": "Your email has been verified. An administrator must approve your account before you can sign in.",
+    "signup.denied": "Your access request was not approved. Contact the administrator.",
+    "signup.serverDown": "Unable to connect to the server. Please try again later.",
+
+    "error.title": "Something went wrong",
+    "error.desc": "An unexpected error occurred.",
+    "error.clear": "Clear data & reload",
+    "error.reload": "Reload app",
+    "error.contact": "If problem persists contact Marc",
+    "error.techDetails": "Technical details",
+
+    "item.code": "Item code",
+    "item.attachment": "Attachment",
+    "item.refFile": "Reference file",
+
+    "cat.equipment": "Equipment",
+    "cat.supplies": "Supplies",
+    "cat.marketing": "Marketing",
+    "cat.legal": "Legal",
+    "cat.rent": "Rent",
+    "cat.software": "Software",
+    "cat.foodbeverage": "Food & Beverage",
+    "cat.travel": "Travel",
+    "cat.other": "Other",
+
+    "reports.title": "Reports",
+    "reports.byCategory": "Spend by category (approved)",
+    "reports.perPerson": "Investment per person",
+    "reports.forecast": "Cost forecast",
+    "reports.monthlyFixed": "Monthly fixed",
+    "reports.annualFixed": "Annual fixed",
+    "reports.calendar": "Payment Calendar",
+    "reports.api": "API & Integrations",
+    "reports.apiDesc": "Connect to external analytics tools such as Power BI.",
+    "reports.noApproved": "No approved expenses yet",
+    "reports.total": "Total",
+    "reports.allData": "All data",
+    "reports.filteredData": "Filtered data",
+    "reports.approvedOnly": "Approved only",
+    "reports.pendingOnly": "Pending only",
+    "reports.monthlySpend": "Actual monthly spend",
+    "reports.noMonthlyData": "No approved expenses yet.",
+
+    "bills.dueNext30": "Due in the next 30 days",
+    "bills.dueToday": "Due today",
+    "bills.dueTomorrow": "Due tomorrow",
+    "bills.inDays": "In {{n}} days",
+    "bills.perMonth": "mo",
+    "bills.perYear": "yr",
+    "bills.day": "Day",
+    "bills.summary": "Monthly: {{monthly}} · Annual: {{annual}}",
+    "bills.approvalNote": "Bill requires approval before becoming active.",
+    "bills.newBill": "New bill",
+    "bills.detail": "Bill detail",
+    "bills.description": "Description",
+    "bills.descPlaceholder": "Internal notes or purpose of this bill",
+    "bills.submittedBy": "Submitted by",
+    "bills.autoApproved": "Auto-approved (submitter)",
+    "bills.attachment": "Attachment",
+    "bills.noAttachment": "No attachment",
+    "bills.editBill": "Edit bill",
+    "bills.saveChanges": "Save changes",
+    "bills.confirmEdit": "Save changes to this bill?",
+    "bills.reapproval": "This bill was approved. Editing may require re-approval.",
+
+    "dash.welcome": "Welcome back",
+    "dash.totalInvested": "Total invested",
+    "dash.thisMonth": "This month",
+    "dash.pending": "Pending",
+    "dash.monthlyFixed": "Monthly fixed",
+    "dash.recentExpenses": "Recent expenses",
+    "dash.investByPerson": "Investment by person",
+    "dash.awaitingApproval": "expense(s) awaiting your approval",
+    "dash.billsAwaitingApproval": "bill(s) awaiting your approval",
+    "dash.bothMustApprove": "Both admins must approve",
+    "dash.review": "Review",
+    "dash.addBill": "Add Bill",
+    "dash.addExpense": "Add Expense",
+    "dash.logCost": "Log a new cost",
+    "dash.recurringCost": "Recurring cost",
+    "dash.upcomingBills": "Upcoming bills (15 days)",
+    "dash.noBillsSoon": "No upcoming bills in the next 15 days.",
+    "dash.dueIn": "Due in {n} days",
+    "dash.dueToday": "Due today",
+    "dash.dueTomorrow": "Due tomorrow",
+
+    "form.newExpense": "New Expense",
+    "form.receiptOptional": "Receipt (optional)",
+    "form.splitEq": "Equal",
+    "form.splitPct": "By %",
+    "form.splitEur": "By €",
+
+    "cal.mon": "Mon",
+    "cal.tue": "Tue",
+    "cal.wed": "Wed",
+    "cal.thu": "Thu",
+    "cal.fri": "Fri",
+    "cal.sat": "Sat",
+    "cal.sun": "Sun",
+
+    "session.expiredTitle": "Session expired",
+    "session.expiredMsg": "You have been signed out due to inactivity.",
+    "session.warningMsg": "Your session will expire in {n} minutes due to inactivity.",
+    "session.stayLoggedIn": "Stay logged in",
+
+    "audit.attachment_uploaded": "Attachment uploaded",
+    "audit.attachment_removed": "Attachment removed",
+    "audit.exported": "Exported",
+    "audit.submitted": "Submitted",
+    "audit.approved": "Approved",
+    "audit.rejected": "Rejected",
+    "audit.edited": "Edited",
+    "audit.deleted": "Deleted",
+    "audit.delete_requested": "Delete requested",
+    "audit.reapproval_required": "Reset to pending (re-approval required)",
+
+    "expense.editTitle": "Edit expense",
+    "expense.confirmEdit": "Save changes to this expense?",
+    "expense.reapprovalWarning": "This expense was approved. Changes to key fields will reset approval and require re-review.",
+    "expense.reapprovalDone": "Expense reset to pending — re-approval required.",
+    "expense.noPermission": "You can only edit your own expenses.",
+    "expense.edited": "Edited",
+    "expense.unsaved": "You have unsaved changes. Discard them?",
+
+    "person.drillTitle": "Investment by {name}",
+    "person.expenses": "Attributed expenses",
+    "person.bills": "Submitted bills",
+    "person.noExpenses": "No expenses attributed.",
+    "person.noBills": "No bills submitted."
+  },
+
+  es: {
+    "nav.dashboard": "Panel",
+    "nav.expenses": "Gastos",
+    "nav.approvals": "Aprobaciones",
+    "nav.bills": "Facturas",
+    "nav.receipts": "Recibos",
+    "nav.reports": "Informes",
+    "nav.settings": "Ajustes",
+    "nav.signOut": "Cerrar sesión",
+
+    "action.newExpense": "Nuevo gasto",
+    "action.addBill": "Añadir factura",
+    "action.addUser": "+ Añadir usuario",
+    "action.approve": "Aprobar",
+    "action.reject": "Rechazar",
+    "action.save": "Guardar",
+    "action.cancel": "Cancelar",
+    "action.delete": "Eliminar",
+    "action.edit": "Editar",
+    "action.add": "Añadir",
+    "action.submit": "Enviar Gasto",
+    "action.submitBill": "Enviar Factura",
+    "action.exportCSV": "Exportar CSV",
+    "action.exportJSON": "Exportar JSON",
+    "action.importJSON": "Importar JSON",
+    "action.scanCamera": "Escanear",
+    "action.uploadFile": "Subir Archivo",
+    "action.capturePhoto": "Capturar Foto",
+    "action.saveKey": "Guardar clave",
+    "action.addExpense": "Añadir Gasto",
+    "action.restore": "Restaurar",
+    "action.archive": "Archivar",
+    "action.upload": "Subir foto",
+    "action.changePhoto": "Cambiar foto",
+    "action.resetDemo": "Restaurar demo",
+    "action.confirm": "Confirmar",
+    "action.saveChanges": "Guardar cambios",
+    "action.changePassword": "Cambiar contraseña",
+    "action.setPassword": "Establecer contraseña",
+    "action.viewAll": "Ver todo",
+    "action.review": "Revisar",
+    "action.pause": "Pausar",
+    "action.resume": "Reanudar",
+    "action.remove": "Eliminar",
+    "action.addCategory": "+ Añadir categoría",
+    "action.copyJSON": "Copiar JSON",
+    "action.downloadData": "Descargar datos",
+    "action.copyCode": "Copiar código",
+    "action.codeCopied": "¡Copiado!",
+    "action.deleteItem": "Eliminar gasto",
+    "action.deleteBill": "Eliminar factura",
+    "action.deleteConfirm": "¿Eliminar este ítem? Esta acción no se puede deshacer.",
+    "action.deleteApproved": "Este ítem ya fue aprobado. Solo un administrador puede eliminarlo.",
+    "action.deleteOwnOnly": "Solo puedes eliminar tus propios ítems.",
+    "action.editItem": "Editar",
+    "action.openFile": "Abrir archivo",
+    "action.downloadFile": "Descargar",
+
+    "label.amount": "Importe (EUR)",
+    "label.description": "Descripción",
+    "label.category": "Categoría",
+    "label.date": "Fecha",
+    "label.notes": "Notas",
+    "label.paidBy": "Pagado por",
+    "label.status": "Estado",
+    "label.by": "Por",
+    "label.approval": "Aprobación",
+    "label.frequency": "Frecuencia",
+    "label.dayOfMonth": "Día del mes",
+    "label.name": "Nombre",
+    "label.title": "Título",
+    "label.email": "Correo electrónico",
+    "label.phone": "Teléfono",
+    "label.role": "Rol",
+    "label.receipt": "Recibo",
+    "label.activity": "Actividad",
+    "label.decision": "Decisión",
+    "label.note": "Nota (opcional)",
+    "label.splitExpense": "Dividir gasto",
+    "label.divideTeam": "Dividir entre el equipo",
+    "label.apiKey": "Clave API",
+    "label.currentPassword": "Contraseña actual",
+    "label.newPassword": "Nueva contraseña",
+    "label.confirmPassword": "Confirmar contraseña",
+    "label.approvers": "Aprobadores",
+    "label.categoryName": "Nombre de categoría",
+    "label.billName": "Nombre de factura",
+    "label.language": "Idioma",
+    "label.monthly": "Mensual",
+    "label.annual": "Anual",
+    "label.optional": "Opcional...",
+    "label.itemCode": "Código de ítem",
+
+    "status.approved": "Aprobado",
+    "status.rejected": "Rechazado",
+    "status.pending": "Pendiente",
+    "status.active": "Activo",
+    "status.paused": "Pausado",
+    "status.pendingVerification.title": "Solicitud enviada",
+    "status.pendingVerification.body": "Tu solicitud ha sido recibida. Un administrador la revisará y te dará acceso si es aprobada. No necesitas hacer nada más.",
+    "status.pendingApproval.title": "Solicitud en revisión",
+    "status.pendingApproval.body": "Tu correo ha sido verificado. Un administrador revisará tu solicitud y te avisará cuando tu acceso esté listo.",
+    "status.denied.title": "Acceso no aprobado",
+    "status.denied.body": "Tu solicitud de acceso no ha sido aprobada en este momento. Si crees que es un error, contacta con el administrador.",
+    "status.backToLogin": "Volver al inicio de sesión",
+
+    "filter.all": "Todos",
+    "filter.pending": "Pendiente",
+    "filter.approved": "Aprobado",
+    "filter.rejected": "Rechazado",
+    "filter.submitter": "Enviado por",
+    "filter.category": "Categoría",
+    "filter.dateFrom": "Desde",
+    "filter.dateTo": "Hasta",
+    "filter.hasAttachment": "Con adjunto",
+    "filter.noAttachment": "Sin adjunto",
+    "filter.anyAttachment": "Cualquiera",
+    "filter.clearFilters": "Limpiar filtros",
+    "filter.codeSearch": "Buscar por código o descripción",
+
+    "role.superadmin": "Super Admin",
+    "role.admin": "Admin",
+    "role.user": "Usuario",
+
+    "empty.expenses": "No se encontraron gastos",
+    "empty.bills": "Sin facturas todavía",
+    "empty.receipts": "Sin recibos. Escanea o sube uno al añadir un gasto.",
+    "empty.approvals": "Todo al día – sin aprobaciones pendientes",
+
+    "msg.profileUpdated": "Perfil actualizado.",
+    "msg.invalidFile": "Archivo no válido.",
+    "msg.importSuccess": "Importado correctamente.",
+    "msg.splitMustTotal100": "Los porcentajes deben sumar 100%",
+    "msg.valueMustMatch": "Los valores deben sumar ",
+    "msg.resetConfirm": "¿Restablecer todos los datos al demo?",
+    "msg.removeAccount": "¿Eliminar tu cuenta de este dispositivo?",
+    "msg.scanned": "Escaneado. Revisa los campos.",
+    "msg.scanning": "Leyendo recibo...",
+    "msg.pdfUploaded": "PDF subido",
+    "msg.noApiKey": "Sin clave API en Ajustes. Completa manualmente.",
+    "msg.cameraUnavailable": "Cámara no disponible. Intenta subir un archivo.",
+    "msg.uploaded": "Subido – escaneando...",
+    "msg.passwordMismatch": "Las contraseñas no coinciden.",
+    "msg.passwordTooShort": "Mínimo 6 caracteres.",
+    "msg.passwordWrong": "Contraseña actual incorrecta.",
+    "msg.passwordChanged": "Contraseña cambiada correctamente.",
+    "msg.passwordNoExisting": "Sin contraseña. Introduce una para proteger tu cuenta.",
+    "msg.billApprovalNeeded": "Factura enviada – pendiente de aprobación.",
+    "msg.deleteUser": "Eliminar",
+    "msg.archiveCategory": "¿Archivar esta categoría?",
+    "msg.attachmentRemoved": "Adjunto eliminado.",
+    "msg.minPassword": "La contraseña debe tener al menos 8 caracteres.",
+    "msg.pwCommon": "Contraseña demasiado común. Elige una más segura.",
+
+    "settings.title": "Ajustes",
+    "settings.aiScanning": "Escaneo de Recibos con IA",
+    "settings.aiDesc": "Añade tu clave API de Anthropic para habilitar el escaneo de recibos.",
+    "settings.teamMembers": "Miembros del equipo",
+    "settings.pendingUsers": "Pendientes de aprobación",
+    "settings.noPendingUsers": "No hay usuarios esperando aprobación.",
+    "settings.approveUser": "Aprobar",
+    "settings.denyUser": "Denegar",
+    "settings.adminKey": "Clave de administración",
+    "settings.pendingUsersDesc": "Usuarios que han verificado su correo y esperan aprobación.",
+    "settings.yourProfile": "Tu perfil",
+    "settings.deleteAccount": "Eliminar mi cuenta",
+    "settings.requestDeletion": "Solicitar eliminación",
+    "settings.dataSync": "Sincronización",
+    "settings.dataSyncDesc": "Datos almacenados localmente. Exporta JSON y comparte con el equipo.",
+    "settings.dangerZone": "Zona de peligro",
+    "settings.resetDesc": "Restablecer todos los datos al demo.",
+    "settings.categories": "Categorías y Reglas de Aprobación",
+    "settings.language": "Idioma",
+    "settings.password": "Contraseña",
+    "settings.passwordDesc": "Protege tu cuenta con una contraseña.",
+    "settings.newCategory": "Nueva categoría",
+    "settings.editCategory": "Editar categoría",
+    "settings.defaultApprovers": "Aprobadores por defecto (cuando no hay regla para la categoría)",
+    "settings.categoryName.placeholder": "Nombre de la categoría",
+    "settings.approversLabel": "Aprobadores:",
+    "settings.noApprovers": "ninguno",
+    "settings.restoreCategory": "¿Restaurar esta categoría?",
+    "settings.keySaved": "¡Guardado!",
+    "settings.pendingFirst": "Pendientes de aprobación — revisa antes que todo",
+    "settings.accordion.pending": "Usuarios pendientes de aprobación",
+    "settings.accordion.team": "Miembros del equipo",
+    "settings.accordion.profile": "Tu perfil",
+    "settings.accordion.password": "Contraseña",
+    "settings.accordion.categories": "Categorías y aprobación",
+    "settings.accordion.integrations": "Integraciones y exportación",
+    "settings.accordion.danger": "Zona de peligro",
+    "settings.accordion.ai": "Escaneo de recibos con IA",
+    "settings.accordion.language": "Idioma",
+    "settings.apiIntegrations": "API e Integraciones",
+    "settings.apiIntegrationsDesc": "Conecta los datos de Solana con Power BI, Excel u otras herramientas de análisis.",
+
+    "login.email": "Correo electrónico",
+    "login.password": "Contraseña",
+    "login.enterEmail": "Introduce tu correo",
+    "login.enterPassword": "Introduce tu contraseña",
+    "login.signingIn": "Iniciando sesión…",
+    "login.invalidCreds": "Correo o contraseña incorrectos",
+    "login.showPw": "Ver",
+    "login.hidePw": "Ocultar",
+    "login.subtitle": "Gestión de Gastos",
+    "login.back": "Volver",
+    "login.signIn": "Iniciar sesión",
+    "login.title": "Iniciar sesión",
+    "login.loginSubtitle": "Accede a tu espacio de gestión",
+    "login.createAccount": "Crear cuenta",
+    "login.forgotPassword": "¿Olvidaste tu contraseña?",
+    "login.forgotHelp": "Si no puedes acceder a tu cuenta, puedes solicitar asistencia de contraseña. Para cuentas gestionadas, la solicitud será revisada por el administrador.",
+    "login.requestPasswordHelp": "Solicitar asistencia de contraseña",
+    "login.enterEmailFirst": "Introduce primero tu correo electrónico.",
+    "login.forgotUnavailable": "La asistencia de contraseña no está disponible en este momento.",
+    "login.forgotSuccess": "Si el correo es reconocido, la asistencia de contraseña ha sido iniciada.",
+    "login.forgotError": "No se pudo procesar la solicitud en este momento.",
+    "login.profile": "Perfil y Ajustes",
+
+    "signup.subtitle": "Solicita acceso a Solana",
+    "signup.helperNote": "Tu solicitud será revisada por un administrador, que aprobará o denegará tu acceso.",
+    "signup.loginLink": "¿Ya tienes cuenta? Iniciar sesión",
+    "signup.title": "Crear cuenta",
+    "signup.name": "Nombre (opcional)",
+    "signup.namePlaceholder": "Tu nombre",
+    "signup.email": "Correo electrónico",
+    "signup.pw": "Contraseña",
+    "signup.pwConfirm": "Confirmar contraseña",
+    "signup.submit": "Crear cuenta",
+    "signup.link": "¿No tienes cuenta? Regístrate",
+    "signup.backToLogin": "Volver al inicio de sesión",
+    "signup.success": "Solicitud recibida. Un administrador revisará y aprobará tu acceso en breve.",
+    "signup.pwMismatch": "Las contraseñas no coinciden.",
+    "signup.pendingVerification": "Tu solicitud está pendiente de aprobación por el administrador.",
+    "signup.pendingApproval": "Tu correo ha sido verificado. Un administrador debe aprobar tu cuenta antes de que puedas iniciar sesión.",
+    "signup.denied": "Tu solicitud no fue aprobada. Contacta con el administrador.",
+    "signup.serverDown": "Servidor no disponible. Inténtalo más tarde.",
+
+    "error.title": "Algo ha ido mal",
+    "error.desc": "Ha ocurrido un error inesperado.",
+    "error.clear": "Borrar datos y recargar",
+    "error.reload": "Recargar app",
+    "error.contact": "Si el problema persiste, contacta con Marc",
+    "error.techDetails": "Detalles técnicos",
+
+    "item.code": "Código",
+    "item.attachment": "Archivo adjunto",
+    "item.refFile": "Archivo de referencia",
+
+    "cat.equipment": "Equipamiento",
+    "cat.supplies": "Suministros",
+    "cat.marketing": "Marketing",
+    "cat.legal": "Legal",
+    "cat.rent": "Alquiler",
+    "cat.software": "Software",
+    "cat.foodbeverage": "Alimentación",
+    "cat.travel": "Viajes",
+    "cat.other": "Otros",
+
+    "reports.title": "Informes",
+    "reports.byCategory": "Gasto por categoría (aprobados)",
+    "reports.perPerson": "Inversión por persona",
+    "reports.forecast": "Previsión de costes",
+    "reports.monthlyFixed": "Mensual fijo",
+    "reports.annualFixed": "Anual fijo",
+    "reports.calendar": "Calendario de Pagos",
+    "reports.api": "API e Integraciones",
+    "reports.apiDesc": "Conecta con herramientas externas como Power BI.",
+    "reports.noApproved": "Sin gastos aprobados todavía",
+    "reports.total": "Total",
+    "reports.allData": "Todos los datos",
+    "reports.filteredData": "Datos filtrados",
+    "reports.approvedOnly": "Solo aprobados",
+    "reports.pendingOnly": "Solo pendientes",
+    "reports.monthlySpend": "Gasto real por mes",
+    "reports.noMonthlyData": "Sin gastos aprobados todavía.",
+
+    "bills.dueNext30": "Vencimiento en los próximos 30 días",
+    "bills.dueToday": "Vence hoy",
+    "bills.dueTomorrow": "Vence mañana",
+    "bills.inDays": "En {{n}} días",
+    "bills.perMonth": "mes",
+    "bills.perYear": "año",
+    "bills.day": "Día",
+    "bills.summary": "Mensual: {{monthly}} · Anual: {{annual}}",
+    "bills.approvalNote": "La factura requiere aprobación antes de activarse.",
+    "bills.newBill": "Nueva factura",
+    "bills.detail": "Detalle de factura",
+    "bills.description": "Descripción",
+    "bills.descPlaceholder": "Notas internas o propósito de esta factura",
+    "bills.submittedBy": "Enviado por",
+    "bills.autoApproved": "Autoaprobado (remitente)",
+    "bills.attachment": "Adjunto",
+    "bills.noAttachment": "Sin adjunto",
+    "bills.editBill": "Editar factura",
+    "bills.saveChanges": "Guardar cambios",
+    "bills.confirmEdit": "¿Guardar cambios en esta factura?",
+    "bills.reapproval": "Esta factura estaba aprobada. Editar puede requerir reaprobación.",
+
+    "dash.welcome": "Bienvenido",
+    "dash.totalInvested": "Total invertido",
+    "dash.thisMonth": "Este mes",
+    "dash.pending": "Pendiente",
+    "dash.monthlyFixed": "Coste mensual",
+    "dash.recentExpenses": "Gastos recientes",
+    "dash.investByPerson": "Inversión por persona",
+    "dash.awaitingApproval": "gasto(s) pendiente(s) de tu aprobación",
+    "dash.billsAwaitingApproval": "factura(s) pendiente(s) de tu aprobación",
+    "dash.bothMustApprove": "Ambos admins deben aprobar",
+    "dash.review": "Revisar",
+    "dash.addBill": "Añadir Factura",
+    "dash.addExpense": "Añadir Gasto",
+    "dash.logCost": "Registrar un nuevo coste",
+    "dash.recurringCost": "Coste recurrente",
+    "dash.upcomingBills": "Próximas facturas (15 días)",
+    "dash.noBillsSoon": "No hay facturas en los próximos 15 días.",
+    "dash.dueIn": "Vence en {n} días",
+    "dash.dueToday": "Vence hoy",
+    "dash.dueTomorrow": "Vence mañana",
+
+    "form.newExpense": "Nuevo Gasto",
+    "form.receiptOptional": "Recibo (opcional)",
+    "form.splitEq": "Igual",
+    "form.splitPct": "Por %",
+    "form.splitEur": "Por €",
+
+    "cal.mon": "Lun",
+    "cal.tue": "Mar",
+    "cal.wed": "Mié",
+    "cal.thu": "Jue",
+    "cal.fri": "Vie",
+    "cal.sat": "Sáb",
+    "cal.sun": "Dom",
+
+    "session.expiredTitle": "Sesión caducada",
+    "session.expiredMsg": "Has sido desconectado por inactividad.",
+    "session.warningMsg": "Tu sesión caducará en {n} minutos por inactividad.",
+    "session.stayLoggedIn": "Seguir conectado",
+
+    "audit.attachment_uploaded": "Adjunto subido",
+    "audit.attachment_removed": "Adjunto eliminado",
+    "audit.exported": "Exportado",
+    "audit.submitted": "Enviado",
+    "audit.approved": "Aprobado",
+    "audit.rejected": "Rechazado",
+    "audit.edited": "Editado",
+    "audit.deleted": "Eliminado",
+    "audit.delete_requested": "Solicitud de borrado",
+    "audit.reapproval_required": "Vuelto a pendiente (reaprobación requerida)",
+
+    "expense.editTitle": "Editar gasto",
+    "expense.confirmEdit": "¿Guardar cambios en este gasto?",
+    "expense.reapprovalWarning": "Este gasto estaba aprobado. Los cambios en campos clave resetearán la aprobación y requerirán revisión.",
+    "expense.reapprovalDone": "Gasto vuelto a pendiente — se requiere reaprobación.",
+    "expense.noPermission": "Solo puedes editar tus propios gastos.",
+    "expense.edited": "Editado",
+    "expense.unsaved": "Tienes cambios sin guardar. ¿Descartarlos?",
+
+    "person.drillTitle": "Inversión de {name}",
+    "person.expenses": "Gastos atribuidos",
+    "person.bills": "Facturas enviadas",
+    "person.noExpenses": "Sin gastos atribuidos.",
+    "person.noBills": "Sin facturas enviadas."
+  }
+};
+
 const mkT=(lang)=>(key,vars={})=>{
   let s=TR[lang]?.[key]||TR.en?.[key]||key;
   Object.entries(vars).forEach(([k,v])=>{s=s.replace(`{{${k}}}`,v);});
@@ -1075,92 +1503,117 @@ function LoginScreen({users,onLogin,passwords,lang}){
     setLoading(false);onLogin(u);
   };
 
-  /* ── Login form ── */
-  return(
-    <div style={AUTH.page}>
-      <div style={{width:"100%",maxWidth:400}}>
-        {/* Logo + heading */}
-        <div style={AUTH.logoWrap}>
-          <SolanaLogo theme="dark" size="md"/>
-          <h1 style={AUTH.title}>{tl("login.title")}</h1>
-          <p style={AUTH.subtitle}>{tl("login.loginSubtitle")}</p>
+ /* ── Login form ── */
+return(
+  <div style={AUTH.page}>
+    <div style={{width:"100%",maxWidth:400}}>
+      {/* Logo + heading */}
+      <div style={AUTH.logoWrap}>
+        <SolanaLogo theme="dark" size="md"/>
+        <h1 style={AUTH.title}>{tl("login.title")}</h1>
+        <p style={AUTH.subtitle}>{tl("login.loginSubtitle")}</p>
+      </div>
+
+      <div style={AUTH.card}>
+        {/* Email */}
+        <div style={{marginBottom:14}}>
+          <label style={AUTH.lbl}>{tl("login.email")}</label>
+          <input
+            {...emailF}
+            type="email"
+            placeholder={tl("login.enterEmail")}
+            value={email}
+            onChange={e=>{setEmail(e.target.value);setErr("");setForgotMsg("");}}
+            onKeyDown={e=>e.key==="Enter"&&doLogin()}
+            autoFocus
+            autoComplete="email"
+          />
         </div>
 
-        <div style={AUTH.card}>
-          {/* Email */}
-          <div style={{marginBottom:14}}>
-            <label style={AUTH.lbl}>{tl("login.email")}</label>
-            <input {...emailF} type="email" placeholder={tl("login.enterEmail")}
-              value={email} onChange={e=>{setEmail(e.target.value);setErr("");}}
-              onKeyDown={e=>e.key==="Enter"&&doLogin()}
-              autoFocus autoComplete="email"/>
-          </div>
-
-          {/* Password */}
-          <div style={{marginBottom:6,position:"relative"}}>
-            <label style={AUTH.lbl}>{tl("login.password")}</label>
-            <input {...pwF} style={{...pwF.style,paddingRight:58}}
-              type={showPw?"text":"password"}
-              placeholder={tl("login.enterPassword")} value={pw}
-              onChange={e=>{setPw(e.target.value);setErr("");}}
-              onKeyDown={e=>e.key==="Enter"&&doLogin()} autoComplete="current-password"/>
-            <button style={{position:"absolute",right:10,bottom:10,background:"none",
+        {/* Password */}
+        <div style={{marginBottom:6,position:"relative"}}>
+          <label style={AUTH.lbl}>{tl("login.password")}</label>
+          <input
+            {...pwF}
+            style={{...pwF.style,paddingRight:58}}
+            type={showPw?"text":"password"}
+            placeholder={tl("login.enterPassword")}
+            value={pw}
+            onChange={e=>{setPw(e.target.value);setErr("");}}
+            onKeyDown={e=>e.key==="Enter"&&doLogin()}
+            autoComplete="current-password"
+          />
+          <button
+            type="button"
+            style={{
+              position:"absolute",right:10,bottom:10,background:"none",
               border:"none",color:"#9CAA9F",fontSize:11,cursor:"pointer",
-              fontFamily:"inherit",fontWeight:600,padding:"2px 4px"}}
-              onClick={()=>setShowPw(v=>!v)}>
-              {showPw?tl("login.hidePw"):tl("login.showPw")}
-            </button>
-          </div>
+              fontFamily:"inherit",fontWeight:600,padding:"2px 4px"
+            }}
+            onClick={()=>setShowPw(v=>!v)}
+          >
+            {showPw?tl("login.hidePw"):tl("login.showPw")}
+          </button>
+        </div>
 
-          {/* Forgot password link */}
-          <div style={{textAlign:"right",marginBottom:18}}>
-            <button onClick={()=>setForgotOpen(v=>!v)}
-              style={{...AUTH.link,fontSize:11,color:"#8A7A87"}}>
-              {tl("login.forgotPassword")}
-            </button>
-          </div>
-          {forgotOpen&&(
-            <div style={{...AUTH.infoBanner,marginBottom:14,fontSize:11}}>
+        {/* Forgot password link */}
+        <div style={{textAlign:"right",marginBottom:18}}>
+          <button
+            type="button"
+            onClick={()=>setForgotOpen(v=>!v)}
+            style={{...AUTH.link,fontSize:11,color:"#8A7A87"}}
+          >
+            {tl("login.forgotPassword")}
+          </button>
+        </div>
+
+        {forgotOpen&&(
+          <div style={{...AUTH.infoBanner,marginBottom:14,fontSize:11}}>
+            <div style={{marginBottom:8}}>
               {tl("login.forgotHelp")}
             </div>
-          )}
-
-          {/* Error */}
-          {err&&<div style={AUTH.errorBanner}>{err}</div>}
-
-          {/* Submit */}
-          <button
-            style={loading?{...AUTH.btnPrimary,...AUTH.btnPrimaryLoading}:AUTH.btnPrimary}
-            onMouseEnter={e=>{if(!loading)Object.assign(e.currentTarget.style,AUTH.btnPrimaryHover);}}
-            onMouseLeave={e=>{if(!loading)e.currentTarget.style.background="#3C0A37";}}
-            onClick={doLogin} disabled={loading}>
-            {loading?tl("login.signingIn"):tl("login.signIn")}
-          </button>
-
-          {/* Divider */}
-          <div style={AUTH.divider}/>
-
-          {/* Create account — always visible */}
-          <div style={{textAlign:"center"}}>
-            <button onClick={()=>setScreen("signup")} style={{
-              ...AUTH.btnPrimary,background:"transparent",color:"#3C0A37",
-              border:"1.5px solid #DDD6CC",fontSize:13,padding:"10px",
-              fontWeight:600,
-            }}
-              onMouseEnter={e=>{e.currentTarget.style.borderColor="#3C0A37";e.currentTarget.style.background=GL;}}
-              onMouseLeave={e=>{e.currentTarget.style.borderColor="#DDD6CC";e.currentTarget.style.background="transparent";}}>
-              {tl("login.createAccount")}
+            <button
+              type="button"
+              style={loading
+                ? {...AUTH.btnPrimary,...AUTH.btnPrimaryLoading,padding:"9px 12px",fontSize:12}
+                : {...AUTH.btnPrimary,padding:"9px 12px",fontSize:12}
+              }
+              onClick={doForgotPassword}
+              disabled={!email.trim() || loading}
+            >
+              {tl("login.requestPasswordHelp")}
             </button>
+            {forgotMsg && (
+              <div style={{marginTop:8,fontSize:11,color:"#5C1057"}}>
+                {forgotMsg}
+              </div>
+            )}
           </div>
-        </div>
+        )}
 
-        <div style={AUTH.muted}>Solana · Barcelona · 2026</div>
+        {/* Error */}
+        {err&&<div style={AUTH.errorBanner}>{err}</div>}
+
+        {/* Submit */}
+        <button
+          type="button"
+          style={loading?{...AUTH.btnPrimary,...AUTH.btnPrimaryLoading}:AUTH.btnPrimary}
+          onMouseEnter={e=>{if(!loading)Object.assign(e.currentTarget.style,AUTH.btnPrimaryHover);}}
+          onMouseLeave={e=>{if(!loading)e.currentTarget.style.background="#3C0A37";}}
+          onClick={doLogin}
+          disabled={loading}
+        >
+          {loading?tl("login.signingIn"):tl("login.signIn")}
+        </button>
+
+        {/* Divider */}
+        <div style={AUTH.divider}/>
       </div>
+
+      <div style={AUTH.muted}>Solana · Barcelona · 2026</div>
     </div>
-  );
-}
-
-
+  </div>
+);
 
 /* ── NEW EXPENSE PANEL ─────────────────────────────────────────────────────── */
 function NewPanel(){
@@ -2507,11 +2960,6 @@ function SettingsView(){
   return(
     <div style={{maxWidth:540}}>
       <h1 style={{fontFamily:"'Playfair Display',serif",fontSize:24,color:G,marginBottom:12}}>{t("settings.title")}</h1>
-
-      {/* ── 0. Pending users — TOP PRIORITY ── */}
-      {isSA&&<AccordionSection title={t("settings.accordion.pending")} defaultOpen={true} accent={BL} badge={0}>
-        <PendingUsersPanel inline/>
-      </AccordionSection>}
 
       {/* ── Language (compact inline, always visible) ── */}
       <AccordionSection title={t("settings.accordion.language")}>
