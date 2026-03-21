@@ -53,23 +53,14 @@
     .animate-slide-up { animation: slideUp 0.3s ease-out; }
     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-    @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 16px) scale(0.95); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
-    @keyframes toastBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-    .toast-in { animation: toastIn 0.25s cubic-bezier(0.34,1.56,0.64,1) forwards; }
     *:focus-visible { outline: 2px solid #C4622D; outline-offset: 2px; }
     input[type=number]::-webkit-inner-spin-button,
     input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
     input[type=number] { -moz-appearance: textfield; }
     
-    /* Input transition for tactile counter */
-    .tactile-input { transition: all 0.2s; text-align: center; }
-    .tactile-input:focus { transform: scale(1.05); }
-
-    /* File upload wrapper */
     .file-upload-wrapper { position: relative; overflow: hidden; display: inline-block; cursor: pointer; }
     .file-upload-wrapper input[type=file] { font-size: 100px; position: absolute; left: 0; top: 0; opacity: 0; cursor: pointer; height: 100%; }
 
-    /* Switch Toggle */
     .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(60,10,55,0.2); transition: .3s; border-radius: 24px; }
@@ -77,7 +68,6 @@
     input:checked + .slider { background-color: #3C0A37; }
     input:checked + .slider:before { transform: translateX(20px); }
 
-    /* Custom Scrollbar for dropdowns/modals */
     ::-webkit-scrollbar { width: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: rgba(60,10,55,0.2); border-radius: 10px; }
@@ -93,9 +83,8 @@
   <div id="root"></div>
 
   <script type="text/babel">
-    const { useState, useEffect, useMemo, useCallback, useRef } = React;
+    const { useState, useEffect, useMemo, useCallback, createContext, useContext } = React;
 
-    // ─── Icons ──────────────────────────────────────────────────────────────────
     const Icons = {
       Package: ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>,
       Store: ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
@@ -110,23 +99,20 @@
       Settings: ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>,
       Download: ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>,
       Image: ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>,
-      ChevronDown: ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>,
-      ChevronRight: ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>,
-      Trash: ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>,
-      Edit: ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
-      Link: ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      Users: ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>,
+      History: ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><polyline points="3 3 3 8 8 8"></polyline><path d="M12 7v5l4 2"></path></svg>,
+      Edit: ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
     };
 
-    // ─── Initial Data ────────────────────────────────────────────────────────────
     const initialDB = {
       ajustes: { contactoEmergencia: "Para incidencias urgentes contactar a Sergio · +34 600 000 000" },
-      familias: [
+      familias:[
         { id: 1, nombre: "Secos", activa: true },
         { id: 2, nombre: "Líquidos", activa: true },
         { id: 3, nombre: "Café", activa: true },
         { id: 4, nombre: "Empaque", activa: true }
       ],
-      unidades: [
+      unidades:[
         { id: 1, nombre: "Kilogramos", abrev: "kg" },
         { id: 2, nombre: "Gramos", abrev: "g" },
         { id: 3, nombre: "Litros", abrev: "L" },
@@ -134,43 +120,62 @@
         { id: 5, nombre: "Cajas", abrev: "cajas" },
         { id: 6, nombre: "Unidades", abrev: "ud" }
       ],
-      proveedores: [
+      proveedores:[
         { id: 1, nombre: "Distribuciones Mediterráneo", contacto: "Carlos Roca", email: "pedidos@distmed.com", tel: "+34 600 123 456", leadTime: "48h", cutoff: "16:00", diasEntrega: "Mar, Jue", pedidoMinimo: 150 },
         { id: 2, nombre: "Finca Los Olivos", contacto: "María Silva", email: "ventas@fincaolivos.es", tel: "+34 611 222 333", leadTime: "24h", cutoff: "12:00", diasEntrega: "Lun, Mié, Vie", pedidoMinimo: 50 }
       ],
-      productos: [
+      productos:[
         { id: 1, nombre: "Harina de Almendra Ecológica", familiaId: 1, activo: true, unidadBaseId: 4, stockMinimo: 8, stockObjetivo: 15, stockActual: 5, img: "https://images.unsplash.com/photo-1578334460454-e0b503049b25?auto=format&fit=crop&w=150&q=80" },
         { id: 2, nombre: "Aceite de Oliva Virgen Extra", familiaId: 2, activo: true, unidadBaseId: 3, stockMinimo: 15, stockObjetivo: 30, stockActual: 10.5, img: "https://images.unsplash.com/photo-1474965044302-8a9d15024b45?auto=format&fit=crop&w=150&q=80" },
         { id: 3, nombre: "Café en Grano (Tueste Oscuro)", familiaId: 3, activo: true, unidadBaseId: 1, stockMinimo: 10, stockObjetivo: 20, stockActual: 4.25, img: "https://images.unsplash.com/photo-1559525839-b184a4d698c7?auto=format&fit=crop&w=150&q=80" },
         { id: 4, nombre: "Cajas de Empaque (Medianas)", familiaId: 4, activo: true, unidadBaseId: 5, stockMinimo: 5, stockObjetivo: 10, stockActual: 6, img: "https://images.unsplash.com/photo-1605600659873-d808a1d82f7c?auto=format&fit=crop&w=150&q=80" }
       ],
-      relaciones: [
+      relaciones:[
         { id: 1, productoId: 1, proveedorId: 1, formatoCompra: "Saco 10kg", unidadCompraId: 4, conversionBase: 1, precioCompra: 45.00, multiploCompra: 1, preferido: true },
         { id: 2, productoId: 2, proveedorId: 2, formatoCompra: "Lata 5L", unidadCompraId: 3, conversionBase: 5, precioCompra: 32.50, multiploCompra: 1, preferido: true },
         { id: 3, productoId: 3, proveedorId: 1, formatoCompra: "Caja 6x1kg", unidadCompraId: 1, conversionBase: 6, precioCompra: 72.00, multiploCompra: 1, preferido: true },
         { id: 4, productoId: 4, proveedorId: 1, formatoCompra: "Pack 100uds", unidadCompraId: 5, conversionBase: 1, precioCompra: 25.00, multiploCompra: 1, preferido: true }
       ],
       historialConteos: [],
-      historialPedidos: []
+      historialPedidos:[]
     };
 
-    // ─── Shared Components ───────────────────────────────────────────────────────
+    const loadInitialState = () => {
+      try {
+        const local = localStorage.getItem('solana_pro_db_v2');
+        if (local) {
+          const parsed = JSON.parse(local);
+          if (parsed && typeof parsed === 'object') {
+            return {
+              ajustes: { ...initialDB.ajustes, ...(parsed.ajustes || {}) },
+              familias: Array.isArray(parsed.familias) ? parsed.familias : initialDB.familias,
+              unidades: Array.isArray(parsed.unidades) ? parsed.unidades : initialDB.unidades,
+              proveedores: Array.isArray(parsed.proveedores) ? parsed.proveedores : initialDB.proveedores,
+              productos: Array.isArray(parsed.productos) ? parsed.productos : initialDB.productos,
+              relaciones: Array.isArray(parsed.relaciones) ? parsed.relaciones : initialDB.relaciones,
+              historialConteos: Array.isArray(parsed.historialConteos) ? parsed.historialConteos : initialDB.historialConteos,
+              historialPedidos: Array.isArray(parsed.historialPedidos) ? parsed.historialPedidos : initialDB.historialPedidos
+            };
+          }
+        }
+      } catch (e) {
+        console.error("Error cargando DB", e);
+        try { localStorage.removeItem('solana_pro_db_v2'); } catch(ex){}
+      }
+      return initialDB;
+    };
+
     const Card = ({ children, className = "" }) => (
       <div className={`bg-white rounded-2xl shadow-soft border border-solana-border/50 overflow-hidden ${className}`}>{children}</div>
     );
 
     const Badge = ({ children, variant = 'gray', className = "", icon = null }) => {
       const variants = {
-        violet: 'bg-solana-violet/10 text-solana-violet border border-solana-violet/20',
-        terracotta: 'bg-solana-terracotta/10 text-solana-terracotta border border-solana-terracotta/20',
         success: 'bg-green-100 text-green-800 border border-green-200',
-        critical: 'bg-red-100 text-red-800 border border-red-200',
-        warning: 'bg-orange-100 text-orange-800 border border-orange-200',
         gray: 'bg-solana-light text-solana-muted border border-solana-border',
-        primary: 'bg-solana-primary/10 text-solana-primary border border-solana-primary/20'
       };
       return (
-        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${variants[variant]} ${className}`}>
+        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${variants[variant] || variants.gray} ${className}`}>
           {icon && <span className="scale-75">{icon}</span>}
           {children}
         </span>
@@ -184,7 +189,6 @@
         terracotta: "bg-solana-terracotta text-white hover:bg-[#A85123] shadow-sm disabled:bg-solana-terracotta/40 disabled:cursor-not-allowed",
         secondary: "bg-solana-light text-solana-primary hover:bg-solana-border disabled:opacity-50 border border-transparent hover:border-solana-border",
         ghost: "bg-transparent text-solana-muted hover:bg-solana-light hover:text-solana-primary",
-        success: "bg-green-600 text-white hover:bg-green-700 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed",
         icon: "bg-transparent text-solana-muted hover:bg-solana-light hover:text-solana-primary p-2 rounded-lg"
       };
       return (
@@ -233,196 +237,194 @@
       </label>
     );
 
-    const TouchCounter = ({ value, onChange, onSave, step = 1, isSaved = false }) => {
-      const handleMinus = () => onChange(Math.max(0, parseFloat((Number(value) - step).toFixed(2))));
-      const handlePlus = () => onChange(parseFloat((Number(value) + step).toFixed(2)));
-      
-      return (
-        <div className="flex items-center gap-2">
-          <div className="flex items-center bg-solana-light rounded-xl border border-solana-border/50 overflow-hidden">
-            <button onClick={handleMinus} className="px-4 py-3 text-solana-primary hover:bg-solana-border/50 transition-colors active:bg-solana-border"><Icons.Minus className="w-4 h-4" /></button>
-            <input 
-              type="number" 
-              value={value} 
-              onChange={e => onChange(e.target.value === '' ? '' : Math.max(0, parseFloat(e.target.value)))} 
-              className="w-16 text-center bg-transparent border-none focus:ring-0 text-base font-bold text-solana-primary tactile-input p-0 m-0 hide-scrollbar"
-              step={step} min="0"
-            />
-            <button onClick={handlePlus} className="px-4 py-3 text-solana-primary hover:bg-solana-border/50 transition-colors active:bg-solana-border"><Icons.Plus className="w-4 h-4" /></button>
-          </div>
-          {onSave && (
-            <Button onClick={onSave} variant={isSaved ? "success" : "terracotta"} className="py-3 px-4 shadow-md" icon={isSaved ? <Icons.Check className="w-5 h-5"/> : <Icons.Save className="w-5 h-5"/>} />
-          )}
-        </div>
-      );
-    };
+    const AppContext = createContext();
+    const useApp = () => useContext(AppContext);
 
-    // ─── Main App Component ──────────────────────────────────────────────────────
     const App = () => {
-      const [db, setDb] = useState(() => {
-        try { const local = localStorage.getItem('solana_pro_db'); if (local) return JSON.parse(local); } catch (e) {}
-        return initialDB;
-      });
-
-      useEffect(() => { localStorage.setItem('solana_pro_db', JSON.stringify(db)); }, [db]);
-
-      const [activeView, setActiveView] = useState('tienda'); // 'tienda' | 'admin'
+      const [db, setDb] = useState(loadInitialState);
+      const [activeView, setActiveView] = useState('tienda');
+      const [toast, setToast] = useState(null);
       const todayStr = new Date().toISOString().split('T')[0];
 
-      // Helpers
-      const getPreferredProvider = (productId) => {
+      useEffect(() => {
+        try { localStorage.setItem('solana_pro_db_v2', JSON.stringify(db)); } catch (e) {}
+      },[db]);
+
+      const addToast = useCallback((msg, type="success") => {
+        setToast({ msg, type });
+        setTimeout(() => setToast(null), 3000);
+      },[]);
+
+      const updateStock = useCallback((productoId, conteoReal) => {
+        setDb(prev => {
+          const prod = prev.productos.find(p => p.id === productoId);
+          if(!prod) return prev;
+          
+          const newProd = prev.productos.map(p => p.id === productoId ? { ...p, stockActual: conteoReal } : p);
+          const newLog = {
+            id: Date.now(),
+            productoId,
+            productoNombre: prod.nombre,
+            teorico: prod.stockActual,
+            real: conteoReal,
+            fecha: new Date().toISOString()
+          };
+          
+          return { ...prev, productos: newProd, historialConteos: [newLog, ...prev.historialConteos] };
+        });
+        addToast("Stock actualizado correctamente");
+      }, [addToast]);
+
+      const getPreferredProvider = useCallback((productId) => {
         const rel = db.relaciones.find(r => r.productoId === productId && r.preferido);
         if (rel) return db.proveedores.find(p => p.id === rel.proveedorId);
         return null;
-      };
+      }, [db.relaciones, db.proveedores]);
 
-      const isCountedToday = (productId) => {
+      const isCountedToday = useCallback((productId) => {
         return db.historialConteos.some(h => h.productoId === productId && h.fecha.startsWith(todayStr));
-      };
+      }, [db.historialConteos, todayStr]);
 
       return (
-        <div className="min-h-screen flex flex-col">
-          {/* Header */}
-          <header className="bg-white border-b border-solana-border/50 sticky top-0 z-40 print-hide">
-            <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 bg-solana-primary rounded flex items-center justify-center text-solana-bg font-serif font-bold text-lg leading-none pt-1">S</div>
-                <h1 className="font-serif text-xl font-semibold text-solana-primary hidden sm:block">SOLANA</h1>
+        <AppContext.Provider value={{ db, setDb, addToast, updateStock, getPreferredProvider, isCountedToday }}>
+          <div className="min-h-screen flex flex-col">
+            <header className="bg-white border-b border-solana-border/50 sticky top-0 z-40 print-hide">
+              <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 bg-solana-primary rounded flex items-center justify-center text-solana-bg font-serif font-bold text-lg leading-none pt-1">S</div>
+                  <h1 className="font-serif text-xl font-semibold text-solana-primary hidden sm:block">SOLANA</h1>
+                </div>
+                
+                <div className="bg-solana-bg p-1 rounded-xl flex gap-1 border border-solana-border/50 shadow-inner">
+                  <button onClick={() => setActiveView('tienda')} className={`px-5 sm:px-6 py-1.5 sm:py-2 rounded-lg text-sm font-bold tracking-wide transition-all ${activeView === 'tienda' ? 'bg-white text-solana-primary shadow-sm border border-solana-border/30' : 'text-solana-muted hover:text-solana-primary'}`}>
+                    TIENDA
+                  </button>
+                  <button onClick={() => setActiveView('admin')} className={`px-5 sm:px-6 py-1.5 sm:py-2 rounded-lg text-sm font-bold tracking-wide transition-all ${activeView === 'admin' ? 'bg-white text-solana-primary shadow-sm border border-solana-border/30' : 'text-solana-muted hover:text-solana-primary'}`}>
+                    ADMIN
+                  </button>
+                </div>
               </div>
-              
-              <div className="bg-solana-bg p-1 rounded-xl flex gap-1 border border-solana-border/50 shadow-inner">
-                <button 
-                  onClick={() => setActiveView('tienda')}
-                  className={`px-6 py-2 rounded-lg text-sm font-bold tracking-wide transition-all ${activeView === 'tienda' ? 'bg-white text-solana-primary shadow-sm border border-solana-border/30' : 'text-solana-muted hover:text-solana-primary'}`}
-                >
-                  TIENDA
-                </button>
-                <button 
-                  onClick={() => setActiveView('admin')}
-                  className={`px-6 py-2 rounded-lg text-sm font-bold tracking-wide transition-all ${activeView === 'admin' ? 'bg-white text-solana-primary shadow-sm border border-solana-border/30' : 'text-solana-muted hover:text-solana-primary'}`}
-                >
-                  ADMIN
-                </button>
-              </div>
-              
-              <div className="w-8"></div> {/* Spacer for center alignment */}
-            </div>
-          </header>
+            </header>
 
-          <main className="flex-1 max-w-6xl mx-auto w-full p-4 sm:p-6 pb-24">
-            {activeView === 'tienda' && <TiendaView db={db} setDb={setDb} todayStr={todayStr} getPreferredProvider={getPreferredProvider} isCountedToday={isCountedToday} />}
-            {activeView === 'admin' && <AdminView db={db} setDb={setDb} getPreferredProvider={getPreferredProvider} />}
-          </main>
-        </div>
+            <main className="flex-1 max-w-6xl mx-auto w-full p-4 sm:p-6 pb-24">
+              {activeView === 'tienda' && <TiendaView />}
+              {activeView === 'admin' && <AdminView />}
+            </main>
+
+            {toast && (
+              <div className="fixed bottom-6 left-1/2 -translate-x-1/2 px-6 py-3 rounded-xl shadow-floating flex items-center gap-3 z-50 bg-solana-primary text-white">
+                <Icons.Check className="w-5 h-5" />
+                <span className="font-bold text-sm">{toast.msg}</span>
+              </div>
+            )}
+          </div>
+        </AppContext.Provider>
       );
     };
 
-    // ─── Tienda View ─────────────────────────────────────────────────────────────
-    const TiendaView = ({ db, setDb, todayStr, getPreferredProvider, isCountedToday }) => {
-      const [filterProv, setFilterProv] = useState('');
-      const [filterStatus, setFilterStatus] = useState('pendientes'); // 'todos' | 'pendientes'
+    const TiendaView = () => {
+      const { db, updateStock, getPreferredProvider, isCountedToday } = useApp();
+      const[filterStatus, setFilterStatus] = useState('pendientes'); 
       const [filterFam, setFilterFam] = useState('');
+      const [search, setSearch] = useState('');
       const [counts, setCounts] = useState({});
-      const [savedState, setSavedState] = useState({});
-
-      // Initialize counts
-      useEffect(() => {
-        const initial = {};
-        db.productos.forEach(p => initial[p.id] = p.stockActual);
-        setCounts(initial);
-      }, [db.productos]);
-
-      const handleSave = (producto) => {
-        const val = counts[producto.id];
-        const oldVal = producto.stockActual;
-        
-        setDb(prev => {
-          const newProd = prev.productos.map(p => p.id === producto.id ? { ...p, stockActual: val } : p);
-          const newLog = [{
-            id: Date.now(),
-            productoId: producto.id,
-            productoNombre: producto.nombre,
-            teorico: oldVal,
-            real: val,
-            fecha: new Date().toISOString()
-          }, ...prev.historialConteos];
-          return { ...prev, productos: newProd, historialConteos: newLog };
-        });
-
-        setSavedState(prev => ({ ...prev, [producto.id]: true }));
-        setTimeout(() => setSavedState(prev => ({ ...prev, [producto.id]: false })), 2000);
-      };
 
       const filteredProducts = db.productos.filter(p => {
         if (!p.activo) return false;
         if (filterFam && p.familiaId.toString() !== filterFam) return false;
-        if (filterProv) {
-          const prov = getPreferredProvider(p.id);
-          if (!prov || prov.id.toString() !== filterProv) return false;
-        }
+        if (search && !p.nombre.toLowerCase().includes(search.toLowerCase())) return false;
         if (filterStatus === 'pendientes' && isCountedToday(p.id)) return false;
         return true;
       });
 
       return (
         <div className="space-y-6 animate-fade-in">
-          {/* Filters */}
-          <div className="flex flex-col sm:flex-row gap-3 bg-white p-3 rounded-2xl shadow-soft border border-solana-border/50">
-            <SelectLine 
-              options={[{label: 'Todos los Proveedores', value: ''}, ...db.proveedores.map(p => ({label: p.nombre, value: p.id}))]} 
-              value={filterProv} onChange={e => setFilterProv(e.target.value)} 
-              className="sm:w-64"
-            />
-            <div className="flex gap-2 bg-solana-bg p-1 rounded-xl items-center border border-solana-border/30">
-              <button onClick={() => setFilterStatus('pendientes')} className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${filterStatus === 'pendientes' ? 'bg-white shadow text-solana-primary' : 'text-solana-muted'}`}>Pendientes</button>
-              <button onClick={() => setFilterStatus('todos')} className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${filterStatus === 'todos' ? 'bg-white shadow text-solana-primary' : 'text-solana-muted'}`}>Todos</button>
+          {db.ajustes?.contactoEmergencia && (
+            <div className="bg-solana-warningBg text-solana-terracotta px-4 py-3 rounded-xl flex items-center space-x-3 border border-solana-terracotta/20 shadow-sm">
+              <Icons.Alert className="w-5 h-5 flex-shrink-0" />
+              <span className="text-sm font-medium">{db.ajustes.contactoEmergencia}</span>
             </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row gap-3 bg-white p-3 rounded-2xl shadow-soft border border-solana-border/50">
+            <div className="relative w-full sm:w-64">
+              <Icons.Search className="absolute left-3 top-2.5 w-5 h-5 text-solana-muted" />
+              <input type="text" placeholder="Buscar..." value={search} onChange={e => setSearch(e.target.value)} className="w-full pl-10 pr-3 py-2 border border-solana-border rounded-lg text-sm focus:outline-none focus:border-solana-primary focus:ring-1 focus:ring-solana-primary" />
+            </div>
+            
+            <div className="flex gap-2 bg-solana-bg p-1 rounded-xl items-center border border-solana-border/30 overflow-x-auto">
+              <button onClick={() => setFilterStatus('pendientes')} className={`px-4 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-all ${filterStatus === 'pendientes' ? 'bg-white shadow text-solana-primary' : 'text-solana-muted'}`}>Pendientes</button>
+              <button onClick={() => setFilterStatus('todos')} className={`px-4 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-all ${filterStatus === 'todos' ? 'bg-white shadow text-solana-primary' : 'text-solana-muted'}`}>Todos</button>
+            </div>
+            
             <SelectLine 
               options={[{label: 'Todas las Familias', value: ''}, ...db.familias.map(f => ({label: f.nombre, value: f.id}))]} 
               value={filterFam} onChange={e => setFilterFam(e.target.value)} 
-              className="sm:w-48 ml-auto"
+              className="w-full sm:w-48 sm:ml-auto"
             />
           </div>
 
-          {/* Product List */}
           <div className="grid grid-cols-1 gap-3">
             {filteredProducts.map(p => {
               const prov = getPreferredProvider(p.id);
               const fam = db.familias.find(f => f.id === p.familiaId);
+              const unit = db.unidades.find(u => u.id === p.unidadBaseId)?.abrev || '';
               const isCounted = isCountedToday(p.id);
-              const val = counts[p.id] ?? p.stockActual;
               
-              // Status UI mapping
-              let statusBg = "bg-white";
-              let statusBorder = "border-solana-border/50";
-              if (!isCounted) {
-                if (p.stockActual <= p.stockMinimo) { statusBg = "bg-red-50"; statusBorder = "border-red-400"; }
-                else if (p.stockActual < p.stockObjetivo) { statusBg = "bg-orange-50"; statusBorder = "border-orange-300"; }
+              const currentInput = counts[p.id] !== undefined ? counts[p.id] : p.stockActual;
+              const diff = currentInput !== '' ? (parseFloat(currentInput) - p.stockActual) : 0;
+              const hasDiff = currentInput !== '' && !isNaN(parseFloat(currentInput)) && parseFloat(currentInput) !== p.stockActual;
+
+              let rowStyle = "bg-white border-solana-border/50 shadow-sm";
+              if (isCounted) {
+                rowStyle = "bg-solana-light/30 border-solana-border/30 opacity-60";
+              } else if (p.stockActual <= p.stockMinimo * 0.5) {
+                rowStyle = "bg-red-50/30 border-red-300 shadow-sm";
+              } else if (p.stockActual <= p.stockMinimo) {
+                rowStyle = "bg-orange-50/30 border-orange-300 shadow-sm";
               }
 
               return (
-                <div key={p.id} className={`flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 rounded-2xl border-l-4 ${statusBorder} ${statusBg} ${isCounted ? 'opacity-60 bg-gray-50' : 'shadow-sm'} transition-all`}>
-                  <img src={p.img} alt={p.nombre} className={`w-16 h-16 rounded-xl object-cover flex-shrink-0 ${isCounted ? 'grayscale' : ''}`} />
-                  
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <h3 className="font-semibold text-solana-primary truncate text-lg">{p.nombre}</h3>
-                      {isCounted && <Badge variant="success" icon={<Icons.Check />}>Revisado</Badge>}
-                    </div>
-                    <div className="text-sm text-solana-muted flex flex-col sm:flex-row sm:gap-4">
-                      <span>{prov ? prov.nombre : 'Sin proveedor'}</span>
-                      <span className="font-medium text-solana-primary">Teórico: {p.stockActual}</span>
+                <div key={p.id} className={`flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 rounded-2xl border-l-4 transition-all ${rowStyle}`}>
+                  <div className="flex items-center gap-4 w-full sm:w-1/2">
+                    <img src={p.img} alt={p.nombre} className="w-16 h-16 rounded-xl object-cover flex-shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <Badge variant="gray" className="mb-1 hidden sm:inline-flex">{fam?.nombre}</Badge>
+                      <h3 className="font-bold text-solana-primary truncate text-base sm:text-lg leading-tight">{p.nombre}</h3>
+                      {prov && <p className="text-xs text-solana-muted truncate mt-0.5">{prov.nombre}</p>}
+                      <div className="flex items-center gap-3 mt-1.5">
+                        <span className="text-sm font-medium text-solana-primary bg-solana-light px-2 py-0.5 rounded border border-solana-border/50">Teórico: {p.stockActual} {unit}</span>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="flex flex-row w-full sm:w-auto items-center justify-between sm:justify-end gap-4 mt-2 sm:mt-0">
-                    <Badge variant="gray" className="hidden sm:inline-flex">{fam?.nombre}</Badge>
-                    <TouchCounter 
-                      value={val} 
-                      onChange={(v) => setCounts(prev => ({...prev, [p.id]: v}))} 
-                      onSave={() => handleSave(p)} 
-                      isSaved={savedState[p.id]}
-                    />
+                  <div className="flex flex-col sm:flex-row items-center w-full sm:w-auto gap-3 sm:ml-auto">
+                    <div className="flex justify-between w-full sm:w-auto items-center sm:hidden">
+                      <Badge variant="gray">{fam?.nombre}</Badge>
+                      <span className="text-sm font-medium text-solana-primary bg-solana-light px-2 py-0.5 rounded border border-solana-border/50">Teórico: {p.stockActual} {unit}</span>
+                    </div>
+
+                    <div className="flex items-center gap-3 w-full sm:w-auto">
+                      <div className="flex flex-col items-center min-w-[60px] opacity-0 transition-opacity" style={{ opacity: hasDiff ? 1 : 0 }}>
+                        <span className="text-[10px] font-bold uppercase text-solana-muted">Diferencia</span>
+                        <span className={`text-sm font-bold ${diff < 0 ? 'text-solana-terracotta' : 'text-green-600'}`}>
+                          {diff > 0 ? '+' : ''}{diff % 1 !== 0 ? diff.toFixed(2) : diff} {unit}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center bg-white border border-solana-border rounded-xl overflow-hidden shadow-sm h-12 flex-1 sm:flex-none">
+                        <button onClick={() => setCounts(prev => ({...prev, [p.id]: Math.max(0, parseFloat((Number(currentInput || 0) - 1).toFixed(2)))}))} className="w-12 h-full flex items-center justify-center text-solana-primary hover:bg-solana-light active:bg-solana-border transition-colors"><Icons.Minus /></button>
+                        <input type="number" value={currentInput} onChange={e => setCounts(prev => ({...prev, [p.id]: e.target.value === '' ? '' : Math.max(0, parseFloat(e.target.value))}))} className="w-16 sm:w-20 h-full text-center font-bold text-lg text-solana-primary border-x border-solana-border focus:ring-0 focus:outline-none hide-scrollbar" step="any" min="0" />
+                        <button onClick={() => setCounts(prev => ({...prev, [p.id]: parseFloat((Number(currentInput || 0) + 1).toFixed(2))}))} className="w-12 h-full flex items-center justify-center text-solana-primary hover:bg-solana-light active:bg-solana-border transition-colors"><Icons.Plus /></button>
+                      </div>
+                      
+                      <Button onClick={() => {
+                        if (currentInput !== '' && !isNaN(parseFloat(currentInput))) {
+                          updateStock(p.id, parseFloat(currentInput));
+                          setCounts(prev => ({...prev, [p.id]: undefined}));
+                        }
+                      }} variant="terracotta" className="h-12 px-5">Guardar</Button>
+                    </div>
                   </div>
                 </div>
               );
@@ -438,62 +440,57 @@
       );
     };
 
-    // ─── Admin View ──────────────────────────────────────────────────────────────
-    const AdminView = ({ db, setDb, getPreferredProvider }) => {
-      const [tab, setTab] = useState('pedidos'); // 'dashboard', 'pedidos', 'productos', 'proveedores', 'familias', 'unidades', 'log'
-
-      const tabs = [
+    const AdminView = () => {
+      const [tab, setTab] = useState('dashboard');
+      const tabs =[
         { id: 'dashboard', label: 'Dashboard', icon: <Icons.Store /> },
         { id: 'pedidos', label: 'Planificar Pedido', icon: <Icons.Truck /> },
         { id: 'productos', label: 'Catálogo', icon: <Icons.Package /> },
-        { id: 'proveedores', label: 'Proveedores', icon: <Icons.Users /> },
         { id: 'log', label: 'Log de Actividad', icon: <Icons.History /> },
         { id: 'ajustes', label: 'Ajustes', icon: <Icons.Settings /> }
       ];
 
       return (
         <div className="flex flex-col md:flex-row gap-6 animate-fade-in">
-          {/* Admin Sidebar */}
-          <div className="w-full md:w-64 flex-shrink-0">
+          <div className="w-full md:w-56 flex-shrink-0">
             <nav className="flex md:flex-col gap-2 overflow-x-auto hide-scrollbar pb-2 md:pb-0">
               {tabs.map(t => (
                 <button
                   key={t.id}
                   onClick={() => setTab(t.id)}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all whitespace-nowrap ${tab === t.id ? 'bg-solana-primary text-white shadow-md' : 'text-solana-muted hover:bg-solana-light hover:text-solana-primary'}`}
+                  className={`flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all whitespace-nowrap ${tab === t.id ? 'bg-solana-primary text-white shadow-md' : 'text-solana-muted hover:bg-solana-light hover:text-solana-primary border border-transparent hover:border-solana-border/50'}`}
                 >
                   {t.icon} {t.label}
                 </button>
               ))}
             </nav>
           </div>
-
-          {/* Admin Content */}
           <div className="flex-1 min-w-0">
-            {tab === 'dashboard' && <AdminDashboard db={db} getPreferredProvider={getPreferredProvider} />}
-            {tab === 'pedidos' && <AdminPedidos db={db} setDb={setDb} getPreferredProvider={getPreferredProvider} />}
-            {tab === 'productos' && <AdminProductos db={db} setDb={setDb} getPreferredProvider={getPreferredProvider} />}
-            {tab === 'proveedores' && <AdminProveedores db={db} setDb={setDb} />}
-            {tab === 'log' && <AdminLog db={db} />}
-            {tab === 'ajustes' && <AdminAjustes db={db} setDb={setDb} />}
+            {tab === 'dashboard' && <AdminDashboard />}
+            {tab === 'pedidos' && <AdminPedidos />}
+            {tab === 'productos' && <AdminCatalogo />}
+            {tab === 'log' && <AdminLog />}
+            {tab === 'ajustes' && <AdminAjustes />}
           </div>
         </div>
       );
     };
 
-    // ─── Admin Sub-views ─────────────────────────────────────────────────────────
+    const AdminDashboard = () => {
+      const { db } = useApp();
+      const criticos = db.productos.filter(p => p.activo && p.stockActual <= p.stockMinimo * 0.5);
+      const todayStr = new Date().toISOString().split('T')[0];
+      const conteosHoy = db.historialConteos.filter(h => h.fecha.startsWith(todayStr));
 
-    const AdminDashboard = ({ db, getPreferredProvider }) => {
-      const criticos = db.productos.filter(p => p.activo && p.stockActual <= p.stockMinimo);
       return (
-        <div className="space-y-6">
+        <div className="space-y-6 animate-fade-in">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Card className="bg-solana-primary text-white border-none">
-              <h3 className="text-solana-bg/80 text-sm font-bold uppercase tracking-wide mb-1">Productos Críticos</h3>
+              <h3 className="text-solana-bg/80 text-[10px] font-bold uppercase tracking-wide mb-1">Productos Críticos</h3>
               <p className="text-4xl font-serif">{criticos.length}</p>
             </Card>
             <Card>
-              <h3 className="text-solana-muted text-sm font-bold uppercase tracking-wide mb-1">Valor Stock</h3>
+              <h3 className="text-solana-muted text-[10px] font-bold uppercase tracking-wide mb-1">Valor Stock</h3>
               <p className="text-4xl font-serif text-solana-primary">
                 {db.productos.reduce((acc, p) => {
                   const rel = db.relaciones.find(r => r.productoId === p.id && r.preferido);
@@ -503,37 +500,36 @@
               </p>
             </Card>
             <Card>
-              <h3 className="text-solana-muted text-sm font-bold uppercase tracking-wide mb-1">Conteos Hoy</h3>
-              <p className="text-4xl font-serif text-solana-primary">
-                {db.historialConteos.filter(h => h.fecha.startsWith(new Date().toISOString().split('T')[0])).length}
-              </p>
+              <h3 className="text-solana-muted text-[10px] font-bold uppercase tracking-wide mb-1">Conteos Hoy</h3>
+              <p className="text-4xl font-serif text-solana-primary">{conteosHoy.length}</p>
             </Card>
           </div>
           
           <Card>
             <h2 className="font-serif text-xl mb-4 text-solana-primary border-b border-solana-border/50 pb-2">Actividad Reciente</h2>
             <div className="space-y-3">
-              {db.historialConteos.slice(0, 5).map(h => (
+              {conteosHoy.slice(0, 8).map(h => (
                 <div key={h.id} className="flex justify-between items-center py-2 border-b border-solana-light last:border-0">
                   <div>
-                    <p className="font-medium text-solana-primary">Stock de <span className="font-bold">{h.productoNombre}</span> modificado de {h.teorico} a {h.real}</p>
-                    <p className="text-xs text-solana-muted">{new Date(h.fecha).toLocaleString('es-ES')}</p>
+                    <p className="font-medium text-solana-primary text-sm">Stock de <strong className="font-bold">{h.productoNombre}</strong> modificado de {h.teorico} a {h.real}</p>
                   </div>
+                  <span className="text-xs font-medium text-solana-muted ml-4">{new Date(h.fecha).toLocaleTimeString('es-ES', {hour:'2-digit', minute:'2-digit'})}</span>
                 </div>
               ))}
-              {db.historialConteos.length === 0 && <p className="text-sm text-solana-muted">No hay actividad reciente.</p>}
+              {conteosHoy.length === 0 && <p className="text-sm text-solana-muted">No hay actividad reciente hoy.</p>}
             </div>
           </Card>
         </div>
       );
     };
 
-    const AdminPedidos = ({ db, setDb, getPreferredProvider }) => {
-      // Group products by provider
+    const AdminPedidos = () => {
+      const { db } = useApp();
+      
       const providerData = useMemo(() => {
         const groups = {};
         db.proveedores.forEach(prov => {
-          groups[prov.id] = { provider: prov, items: [], total: 0 };
+          groups[prov.id] = { provider: prov, items:[] };
         });
 
         db.productos.forEach(p => {
@@ -543,42 +539,28 @@
           
           const provId = rel.proveedorId;
           if (groups[provId]) {
-            // Suggest order amount
             let sugerido = 0;
             if (p.stockActual < p.stockObjetivo) {
-              const diff = p.stockObjetivo - p.stockActual;
-              sugerido = Math.ceil(diff / rel.conversionBase) * rel.multiploCompra;
+              const faltante = p.stockObjetivo - p.stockActual;
+              const rawUdsCompra = Math.ceil(faltante / rel.conversionBase);
+              const mult = rel.multiploCompra || 1;
+              sugerido = Math.ceil(rawUdsCompra / mult) * mult;
             }
-            
-            groups[provId].items.push({
-              producto: p,
-              relacion: rel,
-              sugerido: sugerido,
-              pedido: sugerido // default to suggested
-            });
+            groups[provId].items.push({ producto: p, relacion: rel, sugerido, pedido: sugerido });
           }
         });
-        
-        // Filter out providers with no products
         return Object.values(groups).filter(g => g.items.length > 0);
       }, [db]);
 
       const [orderState, setOrderState] = useState({});
 
-      // Initialize state
       useEffect(() => {
         const initial = {};
-        providerData.forEach(g => {
-          g.items.forEach(item => {
-            initial[item.producto.id] = item.pedido;
-          });
-        });
+        providerData.forEach(g => g.items.forEach(item => initial[item.producto.id] = item.pedido));
         setOrderState(initial);
       }, [providerData]);
 
-      const updateOrder = (prodId, val) => {
-        setOrderState(prev => ({ ...prev, [prodId]: val }));
-      };
+      const updateOrder = (prodId, val) => setOrderState(prev => ({ ...prev, [prodId]: val }));
 
       const exportCSV = () => {
         let csv = "Proveedor,Producto,Formato,Cantidad a Pedir,Precio Unitario,Total\n";
@@ -587,7 +569,7 @@
             const qty = orderState[item.producto.id] || 0;
             if (qty > 0) {
               const total = qty * item.relacion.precioCompra;
-              csv += `"${g.provider.nombre}","${item.producto.nombre}","${item.relacion.formatoCompra}",${qty},${item.relacion.precioCompra},${total}\n`;
+              csv += `"${g.provider.nombre}","${item.producto.nombre}","${item.relacion.formatoCompra}",${qty},${item.relacion.precioCompra},${total.toFixed(2)}\n`;
             }
           });
         });
@@ -599,10 +581,10 @@
       };
 
       return (
-        <div className="space-y-6">
-          <div className="flex justify-between items-center">
-            <h2 className="font-serif text-2xl text-solana-primary">Planificar Pedido</h2>
-            <Button onClick={exportCSV} variant="secondary" icon={<Icons.Download />}>Exportar CSV</Button>
+        <div className="space-y-6 animate-fade-in">
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
+            <h2 className="font-serif text-2xl text-solana-primary">Planificar Pedidos</h2>
+            <Button onClick={exportCSV} variant="secondary" icon={<Icons.Download />}>Exportar CSV Global</Button>
           </div>
 
           {providerData.map(group => {
@@ -610,40 +592,48 @@
             const minMet = groupTotal >= group.provider.pedidoMinimo;
 
             return (
-              <Card key={group.provider.id} className="overflow-hidden">
-                <div className="bg-solana-light p-4 border-b border-solana-border/50 flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+              <Card key={group.provider.id} className="p-0 overflow-hidden">
+                <div className="bg-solana-bg/50 p-5 border-b border-solana-border/50 flex flex-col md:flex-row justify-between gap-4 md:items-center">
                   <div>
-                    <h3 className="font-serif text-xl text-solana-primary">{group.provider.nombre}</h3>
-                    <div className="text-xs text-solana-muted flex gap-3 mt-1">
+                    <h3 className="font-serif text-xl text-solana-primary font-bold">{group.provider.nombre}</h3>
+                    <div className="text-xs text-solana-muted flex flex-wrap gap-3 mt-1.5">
                       <span>Lead Time: <strong className="text-solana-primary">{group.provider.leadTime}</strong></span>
                       <span>Corte: <strong className="text-solana-primary">{group.provider.cutoff}</strong></span>
                       <span>Entrega: <strong className="text-solana-primary">{group.provider.diasEntrega}</strong></span>
                     </div>
                   </div>
-                  <div className="text-right flex flex-col items-end">
-                    <p className={`font-bold text-lg ${minMet ? 'text-green-700' : 'text-red-600'}`}>Total: {groupTotal.toLocaleString('es-ES', {style:'currency', currency:'EUR'})}</p>
-                    <p className="text-xs text-solana-muted">Mínimo: {group.provider.pedidoMinimo}€</p>
+                  <div className="flex flex-col md:items-end justify-center bg-white p-3 rounded-xl shadow-sm border border-solana-border/50 w-full md:w-auto">
+                    <p className={`font-serif text-2xl font-bold leading-none ${minMet ? 'text-green-700' : 'text-solana-terracotta'}`}>
+                      {groupTotal.toLocaleString('es-ES', {style:'currency', currency:'EUR'})}
+                    </p>
+                    <p className="text-[10px] uppercase font-bold text-solana-muted tracking-wide mt-1">Mínimo: {group.provider.pedidoMinimo}€ {minMet ? '✓' : '✗'}</p>
                   </div>
                 </div>
                 
                 <div className="divide-y divide-solana-border/30">
                   {group.items.map(item => {
                     const qty = orderState[item.producto.id] ?? 0;
+                    const step = item.relacion.multiploCompra || 1;
                     return (
-                      <div key={item.producto.id} className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:bg-solana-bg/50 transition-colors">
-                        <div className="flex items-center gap-3">
-                          <img src={item.producto.img} alt={item.producto.nombre} className="w-10 h-10 rounded-lg object-cover" />
+                      <div key={item.producto.id} className="p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 hover:bg-solana-light/30 transition-colors">
+                        <div className="flex items-center gap-4">
+                          <img src={item.producto.img} className="w-12 h-12 rounded-lg object-cover border border-solana-border/50" />
                           <div>
                             <p className="font-medium text-sm text-solana-primary">{item.producto.nombre}</p>
-                            <p className="text-xs text-solana-muted">Formato: {item.relacion.formatoCompra} | {item.relacion.precioCompra}€</p>
+                            <p className="text-xs text-solana-muted mt-0.5">{item.relacion.formatoCompra} | {item.relacion.precioCompra}€</p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
+                        <div className="flex flex-wrap items-center gap-4 w-full md:w-auto md:justify-end bg-solana-bg/50 p-2 rounded-xl border border-solana-border/30">
                           <div className="text-xs text-right hidden sm:block">
                             <span className="block text-solana-muted">Sugerido:</span>
                             <strong className="text-solana-primary">{item.sugerido}</strong>
                           </div>
-                          <TouchCounter value={qty} onChange={(v) => updateOrder(item.producto.id, v)} step={item.relacion.multiploCompra} />
+                          
+                          <div className="flex items-center bg-white border border-solana-border rounded-xl overflow-hidden shadow-sm h-10">
+                            <button onClick={() => updateOrder(item.producto.id, Math.max(0, qty - step))} className="w-10 h-full flex items-center justify-center text-solana-primary hover:bg-solana-light active:bg-solana-border transition-colors"><Icons.Minus className="w-4 h-4" /></button>
+                            <input type="number" value={qty} onChange={e => updateOrder(item.producto.id, e.target.value === '' ? '' : Math.max(0, parseFloat(e.target.value)))} className="w-14 h-full text-center font-bold text-sm text-solana-primary border-x border-solana-border focus:ring-0 focus:outline-none hide-scrollbar" step={step} min="0" />
+                            <button onClick={() => updateOrder(item.producto.id, qty + step)} className="w-10 h-full flex items-center justify-center text-solana-primary hover:bg-solana-light active:bg-solana-border transition-colors"><Icons.Plus className="w-4 h-4" /></button>
+                          </div>
                         </div>
                       </div>
                     );
@@ -656,26 +646,73 @@
       );
     };
 
-    const AdminProductos = ({ db, setDb }) => {
+    const AdminCatalogo = () => {
+      const[tab, setTab] = useState('productos');
+      return (
+        <div className="space-y-6 animate-fade-in">
+          <div className="flex overflow-x-auto hide-scrollbar gap-2 border-b border-solana-border">
+            {['productos', 'proveedores', 'familias', 'unidades'].map(t => (
+              <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 text-sm font-bold uppercase tracking-wider whitespace-nowrap border-b-2 transition-colors ${tab === t ? 'border-solana-terracotta text-solana-primary' : 'border-transparent text-solana-muted hover:text-solana-primary'}`}>
+                {t.charAt(0).toUpperCase() + t.slice(1)}
+              </button>
+            ))}
+          </div>
+          {tab === 'productos' && <CatalogoProductos />}
+          {tab === 'proveedores' && <CatalogoProveedores />}
+          {tab === 'familias' && <CatalogoFamilias />}
+          {tab === 'unidades' && <CatalogoUnidades />}
+        </div>
+      );
+    };
+
+    const CatalogoProductos = () => {
+      const { db, setDb, addToast } = useApp();
       const [editProd, setEditProd] = useState(null);
       const [search, setSearch] = useState('');
 
       const handleToggleActivo = (id) => {
-        setDb(prev => ({
-          ...prev,
-          productos: prev.productos.map(p => p.id === id ? { ...p, activo: !p.activo } : p)
-        }));
+        setDb(prev => ({...prev, productos: prev.productos.map(p => p.id === id ? { ...p, activo: !p.activo } : p)}));
       };
 
       const handleSaveModal = (e) => {
         e.preventDefault();
+        const fd = new FormData(e.target);
+        
+        const newProdId = editProd.id || Date.now();
+        const prodData = {
+          id: newProdId,
+          nombre: fd.get('nombre'),
+          familiaId: parseInt(fd.get('familiaId')),
+          unidadBaseId: parseInt(fd.get('unidadBaseId')),
+          stockMinimo: parseFloat(fd.get('stockMinimo')) || 0,
+          stockObjetivo: parseFloat(fd.get('stockObjetivo')) || 0,
+          stockActual: editProd.id ? editProd.stockActual : (parseFloat(fd.get('stockActual')) || 0),
+          activo: editProd.id ? editProd.activo : true,
+          img: editProd.img || 'https://via.placeholder.com/150'
+        };
+
+        const provId = parseInt(fd.get('proveedorId'));
+        const newRelId = editProd.relId || Date.now() + 1;
+        const relData = {
+          id: newRelId,
+          productoId: newProdId,
+          proveedorId: provId,
+          formatoCompra: fd.get('formatoCompra'),
+          unidadCompraId: parseInt(fd.get('unidadCompraId')),
+          conversionBase: parseFloat(fd.get('conversionBase')) || 1,
+          precioCompra: parseFloat(fd.get('precioCompra')) || 0,
+          multiploCompra: parseFloat(fd.get('multiploCompra')) || 1,
+          preferido: true
+        };
+
         setDb(prev => {
-          if (editProd.id) {
-            return { ...prev, productos: prev.productos.map(p => p.id === editProd.id ? editProd : p) };
-          } else {
-            return { ...prev, productos: [...prev.productos, { ...editProd, id: Date.now() }] };
-          }
+          const np = editProd.id ? prev.productos.map(p => p.id === newProdId ? prodData : p) : [...prev.productos, prodData];
+          let nr = prev.relaciones.filter(r => r.productoId !== newProdId || !r.preferido); // Remove old preferred
+          nr.push(relData);
+          return { ...prev, productos: np, relaciones: nr };
         });
+
+        addToast("Producto guardado correctamente");
         setEditProd(null);
       };
 
@@ -695,67 +732,82 @@
           <div className="flex flex-col sm:flex-row justify-between gap-4">
             <div className="relative w-full sm:w-72">
               <Icons.Search className="absolute left-3 top-2.5 w-5 h-5 text-solana-muted" />
-              <input type="text" placeholder="Buscar producto..." value={search} onChange={e => setSearch(e.target.value)} className="w-full pl-10 pr-3 py-2 border border-solana-border rounded-lg" />
+              <input type="text" placeholder="Buscar producto..." value={search} onChange={e => setSearch(e.target.value)} className="w-full pl-10 pr-3 py-2 border border-solana-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-solana-primary" />
             </div>
-            <Button onClick={() => setEditProd({ nombre: '', familiaId: 1, activo: true, unidadBaseId: 1, stockMinimo: 0, stockObjetivo: 0, stockActual: 0, img: '' })} icon={<Icons.Plus />}>Nuevo Producto</Button>
+            <Button onClick={() => setEditProd({})} icon={<Icons.Plus />}>Nuevo Producto</Button>
           </div>
 
-          <Card className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[600px]">
-              <thead>
-                <tr className="border-b border-solana-border/50 text-xs uppercase text-solana-muted tracking-wider">
-                  <th className="p-4">Producto</th>
-                  <th className="p-4">Stock</th>
-                  <th className="p-4 text-center">Activo</th>
-                  <th className="p-4 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-solana-border/20 text-sm">
-                {filtered.map(p => (
-                  <tr key={p.id} className="hover:bg-solana-light/50 transition-colors">
-                    <td className="p-4 flex items-center gap-3">
-                      <img src={p.img || 'https://via.placeholder.com/150'} className="w-10 h-10 rounded object-cover" />
-                      <span className="font-medium text-solana-primary">{p.nombre}</span>
-                    </td>
-                    <td className="p-4">
-                      {p.stockActual} <span className="text-solana-muted text-xs">/ obj: {p.stockObjetivo}</span>
-                    </td>
-                    <td className="p-4 text-center">
-                      <Toggle checked={p.activo} onChange={() => handleToggleActivo(p.id)} />
-                    </td>
-                    <td className="p-4 text-right">
-                      <Button variant="icon" onClick={() => setEditProd(p)} icon={<Icons.Edit className="w-4 h-4" />} />
-                    </td>
+          <Card className="p-0 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm whitespace-nowrap">
+                <thead className="bg-solana-light/50 border-b border-solana-border">
+                  <tr>
+                    <th className="p-3 text-[10px] uppercase text-solana-muted font-bold">Producto</th>
+                    <th className="p-3 text-[10px] uppercase text-solana-muted font-bold">Stock / Mín / Obj</th>
+                    <th className="p-3 text-[10px] uppercase text-solana-muted font-bold text-center">Activo</th>
+                    <th className="p-3 text-right"></th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-solana-border/50">
+                  {filtered.map(p => {
+                    const rel = db.relaciones.find(r => r.productoId === p.id && r.preferido);
+                    const unit = db.unidades.find(u => u.id === p.unidadBaseId)?.abrev;
+                    return (
+                      <tr key={p.id} className="hover:bg-solana-bg/50 transition-colors">
+                        <td className="p-3 flex items-center gap-3">
+                          <img src={p.img} className="w-10 h-10 rounded-lg object-cover border border-solana-border/50" />
+                          <span className="font-medium text-solana-primary">{p.nombre}</span>
+                        </td>
+                        <td className="p-3 text-solana-muted">
+                          <span className="font-bold text-solana-primary">{p.stockActual}</span> / {p.stockMinimo} / {p.stockObjetivo} <span className="text-[10px]">{unit}</span>
+                        </td>
+                        <td className="p-3 text-center">
+                          <Toggle checked={p.activo} onChange={() => handleToggleActivo(p.id)} />
+                        </td>
+                        <td className="p-3 text-right">
+                          <Button variant="icon" onClick={() => setEditProd({...p, ...rel, relId: rel?.id})} icon={<Icons.Edit className="w-4 h-4" />} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </Card>
 
-          <Modal isOpen={!!editProd} onClose={() => setEditProd(null)} title={editProd?.id ? 'Editar Producto' : 'Nuevo Producto'}>
+          <Modal isOpen={!!editProd} onClose={() => setEditProd(null)} title={editProd?.id ? 'Editar Producto' : 'Nuevo Producto'} maxWidth="max-w-3xl">
             {editProd && (
-              <form onSubmit={handleSaveModal} className="space-y-4">
-                <div className="flex gap-4 items-center">
-                  <img src={editProd.img || 'https://via.placeholder.com/150'} className="w-20 h-20 rounded-xl object-cover border border-solana-border/50" />
+              <form onSubmit={handleSaveModal} className="space-y-6">
+                <div className="flex gap-4 items-center bg-solana-bg/50 p-4 rounded-xl border border-solana-border/50">
+                  <img src={editProd.img || 'https://via.placeholder.com/150'} className="w-20 h-20 rounded-xl object-cover border border-solana-border/50 shadow-sm" />
                   <label className="file-upload-wrapper">
-                    <Button variant="secondary" icon={<Icons.Image />}>Subir Foto</Button>
+                    <Button variant="secondary" icon={<Icons.Image />} className="pointer-events-none">Cambiar Foto</Button>
                     <input type="file" accept="image/*" onChange={handleImageUpload} />
                   </label>
                 </div>
                 
-                <InputLine label="Nombre del Producto" value={editProd.nombre} onChange={e => setEditProd({...editProd, nombre: e.target.value})} required />
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <SelectLine label="Familia" options={db.familias.map(f => ({label: f.nombre, value: f.id}))} value={editProd.familiaId} onChange={e => setEditProd({...editProd, familiaId: parseInt(e.target.value)})} />
-                  <SelectLine label="Unidad Base" options={db.unidades.map(u => ({label: u.nombre, value: u.id}))} value={editProd.unidadBaseId} onChange={e => setEditProd({...editProd, unidadBaseId: parseInt(e.target.value)})} />
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <InputLine type="number" step="0.01" label="Stock Mínimo" value={editProd.stockMinimo} onChange={e => setEditProd({...editProd, stockMinimo: parseFloat(e.target.value)})} required />
-                  <InputLine type="number" step="0.01" label="Stock Objetivo" value={editProd.stockObjetivo} onChange={e => setEditProd({...editProd, stockObjetivo: parseFloat(e.target.value)})} required />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <InputLine label="Nombre del Producto" name="nombre" defaultValue={editProd.nombre} required className="sm:col-span-2" />
+                  <SelectLine label="Familia" name="familiaId" options={db.familias.map(f => ({label: f.nombre, value: f.id}))} defaultValue={editProd.familiaId} required />
+                  <SelectLine label="Unidad Base" name="unidadBaseId" options={db.unidades.map(u => ({label: `${u.nombre} (${u.abrev})`, value: u.id}))} defaultValue={editProd.unidadBaseId} required />
+                  <InputLine type="number" step="any" min="0" label="Stock Mínimo" name="stockMinimo" defaultValue={editProd.stockMinimo} required />
+                  <InputLine type="number" step="any" min="0" label="Stock Objetivo" name="stockObjetivo" defaultValue={editProd.stockObjetivo} required />
+                  {!editProd.id && <InputLine type="number" step="any" min="0" label="Stock Inicial" name="stockActual" defaultValue={0} required />}
                 </div>
 
-                <div className="pt-4 flex justify-end gap-2 border-t border-solana-border/50 mt-4">
+                <div className="border-t border-solana-border pt-4">
+                  <h4 className="font-bold text-sm text-solana-primary mb-4">Información de Compra (Proveedor Preferido)</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <SelectLine label="Proveedor" name="proveedorId" options={db.proveedores.map(p => ({label: p.nombre, value: p.id}))} defaultValue={editProd.proveedorId} required className="sm:col-span-3" />
+                    <InputLine label="Formato (ej. Saco 10kg)" name="formatoCompra" defaultValue={editProd.formatoCompra} required />
+                    <SelectLine label="Unidad de Compra" name="unidadCompraId" options={db.unidades.map(u => ({label: u.abrev, value: u.id}))} defaultValue={editProd.unidadCompraId || editProd.unidadBaseId} required />
+                    <InputLine type="number" step="any" min="0" label="Precio Compra (€)" name="precioCompra" defaultValue={editProd.precioCompra} required />
+                    <InputLine type="number" step="any" min="0.01" label="Conversión a Base" name="conversionBase" defaultValue={editProd.conversionBase || 1} required title="Unidades base por formato de compra" />
+                    <InputLine type="number" step="any" min="0.01" label="Múltiplo de Compra" name="multiploCompra" defaultValue={editProd.multiploCompra || 1} required />
+                  </div>
+                </div>
+
+                <div className="pt-4 flex justify-end gap-3 border-t border-solana-border">
                   <Button variant="secondary" onClick={() => setEditProd(null)}>Cancelar</Button>
                   <Button type="submit">Guardar</Button>
                 </div>
@@ -766,28 +818,36 @@
       );
     };
 
-    const AdminProveedores = ({ db, setDb }) => {
-      const [editProv, setEditProv] = useState(null);
+    const CatalogoProveedores = () => {
+      const { db, setDb, addToast } = useApp();
+      const[editProv, setEditProv] = useState(null);
 
       const handleSaveModal = (e) => {
         e.preventDefault();
+        const fd = new FormData(e.target);
+        const item = {
+          id: editProv.id || Date.now(),
+          nombre: fd.get('nombre'), contacto: fd.get('contacto'), email: fd.get('email'), tel: fd.get('tel'), web: fd.get('web'),
+          leadTime: fd.get('leadTime'), cutoff: fd.get('cutoff'), diasEntrega: fd.get('diasEntrega'),
+          pedidoMinimo: parseFloat(fd.get('pedidoMinimo')) || 0
+        };
         setDb(prev => {
-          if (editProv.id) return { ...prev, proveedores: prev.proveedores.map(p => p.id === editProv.id ? editProv : p) };
-          return { ...prev, proveedores: [...prev.proveedores, { ...editProv, id: Date.now() }] };
+          if (editProv.id) return { ...prev, proveedores: prev.proveedores.map(p => p.id === editProv.id ? item : p) };
+          return { ...prev, proveedores: [...prev.proveedores, item] };
         });
+        addToast("Proveedor guardado exitosamente");
         setEditProv(null);
       };
 
       return (
         <div className="space-y-4">
-          <div className="flex justify-between">
-            <h2 className="font-serif text-2xl text-solana-primary">Proveedores</h2>
-            <Button onClick={() => setEditProv({ nombre: '', contacto: '', email: '', tel: '', leadTime: '', cutoff: '', diasEntrega: '', pedidoMinimo: 0 })} icon={<Icons.Plus />}>Nuevo Proveedor</Button>
+          <div className="flex justify-end">
+            <Button onClick={() => setEditProv({})} icon={<Icons.Plus />}>Nuevo Proveedor</Button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {db.proveedores.map(prov => {
-              const linkedCount = db.relaciones.filter(r => r.proveedorId === prov.id).length;
+              const vinculados = db.relaciones.filter(r => r.proveedorId === prov.id && r.preferido);
               return (
                 <Card key={prov.id} className="flex flex-col justify-between">
                   <div>
@@ -795,15 +855,20 @@
                       <h3 className="font-serif text-lg text-solana-primary font-bold">{prov.nombre}</h3>
                       <Button variant="icon" onClick={() => setEditProv(prov)} icon={<Icons.Edit className="w-4 h-4" />} />
                     </div>
-                    <p className="text-sm text-solana-muted mb-4">{prov.contacto} • {prov.tel}</p>
-                    <div className="text-xs space-y-1 text-solana-muted">
-                      <p>Lead Time: <strong className="text-solana-primary">{prov.leadTime}</strong></p>
-                      <p>Días Entrega: <strong className="text-solana-primary">{prov.diasEntrega}</strong></p>
-                      <p>Mínimo: <strong className="text-solana-primary">{prov.pedidoMinimo}€</strong></p>
+                    <div className="text-sm text-solana-muted mb-4 grid grid-cols-2 gap-y-1">
+                      <span>Contacto: {prov.contacto}</span>
+                      <span>Tel: {prov.tel}</span>
                     </div>
                   </div>
-                  <div className="mt-4 pt-3 border-t border-solana-border/30 text-xs font-semibold text-solana-primary">
-                    {linkedCount} productos vinculados
+                  <div className="mt-2 pt-3 border-t border-solana-border/30">
+                    <p className="text-xs font-bold text-solana-primary mb-2">{vinculados.length} productos vinculados</p>
+                    <div className="flex flex-wrap gap-1">
+                      {vinculados.slice(0,5).map(v => {
+                        const p = db.productos.find(x => x.id === v.productoId);
+                        return p ? <Badge key={v.id} className="!bg-solana-bg !text-solana-muted">{p.nombre}</Badge> : null;
+                      })}
+                      {vinculados.length > 5 && <Badge className="!bg-solana-bg !text-solana-muted">+{vinculados.length - 5} más</Badge>}
+                    </div>
                   </div>
                 </Card>
               );
@@ -813,37 +878,19 @@
           <Modal isOpen={!!editProv} onClose={() => setEditProv(null)} title={editProv?.id ? 'Editar Proveedor' : 'Nuevo Proveedor'}>
             {editProv && (
               <form onSubmit={handleSaveModal} className="space-y-4">
-                <InputLine label="Nombre del Proveedor" value={editProv.nombre} onChange={e => setEditProv({...editProv, nombre: e.target.value})} required />
+                <InputLine label="Nombre del Proveedor" name="nombre" defaultValue={editProv.nombre} required />
                 <div className="grid grid-cols-2 gap-4">
-                  <InputLine label="Contacto" value={editProv.contacto} onChange={e => setEditProv({...editProv, contacto: e.target.value})} />
-                  <InputLine label="Teléfono" value={editProv.tel} onChange={e => setEditProv({...editProv, tel: e.target.value})} />
+                  <InputLine label="Contacto" name="contacto" defaultValue={editProv.contacto} />
+                  <InputLine label="Teléfono" name="tel" defaultValue={editProv.tel} />
+                  <InputLine label="Email de pedidos" name="email" type="email" defaultValue={editProv.email} />
+                  <InputLine label="Sitio web" name="web" defaultValue={editProv.web} />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
-                  <InputLine label="Lead Time (ej. 48h)" value={editProv.leadTime} onChange={e => setEditProv({...editProv, leadTime: e.target.value})} />
-                  <InputLine label="Cutoff (ej. 16:00)" value={editProv.cutoff} onChange={e => setEditProv({...editProv, cutoff: e.target.value})} />
+                  <InputLine label="Lead Time (ej. 48h)" name="leadTime" defaultValue={editProv.leadTime} />
+                  <InputLine label="Cutoff (ej. 16:00)" name="cutoff" defaultValue={editProv.cutoff} />
+                  <InputLine label="Días Entrega" name="diasEntrega" defaultValue={editProv.diasEntrega} />
+                  <InputLine type="number" step="any" min="0" label="Pedido Mínimo (€)" name="pedidoMinimo" defaultValue={editProv.pedidoMinimo} />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <InputLine label="Días Entrega" value={editProv.diasEntrega} onChange={e => setEditProv({...editProv, diasEntrega: e.target.value})} />
-                  <InputLine type="number" label="Pedido Mínimo (€)" value={editProv.pedidoMinimo} onChange={e => setEditProv({...editProv, pedidoMinimo: parseFloat(e.target.value)})} />
-                </div>
-                
-                {editProv.id && (
-                  <div className="mt-6 pt-4 border-t border-solana-border/50">
-                    <h4 className="text-sm font-bold text-solana-primary mb-2">Productos Vinculados</h4>
-                    <div className="bg-solana-bg rounded-lg p-3 max-h-40 overflow-y-auto space-y-2">
-                      {db.relaciones.filter(r => r.proveedorId === editProv.id).map(r => {
-                        const prod = db.productos.find(p => p.id === r.productoId);
-                        return prod ? (
-                          <div key={r.id} className="text-xs text-solana-primary flex justify-between bg-white p-2 rounded border border-solana-border/30">
-                            <span>{prod.nombre}</span>
-                            <span className="text-solana-muted">{r.formatoCompra} | {r.precioCompra}€</span>
-                          </div>
-                        ) : null;
-                      })}
-                      {db.relaciones.filter(r => r.proveedorId === editProv.id).length === 0 && <p className="text-xs text-solana-muted">Ninguno vinculado.</p>}
-                    </div>
-                  </div>
-                )}
 
                 <div className="pt-4 flex justify-end gap-2 border-t border-solana-border/50 mt-4">
                   <Button variant="secondary" onClick={() => setEditProv(null)}>Cancelar</Button>
@@ -856,40 +903,133 @@
       );
     };
 
-    const AdminLog = ({ db }) => {
-      // Group by Date
+    const CatalogoFamilias = () => {
+      const { db, setDb, addToast } = useApp();
+      const[editItem, setEditItem] = useState(null);
+
+      const handleSave = (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const item = { id: editItem.id || Date.now(), nombre: fd.get('nombre'), activa: true };
+        setDb(p => ({...p, familias: editItem.id ? p.familias.map(x => x.id === item.id ? item : x) : [...p.familias, item]}));
+        addToast("Familia guardada");
+        setEditItem(null);
+      };
+
+      return (
+        <div className="space-y-4">
+          <Button onClick={() => setEditItem({})} icon={<Icons.Plus />}>Nueva Familia</Button>
+          <Card className="p-0 overflow-hidden max-w-lg">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-solana-light/50 border-b border-solana-border"><tr><th className="p-3">Nombre</th><th className="p-3 text-right"></th></tr></thead>
+              <tbody className="divide-y divide-solana-border/30">
+                {db.familias.map(f => (
+                  <tr key={f.id} className="hover:bg-solana-bg/50">
+                    <td className="p-3 font-medium text-solana-primary">{f.nombre}</td>
+                    <td className="p-3 text-right"><Button variant="icon" onClick={() => setEditItem(f)} icon={<Icons.Edit className="w-4 h-4"/>}/></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+          <Modal isOpen={!!editItem} onClose={() => setEditItem(null)} title="Familia">
+            {editItem && (
+              <form onSubmit={handleSave} className="space-y-4">
+                <InputLine label="Nombre" name="nombre" defaultValue={editItem.nombre} required />
+                <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setEditItem(null)}>Cancelar</Button><Button type="submit">Guardar</Button></div>
+              </form>
+            )}
+          </Modal>
+        </div>
+      );
+    };
+
+    const CatalogoUnidades = () => {
+      const { db, setDb, addToast } = useApp();
+      const[editItem, setEditItem] = useState(null);
+
+      const handleSave = (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const item = { id: editItem.id || Date.now(), nombre: fd.get('nombre'), abrev: fd.get('abrev') };
+        setDb(p => ({...p, unidades: editItem.id ? p.unidades.map(x => x.id === item.id ? item : x) : [...p.unidades, item]}));
+        addToast("Unidad guardada");
+        setEditItem(null);
+      };
+
+      return (
+        <div className="space-y-4">
+          <Button onClick={() => setEditItem({})} icon={<Icons.Plus />}>Nueva Unidad</Button>
+          <Card className="p-0 overflow-hidden max-w-lg">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-solana-light/50 border-b border-solana-border"><tr><th className="p-3">Nombre</th><th className="p-3">Abreviatura</th><th className="p-3 text-right"></th></tr></thead>
+              <tbody className="divide-y divide-solana-border/30">
+                {db.unidades.map(u => (
+                  <tr key={u.id} className="hover:bg-solana-bg/50">
+                    <td className="p-3 font-medium text-solana-primary">{u.nombre}</td>
+                    <td className="p-3 text-solana-muted">{u.abrev}</td>
+                    <td className="p-3 text-right"><Button variant="icon" onClick={() => setEditItem(u)} icon={<Icons.Edit className="w-4 h-4"/>}/></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+          <Modal isOpen={!!editItem} onClose={() => setEditItem(null)} title="Unidad">
+            {editItem && (
+              <form onSubmit={handleSave} className="space-y-4">
+                <InputLine label="Nombre" name="nombre" defaultValue={editItem.nombre} required />
+                <InputLine label="Abreviatura" name="abrev" defaultValue={editItem.abrev} required />
+                <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setEditItem(null)}>Cancelar</Button><Button type="submit">Guardar</Button></div>
+              </form>
+            )}
+          </Modal>
+        </div>
+      );
+    };
+
+    const AdminLog = () => {
+      const { db } = useApp();
+      
       const grouped = useMemo(() => {
-        const groups = {};
-        db.historialConteos.forEach(log => {
+        return db.historialConteos.reduce((acc, log) => {
           const dateStr = new Date(log.fecha).toLocaleDateString('es-ES', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
-          if (!groups[dateStr]) groups[dateStr] = [];
-          groups[dateStr].push(log);
-        });
-        return groups;
+          if (!acc[dateStr]) acc[dateStr] = [];
+          acc[dateStr].push(log);
+          return acc;
+        }, {});
       }, [db.historialConteos]);
 
       return (
-        <Card className="p-6">
+        <Card className="p-0 overflow-hidden bg-transparent border-none shadow-none">
           <h2 className="font-serif text-2xl text-solana-primary mb-6">Log de Conteo Diario</h2>
           {Object.entries(grouped).length === 0 ? (
-            <p className="text-solana-muted">No hay registros de conteo.</p>
+            <p className="text-solana-muted p-4 bg-white rounded-2xl shadow-sm border border-solana-border/50">No hay registros de conteo.</p>
           ) : (
             <div className="space-y-4">
-              {Object.entries(grouped).map(([date, logs]) => (
-                <details key={date} className="group bg-solana-light rounded-xl border border-solana-border/50 overflow-hidden" open={date === Object.keys(grouped)[0]}>
-                  <summary className="p-4 font-bold text-solana-primary cursor-pointer hover:bg-solana-border/20 transition-colors capitalize select-none outline-none">
-                    {date} <span className="text-xs font-normal text-solana-muted ml-2">({logs.length} registros)</span>
+              {Object.entries(grouped).map(([date, logs], i) => (
+                <details key={date} className="group bg-white rounded-2xl shadow-sm border border-solana-border/50 overflow-hidden" open={i === 0}>
+                  <summary className="p-4 font-bold text-solana-primary cursor-pointer hover:bg-solana-bg/50 transition-colors capitalize select-none outline-none flex justify-between">
+                    <span>{date}</span>
+                    <span className="text-xs font-normal text-solana-muted bg-solana-light px-2 py-1 rounded-lg">{logs.length} registros</span>
                   </summary>
-                  <div className="bg-white p-4 divide-y divide-solana-border/20">
-                    {logs.map(log => (
-                      <div key={log.id} className="py-2 flex justify-between text-sm">
-                        <div>
-                          <p className="font-medium text-solana-primary">{log.productoNombre}</p>
-                          <p className="text-xs text-solana-muted">Modificado de {log.teorico} a {log.real}</p>
-                        </div>
-                        <span className="text-xs text-solana-muted">{new Date(log.fecha).toLocaleTimeString('es-ES', {hour: '2-digit', minute:'2-digit'})}</span>
-                      </div>
-                    ))}
+                  <div className="p-0 border-t border-solana-border/30">
+                    <table className="w-full text-left text-sm whitespace-nowrap">
+                      <tbody className="divide-y divide-solana-border/20">
+                        {logs.map(log => (
+                          <tr key={log.id} className="hover:bg-solana-bg/50 transition-colors">
+                            <td className="p-3 pl-4">
+                              <span className="font-bold text-solana-primary">{log.productoNombre}</span>
+                            </td>
+                            <td className="p-3 text-solana-muted">
+                              Stock modificado de <span className="font-bold text-solana-primary bg-solana-light px-1 rounded">{log.teorico}</span> a <span className="font-bold text-solana-primary bg-solana-light px-1 rounded">{log.real}</span>
+                            </td>
+                            <td className="p-3 pr-4 text-right text-xs text-solana-muted font-medium">
+                              {new Date(log.fecha).toLocaleTimeString('es-ES', {hour: '2-digit', minute:'2-digit'})}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 </details>
               ))}
@@ -899,29 +1039,32 @@
       );
     };
 
-    const AdminAjustes = ({ db, setDb }) => {
+    const AdminAjustes = () => {
+      const { db, setDb, addToast } = useApp();
+
       const handleSave = (e) => {
         e.preventDefault();
-        // Feedback is instant via controlled inputs, this is just a formal submit
-        alert('Ajustes guardados');
+        const val = e.target.contactoEmergencia.value;
+        setDb(prev => ({...prev, ajustes: {...prev.ajustes, contactoEmergencia: val}}));
+        addToast('Ajustes guardados');
       };
 
       return (
-        <Card className="max-w-xl mx-auto p-6">
+        <Card className="max-w-xl p-6">
           <h2 className="font-serif text-2xl text-solana-primary mb-6 border-b border-solana-border/50 pb-2">Ajustes</h2>
           <form onSubmit={handleSave} className="space-y-6">
             <div className="flex flex-col gap-2">
-              <label className="text-sm font-bold text-solana-primary uppercase tracking-wider">Contacto de Emergencia</label>
+              <label className="text-[11px] font-bold text-solana-primary uppercase tracking-wider">Mensaje de Contacto de Emergencia</label>
               <textarea 
+                name="contactoEmergencia"
                 rows="3"
-                value={db.ajustes.contactoEmergencia} 
-                onChange={e => setDb(prev => ({...prev, ajustes: {...prev.ajustes, contactoEmergencia: e.target.value}}))}
-                className="bg-white border border-solana-border rounded-lg px-3 py-2 text-sm text-solana-primary focus:outline-none focus:border-solana-primary focus:ring-1 focus:ring-solana-primary w-full"
+                defaultValue={db.ajustes?.contactoEmergencia || ''} 
+                className="bg-white border border-solana-border rounded-lg px-3 py-2 text-sm text-solana-primary focus:outline-none focus:border-solana-primary focus:ring-1 focus:ring-solana-primary w-full shadow-inner"
               />
-              <p className="text-xs text-solana-muted">Este texto se muestra en áreas de ayuda rápida.</p>
+              <p className="text-[10px] text-solana-muted">Este texto se muestra en áreas de ayuda rápida (Portal Tienda).</p>
             </div>
             
-            <div className="pt-4 flex justify-end">
+            <div className="pt-4 flex justify-end border-t border-solana-border/50">
               <Button type="submit" icon={<Icons.Save />}>Guardar Ajustes</Button>
             </div>
           </form>
