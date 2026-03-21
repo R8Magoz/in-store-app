@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
@@ -115,20 +115,20 @@ const TR = {
     "action.downloadFile": "Download",
     "label.amount": "Amount (EUR)",
     "label.description": "Description",
-    "label.category": "Category",
-    "label.date": "Date",
-    "label.notes": "Notes",
+    "label.category": "Categoría",
+    "label.date": "Fecha",
+    "label.notes": "Notas",
     "label.paidBy": "Paid by",
-    "label.status": "Status",
+    "label.status": "Estado",
     "label.by": "By",
-    "label.approval": "Approval",
+    "label.approval": "Aprobación",
     "label.frequency": "Frequency",
     "label.dayOfMonth": "Day of month",
-    "label.name": "Name",
-    "label.title": "Title",
-    "label.email": "Email",
-    "label.phone": "Phone",
-    "label.role": "Role",
+    "label.name": "Nombre",
+    "label.title": "Cargo",
+    "label.email": "Correo",
+    "label.phone": "Teléfono",
+    "label.role": "Rol",
     "label.receipt": "Receipt",
     "label.activity": "Activity",
     "label.decision": "Decision",
@@ -151,11 +151,11 @@ const TR = {
     "label.annual": "Annual",
     "label.optional": "Optional...",
     "label.itemCode": "Item code",
-    "status.approved": "Approved",
-    "status.rejected": "Rejected",
-    "status.pending": "Pending",
+    "status.approved": "Aprobado",
+    "status.rejected": "Rechazado",
+    "status.pending": "Pendiente",
     "status.active": "Active",
-    "status.paused": "Paused",
+    "status.paused": "Pausado",
     "status.pendingVerification.title": "Request sent",
     "status.pendingVerification.body": "Your request has been received. An administrator will review it and grant access if approved. No further action is needed.",
     "status.pendingApproval.title": "Request under review",
@@ -163,10 +163,10 @@ const TR = {
     "status.denied.title": "Access not approved",
     "status.denied.body": "Your access request was not approved at this time. If you believe this is an error, please contact the administrator.",
     "status.backToLogin": "Back to sign in",
-    "filter.all": "All",
-    "filter.pending": "Pending",
-    "filter.approved": "Approved",
-    "filter.rejected": "Rejected",
+    "filter.all": "Todos",
+    "filter.pending": "Pendiente",
+    "filter.approved": "Aprobado",
+    "filter.rejected": "Rechazado",
     "filter.submitter": "Submitter",
     "filter.category": "Category",
     "filter.dateFrom": "From",
@@ -318,9 +318,9 @@ const TR = {
     "cat.software": "Software",
     "cat.foodbeverage": "Food & Beverage",
     "cat.travel": "Travel",
-    "cat.other": "Other",
+    "cat.other": "Otro",
     "reports.title": "Reports",
-    "reports.byCategory": "Spend by category (approved)",
+    "reports.byCategory": "Gasto por categoría",
     "reports.perPerson": "Investment per person",
     "reports.forecast": "Cost forecast",
     "reports.monthlyFixed": "Monthly fixed",
@@ -328,12 +328,12 @@ const TR = {
     "reports.calendar": "Payment calendar",
     "reports.api": "API & Integrations",
     "reports.apiDesc": "Connect to external analytics tools such as Power BI.",
-    "reports.noApproved": "No approved expenses yet",
+    "reports.noApproved": "Aún no hay gastos aprobados",
     "reports.total": "Total",
-    "reports.allData": "All data",
+    "reports.allData": "Todos los datos",
     "reports.filteredData": "Filtered data",
-    "reports.approvedOnly": "Approved only",
-    "reports.pendingOnly": "Pending only",
+    "reports.approvedOnly": "Solo aprobados",
+    "reports.pendingOnly": "Solo pendientes",
     "reports.monthlySpend": "Actual monthly spend",
     "reports.noMonthlyData": "No approved expenses yet.",
     "bills.dueNext30": "Due in the next 30 days",
@@ -685,7 +685,7 @@ const TR = {
     "cat.travel": "Viajes",
     "cat.other": "Otros",
     "reports.title": "Informes",
-    "reports.byCategory": "Gasto por categoría (aprobados)",
+    "reports.byCategory": "Gasto por categoría",
     "reports.perPerson": "Inversión por persona",
     "reports.forecast": "Previsión de costes",
     "reports.monthlyFixed": "Mensual fijo",
@@ -812,7 +812,7 @@ const DEF_CATS=[
   {id:"c6",name:"Software",        archived:false,approverIds:["sergio","marc"]},
   {id:"c7",name:"Food & Beverage", archived:false,approverIds:["sergio","marc"]},
   {id:"c8",name:"Travel",          archived:false,approverIds:["sergio","marc"]},
-  {id:"c9",name:"Other",           archived:false,approverIds:["sergio","marc"]},
+  {id:"c9",name:"Otro",           archived:false,approverIds:["sergio","marc"]},
 ];
 const SEED_EXP=[
   {id:"e1",amount:45.80, description:"Market vegetables – supplier test",category:"Food & Beverage",date:"2026-03-10",submittedBy:"humbert",paidBy:[{userId:"humbert",amount:45.80}], approvals:{sergio:"approved",marc:"approved"},receipt:null,receiptType:null,notes:"Mercat de la Boqueria",auditTrail:[{action:"submitted",by:"humbert",at:"2026-03-10T10:00:00Z"},{action:"approved",by:"sergio",at:"2026-03-10T14:00:00Z",note:""},{action:"approved",by:"marc",at:"2026-03-10T15:30:00Z",note:""}]},
@@ -835,6 +835,8 @@ const AUTH_URL = (typeof window !== "undefined" && window.__SOLANA_AUTH_URL__) |
 /* ── HELPERS ───────────────────────────────────────────────────────────────── */
 const fmt=n=>`€${Number(n||0).toFixed(2)}`;
 const fmtDate=d=>{try{return new Date(d).toLocaleDateString("es-ES",{day:"2-digit",month:"short",year:"numeric"});}catch{return d;}};
+// parseMoney: accepts "12,50" or "12.50" → 12.5 (shared utility used by all amount inputs)
+const parseMoney=s=>{if(s===null||s===undefined||s==="")return 0;const n=String(s).trim().replace(/\./g,"").replace(",",".");const v=parseFloat(n);return isNaN(v)?0:v;};
 const inits=n=>n.split(" ").map(x=>x[0]).join("").slice(0,2).toUpperCase();
 
 /* ── USER AVATAR ────────────────────────────────────────────────────────────
@@ -1002,8 +1004,8 @@ const autoApprove=(submitterId,approverIds,existingApprovals,auditTrail)=>{
   return{approvals,auditTrail:trail};
 };
 /* BF.date is intentionally omitted — resetForm() injects today's date dynamically */
-const BF={amount:"",description:"",category:"Other",date:"",notes:""};
-const BB={name:"",amount:"",frequency:"monthly",category:"Other",dayOfMonth:"1",description:"",receipt:null,receiptType:null,intervalMonths:"",endDate:""};
+const BF={amount:"",description:"",category:"Otro",date:"",notes:""};
+const BB={name:"",amount:"",frequency:"monthly",category:"Otro",dayOfMonth:"1",description:"",receipt:null,receiptType:null,intervalMonths:"",endDate:""};
 
 /* ── CONTEXT ───────────────────────────────────────────────────────────────── */
 const Ctx=createContext(null);
@@ -1924,8 +1926,8 @@ function NewPanel(){
                   <UserAvatar user={u} size={22} fontSize={7}/>
                   <div style={{flex:1,fontSize:11,fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{u.name}</div>
                   {spMode==="equal"&&s.checked&&<div style={{fontSize:9,textAlign:"right",color:"#4B5E52",minWidth:58}}><div style={{fontWeight:700}}>{s.percent.toFixed(2)}%</div>{expAmt>0&&<div style={{color:"#9CAA9F"}}>{fmt(expAmt*s.percent/100)}</div>}</div>}
-                  {spMode==="percent"&&s.checked&&<div style={{display:"flex",alignItems:"center",gap:2}}><input type="text" inputMode="decimal" value={s.percent} onChange={e=>setSplits(splits.map(x=>x.userId===s.userId?{...x,percent:Math.max(0,Math.min(100,parseFloat(e.target.value)||0))}:x))} style={{width:44,textAlign:"right",padding:"2px 3px",border:"1.5px solid #DDD6CC",borderRadius:4,fontSize:10,fontFamily:"inherit",outline:"none"}}/><span style={{fontSize:9,color:"#6B7B72"}}>%</span></div>}
-                  {spMode==="value"&&s.checked&&<div style={{display:"flex",alignItems:"center",gap:2}}><span style={{fontSize:9,color:"#6B7B72"}}>€</span><input type="text" inputMode="decimal" value={s.value} onChange={e=>setSplits(splits.map(x=>x.userId===s.userId?{...x,value:Math.max(0,parseFloat(e.target.value)||0)}:x))} style={{width:52,textAlign:"right",padding:"2px 3px",border:"1.5px solid #DDD6CC",borderRadius:4,fontSize:10,fontFamily:"inherit",outline:"none"}}/></div>}
+                  {spMode==="percent"&&s.checked&&<div style={{display:"flex",alignItems:"center",gap:2}}><input type="text" inputMode="decimal" value={s.percent} onChange={e=>setSplits(splits.map(x=>x.userId===s.userId?{...x,percent:Math.max(0,Math.min(100,parseMoney(e.target.value)))}:x))} style={{width:44,textAlign:"right",padding:"2px 3px",border:"1.5px solid #DDD6CC",borderRadius:4,fontSize:10,fontFamily:"inherit",outline:"none"}}/><span style={{fontSize:9,color:"#6B7B72"}}>%</span></div>}
+                  {spMode==="value"&&s.checked&&<div style={{display:"flex",alignItems:"center",gap:2}}><span style={{fontSize:9,color:"#6B7B72"}}>€</span><input type="text" inputMode="decimal" value={s.value} onChange={e=>setSplits(splits.map(x=>x.userId===s.userId?{...x,value:Math.max(0,parseMoney(e.target.value))}:x))} style={{width:52,textAlign:"right",padding:"2px 3px",border:"1.5px solid #DDD6CC",borderRadius:4,fontSize:10,fontFamily:"inherit",outline:"none"}}/></div>}
                   <div onClick={()=>togUsr(s.userId)} style={{width:16,height:16,borderRadius:3,border:"1.5px solid",borderColor:s.checked?G:"#DDD6CC",background:s.checked?G:"transparent",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
                     {s.checked&&<svg width="7" height="5" viewBox="0 0 7 5"><polyline points="1,2.5 3,4.5 6,1" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>}
                   </div>
@@ -1975,7 +1977,7 @@ function DetailPanel(){
     if(!confirm(t("expense.confirmEdit")))return;
     editExp(e.id,{
       description:ef.description,
-      amount:parseFloat(ef.amount)||e.amount,
+      amount:parseMoney(ef.amount)||e.amount,
       category:ef.category,date:ef.date,
       notes:ef.notes,receipt:ef.receipt||null,
       receiptType:ef.receiptType||null,
@@ -2015,7 +2017,7 @@ function DetailPanel(){
             <div><label className="lbl">{t("label.amount")} *</label><input className="inp" type="text" inputMode="decimal" value={ef.amount||""} onChange={ev=>{setEf(p=>({...p,amount:ev.target.value}));setEfDirty(true);}}/></div>
             <div><label className="lbl">{t("label.date")}</label><input className="inp" type="date" value={ef.date||""} onChange={ev=>{setEf(p=>({...p,date:ev.target.value}));setEfDirty(true);}}/></div>
           </div>
-          <div style={{marginBottom:8}}><label className="lbl">{t("label.category")}</label><select className="inp" value={ef.category||"Other"} onChange={ev=>{setEf(p=>({...p,category:ev.target.value}));setEfDirty(true);}}>{activeCats.map(c=><option key={c.id} value={c.name}>{tCat(c.name,t)}</option>)}</select></div>
+          <div style={{marginBottom:8}}><label className="lbl">{t("label.category")}</label><select className="inp" value={ef.category||"Otro"} onChange={ev=>{setEf(p=>({...p,category:ev.target.value}));setEfDirty(true);}}>{activeCats.map(c=><option key={c.id} value={c.name}>{tCat(c.name,t)}</option>)}</select></div>
           <div style={{marginBottom:10}}><label className="lbl">{t("label.notes")}</label><textarea className="inp" rows={2} style={{resize:"vertical"}} value={ef.notes||""} onChange={ev=>{setEf(p=>({...p,notes:ev.target.value}));setEfDirty(true);}}/></div>
           {/* Receipt edit */}
           <div style={{marginBottom:10}}>
@@ -2189,7 +2191,7 @@ function PersonDrilldown({userId, onClose}){
 /* ── DASHBOARD ─────────────────────────────────────────────────────────────── */
 function DashboardView(){
   const{t,lang,user,expenses,bills,cats,users,isAdmin,myPending,myPendingBills,
-        totApproved,totFixed,perPerson,go,openNew,setView,setAddBill}=useApp();
+        totApproved,totFixed,perPerson,go,openNew,setView,setAddBill,setDetailId,setPanel}=useApp();
   const today=new Date();
   const m0=new Date(today.getFullYear(),today.getMonth(),1).toISOString().slice(0,10);
   const mTotal=expenses.filter(e=>getItemStatus(e,cats)==="approved"&&e.date>=m0).reduce((s,e)=>s+e.amount,0);
@@ -2277,9 +2279,9 @@ function DashboardView(){
 
       <div className="card">
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:9}}><div style={{fontWeight:600,fontSize:13}}>{t("dash.recentExpenses")}</div><button style={{background:"none",border:"none",color:T,fontSize:11,fontWeight:500,cursor:"pointer"}} onClick={()=>go("expenses")}>{t("action.viewAll")}</button></div>
-        {expenses.slice(0,5).map((e,i)=>{const st=getItemStatus(e,cats);return(
-          <div key={e.id} className="row-hover" style={{display:"flex",alignItems:"center",padding:"7px 3px",borderBottom:i<4?"1px solid #F5F0EA":"none",cursor:"pointer"}} onClick={()=>go("expenses")}>
-            <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{e.description}</div><div style={{fontSize:9,color:"#9CAA9F",marginTop:1}}>{fmtDate(e.date)}</div></div>
+        {expenses.slice(0,5).map((e,i)=>{const st=getItemStatus(e,cats);const submitter=(users.find(u=>u.id===e.submittedBy)||{name:e.submittedBy}).name;return(
+          <div key={e.id} className="row-hover" style={{display:"flex",alignItems:"center",padding:"7px 3px",borderBottom:i<4?"1px solid #F5F0EA":"none",cursor:"pointer"}} onClick={()=>{go("expenses");setTimeout(()=>{setDetailId(e.id);setPanel("detail");},50);}}>
+            <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{e.description}</div><div style={{fontSize:9,color:"#9CAA9F",marginTop:1}}>{fmtDate(e.date)} · {e.category} · {submitter}</div></div>
             <div style={{marginLeft:9,textAlign:"right",flexShrink:0}}><div style={{fontSize:12,fontWeight:700,color:G}}>{fmt(e.amount)}</div><div style={{display:"inline-block",padding:"1px 5px",borderRadius:7,fontSize:8,fontWeight:600,background:ST[st].bg,color:ST[st].color,marginTop:1}}>{t("status."+st)}</div></div>
           </div>
         );})}
@@ -2430,6 +2432,9 @@ function BillsView(){
   const{t,user,users,bills,cats,saveBills,isAdmin,totFixed,addBill,setAddBill,newBill,setNewBill}=useApp();
   const [selBillId,setSelBillId]=useState(null);
   const [editBillId,setEditBillId]=useState(null);
+  const [billSearch,setBillSearch]=useState("");
+  const [billCatFlt,setBillCatFlt]=useState("");
+  const [billStatusFlt,setBillStatusFlt]=useState("all");
   const [editBillForm,setEditBillForm]=useState({});
   const [editBillDirty,setEditBillDirty]=useState(false);
   const billFileRef=useRef(null);
@@ -2470,7 +2475,7 @@ function BillsView(){
     let trail=[...(b.auditTrail||[]),{action:"edited",by:user.id,at:now,meta:{fields:changedFields.length?changedFields:["misc"]}}];
     let newApprovals=b.approvals||{};
     if(relevantChanged){newApprovals={};trail=[...trail,{action:"reapproval_required",by:user.id,at:now}];}
-    const updated={...b,...editBillForm,amount:parseFloat(editBillForm.amount)||b.amount,approvals:newApprovals,active:relevantChanged?false:b.active,auditTrail:trail};
+    const updated={...b,...editBillForm,amount:parseMoney(editBillForm.amount)||b.amount,approvals:newApprovals,active:relevantChanged?false:b.active,auditTrail:trail};
     saveBills(bills.map(x=>x.id===b.id?updated:x));
     appLog("info","bill_edited",{itemCode:b.itemCode,userId:user.id,relevantChanged});
     setEditBillId(null);setEditBillDirty(false);
@@ -2506,7 +2511,7 @@ function BillsView(){
     const{approvals,auditTrail}=autoApprove(user.id,approverIds,{},baseTrail);
     const allApproved=approverIds.every(id=>approvals[id]==="approved");
     const attachTrail=newBill.receipt?[...auditTrail,{action:"attachment_uploaded",by:user.id,at:new Date().toISOString(),meta:{type:newBill.receiptType}}]:auditTrail;
-    const b={id:"b"+Date.now(),itemCode:mkCode("FAC"),...newBill,amount:parseFloat(newBill.amount),
+    const b={id:"b"+Date.now(),itemCode:mkCode("FAC"),...newBill,amount:parseMoney(newBill.amount),
       submittedBy:user.id,approvals,auditTrail:attachTrail,active:allApproved,
       receipt:newBill.receipt||null,receiptType:newBill.receiptType||null};
     appLog("info","bill_submitted",{itemCode:b.itemCode,name:b.name,amount:b.amount,userId:user.id,autoApproved:allApproved,hasAttachment:!!newBill.receipt});
@@ -2523,16 +2528,26 @@ function BillsView(){
       {addBill&&(
         <div className="card" style={{marginBottom:11}}>
           <div style={{fontWeight:600,fontSize:13,marginBottom:9}}>{t("bills.newBill")}</div>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+{/* BLOQUE A — Datos básicos */}
+          <div style={{fontSize:9,fontWeight:700,color:G,textTransform:"uppercase",letterSpacing:"0.07em",marginBottom:6,opacity:0.6}}>Datos básicos</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:14}}>
             <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.billName")}</label><input className="inp" placeholder={t("label.billName")} value={newBill.name} onChange={e=>setNewBill(p=>({...p,name:e.target.value}))}/></div>
-            <div><label className="lbl">{t("label.amount")}</label><input className="inp" type="text" inputMode="decimal" placeholder="0.00" value={newBill.amount} onChange={e=>setNewBill(p=>({...p,amount:e.target.value}))}/></div>
-            <div><label className="lbl">{t("label.dayOfMonth")}</label><input className="inp" type="number" min="1" max="31" placeholder="1" value={newBill.dayOfMonth} onChange={e=>setNewBill(p=>({...p,dayOfMonth:e.target.value}))}/></div>
-            <div><label className="lbl">{t("label.frequency")}</label><select className="inp" value={newBill.frequency} onChange={e=>setNewBill(p=>({...p,frequency:e.target.value}))}><option value="monthly">{t("label.monthly")}</option><option value="annual">{t("label.annual")}</option><option value="custom">{t("label.everyXMonths")}</option></select></div>
-            {newBill.frequency==="custom"&&<div><label className="lbl">{t("label.intervalMonths")}</label><input className="inp" type="number" min="1" max="24" placeholder="2" value={newBill.intervalMonths||""} onChange={e=>setNewBill(p=>({...p,intervalMonths:e.target.value}))}/></div>}
-            <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.endDate")}</label><input className="inp" type="date" value={newBill.endDate||""} onChange={e=>setNewBill(p=>({...p,endDate:e.target.value}))}/><div style={{fontSize:9,color:"#9CAA9F",marginTop:2}}>{t("label.endDateHint")}</div></div>
-            <div><label className="lbl">{t("label.endDate")} <span style={{fontSize:9,color:"#B5C0B8",fontWeight:400}}>({t("label.endDateHint")||"opcional"})</span></label><input className="inp" type="date" value={newBill.endDate||""} onChange={e=>setNewBill(p=>({...p,endDate:e.target.value}))} style={{fontSize:13}}/></div>
+            <div><label className="lbl">{t("label.amount")}</label><input className="inp" type="text" inputMode="decimal" placeholder="0,00" value={newBill.amount} onChange={e=>setNewBill(p=>({...p,amount:e.target.value}))}/></div>
             <div><label className="lbl">{t("label.category")}</label><select className="inp" value={newBill.category} onChange={e=>setNewBill(p=>({...p,category:e.target.value}))}>{activeCats.map(c=><option key={c.id}>{c.name}</option>)}</select></div>
-            <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("bills.description")}</label><textarea className="inp" rows={2} placeholder={t("bills.descPlaceholder")} style={{resize:"vertical"}} value={newBill.description} onChange={e=>setNewBill(p=>({...p,description:e.target.value}))}/></div>
+          </div>
+          {/* BLOQUE B — Periodicidad */}
+          <div style={{fontSize:9,fontWeight:700,color:G,textTransform:"uppercase",letterSpacing:"0.07em",marginBottom:6,opacity:0.6}}>Periodicidad</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:6}}>
+            <div><label className="lbl">{t("label.frequency")}</label><select className="inp" value={newBill.frequency} onChange={e=>setNewBill(p=>({...p,frequency:e.target.value}))}><option value="monthly">{t("label.monthly")}</option><option value="annual">{t("label.annual")}</option><option value="custom">{t("label.everyXMonths")}</option></select></div>
+            {(newBill.frequency==="monthly"||newBill.frequency==="custom")&&<div><label className="lbl">{t("label.dayOfMonth")}</label><input className="inp" type="number" min="1" max="31" placeholder="1" value={newBill.dayOfMonth} onChange={e=>setNewBill(p=>({...p,dayOfMonth:e.target.value}))}/></div>}
+            {newBill.frequency==="custom"&&<div><label className="lbl">{t("label.intervalMonths")}</label><input className="inp" type="number" min="2" max="24" placeholder="2" value={newBill.intervalMonths||""} onChange={e=>setNewBill(p=>({...p,intervalMonths:e.target.value}))}/></div>}
+            {(newBill.frequency==="custom"||newBill.frequency==="monthly")&&<div style={{gridColumn:newBill.frequency==="monthly"?"1/-1":undefined}}><label className="lbl">{t("label.endDate")}</label><input className="inp" type="date" value={newBill.endDate||""} onChange={e=>setNewBill(p=>({...p,endDate:e.target.value}))}/><div style={{fontSize:9,color:"#9CAA9F",marginTop:2}}>{t("label.endDateHint")}</div></div>}
+          </div>
+          {(()=>{const f=newBill.frequency;if(f==="monthly"&&newBill.dayOfMonth){return<div style={{fontSize:10,color:"#6B7B72",background:"#F5F0EA",borderRadius:6,padding:"5px 9px",marginBottom:10}}>Se repetirá cada mes, el día {newBill.dayOfMonth}{newBill.endDate?" hasta "+fmtDate(newBill.endDate):""}</div>;}if(f==="custom"&&newBill.intervalMonths&&newBill.dayOfMonth){return<div style={{fontSize:10,color:"#6B7B72",background:"#F5F0EA",borderRadius:6,padding:"5px 9px",marginBottom:10}}>Se repetirá cada {newBill.intervalMonths} meses, el día {newBill.dayOfMonth}{newBill.endDate?" hasta "+fmtDate(newBill.endDate):""}</div>;}if(f==="annual"){return<div style={{fontSize:10,color:"#6B7B72",background:"#F5F0EA",borderRadius:6,padding:"5px 9px",marginBottom:10}}>Se repetirá una vez al año{newBill.endDate?" hasta "+fmtDate(newBill.endDate):""}</div>;}return null;})()}
+          {/* BLOQUE C — Soporte y contexto */}
+          <div style={{fontSize:9,fontWeight:700,color:G,textTransform:"uppercase",letterSpacing:"0.07em",marginBottom:6,opacity:0.6}}>Soporte y contexto</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr",gap:8}}>
+            <div><label className="lbl">{t("bills.description")}</label><textarea className="inp" rows={2} placeholder={t("bills.descPlaceholder")} style={{resize:"vertical"}} value={newBill.description} onChange={e=>setNewBill(p=>({...p,description:e.target.value}))}/></div>
           </div>
           {/* New bill attachment */}
           <div style={{marginTop:10}}>
@@ -2559,12 +2574,23 @@ function BillsView(){
         </div>
       )}
 {/* upcoming panel removed — date prominence moved to bill row */}
+      {/* ── Bills filter bar ── */}
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:9,alignItems:"center"}}>
+        <input className="inp" style={{flex:1,minWidth:120,fontSize:12,padding:"6px 9px"}} placeholder="Buscar factura..." value={billSearch} onChange={e=>setBillSearch(e.target.value)}/>
+        <select className="inp" style={{width:"auto",fontSize:11,padding:"5px 8px"}} value={billCatFlt} onChange={e=>setBillCatFlt(e.target.value)}>
+          <option value="">Todas las categorías</option>
+          {activeCats.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}
+        </select>
+        <select className="inp" style={{width:"auto",fontSize:11,padding:"5px 8px"}} value={billStatusFlt} onChange={e=>setBillStatusFlt(e.target.value)}>
+          <option value="all">Todos</option>
+          <option value="approved">Aprobado</option>
+          <option value="pending">Pendiente</option>
+          <option value="rejected">Rechazado</option>
+        </select>
+        {(billSearch||billCatFlt||billStatusFlt!=="all")&&<button style={{fontSize:10,padding:"5px 8px",borderRadius:6,border:"1px solid #DDD6CC",background:"transparent",color:"#6B7B72",cursor:"pointer",fontFamily:"inherit"}} onClick={()=>{setBillSearch("");setBillCatFlt("");setBillStatusFlt("all");}}>✕ Limpiar</button>}
+      </div>
       <div className="card" style={{padding:0,overflow:"hidden"}}>
-        {bills.length===0&&<div style={{padding:24,textAlign:"center",color:"#9CAA9F",fontSize:12}}>{t("empty.bills")}</div>}
-        {bills.map((b,i)=>{
-          const bst=getItemStatus(b,cats);
-          const isSelBill=selBillId===b.id;
-          return(
+        {(()=>{const visible=bills.filter(b=>{const bst2=getItemStatus(b,cats);if(billStatusFlt!=="all"&&bst2!==billStatusFlt)return false;if(billCatFlt&&b.category!==billCatFlt)return false;if(billSearch&&!b.name.toLowerCase().includes(billSearch.toLowerCase())&&!(b.description||"").toLowerCase().includes(billSearch.toLowerCase()))return false;return true;});if(visible.length===0)return<div style={{padding:24,textAlign:"center",color:"#9CAA9F",fontSize:12}}>{bills.length===0?t("empty.bills"):"Sin resultados con los filtros aplicados"}</div>;return visible.map((b,i)=>{const bst=getItemStatus(b,cats);const isSelBill=selBillId===b.id;return(
             <div key={b.id}>
             <div onClick={()=>setSelBillId(isSelBill?null:b.id)} className="row-hover" style={{display:"flex",alignItems:"center",gap:8,padding:"10px 13px",borderBottom:(!isSelBill&&i<bills.length-1)?"1px solid #F5F0EA":"none",opacity:b.active&&bst==="approved"?1:0.65,cursor:"pointer",background:isSelBill?"#F5F0EA":"transparent"}}>
               {/* Date badge */}
@@ -2618,7 +2644,7 @@ function BillsView(){
                       <div><label className="lbl">{t("label.frequency")}</label><select className="inp" style={{fontSize:12}} value={editBillForm.frequency||"monthly"} onChange={e=>{setEditBillForm(p=>({...p,frequency:e.target.value}));setEditBillDirty(true);}}><option value="monthly">{t("label.monthly")}</option><option value="annual">{t("label.annual")}</option><option value="custom">{t("label.everyXMonths")}</option></select></div>
                       {editBillForm.frequency==="custom"&&<div><label className="lbl">{t("label.intervalMonths")}</label><input className="inp" style={{fontSize:12}} type="number" min="1" max="24" value={editBillForm.intervalMonths||""} onChange={e=>{setEditBillForm(p=>({...p,intervalMonths:e.target.value}));setEditBillDirty(true);}}/></div>}
                       <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.endDate")}</label><input className="inp" style={{fontSize:12}} type="date" value={editBillForm.endDate||""} onChange={e=>{setEditBillForm(p=>({...p,endDate:e.target.value}));setEditBillDirty(true);}}/><div style={{fontSize:9,color:"#9CAA9F",marginTop:2}}>{t("label.endDateHint")}</div></div>
-                      <div><label className="lbl">{t("label.category")}</label><select className="inp" style={{fontSize:12}} value={editBillForm.category||"Other"} onChange={e=>{setEditBillForm(p=>({...p,category:e.target.value}));setEditBillDirty(true);}}>{activeCats.map(c=><option key={c.id}>{c.name}</option>)}</select></div>
+                      <div><label className="lbl">{t("label.category")}</label><select className="inp" style={{fontSize:12}} value={editBillForm.category||"Otro"} onChange={e=>{setEditBillForm(p=>({...p,category:e.target.value}));setEditBillDirty(true);}}>{activeCats.map(c=><option key={c.id}>{c.name}</option>)}</select></div>
                       <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("bills.description")}</label><textarea className="inp" rows={2} style={{resize:"vertical",fontSize:12}} value={editBillForm.description||""} onChange={e=>{setEditBillForm(p=>({...p,description:e.target.value}));setEditBillDirty(true);}}/></div>
                       <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.notes")}</label><textarea className="inp" rows={1} style={{resize:"vertical",fontSize:12}} value={editBillForm.notes||""} onChange={e=>{setEditBillForm(p=>({...p,notes:e.target.value}));setEditBillDirty(true);}}/></div>
                     </div>
@@ -2672,7 +2698,7 @@ function BillsView(){
             )}
             </div>
           );
-        })}
+        });})()}
       </div>
     </div>
   );
@@ -2680,7 +2706,7 @@ function BillsView(){
 
 /* ── PAYMENT CALENDAR ──────────────────────────────────────────────────────── */
 function PaymentCalendar(){
-  const{bills,expenses,cats,lang,t}=useApp();
+  const{bills,expenses,cats,lang,t,go,setDetailId,setPanel}=useApp();
   const [cur,setCur]=useState(()=>new Date());
   const year=cur.getFullYear(),mon=cur.getMonth();
   const firstDay=(new Date(year,mon,1).getDay()+6)%7; // Monday-first
@@ -2689,10 +2715,10 @@ function PaymentCalendar(){
   bills.filter(b=>getItemStatus(b,cats)==="approved"&&b.active&&b.dayOfMonth).forEach(b=>{
     const d=parseInt(b.dayOfMonth);
     if(!events[d])events[d]=[];
-    events[d].push({type:"bill",label:b.name,amount:b.amount});
+    events[d].push({type:"bill",id:b.id,label:b.name,amount:b.amount});
   });
   expenses.forEach(e=>{
-    try{const d=new Date(e.date);if(d.getFullYear()===year&&d.getMonth()===mon){const day=d.getDate();if(!events[day])events[day]=[];events[day].push({type:"expense",label:e.description,amount:e.amount});}}catch{}
+    try{const d=new Date(e.date);if(d.getFullYear()===year&&d.getMonth()===mon){const day=d.getDate();if(!events[day])events[day]=[];events[day].push({type:"expense",id:e.id,label:e.description,amount:e.amount});}}catch{}
   });
   const cells=[];
   for(let i=0;i<firstDay;i++)cells.push(null);
@@ -2723,9 +2749,10 @@ function PaymentCalendar(){
         <div style={{marginTop:10,background:"#F5F0EA",borderRadius:8,padding:"10px 12px"}}>
           <div style={{fontWeight:600,fontSize:11,marginBottom:6,color:G}}>{selDay} {cur.toLocaleString(lang==="es"?"es-ES":"en-US",{month:"long"})}</div>
           {events[selDay].map((ev,i)=>(
-            <div key={i} style={{display:"flex",justifyContent:"space-between",fontSize:11,marginBottom:3}}>
-              <span style={{display:"flex",alignItems:"center",gap:4}}><span style={{width:5,height:5,borderRadius:"50%",background:ev.type==="bill"?T:G,display:"inline-block"}}/>{ev.label}</span>
-              <span style={{fontWeight:700,fontVariantNumeric:"tabular-nums"}}>{fmt(ev.amount)}</span>
+            <div key={i} style={{display:"flex",justifyContent:"space-between",alignItems:"center",fontSize:11,marginBottom:3,gap:6}}>
+              <span style={{display:"flex",alignItems:"center",gap:4,flex:1,minWidth:0}}><span style={{width:5,height:5,borderRadius:"50%",background:ev.type==="bill"?T:G,display:"inline-block",flexShrink:0}}/><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{ev.label}</span></span>
+              <span style={{fontWeight:700,fontVariantNumeric:"tabular-nums",flexShrink:0}}>{fmt(ev.amount)}</span>
+              <button style={{fontSize:9,padding:"1px 6px",borderRadius:4,border:`1px solid ${G}`,background:"transparent",color:G,cursor:"pointer",fontFamily:"inherit",flexShrink:0,whiteSpace:"nowrap"}} onClick={()=>{if(ev.type==="expense"){go("expenses");setTimeout(()=>{setDetailId(ev.id);setPanel("detail");},50);}else{go("bills");}}}>{t("action.viewMore")||"Ver más"}</button>
             </div>
           ))}
         </div>
@@ -2747,7 +2774,7 @@ function ReceiptsView(){
   return(
     <div>
       <h1 style={{fontFamily:"'Playfair Display',serif",fontSize:24,color:G,marginBottom:4}}>{t("nav.receipts")}</h1>
-      <p style={{fontSize:13,color:"#6B7B72",marginBottom:16}}>{all.length} receipt{all.length!==1?"s":""} stored</p>
+      <p style={{fontSize:13,color:"#6B7B72",marginBottom:16}}>{all.length} recibo{all.length!==1?"s":""} stored</p>
       {all.length===0&&<div className="card" style={{textAlign:"center",padding:36,color:"#9CAA9F",fontSize:13}}>{t("empty.receipts")}</div>}
       {sel&&(
         <div className="card" style={{marginBottom:12}}>
@@ -3235,16 +3262,7 @@ function SettingsView(){
     <div style={{maxWidth:540}}>
       <h1 style={{fontFamily:"'Playfair Display',serif",fontSize:24,color:G,marginBottom:12}}>{t("settings.title")}</h1>
 
-      {/* ── Language (compact inline, always visible) ── */}
-      <AccordionSection title={t("settings.accordion.language")}>
-        <div style={{display:"flex",gap:8}}>
 
-          {[["en","English"],["es","Español"]].map(([code,lbl])=>(
-            <button key={code} style={{flex:1,padding:"8px",borderRadius:8,border:"1.5px solid",borderColor:lang===code?G:"#DDD6CC",background:lang===code?G:"transparent",color:lang===code?"#fff":"#4B5E52",fontWeight:600,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}
-              onClick={()=>setLang(code)}>{lbl}</button>
-          ))}
-        </div>
-      </AccordionSection>
 
       {/* ── Team members ── */}
       {isSA&&<AccordionSection title={t("settings.accordion.team")}>
@@ -3490,7 +3508,7 @@ function SolanaExpenses(){
     return d.map(c=>normalizeItem(c,"cat"));
   });
   const [apiKey,  setApiKeyS] =useState(()=>localStorage.getItem("sol-apikey")||"");
-  const [lang,    setLangS]   =useState(()=>ls("sol-lang","es")); // Spanish by default
+  const [lang,    setLangS]   =useState("es"); // Fixed: app is Spanish-only
   const [passwords,setPasswords]=useState(()=>ls("sol-pwd",{}));
   // appReady: small deliberate delay so the root div never flashes empty
   const [appReady,setAppReady]=useState(false);
@@ -3643,7 +3661,7 @@ function SolanaExpenses(){
 
   /* ── SUBMIT EXPENSE ─────────────────────────────────────────────────────── */
   const submitExp=()=>{
-    const amount=parseFloat(form.amount);if(!form.description||!amount||amount<=0)return;
+    const amount=parseMoney(form.amount);if(!form.description||!amount||amount<=0)return;
     let paidBy=[{userId:user.id,amount}];
     const totPct=splits.filter(s=>s.checked).reduce((a,s)=>a+(s.percent||0),0);
     const totVal=splits.filter(s=>s.checked).reduce((a,s)=>a+(s.value||0),0);
