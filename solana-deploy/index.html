@@ -2752,7 +2752,7 @@ function PaymentCalendar(){
             <div key={i} style={{display:"flex",justifyContent:"space-between",alignItems:"center",fontSize:11,marginBottom:3,gap:6}}>
               <span style={{display:"flex",alignItems:"center",gap:4,flex:1,minWidth:0}}><span style={{width:5,height:5,borderRadius:"50%",background:ev.type==="bill"?T:G,display:"inline-block",flexShrink:0}}/><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{ev.label}</span></span>
               <span style={{fontWeight:700,fontVariantNumeric:"tabular-nums",flexShrink:0}}>{fmt(ev.amount)}</span>
-              <button style={{fontSize:9,padding:"1px 6px",borderRadius:4,border:`1px solid ${G}`,background:"transparent",color:G,cursor:"pointer",fontFamily:"inherit",flexShrink:0,whiteSpace:"nowrap"}} onClick={()=>{if(ev.type==="expense"){go("expenses");setTimeout(()=>{setDetailId(ev.id);setPanel("detail");},50);}else{go("bills");}}}>{t("action.viewMore")||"Ver más"}</button>
+              <button style={{fontSize:9,padding:"1px 6px",borderRadius:4,border:`1px solid ${G}`,background:"transparent",color:G,cursor:"pointer",fontFamily:"inherit",flexShrink:0,whiteSpace:"nowrap"}} onClick={()=>{if(ev.type==="expense"){go("expenses");setTimeout(()=>{setDetailId(ev.id);setPanel("detail");},50);}else{go("bills");}}}>{t("Ver más")||"Ver más"}</button>
             </div>
           ))}
         </div>
