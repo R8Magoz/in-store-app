@@ -144,6 +144,10 @@ const TR = {
     "label.billName": "Bill name",
     "label.language": "Language",
     "label.monthly": "Monthly",
+    "label.everyXMonths": "Every X months",
+    "label.intervalMonths": "Repeat every (months)",
+    "label.endDate": "Until (optional)",
+    "label.endDateHint": "Leave empty for ongoing",
     "label.annual": "Annual",
     "label.optional": "Optional...",
     "label.itemCode": "Item code",
@@ -321,7 +325,7 @@ const TR = {
     "reports.forecast": "Cost forecast",
     "reports.monthlyFixed": "Monthly fixed",
     "reports.annualFixed": "Annual fixed",
-    "reports.calendar": "Payment Calendar",
+    "reports.calendar": "Payment calendar",
     "reports.api": "API & Integrations",
     "reports.apiDesc": "Connect to external analytics tools such as Power BI.",
     "reports.noApproved": "No approved expenses yet",
@@ -358,6 +362,9 @@ const TR = {
     "dash.thisMonth": "This month",
     "dash.pending": "Pending",
     "dash.monthlyFixed": "Monthly fixed",
+    "dash.totalInvestedSub": "Approved expenses",
+    "dash.pendingSub": "Awaiting approval",
+    "dash.monthlyFixedSub": "Fixed monthly cost",
     "dash.recentExpenses": "Recent expenses",
     "dash.investByPerson": "Investment by person",
     "dash.awaitingApproval": "expense(s) awaiting your approval",
@@ -502,6 +509,10 @@ const TR = {
     "label.billName": "Nombre de factura",
     "label.language": "Idioma",
     "label.monthly": "Mensual",
+    "label.everyXMonths": "Cada X meses",
+    "label.intervalMonths": "Repetir cada (meses)",
+    "label.endDate": "Hasta (opcional)",
+    "label.endDateHint": "Dejar vacío si es indefinido",
     "label.annual": "Anual",
     "label.optional": "Opcional...",
     "label.itemCode": "Código de ítem",
@@ -679,7 +690,7 @@ const TR = {
     "reports.forecast": "Previsión de costes",
     "reports.monthlyFixed": "Mensual fijo",
     "reports.annualFixed": "Anual fijo",
-    "reports.calendar": "Calendario de Pagos",
+    "reports.calendar": "Calendario de pagos",
     "reports.api": "API e Integraciones",
     "reports.apiDesc": "Conecta con herramientas externas como Power BI.",
     "reports.noApproved": "Sin gastos aprobados todavía",
@@ -716,6 +727,15 @@ const TR = {
     "dash.thisMonth": "Este mes",
     "dash.pending": "Pendiente",
     "dash.monthlyFixed": "Coste mensual",
+    "dash.totalInvestedSub": "Gastos aprobados",
+    "dash.pendingSub": "Pendientes de aprobación",
+    "dash.monthlyFixedSub": "Coste mensual fijo",
+    "dash.totalInvestedSub": "Gastos aprobados",
+    "dash.pendingSub": "Pendientes de aprobación",
+    "dash.monthlyFixedSub": "Coste mensual fijo",
+    "dash.totalInvestedSub": "Gastos aprobados",
+    "dash.pendingSub": "Pendientes de aprobación",
+    "dash.monthlyFixedSub": "Coste mensual fijo",
     "dash.recentExpenses": "Gastos recientes",
     "dash.investByPerson": "Inversión por persona",
     "dash.awaitingApproval": "gasto(s) pendiente(s) de tu aprobación",
@@ -983,7 +1003,7 @@ const autoApprove=(submitterId,approverIds,existingApprovals,auditTrail)=>{
 };
 /* BF.date is intentionally omitted — resetForm() injects today's date dynamically */
 const BF={amount:"",description:"",category:"Other",date:"",notes:""};
-const BB={name:"",amount:"",frequency:"monthly",category:"Other",dayOfMonth:"1",description:"",receipt:null,receiptType:null};
+const BB={name:"",amount:"",frequency:"monthly",category:"Other",dayOfMonth:"1",description:"",receipt:null,receiptType:null,intervalMonths:"",endDate:""};
 
 /* ── CONTEXT ───────────────────────────────────────────────────────────────── */
 const Ctx=createContext(null);
@@ -2168,7 +2188,7 @@ function PersonDrilldown({userId, onClose}){
 
 /* ── DASHBOARD ─────────────────────────────────────────────────────────────── */
 function DashboardView(){
-  const{t,user,expenses,bills,cats,users,isAdmin,myPending,myPendingBills,
+  const{t,lang,user,expenses,bills,cats,users,isAdmin,myPending,myPendingBills,
         totApproved,totFixed,perPerson,go,openNew,setView,setAddBill}=useApp();
   const today=new Date();
   const m0=new Date(today.getFullYear(),today.getMonth(),1).toISOString().slice(0,10);
@@ -2212,8 +2232,13 @@ function DashboardView(){
           </div>
         ))}
       </div>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(110px,1fr))",gap:8,marginBottom:14}}>
-        {[{label:t("dash.totalInvested"),val:fmt(totApproved),sub:"approved"},{label:t("dash.thisMonth"),val:fmt(mTotal),sub:today.toLocaleString("default",{month:"long"})},{label:t("dash.pending"),val:pend,sub:"items"},{label:t("dash.monthlyFixed"),val:fmt(totFixed),sub:"recurring"}].map((m,i)=>(
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:14}}>
+        {[
+          {label:t("dash.totalInvested"),val:fmt(totApproved),sub:t("dash.totalInvestedSub")||"Gastos aprobados"},
+          {label:t("dash.thisMonth"),val:fmt(mTotal),sub:today.toLocaleString(lang==="es"?"es-ES":"en-US",{month:"long"})},
+          {label:t("dash.pending"),val:pend,sub:t("dash.pendingSub")||"Pendientes"},
+          {label:t("dash.monthlyFixed"),val:fmt(totFixed),sub:t("dash.monthlyFixedSub")||"Coste mensual fijo"}
+        ].map((m,i)=>(
           <div key={i} className="card"><div style={{fontSize:8,color:"#9CAA9F",fontWeight:600,textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:3}}>{m.label}</div><div style={{fontSize:18,fontWeight:700,color:G,fontVariantNumeric:"tabular-nums"}}>{m.val}</div><div style={{fontSize:9,color:"#B5C0B8",marginTop:1}}>{m.sub}</div></div>
         ))}
       </div>
@@ -2422,7 +2447,8 @@ function BillsView(){
   const startEditBill=(b)=>{
     setEditBillForm({name:b.name,amount:String(b.amount),frequency:b.frequency,
       category:b.category,dayOfMonth:b.dayOfMonth||"1",description:b.description||"",
-      notes:b.notes||"",receipt:b.receipt||null,receiptType:b.receiptType||null});
+      notes:b.notes||"",receipt:b.receipt||null,receiptType:b.receiptType||null,
+      intervalMonths:b.intervalMonths||"",endDate:b.endDate||""});
     setEditBillId(b.id);setEditBillDirty(false);
   };
   const cancelEditBill=()=>{
@@ -2501,7 +2527,10 @@ function BillsView(){
             <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.billName")}</label><input className="inp" placeholder={t("label.billName")} value={newBill.name} onChange={e=>setNewBill(p=>({...p,name:e.target.value}))}/></div>
             <div><label className="lbl">{t("label.amount")}</label><input className="inp" type="text" inputMode="decimal" placeholder="0.00" value={newBill.amount} onChange={e=>setNewBill(p=>({...p,amount:e.target.value}))}/></div>
             <div><label className="lbl">{t("label.dayOfMonth")}</label><input className="inp" type="number" min="1" max="31" placeholder="1" value={newBill.dayOfMonth} onChange={e=>setNewBill(p=>({...p,dayOfMonth:e.target.value}))}/></div>
-            <div><label className="lbl">{t("label.frequency")}</label><select className="inp" value={newBill.frequency} onChange={e=>setNewBill(p=>({...p,frequency:e.target.value}))}><option value="monthly">{t("label.monthly")}</option><option value="annual">{t("label.annual")}</option></select></div>
+            <div><label className="lbl">{t("label.frequency")}</label><select className="inp" value={newBill.frequency} onChange={e=>setNewBill(p=>({...p,frequency:e.target.value}))}><option value="monthly">{t("label.monthly")}</option><option value="annual">{t("label.annual")}</option><option value="custom">{t("label.everyXMonths")}</option></select></div>
+            {newBill.frequency==="custom"&&<div><label className="lbl">{t("label.intervalMonths")}</label><input className="inp" type="number" min="1" max="24" placeholder="2" value={newBill.intervalMonths||""} onChange={e=>setNewBill(p=>({...p,intervalMonths:e.target.value}))}/></div>}
+            <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.endDate")}</label><input className="inp" type="date" value={newBill.endDate||""} onChange={e=>setNewBill(p=>({...p,endDate:e.target.value}))}/><div style={{fontSize:9,color:"#9CAA9F",marginTop:2}}>{t("label.endDateHint")}</div></div>
+            <div><label className="lbl">{t("label.endDate")} <span style={{fontSize:9,color:"#B5C0B8",fontWeight:400}}>({t("label.endDateHint")||"opcional"})</span></label><input className="inp" type="date" value={newBill.endDate||""} onChange={e=>setNewBill(p=>({...p,endDate:e.target.value}))} style={{fontSize:13}}/></div>
             <div><label className="lbl">{t("label.category")}</label><select className="inp" value={newBill.category} onChange={e=>setNewBill(p=>({...p,category:e.target.value}))}>{activeCats.map(c=><option key={c.id}>{c.name}</option>)}</select></div>
             <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("bills.description")}</label><textarea className="inp" rows={2} placeholder={t("bills.descPlaceholder")} style={{resize:"vertical"}} value={newBill.description} onChange={e=>setNewBill(p=>({...p,description:e.target.value}))}/></div>
           </div>
@@ -2539,10 +2568,12 @@ function BillsView(){
             <div key={b.id}>
             <div onClick={()=>setSelBillId(isSelBill?null:b.id)} className="row-hover" style={{display:"flex",alignItems:"center",gap:8,padding:"10px 13px",borderBottom:(!isSelBill&&i<bills.length-1)?"1px solid #F5F0EA":"none",opacity:b.active&&bst==="approved"?1:0.65,cursor:"pointer",background:isSelBill?"#F5F0EA":"transparent"}}>
               {/* Date badge */}
-              {b.dayOfMonth&&<div style={{width:36,height:36,borderRadius:7,background:bst==="approved"?G:"#EDE8E0",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",flexShrink:0,transition:"background 0.2s"}}>
+              <div style={{width:40,flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center"}}>
+              {b.dayOfMonth&&<div style={{width:36,height:36,borderRadius:7,background:bst==="approved"?G:"#EDE8E0",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",transition:"background 0.2s"}}>
                 <div style={{fontSize:14,fontWeight:800,color:bst==="approved"?"#FAF7F2":"#9CAA9F",lineHeight:1}}>{b.dayOfMonth}</div>
                 <div style={{fontSize:7,color:bst==="approved"?"rgba(250,247,242,0.6)":"#B5C0B8",textTransform:"uppercase",marginTop:1}}>{t("bills.perMonth")}</div>
               </div>}
+            </div>
               <div style={{flex:1,minWidth:0}}>
                 <div style={{display:"flex",alignItems:"center",gap:5,flexWrap:"wrap"}}>
                   <span style={{fontWeight:600,fontSize:12}}>{b.name}</span>
@@ -2569,7 +2600,7 @@ function BillsView(){
               </div>}
             </div>
             {isSelBill&&(
-              <div className="expand-down" style={{padding:"12px 14px",background:"#FAFAF8",borderBottom:i<bills.length-1?"1px solid #F5F0EA":"none"}}>
+              <div className="expand-down" style={{padding:"12px 14px",background:"#FAFAF8",borderBottom:i<bills.length-1?"1px solid #F5F0EA":"none"}} ref={el=>{if(el&&window.innerWidth<768)setTimeout(()=>el.scrollIntoView({behavior:"smooth",block:"nearest"}),60);}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
                   <div style={{fontWeight:600,fontSize:12,color:G}}>{editBillId===b.id?t("bills.editBill"):t("bills.detail")}</div>
                   <div style={{display:"flex",gap:5,alignItems:"center"}}>
@@ -2584,7 +2615,9 @@ function BillsView(){
                       <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.billName")}</label><input className="inp" style={{fontSize:12}} value={editBillForm.name||""} onChange={e=>{setEditBillForm(p=>({...p,name:e.target.value}));setEditBillDirty(true);}}/></div>
                       <div><label className="lbl">{t("label.amount")}</label><input className="inp" type="text" inputMode="decimal" style={{fontSize:12}} value={editBillForm.amount||""} onChange={e=>{setEditBillForm(p=>({...p,amount:e.target.value}));setEditBillDirty(true);}}/></div>
                       <div><label className="lbl">{t("label.dayOfMonth")}</label><input className="inp" type="number" min="1" max="31" style={{fontSize:12}} value={editBillForm.dayOfMonth||""} onChange={e=>{setEditBillForm(p=>({...p,dayOfMonth:e.target.value}));setEditBillDirty(true);}}/></div>
-                      <div><label className="lbl">{t("label.frequency")}</label><select className="inp" style={{fontSize:12}} value={editBillForm.frequency||"monthly"} onChange={e=>{setEditBillForm(p=>({...p,frequency:e.target.value}));setEditBillDirty(true);}}><option value="monthly">{t("label.monthly")}</option><option value="annual">{t("label.annual")}</option></select></div>
+                      <div><label className="lbl">{t("label.frequency")}</label><select className="inp" style={{fontSize:12}} value={editBillForm.frequency||"monthly"} onChange={e=>{setEditBillForm(p=>({...p,frequency:e.target.value}));setEditBillDirty(true);}}><option value="monthly">{t("label.monthly")}</option><option value="annual">{t("label.annual")}</option><option value="custom">{t("label.everyXMonths")}</option></select></div>
+                      {editBillForm.frequency==="custom"&&<div><label className="lbl">{t("label.intervalMonths")}</label><input className="inp" style={{fontSize:12}} type="number" min="1" max="24" value={editBillForm.intervalMonths||""} onChange={e=>{setEditBillForm(p=>({...p,intervalMonths:e.target.value}));setEditBillDirty(true);}}/></div>}
+                      <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.endDate")}</label><input className="inp" style={{fontSize:12}} type="date" value={editBillForm.endDate||""} onChange={e=>{setEditBillForm(p=>({...p,endDate:e.target.value}));setEditBillDirty(true);}}/><div style={{fontSize:9,color:"#9CAA9F",marginTop:2}}>{t("label.endDateHint")}</div></div>
                       <div><label className="lbl">{t("label.category")}</label><select className="inp" style={{fontSize:12}} value={editBillForm.category||"Other"} onChange={e=>{setEditBillForm(p=>({...p,category:e.target.value}));setEditBillDirty(true);}}>{activeCats.map(c=><option key={c.id}>{c.name}</option>)}</select></div>
                       <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("bills.description")}</label><textarea className="inp" rows={2} style={{resize:"vertical",fontSize:12}} value={editBillForm.description||""} onChange={e=>{setEditBillForm(p=>({...p,description:e.target.value}));setEditBillDirty(true);}}/></div>
                       <div style={{gridColumn:"1/-1"}}><label className="lbl">{t("label.notes")}</label><textarea className="inp" rows={1} style={{resize:"vertical",fontSize:12}} value={editBillForm.notes||""} onChange={e=>{setEditBillForm(p=>({...p,notes:e.target.value}));setEditBillDirty(true);}}/></div>
@@ -2666,7 +2699,7 @@ function PaymentCalendar(){
   for(let d=1;d<=daysInMonth;d++)cells.push(d);
   const today=new Date();
   const isToday=d=>d===today.getDate()&&mon===today.getMonth()&&year===today.getFullYear();
-  const monthName=cur.toLocaleString(lang==="es"?"es-ES":"en-US",{month:"long",year:"numeric"});
+  const monthName=(()=>{const mn=cur.toLocaleString(lang==="es"?"es-ES":"en-US",{month:"long"});const yr=cur.getFullYear();return mn.charAt(0).toUpperCase()+mn.slice(1)+" "+yr;})();
   const dayLabels=["cal.mon","cal.tue","cal.wed","cal.thu","cal.fri","cal.sat","cal.sun"].map(k=>t(k));
   const [selDay,setSelDay]=useState(null);
   return(
@@ -2741,8 +2774,9 @@ function ReceiptsView(){
 
 /* ── REPORTS VIEW ──────────────────────────────────────────────────────────── */
 function ReportsView(){
-  const{t,expenses,bills,cats,users,perPerson,totApproved,totFixed,lang,user,saveExp,adminIds}=useApp();
+  const{t,expenses,bills,cats,users,perPerson,totApproved,totFixed,lang,user,saveExp,adminIds,go,setCatFlt,setView,setExpFlt}=useApp();
   const [expFilter,setExpFilter]=useState("all");
+  const [drillRPerson,setDrillRPerson]=useState(null);
   const catTotals=cats.filter(c=>!c.archived).map(c=>({cat:c.name,total:expenses.filter(e=>e.category===c.name&&getItemStatus(e,cats)==="approved").reduce((s,e)=>s+e.amount,0)})).filter(x=>x.total>0).sort((a,b)=>b.total-a.total);
   const maxC=catTotals[0]?.total||1;
   const exportCSV=(all)=>{
@@ -2766,6 +2800,7 @@ function ReportsView(){
   };
   return(
     <div>
+      {drillRPerson&&<PersonDrilldown userId={drillRPerson} onClose={()=>setDrillRPerson(null)}/>}
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14,flexWrap:"wrap",gap:6}}>
         <h1 style={{fontFamily:"'Playfair Display',serif",fontSize:24,color:G}}>{t("reports.title")}</h1>
         <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
@@ -2781,7 +2816,7 @@ function ReportsView(){
       <div className="card" style={{marginBottom:11}}>
         <div style={{fontWeight:600,fontSize:13,marginBottom:11}}>{t("reports.byCategory")}</div>
         {catTotals.length===0&&<div style={{color:"#9CAA9F",fontSize:12}}>{t("reports.noApproved")}</div>}
-        {catTotals.map(({cat,total})=>(<div key={cat} style={{marginBottom:9}}><div style={{display:"flex",justifyContent:"space-between",fontSize:11,marginBottom:2}}><span>{cat}</span><span style={{fontWeight:700,fontVariantNumeric:"tabular-nums"}}>{fmt(total)}</span></div><div style={{height:4,background:"#EDE8E0",borderRadius:2}}><div style={{height:"100%",borderRadius:2,background:T,width:`${total/maxC*100}%`,transition:"width 0.4s"}}/></div></div>))}
+        {catTotals.map(({cat,total})=>(<div key={cat} className="row-hover" style={{marginBottom:9,cursor:"pointer",borderRadius:6,padding:"2px 4px",margin:"0 -4px 9px"}} onClick={()=>{setCatFlt(cat);setExpFlt("all");go("expenses");}}><div style={{display:"flex",justifyContent:"space-between",fontSize:11,marginBottom:2}}><span style={{fontWeight:500}}>{cat}</span><span style={{fontWeight:700,fontVariantNumeric:"tabular-nums"}}>{fmt(total)}</span></div><div style={{height:4,background:"#EDE8E0",borderRadius:2}}><div style={{height:"100%",borderRadius:2,background:T,width:`${total/maxC*100}%`,transition:"width 0.4s"}}/></div></div>))}
       </div>
       {/* Per person */}
       <div className="card" style={{marginBottom:11}}>
@@ -2789,7 +2824,7 @@ function ReportsView(){
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:11}}>
           <thead><tr style={{borderBottom:"1.5px solid #EDE8E0"}}>{[t("label.name"),t("label.role"),t("reports.total")||"Invested"].map(h=><th key={h} style={{padding:"4px 6px",textAlign:"left",fontSize:8,color:"#9CAA9F",fontWeight:600,textTransform:"uppercase",letterSpacing:"0.05em"}}>{h}</th>)}</tr></thead>
           <tbody>
-            {perPerson.map(u=>(<tr key={u.id} style={{borderBottom:"1px solid #F5F0EA"}}><td style={{padding:"6px 6px",fontWeight:500}}>{u.name}</td><td style={{padding:"6px 6px",color:"#9CAA9F"}}>{u.role}</td><td style={{padding:"6px 6px",fontWeight:700,color:G,fontVariantNumeric:"tabular-nums"}}>{fmt(u.total)}</td></tr>))}
+            {perPerson.map(u=>(<tr key={u.id} className="row-hover" style={{borderBottom:"1px solid #F5F0EA",cursor:"pointer"}} onClick={()=>setDrillRPerson(u.id)}><td style={{padding:"6px 6px",fontWeight:500}}>{u.name}</td><td style={{padding:"6px 6px",color:"#9CAA9F"}}>{u.role}</td><td style={{padding:"6px 6px",fontWeight:700,color:G,fontVariantNumeric:"tabular-nums"}}>{fmt(u.total)}</td></tr>))}
             <tr style={{borderTop:"2px solid #EDE8E0"}}><td colSpan={2} style={{padding:"6px 6px",fontWeight:700}}>{t("reports.total")}</td><td style={{padding:"6px 6px",fontWeight:800,color:T,fontSize:13,fontVariantNumeric:"tabular-nums"}}>{fmt(totApproved)}</td></tr>
           </tbody>
         </table>
@@ -2797,7 +2832,7 @@ function ReportsView(){
       {/* Forecast — based on approved active bills only */}
       <div className="card" style={{marginBottom:11}}>
         <div style={{fontWeight:600,fontSize:13,marginBottom:8}}>{t("reports.forecast")}</div>
-        {(()=>{const ab=bills.filter(b=>getItemStatus(b,cats)==="approved"&&b.active);const mf=ab.reduce((s,b)=>b.frequency==="monthly"?s+b.amount:b.frequency==="annual"?s+(b.amount/12):s,0);const af=ab.reduce((s,b)=>b.frequency==="monthly"?s+(b.amount*12):b.frequency==="annual"?s+b.amount:s,0);return(<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>{[{l:t("reports.monthlyFixed"),v:mf},{l:t("reports.annualFixed"),v:af}].map((m,i)=>(<div key={i} style={{background:"#F5F0EA",borderRadius:8,padding:"10px 12px"}}><div style={{fontSize:9,color:"#6B7B72",fontWeight:500,marginBottom:2}}>{m.l}</div><div style={{fontSize:18,fontWeight:700,color:G,fontVariantNumeric:"tabular-nums"}}>{fmt(m.v)}</div></div>))}</div>);})()}
+        {(()=>{const ab=bills.filter(b=>getItemStatus(b,cats)==="approved"&&b.active);const mf=ab.reduce((s,b)=>b.frequency==="monthly"?s+b.amount:b.frequency==="annual"?s+(b.amount/12):s,0);const af=ab.reduce((s,b)=>b.frequency==="monthly"?s+(b.amount*12):b.frequency==="annual"?s+b.amount:s,0);return(<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>{[{l:t("reports.monthlyFixed"),v:mf,freq:"monthly"},{l:t("reports.annualFixed"),v:af,freq:"annual"}].map((m,i)=>(<div key={i} className="row-hover" style={{background:"#F5F0EA",borderRadius:8,padding:"10px 12px",cursor:"pointer"}} onClick={()=>go("bills")}><div style={{fontSize:9,color:"#6B7B72",fontWeight:500,marginBottom:2}}>{m.l}</div><div style={{fontSize:18,fontWeight:700,color:G,fontVariantNumeric:"tabular-nums"}}>{fmt(m.v)}</div><div style={{fontSize:8,color:"#9CAA9F",marginTop:3}}>→ {t("nav.bills")}</div></div>))}</div>);})()}
         <p style={{fontSize:9,color:"#9CAA9F",marginTop:8}}>Solo facturas activas y aprobadas</p>
       </div>
       {/* Monthly spend */}
@@ -3211,12 +3246,6 @@ function SettingsView(){
         </div>
       </AccordionSection>
 
-      {/* ── AI Scanning ── */}
-      <AccordionSection title={t("settings.accordion.ai")}>
-
-          <p style={{fontSize:11,color:"#6B7B72",lineHeight:1.5}}>{t("settings.aiDesc")}</p>
-      </AccordionSection>
-
       {/* ── Team members ── */}
       {isSA&&<AccordionSection title={t("settings.accordion.team")}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
@@ -3412,17 +3441,6 @@ function SettingsView(){
       </AccordionSection>}
 
       {/* ── Data sync + Integrations — admin+ only ── */}
-      {isAdm&&<AccordionSection title={t("settings.accordion.integrations")}>
-        <p style={{fontSize:11,color:"#6B7B72",lineHeight:1.5,marginBottom:9}}>{t("settings.dataSyncDesc")}</p>
-        <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
-          <button className="btn-primary" style={{flex:1,minWidth:110,fontSize:11,padding:"6px 9px"}} onClick={()=>{const d={version:3,exportedAt:new Date().toISOString(),expenses,bills,users,cats};const a=Object.assign(document.createElement("a"),{href:URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"})),download:`solana-${new Date().toISOString().slice(0,10)}.json`});a.click();URL.revokeObjectURL(a.href);}}>{t("action.exportJSON")}</button>
-          <button className="btn-secondary" style={{flex:1,minWidth:110,fontSize:11,padding:"6px 9px"}} onClick={()=>importRef.current?.click()}>{t("action.importJSON")}</button>
-        </div>
-        <div style={{marginTop:10,paddingTop:10,borderTop:"1px solid #EDE8E0"}}>
-          <ApiIntegrationsCard inline/>
-        </div>
-      </AccordionSection>}
-
       {/* ── Admin tools ── */}
       {isAdm&&<AppLogViewer/>}
 
@@ -3761,7 +3779,13 @@ function SolanaExpenses(){
     return ids.includes(user.id)&&getItemStatus(b,cats,users)==="pending"&&!(b.approvals||{})[user.id];
   }):[];
   const totApproved=expenses.filter(e=>getItemStatus(e,cats,users)==="approved").reduce((s,e)=>s+e.amount,0);
-  const totFixed=bills.filter(b=>getItemStatus(b,cats,users)==="approved"&&b.active).reduce((s,b)=>b.frequency==="monthly"?s+b.amount:b.frequency==="annual"?s+(b.amount/12):s,0);
+  const totFixed=bills.filter(b=>getItemStatus(b,cats,users)==="approved"&&b.active).reduce((s,b)=>{
+    if(b.endDate&&new Date(b.endDate)<new Date())return s; // past end date — skip
+    if(b.frequency==="monthly")return s+b.amount;
+    if(b.frequency==="annual")return s+(b.amount/12);
+    if(b.frequency==="custom"&&b.intervalMonths)return s+(b.amount/(parseFloat(b.intervalMonths)||1));
+    return s;
+  },0);
   const perPerson=users.map(u=>({...u,total:expenses.filter(e=>getItemStatus(e,cats,users)==="approved").flatMap(e=>e.paidBy||[]).filter(p=>p&&p.userId===u.id).reduce((sum,p)=>sum+p.amount,0)})).sort((a,b)=>b.total-a.total);
 
   const go=v=>{setView(v);if(v!=="expenses"){setDetailId(null);setPanel(null);}};
@@ -3812,7 +3836,7 @@ function SolanaExpenses(){
   /* ── RENDER ─────────────────────────────────────────────────────────────── */
   return(
     <Ctx.Provider value={ctxVal}>
-      <div style={{display:"flex",height:"100vh",width:"100vw",fontFamily:"'DM Sans',system-ui,sans-serif",background:"#F5F0EA",color:"#1A0E18",overflow:"hidden"}}>
+      <div style={{display:"flex",height:"100vh",width:"100vw",fontFamily:"'DM Sans',system-ui,sans-serif",background:"#F5F0EA",color:"#1A0E18",overflow:"hidden",WebkitOverflowScrolling:"touch"}}>
         <style>{`
           *{box-sizing:border-box;}
           ::-webkit-scrollbar{width:4px;}::-webkit-scrollbar-thumb{background:rgba(60,10,55,0.2);border-radius:2px;}
@@ -3889,7 +3913,7 @@ function SolanaExpenses(){
         )}
         {/* Desktop sidebar */}
         <div className="dt-only" style={{width:198,background:G,display:"flex",flexDirection:"column",padding:"15px 8px",flexShrink:0,overflowY:"auto"}}>
-          <div style={{padding:"3px 6px 14px",borderBottom:"1px solid rgba(255,255,255,0.09)",marginBottom:9}}>
+          <div style={{padding:"3px 6px 14px",borderBottom:"1px solid rgba(255,255,255,0.09)",marginBottom:9,cursor:"pointer"}} onClick={()=>go("dashboard")}>
             <SolanaLogo theme="light" size="md"/>
             <div style={{fontSize:8,color:"rgba(250,247,242,0.28)",marginTop:4,paddingLeft:1,letterSpacing:"0.06em",textTransform:"uppercase"}}>Gestión de Gastos</div>
           </div>
@@ -3909,11 +3933,11 @@ function SolanaExpenses(){
               }
               <div style={{flex:1,minWidth:0}}>
                 <div style={{fontSize:10,fontWeight:600,color:"#FAF7F2",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{user.name}</div>
-                <div style={{fontSize:8,color:"rgba(250,247,242,0.32)"}}>{user.role==="superadmin"?t("role.superadmin"):isAdmin?t("role.admin"):t("role.user")}</div>
+                <div style={{fontSize:8,color:"rgba(250,247,242,0.75)"}}>{user.role==="superadmin"?t("role.superadmin"):isAdmin?t("role.admin"):t("role.user")}</div>
               </div>
-              <div style={{fontSize:9,color:"rgba(250,247,242,0.3)"}}>⚙</div>
+              <div style={{fontSize:14,color:"#FAF7F2",opacity:0.7}}>⚙</div>
             </div>
-            <button style={{width:"100%",padding:4,borderRadius:4,border:"1px solid rgba(250,247,242,0.1)",background:"transparent",color:"rgba(250,247,242,0.35)",fontSize:9,cursor:"pointer",fontFamily:"inherit"}} onClick={()=>{setUser(null);setView("dashboard");setDetailId(null);setPanel(null);}}>{t("nav.signOut")}</button>
+            <button style={{width:"100%",padding:4,borderRadius:4,border:"1px solid rgba(250,247,242,0.18)",background:"transparent",color:"rgba(250,247,242,0.75)",fontSize:9,cursor:"pointer",fontFamily:"inherit"}} onClick={()=>{setUser(null);setView("dashboard");setDetailId(null);setPanel(null);}}>{t("nav.signOut")}</button>
           </div>
         </div>
 
@@ -3921,17 +3945,17 @@ function SolanaExpenses(){
         <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden",minWidth:0}}>
           {/* Mobile header */}
           <div className="mob-only" style={{background:G,padding:"8px 12px",display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0}}>
-            <SolanaLogo theme="light" size="sm"/>
-            <div onClick={()=>go("settings")} title={t("login.profile")} style={{cursor:"pointer",flexShrink:0}}>
+            <div style={{cursor:"pointer"}} onClick={()=>go("dashboard")}><SolanaLogo theme="light" size="sm"/></div>
+            <div onClick={()=>go("settings")} title={t("login.profile")} style={{cursor:"pointer",flexShrink:0,width:40,height:40,display:"flex",alignItems:"center",justifyContent:"center",borderRadius:"50%"}}>
               {user.avatar
-                ?<img src={user.avatar} alt="" style={{width:28,height:28,borderRadius:"50%",objectFit:"cover",border:"1.5px solid rgba(250,247,242,0.35)"}}/>
-                :<div style={{width:28,height:28,borderRadius:"50%",background:T,display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,fontWeight:700,color:"#fff"}}>{inits(user.name)}</div>
+                ?<img src={user.avatar} alt="" style={{width:34,height:34,borderRadius:"50%",objectFit:"cover",border:"2px solid rgba(250,247,242,0.5)"}}/>
+                :<div style={{width:34,height:34,borderRadius:"50%",background:T,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,color:"#fff"}}>{inits(user.name)}</div>
               }
             </div>
           </div>
 
           <div style={{flex:1,overflow:"hidden",display:"flex",minWidth:0}}>
-            <div style={{flex:1,overflowY:"auto",padding:"14px 12px 80px",minWidth:0}}>
+            <div style={{flex:1,overflowY:"auto",padding:"14px 12px 80px",minWidth:0,WebkitOverflowScrolling:"touch"}}>
               {view==="dashboard"&&<DashboardView/>}
               {view==="expenses" &&<ExpensesView/>}
               {view==="approvals"&&<ApprovalsView/>}
@@ -3952,7 +3976,7 @@ function SolanaExpenses(){
             {mobNav.map(n=>(
               <div key={n.id} style={{flex:1,padding:"8px 2px 6px",textAlign:"center",cursor:"pointer",borderTop:`2px solid ${view===n.id?G:"transparent"}`}} onClick={()=>go(n.id)}>
                 <div style={{display:"inline-flex",alignItems:"center",gap:3}}>
-                  <span style={{fontSize:9,fontWeight:view===n.id?700:400,color:view===n.id?G:"#9CAA9F"}}>{n.label}</span>
+                  <span style={{fontSize:11,fontWeight:view===n.id?700:500,color:view===n.id?G:"#6B7B72"}}>{n.label}</span>
                   {n.badge>0&&<span style={{background:BL,color:"#fff",borderRadius:"50%",width:13,height:13,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:7,fontWeight:700,flexShrink:0}}>{n.badge}</span>}
                 </div>
               </div>
