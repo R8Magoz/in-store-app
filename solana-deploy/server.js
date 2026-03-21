@@ -254,6 +254,12 @@ const forgotPasswordLimiter = rateLimit({
   standardHeaders: true, legacyHeaders: false,
 });
 
+const scanLimiter = rateLimit({
+  windowMs: 60 * 1000, max: 20,
+  message: { error: 'Demasiadas solicitudes de escaneo. Inténtalo en un minuto.' },
+  standardHeaders: true, legacyHeaders: false,
+});
+
 // ── ADMIN AUTH MIDDLEWARE ─────────────────────────────────────────────────────
 // Simple shared admin secret sent in header X-Admin-Key.
 // For production, replace with a proper JWT or session.
