@@ -1,0 +1,2995 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SOLANA Stock & Compras (Pro)</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Playfair+Display:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            solana: {
+              bg: '#F5F0EA',
+              primary: '#3C0A37',
+              hover: '#52114B',
+              light: 'rgba(60,10,55,0.07)',
+              terracotta: '#C4622D',
+              violet: '#7A4F9A',
+              border: 'rgba(60,10,55,0.1)',
+              muted: 'rgba(60,10,55,0.6)',
+              warningBg: '#FFF3E0',
+              criticalBg: '#FEE2E2',
+            }
+          },
+          fontFamily: {
+            sans:['"DM Sans"', 'system-ui', 'sans-serif'],
+            serif:['"Playfair Display"', 'serif']
+          },
+          boxShadow: {
+            'soft': '0 4px 20px rgba(60,10,55,0.05)',
+            'floating': '0 10px 40px rgba(60,10,55,0.1)'
+          }
+        }
+      }
+    }
+  </script>
+
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+
+  <style>
+    body { background-color: #F5F0EA; color: #3C0A37; -webkit-font-smoothing: antialiased; }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .animate-fade-in { animation: fadeIn 0.2s ease-out; }
+    .animate-slide-up { animation: slideUp 0.3s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 16px) scale(0.95); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+    @keyframes toastBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+    @keyframes flashSuccess {
+      0%   { box-shadow: 0 0 0 0 rgba(34,197,94,0.5); border-color: rgba(34,197,94,0.6); }
+      60%  { box-shadow: 0 0 0 6px rgba(34,197,94,0); border-color: rgba(34,197,94,0.2); }
+      100% { box-shadow: none; border-color: rgba(60,10,55,0.1); }
+    }
+    .flash-saved { animation: flashSuccess 0.9s ease-out forwards; }
+    .toast-in { animation: toastIn 0.25s cubic-bezier(0.34,1.56,0.64,1) forwards; }
+    *:focus-visible { outline: 2px solid #C4622D; outline-offset: 2px; }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+    /* Compact row mode */
+    .compact-row { padding: 0.5rem 1rem !important; }
+    .compact-row img { width: 2rem !important; height: 2rem !important; }
+    /* Progress bar transitions */
+    .stock-bar-fill { transition: width 0.4s cubic-bezier(0.4,0,0.2,1); }
+    /* Smooth number input highlight */
+    .input-changed { background-color: #FFF8F0 !important; border-color: #C4622D !important; }
+    @media print {
+      header, nav, .print-hide { display: none !important; }
+      body { background: white; }
+    }
+    details > summary { list-style: none; }
+    details > summary::-webkit-details-marker { display: none; }
+    /* overflow-x: hidden en html/body rompe position:sticky en descendientes; clip evita scroll horizontal sin ese efecto */
+    html {
+      overflow-x: clip;
+      max-width: 100vw;
+    }
+    body {
+      overflow-x: clip;
+      max-width: 100vw;
+    }
+    /* Sticky conteo: debajo del header + margen visual (no pegado al borde). */
+    .tienda-sticky-conteo {
+      position: -webkit-sticky;
+      position: sticky;
+      /* Header ~4.5rem + respiro ~0.75rem + safe area */
+      top: calc(env(safe-area-inset-top, 0px) + 4.5rem + 0.75rem);
+      z-index: 30;
+    }
+    .stepper-input {
+      text-align: center !important;
+      padding-left: 0.625rem;
+      padding-right: 0.625rem;
+      box-sizing: border-box;
+      line-height: 1.25;
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: -0.02em;
+    }
+    .stepper-input::placeholder { text-align: center; opacity: 0.5; }
+    /* Números alineados con el editor de cantidad (planificar / conteo) */
+    .solana-qty {
+      font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    @supports (padding: max(0px)) {
+      .safe-pb { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+    }
+    .solana-chip-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(122, 79, 154, 0.35) transparent;
+    }
+    .solana-chip-scroll::-webkit-scrollbar { width: 7px; }
+    .solana-chip-scroll::-webkit-scrollbar-thumb {
+      background: rgba(122, 79, 154, 0.28);
+      border-radius: 9999px;
+    }
+    .solana-chip-scroll::-webkit-scrollbar-track { background: transparent; }
+    /* Etiquetas alineadas en filtros tienda (Listado / Familia de producto) */
+    .tienda-filter-group-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      line-height: 1.25;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useCallback, useContext, createContext, useRef } = React;
+
+    // ─── Icons ──────────────────────────────────────────────────────────────────
+    const Icons = {
+      Package:      ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>,
+      Store:        ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
+      Clipboard:    ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>,
+      Truck:        ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>,
+      Alert:        ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>,
+      Plus:         ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>,
+      Minus:        ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>,
+      Check:        ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>,
+      Search:       ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>,
+      Phone:        ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>,
+      Users:        ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+      Archive:      ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>,
+      Calendar:     ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
+      Save:         ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>,
+      Mail:         ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>,
+      X:            ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+      Copy:         ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>,
+      Settings:     ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>,
+      ExternalLink: ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>,
+      Printer:      ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>,
+      History:      ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><polyline points="3 3 3 8 8 8"/><path d="M12 7v5l4 2"/></svg>,
+      List:         ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>,
+      Expand:       ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>,
+      Download:     ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>,
+      ChevronDown:  ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>,
+      Edit:         ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
+      Lock:         ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>,
+      Image:        ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>,
+      Camera:       ({className="w-5 h-5"}) => <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>,
+    };
+
+    const TH = 'py-3 px-3 text-[11px] font-bold uppercase tracking-wide text-solana-primary bg-[rgba(60,10,55,0.07)] border-b-2 border-solana-primary/15 whitespace-nowrap';
+
+    const exportXLSX = (filename, aoa) => {
+      if (typeof XLSX === 'undefined') { console.warn('XLSX no cargado'); return false; }
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Datos');
+      XLSX.writeFile(wb, filename);
+      return true;
+    };
+
+    const todayISO = () => new Date().toISOString().slice(0, 10);
+
+    // ─── Initial Data ────────────────────────────────────────────────────────────
+    const initialDB = {
+      ajustes: {},
+      familias: [
+        { id: 1, nombre: "Secos", activa: true },
+        { id: 2, nombre: "Líquidos", activa: true },
+        { id: 3, nombre: "Café", activa: true },
+        { id: 4, nombre: "Empaque", activa: true }
+      ],
+      unidades: [
+        { id: 1, nombre: "Kilogramos", abrev: "kg" },
+        { id: 2, nombre: "Gramos", abrev: "g" },
+        { id: 3, nombre: "Litros", abrev: "L" },
+        { id: 4, nombre: "Sacos", abrev: "sacos" },
+        { id: 5, nombre: "Cajas", abrev: "cajas" },
+        { id: 6, nombre: "Unidades", abrev: "ud" }
+      ],
+      proveedores: [
+        { id: 1, nombre: "Distribuciones Mediterráneo", contacto: "Carlos Roca", email: "pedidos@distmed.com", tel: "+34 600 123 456", web: "https://distmed.com", leadTime: "48h", cutoff: "16:00", diasEntrega: "Mar, Jue", pedidoMinimo: 150, observaciones: "Entregas por la puerta trasera." },
+        { id: 2, nombre: "Finca Los Olivos", contacto: "María Silva", email: "ventas@fincaolivos.es", tel: "+34 611 222 333", web: "https://fincaolivos.es", leadTime: "24h", cutoff: "12:00", diasEntrega: "Lun, Mié, Vie", pedidoMinimo: 50, observaciones: "Aceite de alta gama." }
+      ],
+      productos: [
+        { id: 1, nombre: "Harina de Almendra Ecológica", familiaId: 1, activo: true, unidadBaseId: 4, stockMinimo: 8, stockObjetivo: 15, stockActual: 5, img: "https://images.unsplash.com/photo-1578334460454-e0b503049b25?auto=format&fit=crop&w=150&q=80" },
+        { id: 2, nombre: "Aceite de Oliva Virgen Extra", familiaId: 2, activo: true, unidadBaseId: 3, stockMinimo: 15, stockObjetivo: 30, stockActual: 10.5, img: "https://images.unsplash.com/photo-1474965044302-8a9d15024b45?auto=format&fit=crop&w=150&q=80" },
+        { id: 3, nombre: "Café en Grano (Tueste Oscuro)", familiaId: 3, activo: true, unidadBaseId: 1, stockMinimo: 10, stockObjetivo: 20, stockActual: 4.25, img: "https://images.unsplash.com/photo-1559525839-b184a4d698c7?auto=format&fit=crop&w=150&q=80" },
+        { id: 4, nombre: "Cajas de Empaque (Medianas)", familiaId: 4, activo: true, unidadBaseId: 5, stockMinimo: 5, stockObjetivo: 10, stockActual: 6, img: "https://images.unsplash.com/photo-1605600659873-d808a1d82f7c?auto=format&fit=crop&w=150&q=80" }
+      ],
+      relaciones: [
+        { id: 1, productoId: 1, proveedorId: 1, formatoCompra: "Saco 10kg", unidadCompraId: 4, conversionBase: 1, precioCompra: 45.00, multiploCompra: 1, preferido: true, skuProveedor: "HAR-001" },
+        { id: 2, productoId: 2, proveedorId: 2, formatoCompra: "Lata 5L", unidadCompraId: 3, conversionBase: 5, precioCompra: 32.50, multiploCompra: 1, preferido: true, skuProveedor: "AOVE-5L" },
+        { id: 3, productoId: 3, proveedorId: 1, formatoCompra: "Caja 6x1kg", unidadCompraId: 1, conversionBase: 6, precioCompra: 72.00, multiploCompra: 1, preferido: true, skuProveedor: "CAF-06" },
+        { id: 4, productoId: 4, proveedorId: 1, formatoCompra: "Pack 100uds", unidadCompraId: 5, conversionBase: 1, precioCompra: 25.00, multiploCompra: 1, preferido: true, skuProveedor: "CAJ-MED" }
+      ],
+      historialConteos: [],
+      historialPedidos: [],
+      sesionesConteo: {},
+      cierresSesionConteo: [],
+      usuarios: [
+        {
+          id: 1,
+          nombre: 'Usuario tienda (ejemplo)',
+          email: 'tienda.demo@solana.local',
+          passwordInicial: 'DemoTienda01',
+          rol: 'tienda',
+          activo: true,
+          creadoAt: '2025-01-15T10:00:00.000Z',
+        },
+        {
+          id: 2,
+          nombre: 'Usuario admin (ejemplo)',
+          email: 'admin.demo@solana.local',
+          passwordInicial: 'DemoAdmin01',
+          rol: 'admin',
+          activo: true,
+          creadoAt: '2025-01-15T10:00:00.000Z',
+        },
+      ],
+    };
+
+    const normalizeDb = (parsed) => {
+      const safe = parsed && typeof parsed === 'object' ? parsed : {};
+      return {
+        ajustes: {},
+        familias: Array.isArray(safe.familias) && safe.familias.length ? safe.familias : [...initialDB.familias],
+        unidades: Array.isArray(safe.unidades) && safe.unidades.length ? safe.unidades : [...initialDB.unidades],
+        proveedores: Array.isArray(safe.proveedores) ? safe.proveedores.map(p => {
+          const { esEmergencia, ...rest } = p;
+          return rest;
+        }) : [...initialDB.proveedores],
+        productos: Array.isArray(safe.productos) ? safe.productos : [...initialDB.productos],
+        relaciones: Array.isArray(safe.relaciones) ? safe.relaciones : [...initialDB.relaciones],
+        historialConteos: Array.isArray(safe.historialConteos) ? safe.historialConteos : [],
+        historialPedidos: Array.isArray(safe.historialPedidos) ? safe.historialPedidos : [],
+        sesionesConteo: safe.sesionesConteo && typeof safe.sesionesConteo === 'object' ? safe.sesionesConteo : {},
+        cierresSesionConteo: Array.isArray(safe.cierresSesionConteo) ? safe.cierresSesionConteo : [],
+        usuarios: Array.isArray(safe.usuarios) ? safe.usuarios : [...initialDB.usuarios],
+      };
+    };
+
+    const loadInitialState = () => {
+      try {
+        const local = localStorage.getItem('solana_stock_db');
+        if (local) {
+          const parsed = JSON.parse(local);
+          return normalizeDb(parsed);
+        }
+      } catch (e) {
+        console.error("Error cargando localStorage", e);
+        try { localStorage.removeItem('solana_stock_db'); } catch (ex) {}
+      }
+      return normalizeDb(null);
+    };
+
+    const compraUdsSugeridas = (faltanteBase, conversionBase, multiploCompra) => {
+      const conv = Math.max(Number.EPSILON, conversionBase || 1);
+      const mult = Math.max(Number.EPSILON, multiploCompra || 1);
+      if (faltanteBase <= 0) return 0;
+      const uMin = Math.ceil(faltanteBase / conv - 1e-9);
+      return Math.ceil(uMin / mult - 1e-9) * mult;
+    };
+
+    const fmtNum = (n) => {
+      if (n === null || n === undefined || Number.isNaN(Number(n))) return '—';
+      const x = Number(n);
+      if (Math.abs(x - Math.round(x)) < 1e-9) return String(Math.round(x));
+      const s = x.toFixed(3).replace(/\.?0+$/, '');
+      return s;
+    };
+
+    const Qty = ({ children, className = '' }) => <span className={`solana-qty ${className}`.trim()}>{children}</span>;
+
+    // ─── UI Primitives ───────────────────────────────────────────────────────────
+    const Card = ({ children, className = "" }) => (
+      <div className={`bg-white rounded-2xl p-5 shadow-soft border border-solana-border/50 ${className}`}>{children}</div>
+    );
+
+    const Badge = ({ children, variant = 'gray', className = "", icon = null }) => {
+      const variants = {
+        violet: 'bg-solana-violet/10 text-solana-violet border border-solana-violet/20',
+        terracotta: 'bg-solana-terracotta/10 text-solana-terracotta border border-solana-terracotta/20',
+        success: 'bg-green-100 text-green-800 border border-green-200',
+        critical: 'bg-red-100 text-red-800 border border-red-200',
+        warning: 'bg-orange-100 text-orange-800 border border-orange-200',
+        gray: 'bg-solana-light text-solana-muted border border-solana-border',
+        primary: 'bg-solana-primary/10 text-solana-primary border border-solana-primary/20'
+      };
+      return (
+        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${variants[variant]} ${className}`}>
+          {icon && <span className="scale-75">{icon}</span>}
+          {children}
+        </span>
+      );
+    };
+
+    const Button = ({ children, onClick, variant = 'primary', icon = null, disabled = false, className = "", type = "button", ariaLabel }) => {
+      const base = "inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl font-medium transition-all duration-200 text-sm focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-solana-terracotta focus:outline-none";
+      const variants = {
+        primary: "bg-solana-primary text-solana-bg hover:bg-solana-hover disabled:bg-solana-primary/40 disabled:cursor-not-allowed",
+        terracotta: "bg-solana-terracotta text-white hover:bg-[#A85123] shadow-sm disabled:bg-solana-terracotta/40 disabled:cursor-not-allowed",
+        secondary: "bg-solana-light text-solana-primary hover:bg-solana-border disabled:opacity-50 border border-transparent hover:border-solana-border",
+        ghost: "bg-transparent text-solana-muted hover:bg-solana-light hover:text-solana-primary",
+        success: "bg-green-600 text-white hover:bg-green-700 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+      };
+      return (
+        <button type={type} onClick={onClick} disabled={disabled} aria-label={ariaLabel}
+          className={`${base} ${variants[variant]} ${className}`}>
+          {icon && <span className="flex-shrink-0">{icon}</span>}
+          {children && <span>{children}</span>}
+        </button>
+      );
+    };
+
+    const InputLine = ({ label, required = false, className = "", ...props }) => (
+      <div className={`flex flex-col ${className}`}>
+        <label className="text-[11px] font-bold text-solana-primary mb-1 uppercase tracking-wider">
+          {label} {required && <span className="text-solana-terracotta">*</span>}
+        </label>
+        <input required={required} {...props}
+          className="bg-white border border-solana-border rounded-lg px-3 py-2 text-sm text-solana-primary focus:outline-none focus:border-solana-primary focus:ring-1 focus:ring-solana-primary transition-all w-full placeholder:text-solana-muted/50" />
+      </div>
+    );
+
+    const SelectLine = ({ label, options, required = false, className = "", ...props }) => (
+      <div className={`flex flex-col ${className}`}>
+        <label className="text-[11px] font-bold text-solana-primary mb-1 uppercase tracking-wider">
+          {label} {required && <span className="text-solana-terracotta">*</span>}
+        </label>
+        <select required={required} {...props}
+          className="bg-white border border-solana-border rounded-lg px-3 py-2 text-sm text-solana-primary focus:outline-none focus:border-solana-primary focus:ring-1 focus:ring-solana-primary transition-all w-full">
+          {options.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+        </select>
+      </div>
+    );
+
+    const Modal = ({ isOpen, onClose, title, children, maxWidth = "max-w-lg" }) => {
+      useEffect(() => {
+        if (isOpen) {
+          const handleKey = (e) => { if (e.key === 'Escape') onClose(); };
+          window.addEventListener('keydown', handleKey);
+          return () => window.removeEventListener('keydown', handleKey);
+        }
+      }, [isOpen, onClose]);
+
+      if (!isOpen) return null;
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-solana-primary/40 backdrop-blur-sm animate-fade-in" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+          <div className={`bg-solana-bg w-full ${maxWidth} rounded-2xl shadow-floating overflow-hidden flex flex-col max-h-[90vh] animate-slide-up`}>
+            <div className="flex justify-between items-center p-5 border-b border-solana-border/50 bg-white">
+              <h3 className="font-serif text-xl text-solana-primary">{title}</h3>
+              <button onClick={onClose} className="text-solana-muted hover:text-solana-terracotta transition-colors p-1" aria-label="Cerrar"><Icons.X /></button>
+            </div>
+            <div className="p-5 overflow-y-auto">{children}</div>
+          </div>
+        </div>
+      );
+    };
+
+    // ─── StockBar Component ─────────────────────────────────────────────────
+    const StockBar = ({ actual, minimo, objetivo, preview = null, unidad = '' }) => {
+      const maxVal = Math.max(1e-9, objetivo * 1.1, actual, preview || 0, minimo, objetivo);
+      const pct = (v) => Math.min(100, Math.max(0, (v / maxVal) * 100));
+      const previewPct = preview !== null ? pct(preview) : null;
+      const actualPct = pct(actual);
+      const minPct = pct(minimo);
+      const objPct = pct(objetivo);
+
+      const barColor = actual <= minimo * 0.5
+        ? 'bg-red-500'
+        : actual <= minimo
+          ? 'bg-orange-400'
+          : actual >= objetivo
+            ? 'bg-green-500'
+            : 'bg-solana-violet';
+
+      return (
+        <div className="mt-0">
+          <div className="relative h-2.5 bg-solana-bg rounded-full overflow-hidden border border-solana-border/50">
+            <div className={`absolute h-full rounded-full stock-bar-fill ${barColor}`} style={{ width: `${actualPct}%` }}/>
+            {previewPct !== null && (
+              <div className="absolute h-full rounded-full opacity-50 bg-solana-terracotta stock-bar-fill" style={{ width: `${previewPct}%` }}/>
+            )}
+          </div>
+          <div className="relative h-2.5 mt-1">
+            <div className="absolute -translate-x-1/2 h-2.5 w-0.5 rounded-full bg-orange-500 z-[1]" style={{ left: `${minPct}%` }} title="Mínimo"/>
+            <div className="absolute -translate-x-1/2 h-2.5 w-0.5 rounded-full bg-emerald-600 z-[1]" style={{ left: `${objPct}%` }} title="Objetivo"/>
+          </div>
+          <div className="flex flex-wrap gap-1.5 mt-1.5">
+            <div className="flex-1 min-w-[7.5rem] rounded-lg border border-orange-200/90 bg-gradient-to-b from-orange-50/95 to-[#FFF6ED] px-2 py-1.5 shadow-sm">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-orange-800/85 mb-0.5">Mínimo</p>
+              <p className="text-sm sm:text-base font-bold text-orange-950 solana-qty leading-none">
+                <Qty>{fmtNum(minimo)}</Qty>{unidad ? <span className="text-orange-800/80 font-semibold text-xs sm:text-sm ml-1">{unidad}</span> : null}
+              </p>
+            </div>
+            <div className="flex-1 min-w-[7.5rem] rounded-lg border border-emerald-200/90 bg-gradient-to-b from-emerald-50/95 to-[#F0FAF4] px-2 py-1.5 shadow-sm">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-900/80 mb-0.5">Objetivo</p>
+              <p className="text-sm sm:text-base font-bold text-emerald-950 solana-qty leading-none">
+                <Qty>{fmtNum(objetivo)}</Qty>{unidad ? <span className="text-emerald-800/80 font-semibold text-xs sm:text-sm ml-1">{unidad}</span> : null}
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // ─── App Context ─────────────────────────────────────────────────────────────
+    const AppContext = createContext();
+    const useApp = () => useContext(AppContext);
+
+    // ─── Tienda Portal ───────────────────────────────────────────────────────────
+    const TiendaPortal = () => {
+      const { db, addToast, guardarRevisionProducto, reopenRevisionProducto, finalizarSesionConteo } = useApp();
+      const conteoStickySentinelRef = useRef(null);
+      const conteoStickyBarRef = useRef(null);
+      const [conteoSticky, setConteoSticky] = useState(false);
+      useEffect(() => {
+        const sent = conteoStickySentinelRef.current;
+        if (!sent) return;
+        const updateSticky = () => {
+          const bar = conteoStickyBarRef.current;
+          const topStr = bar ? getComputedStyle(bar).top : '';
+          const line = parseFloat(topStr) || 88;
+          const r = sent.getBoundingClientRect();
+          /* Compacto solo cuando el sentinel ha quedado por encima de la línea sticky (mismo criterio que top CSS del bloque) */
+          setConteoSticky(r.bottom < line + 1);
+        };
+        updateSticky();
+        window.addEventListener('scroll', updateSticky, { passive: true });
+        window.addEventListener('resize', updateSticky);
+        return () => {
+          window.removeEventListener('scroll', updateSticky);
+          window.removeEventListener('resize', updateSticky);
+        };
+      }, []);
+      const [fechaOp, setFechaOp] = useState(new Date().toISOString().split('T')[0]);
+      const [filtroTexto, setFiltroTexto] = useState('');
+      const [filtroFam, setFiltroFam] = useState('Todas');
+      const [filtroProv, setFiltroProv] = useState('Todos');
+      const [filtroEstado, setFiltroEstado] = useState('Todos');
+      const [compacto, setCompacto] = useState(false);
+
+      const sesion = db.sesionesConteo[fechaOp] || { lineas: {}, cerradaAt: null };
+      const lineas = sesion.lineas || {};
+
+      const totalActivos = db.productos.filter(p => p.activo).length;
+      const contadosHoy = db.productos.filter(p => p.activo && lineas[String(p.id)]?.revisado).length;
+      const pctProgreso = totalActivos > 0 ? Math.round((contadosHoy / totalActivos) * 100) : 0;
+      const todosRevisados = totalActivos > 0 && contadosHoy === totalActivos;
+      const sesionCerrada = !!sesion.cerradaAt;
+
+      const handleGuardar = (prodId, conteoReal) => {
+        guardarRevisionProducto(fechaOp, prodId, conteoReal, '');
+        addToast('Revisión guardada ✓', 'success');
+      };
+
+      const handleReopen = (prodId) => {
+        reopenRevisionProducto(fechaOp, prodId);
+        addToast('Fila reabierta para corrección', 'success');
+      };
+
+      const handleFinalizar = () => {
+        const activos = db.productos.filter(p => p.activo);
+        const s = db.sesionesConteo[fechaOp] || { lineas: {} };
+        if (!activos.every(p => s.lineas[String(p.id)]?.revisado)) {
+          addToast('Faltan productos por revisar y confirmar', 'error');
+          return;
+        }
+        if (s.cerradaAt) return;
+        finalizarSesionConteo(fechaOp);
+        addToast('Conteo del día finalizado correctamente', 'success');
+      };
+
+      let filtrados = db.productos.filter(p => p.activo);
+      if (filtroTexto) filtrados = filtrados.filter(p => p.nombre.toLowerCase().includes(filtroTexto.toLowerCase()));
+      if (filtroFam !== 'Todas') {
+        const fid = Number(filtroFam);
+        filtrados = filtrados.filter(p => Number(p.familiaId) === fid);
+      }
+      if (filtroEstado === 'Pendientes') filtrados = filtrados.filter(p => !lineas[String(p.id)]?.revisado);
+      if (filtroProv !== 'Todos') {
+        const prodIds = db.relaciones.filter(r => r.proveedorId === filtroProv && r.preferido).map(r => r.productoId);
+        filtrados = filtrados.filter(p => prodIds.includes(p.id));
+      }
+
+      const hayFiltros = filtroFam !== 'Todas' || filtroEstado !== 'Todos' || filtroProv !== 'Todos' || filtroTexto;
+      const fechaLabel = new Date(fechaOp + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+      return (
+        <div className="max-w-5xl mx-auto animate-fade-in pb-5 safe-pb">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-2 md:gap-3 mb-3">
+            <div>
+              <h2 className="text-2xl md:text-3xl font-serif text-solana-primary mb-0.5 leading-tight">Conteo del día</h2>
+              <p className="text-xs md:text-sm text-solana-muted leading-snug">Confirma cada producto con Guardar aunque el stock no cambie.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+              <button type="button" onClick={() => setCompacto(!compacto)}
+                className={`min-h-[40px] md:min-h-[44px] px-2.5 md:px-3 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold border transition-all flex items-center gap-1.5 ${compacto ? 'bg-solana-primary text-white border-solana-primary' : 'bg-white text-solana-muted border-solana-border hover:bg-solana-light'}`}
+                title={compacto ? 'Vista expandida' : 'Vista compacta'}>
+                {compacto ? <Icons.Expand className="w-4 h-4"/> : <Icons.List className="w-4 h-4"/>}
+                {compacto ? 'Expandir' : 'Compacto'}
+              </button>
+              <div className="bg-white px-2.5 py-1.5 rounded-lg md:rounded-xl shadow-sm flex items-center gap-2 border border-solana-border focus-within:ring-2 focus-within:ring-solana-primary min-h-[40px] md:min-h-[44px]">
+                <Icons.Calendar className="text-solana-muted w-4 h-4"/>
+                <input type="date" value={fechaOp} onChange={e => setFechaOp(e.target.value)}
+                  className="text-xs md:text-sm font-bold text-solana-primary outline-none bg-transparent cursor-pointer"/>
+              </div>
+            </div>
+          </div>
+
+          <div ref={conteoStickySentinelRef} className="h-[2px] w-full shrink-0 pointer-events-none" aria-hidden />
+          <div
+            ref={conteoStickyBarRef}
+            className={`tienda-sticky-conteo mb-3 border bg-white/95 backdrop-blur-md transition-[padding,box-shadow,border-radius] duration-200 ${
+              conteoSticky
+                ? 'rounded-lg md:rounded-xl border-solana-border/40 shadow-sm px-2 py-1.5 md:px-3 md:py-2'
+                : 'rounded-xl md:rounded-2xl border-solana-border/50 shadow-soft px-3 py-3 md:px-4 md:py-3.5'
+            }`}
+          >
+            {conteoSticky ? (
+            <div className="space-y-1.5">
+              <div className="min-w-0 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <div className="flex flex-1 min-w-0 flex-col sm:flex-row sm:items-end sm:justify-between gap-1.5 sm:gap-4">
+                  <div className="min-w-0">
+                    <p className="font-bold uppercase tracking-wider text-solana-muted text-[8px]">Fecha del conteo</p>
+                    <p className="font-serif font-bold text-solana-primary capitalize leading-tight text-xs md:text-sm">{fechaLabel}</p>
+                  </div>
+                  <div className="text-left sm:text-right shrink-0">
+                    <p className="font-bold uppercase tracking-wider text-solana-muted text-[8px]">Progreso</p>
+                    <p className="text-solana-primary text-sm md:text-base">
+                      <span className="solana-qty">{contadosHoy}</span>
+                      <span className="text-solana-muted font-semibold"> / </span>
+                      <span className="solana-qty text-solana-primary/90">{totalActivos}</span>
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={!todosRevisados || sesionCerrada}
+                  onClick={handleFinalizar}
+                  className="inline-flex items-center justify-center gap-1.5 shrink-0 font-bold transition-all focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-green-600 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto min-h-[34px] sm:min-h-[32px] px-3 py-1 rounded-lg text-[11px] md:text-xs border border-green-600/35 bg-green-50 text-green-800 hover:bg-green-100/90"
+                >
+                  <Icons.Check className="w-3.5 h-3.5 flex-shrink-0"/>
+                  Finalizar conteo
+                </button>
+              </div>
+              <div className="w-full rounded-full overflow-hidden border border-solana-border/40 bg-solana-bg/90 h-1">
+                <div className="h-full rounded-full bg-gradient-to-r from-solana-violet via-solana-violet/90 to-green-500 transition-all duration-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]" style={{ width: `${pctProgreso}%` }}/>
+              </div>
+            </div>
+            ) : (
+            <div className="space-y-2">
+              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 sm:gap-6">
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold uppercase tracking-wider text-solana-muted text-[10px]">Fecha del conteo</p>
+                  <p className="font-serif font-bold text-solana-primary capitalize leading-snug text-sm md:text-base">{fechaLabel}</p>
+                </div>
+                <div className="text-left sm:text-right shrink-0">
+                  <p className="font-bold uppercase tracking-wider text-solana-muted text-[10px]">Progreso</p>
+                  <p className="text-solana-primary text-base">
+                    <span className="solana-qty">{contadosHoy}</span>
+                    <span className="text-solana-muted font-semibold"> / </span>
+                    <span className="solana-qty text-solana-primary/90">{totalActivos}</span>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={!todosRevisados || sesionCerrada}
+                onClick={handleFinalizar}
+                className="inline-flex w-full items-center justify-center gap-2 font-bold transition-all focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-green-600 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px] px-4 py-2 rounded-xl text-sm bg-green-600 text-white hover:bg-green-700 shadow-sm"
+              >
+                <Icons.Check className="w-4 h-4 flex-shrink-0"/>
+                Finalizar conteo
+              </button>
+              <div className="w-full rounded-full overflow-hidden border border-solana-border/40 bg-solana-bg/90 h-2">
+                <div className="h-full rounded-full bg-gradient-to-r from-solana-violet via-solana-violet/90 to-green-500 transition-all duration-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]" style={{ width: `${pctProgreso}%` }}/>
+              </div>
+            </div>
+            )}
+            {sesionCerrada && (
+              <div className={`flex flex-wrap items-center gap-2 rounded-lg md:rounded-xl bg-green-50 border border-green-200 text-green-900 ${conteoSticky ? 'mt-1.5 px-2 py-1 text-[10px]' : 'mt-2 px-2.5 py-2 text-xs'}`}>
+                <Icons.Lock className={`flex-shrink-0 ${conteoSticky ? 'w-4 h-4' : 'w-5 h-5'}`}/>
+                <div>
+                  <p className={`font-bold ${conteoSticky ? 'text-xs' : 'text-sm'}`}>Sesión cerrada</p>
+                  {!conteoSticky && (
+                    <p className="text-xs opacity-90">Finalizada el {new Date(sesion.cerradaAt).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}{sesion.modificadaTrasCierre ? ' · Hubo correcciones posteriores' : ''}</p>
+                  )}
+                  {conteoSticky && (
+                    <p className="text-[10px] opacity-90">{new Date(sesion.cerradaAt).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}</p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="mb-4 rounded-2xl border border-solana-border/55 bg-white/95 shadow-soft overflow-hidden">
+            <div className="px-3 py-1.5 sm:px-3 sm:py-2 border-b border-solana-border/35 bg-[rgba(60,10,55,0.03)] flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-solana-primary/75">Filtros de producto</p>
+              {hayFiltros && (
+                <button
+                  type="button"
+                  onClick={() => { setFiltroFam('Todas'); setFiltroEstado('Todos'); setFiltroProv('Todos'); setFiltroTexto(''); }}
+                  className="text-[11px] font-bold text-solana-terracotta hover:underline"
+                >
+                  Limpiar todo
+                </button>
+              )}
+            </div>
+            <div className="p-2.5 sm:p-3 space-y-2.5">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wide text-solana-muted mb-1.5">Buscar y proveedor</p>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+                  <div className="relative flex-1 min-w-0">
+                    <Icons.Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-solana-muted w-4 h-4 pointer-events-none z-[1]"/>
+                    <input type="text" placeholder="Nombre de producto…" value={filtroTexto} onChange={e => setFiltroTexto(e.target.value)}
+                      className="w-full min-h-[40px] pl-9 pr-2.5 py-2 bg-solana-bg/50 border border-solana-border/70 rounded-xl text-sm font-medium text-solana-primary focus:outline-none focus:border-solana-terracotta focus:ring-1 focus:ring-solana-terracotta/25"/>
+                  </div>
+                  <div className="w-full sm:w-[min(100%,16rem)] shrink-0">
+                    <label className="sr-only" htmlFor="filtro-prov-tienda">Proveedor</label>
+                    <select id="filtro-prov-tienda" value={filtroProv}
+                      onChange={e => setFiltroProv(e.target.value === 'Todos' ? 'Todos' : parseInt(e.target.value, 10))}
+                      className="w-full min-h-[40px] px-2.5 rounded-xl text-sm font-semibold bg-solana-bg/50 text-solana-primary border border-solana-border/70 focus:outline-none focus:border-solana-terracotta focus:ring-1 focus:ring-solana-terracotta/25">
+                      <option value="Todos">Todos los proveedores</option>
+                      {db.proveedores.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-solana-border/45 bg-solana-bg/35 p-2 sm:p-2.5">
+                <div className="flex flex-col gap-2.5 lg:flex-row lg:items-stretch lg:gap-0">
+                  <div className="lg:w-[42%] lg:min-w-0 lg:pr-3 lg:border-r lg:border-solana-border/40">
+                    <p className="tienda-filter-group-label text-solana-terracotta mb-1 flex items-center gap-1.5">
+                      <span className="inline-block w-1 h-1 rounded-full bg-solana-terracotta" aria-hidden/>
+                      Listado
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button type="button" onClick={() => { setFiltroFam('Todas'); setFiltroEstado('Todos'); setFiltroProv('Todos'); setFiltroTexto(''); }}
+                        className={`min-h-[34px] px-3 rounded-lg text-xs font-bold border transition-all ${!hayFiltros ? 'bg-solana-primary text-[#F5F0EA] border-solana-primary shadow-sm' : 'bg-white text-solana-primary border-solana-border/60 hover:border-solana-border'}`}>
+                        Todos
+                      </button>
+                      <button type="button" onClick={() => setFiltroEstado(filtroEstado === 'Pendientes' ? 'Todos' : 'Pendientes')}
+                        className={`min-h-[34px] px-3 rounded-lg text-xs font-bold border flex items-center gap-1.5 transition-all ${filtroEstado === 'Pendientes' ? 'bg-solana-terracotta text-white border-solana-terracotta shadow-sm' : 'bg-white text-solana-primary border-solana-border/60 hover:border-solana-terracotta/40'}`}>
+                        Pendientes
+                        {contadosHoy < totalActivos && (
+                          <span className={`text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-md ${filtroEstado === 'Pendientes' ? 'bg-white/20 text-white' : 'bg-solana-terracotta/15 text-solana-terracotta'}`}>{totalActivos - contadosHoy}</span>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="lg:flex-1 lg:min-w-0 lg:pl-3 pt-2 border-t border-solana-border/35 lg:border-t-0 lg:pt-0 lg:flex lg:flex-col">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <p className="tienda-filter-group-label text-solana-violet flex items-center gap-1.5">
+                        <span className="inline-block w-1 h-1 rounded-full bg-solana-violet" aria-hidden/>
+                        Familia de producto
+                      </p>
+                      <div className="flex items-center gap-1.5 md:hidden">
+                        <label className="sr-only" htmlFor="filtro-fam-tienda-sel">Elegir familia</label>
+                        <select
+                          id="filtro-fam-tienda-sel"
+                          value={filtroFam === 'Todas' ? 'Todas' : String(filtroFam)}
+                          onChange={e => {
+                            const v = e.target.value;
+                            setFiltroFam(v === 'Todas' ? 'Todas' : parseInt(v, 10));
+                          }}
+                          className="min-h-[34px] max-w-[min(100%,14rem)] px-2 rounded-lg text-xs font-bold bg-white text-solana-primary border border-solana-violet/25 focus:outline-none focus:ring-1 focus:ring-solana-violet/35"
+                        >
+                          <option value="Todas">Todas las familias</option>
+                          {db.familias.filter(f => f.activa).map(f => (
+                            <option key={f.id} value={String(f.id)}>{f.nombre}</option>
+                          ))}
+                        </select>
+                        {filtroFam !== 'Todas' && (
+                          <button type="button" onClick={() => setFiltroFam('Todas')} className="min-h-[34px] min-w-[34px] rounded-lg border border-solana-violet/30 bg-white text-solana-violet font-bold flex items-center justify-center" title="Quitar familia" aria-label="Quitar filtro de familia">×</button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="hidden md:flex flex-wrap gap-1.5 max-h-[5rem] overflow-y-auto overscroll-contain solana-chip-scroll pr-0.5">
+                      <button type="button" onClick={() => setFiltroFam('Todas')}
+                        className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-bold border transition-all ${filtroFam === 'Todas' ? 'bg-solana-violet text-white border-solana-violet' : 'bg-white text-solana-muted border-solana-border/50 hover:border-solana-violet/35'}`}>
+                        Todas
+                      </button>
+                      {db.familias.filter(f => f.activa).map(f => (
+                        <button
+                          type="button"
+                          key={f.id}
+                          onClick={() => setFiltroFam(prev => (Number(prev) === Number(f.id) ? 'Todas' : f.id))}
+                          className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-bold border transition-all whitespace-nowrap ${Number(filtroFam) === Number(f.id) ? 'bg-solana-violet text-white border-solana-violet' : 'bg-white text-solana-muted border-solana-border/50 hover:border-solana-violet/35'}`}
+                        >
+                          {f.nombre}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className={compacto ? 'space-y-1.5' : 'space-y-3'}>
+            {filtrados.length > 0 ? filtrados.map(prod => (
+              <FilaConteo
+                key={prod.id}
+                prod={prod}
+                db={db}
+                linea={lineas[String(prod.id)]}
+                sesionCerrada={sesionCerrada}
+                onGuardar={(id, v) => handleGuardar(id, v)}
+                onReopen={handleReopen}
+                compacto={compacto}
+              />
+            )) : (
+              <div className="text-center py-10 md:py-12 bg-white rounded-xl md:rounded-2xl border border-solana-border">
+                <div className="w-12 h-12 bg-solana-light rounded-2xl flex items-center justify-center mx-auto mb-3">
+                  <Icons.Search className="text-solana-muted"/>
+                </div>
+                <p className="text-solana-muted font-medium mb-1">No hay productos que coincidan.</p>
+                {hayFiltros && (
+                  <button type="button" onClick={() => { setFiltroFam('Todas'); setFiltroEstado('Todos'); setFiltroProv('Todos'); setFiltroTexto(''); }}
+                    className="text-sm text-solana-terracotta font-bold underline mt-1">
+                    Limpiar filtros
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    };
+
+    // ─── FilaConteo ──────────────────────────────────────────────────────────────
+    const FilaConteo = ({ prod, db, linea, sesionCerrada, onGuardar, onReopen, compacto }) => {
+      const [realText, setRealText] = useState('');
+      const [flashSaved, setFlashSaved] = useState(false);
+      const inputRef = useRef(null);
+
+      const objUnidad = db.unidades.find(u => u.id === prod.unidadBaseId);
+      const unidad = objUnidad ? objUnidad.abrev : '';
+      const objFamilia = db.familias.find(f => f.id === prod.familiaId);
+      const familia = objFamilia ? objFamilia.nombre : '';
+      const relPref = db.relaciones.find(r => r.productoId === prod.id && r.preferido);
+      const provPrefObj = db.proveedores.find(p => p.id === (relPref ? relPref.proveedorId : null));
+      const provPref = provPrefObj ? provPrefObj.nombre : '—';
+
+      const revisado = linea?.revisado === true;
+      const reabiertoPendiente = !revisado && !!linea?.guardadoAt;
+      const locked = sesionCerrada && revisado;
+      const pendiente = !revisado;
+
+      const realNum = parseFloat(String(realText).replace(',', '.'));
+      const isDirty = realText.trim() !== '' && !isNaN(realNum) && realNum !== prod.stockActual;
+      const diff = !isNaN(realNum) ? realNum - prod.stockActual : 0;
+      const nivel = prod.stockActual <= prod.stockMinimo * 0.5 ? 'critico' : (prod.stockActual <= prod.stockMinimo ? 'bajo' : 'ok');
+      const bordeNivel = nivel === 'critico' ? 'border-red-400/90 bg-red-50/50' : nivel === 'bajo' ? 'border-orange-300/90 bg-orange-50/40' : 'border-solana-border/70 bg-white';
+      const previewValue = realText.trim() !== '' && !isNaN(realNum) ? Math.max(0, realNum) : null;
+      const ringPendiente = pendiente && !locked ? 'ring-2 ring-solana-terracotta/35 shadow-md' : '';
+      const atenuadoRevisado = revisado && !locked ? 'bg-slate-100/90 border-slate-200/80 opacity-95' : '';
+      const tonoReabierto = reabiertoPendiente && !locked ? 'ring-2 ring-amber-400/50 bg-amber-50/30' : '';
+
+      const onNumChange = (e) => {
+        const raw = e.target.value.replace(',', '.');
+        if (raw === '') { setRealText(''); return; }
+        if (raw === '.' ) { setRealText('0.'); return; }
+        if (!/^\d*\.?\d*$/.test(raw)) return;
+        const n = parseFloat(raw);
+        if (!isNaN(n) && n < 0) { setRealText('0'); return; }
+        setRealText(raw);
+      };
+
+      const handleSave = () => {
+        if (locked) return;
+        const v = realText.trim() !== '' && !isNaN(realNum)
+          ? Math.max(0, realNum)
+          : prod.stockActual;
+        onGuardar(prod.id, v);
+        setFlashSaved(true);
+        setTimeout(() => setFlashSaved(false), 900);
+        setRealText('');
+      };
+
+      const handleKeyDown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); handleSave(); }
+        if (e.key === 'Escape') { setRealText(''); inputRef.current && inputRef.current.blur(); }
+      };
+
+      const handleMinus = () => {
+        if (locked) return;
+        let c = realText === '' ? prod.stockActual : (parseFloat(String(realText).replace(',', '.')) || 0);
+        setRealText(String(Math.max(0, c - 1)));
+        setTimeout(() => inputRef.current && inputRef.current.focus(), 0);
+      };
+
+      const handlePlus = () => {
+        if (locked) return;
+        let c = realText === '' ? prod.stockActual : (parseFloat(String(realText).replace(',', '.')) || 0);
+        setRealText(String(c + 1));
+        setTimeout(() => inputRef.current && inputRef.current.focus(), 0);
+      };
+
+      const introNum = realText.trim() !== '' && !isNaN(realNum) ? Math.max(0, realNum) : null;
+      const diffStr = isDirty ? (
+        <span className="inline-flex items-baseline gap-1">
+          <Qty className={diff < 0 ? 'text-solana-terracotta' : 'text-green-700'}>{(diff > 0 ? '+' : '') + fmtNum(diff)}</Qty>
+          <span className="text-solana-muted font-semibold">{unidad}</span>
+        </span>
+      ) : null;
+
+      const accionesRevisado = (
+        <div className="flex flex-col gap-2 w-full min-w-0 lg:flex-1 lg:justify-center">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wide text-solana-muted">Guardado a las</p>
+            {linea?.guardadoAt && (
+              <p className="text-base sm:text-lg font-bold text-solana-primary tabular-nums mt-0.5">
+                {new Date(linea.guardadoAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => onReopen(prod.id)}
+            className="self-stretch sm:self-start inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold text-solana-primary bg-white border border-solana-border/80 hover:bg-solana-light hover:border-solana-border transition-colors shadow-sm"
+          >
+            <Icons.Edit className="w-3.5 h-3.5 opacity-80"/>
+            Reabrir edición
+          </button>
+        </div>
+      );
+
+      const bloqueStepperYGuardar = (
+        <div className="flex w-full flex-col sm:flex-row flex-wrap items-center justify-center gap-2 sm:gap-2.5">
+          <div className={`inline-flex items-stretch rounded-lg md:rounded-xl border-2 border-solana-border bg-white overflow-hidden flex-shrink-0 shadow-sm ${locked ? 'opacity-50 pointer-events-none' : ''}`}>
+            <button type="button" onClick={handleMinus} className="w-10 md:w-11 min-h-[44px] flex items-center justify-center bg-solana-light text-solana-primary active:bg-solana-border border-r border-solana-border"><Icons.Minus className="w-4 h-4 md:w-5 md:h-5"/></button>
+            <input type="text" inputMode="decimal" ref={inputRef} placeholder={String(prod.stockActual)} value={realText}
+              onChange={onNumChange} onKeyDown={handleKeyDown} onBlur={() => { if (realText !== '' && !isNaN(parseFloat(realText))) setRealText(String(Math.max(0, parseFloat(String(realText).replace(',', '.'))))); }}
+              disabled={locked}
+              className={`stepper-input w-[3.85rem] sm:w-[4.25rem] min-h-[44px] text-sm md:text-base font-bold font-sans text-solana-primary border-0 focus:outline-none focus:ring-0 ${realText ? 'input-changed bg-[#FFF8F0]' : 'bg-white'}`}
+              aria-label="Conteo real"/>
+            <button type="button" onClick={handlePlus} className="w-10 md:w-11 min-h-[44px] flex items-center justify-center bg-solana-light text-solana-primary active:bg-solana-border border-l border-solana-border"><Icons.Plus className="w-4 h-4 md:w-5 md:h-5"/></button>
+          </div>
+          <Button type="button" variant="terracotta" onClick={handleSave} disabled={locked} className="min-h-[44px] w-full max-w-[12rem] sm:w-auto sm:max-w-none shrink-0 font-bold text-sm" ariaLabel="Confirmar revisión">
+            Guardar
+          </Button>
+        </div>
+      );
+
+      if (compacto) {
+        return (
+          <div className={`rounded-lg md:rounded-xl px-2.5 py-2.5 sm:px-3.5 border-2 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 transition-all ${flashSaved ? 'flash-saved' : ''} ${bordeNivel} ${ringPendiente} ${atenuadoRevisado} ${tonoReabierto}`}>
+            <div className="flex-1 flex items-start gap-2.5 min-w-0 w-full">
+              <img src={prod.img} alt="" className="w-9 h-9 sm:w-10 sm:h-10 rounded-md md:rounded-lg object-cover flex-shrink-0 opacity-90"/>
+              <div className="min-w-0 flex-1">
+                <Badge variant="gray" className="!text-[9px] max-w-[140px] truncate mb-0.5">{familia || '—'}</Badge>
+                <p className="font-bold text-sm text-solana-primary leading-tight">{prod.nombre}</p>
+                <p className="text-[11px] text-solana-muted mt-0.5">{provPref}</p>
+                <div className="mt-1 space-y-0.5 text-xs text-solana-muted leading-snug">
+                  <p>
+                    Stock teórico:{' '}
+                    <Qty className="text-solana-primary font-bold">{fmtNum(prod.stockActual)}</Qty>
+                    {unidad ? <span className="font-semibold text-solana-primary/90"> {unidad}</span> : null}
+                    <span className="text-solana-muted/90"> · Mín </span>
+                    <Qty className="text-solana-primary/80 font-semibold tabular-nums">{fmtNum(prod.stockMinimo)}</Qty>
+                    <span className="text-solana-muted/90"> · Obj </span>
+                    <Qty className="text-solana-primary/80 font-semibold tabular-nums">{fmtNum(prod.stockObjetivo)}</Qty>
+                  </p>
+                  {introNum !== null && (
+                    <p className="text-[11px] leading-snug">
+                      Cantidad: <Qty className="text-solana-terracotta font-bold">{fmtNum(introNum)}</Qty>
+                      {unidad ? <span className="font-semibold text-solana-muted"> {unidad}</span> : null}
+                    </p>
+                  )}
+                  {diffStr && <p className="text-[11px] font-bold text-solana-primary leading-snug">Δ {diffStr}</p>}
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto pt-1 border-t border-solana-border/30 sm:border-0">
+              {locked ? (
+                <Button type="button" variant="secondary" icon={<Icons.Edit className="w-4 h-4"/>} onClick={() => onReopen(prod.id)} className="min-h-[44px] flex-1 text-sm">Reabrir</Button>
+              ) : revisado ? accionesRevisado : (
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 flex-1 w-full">
+                  <div className="w-full flex justify-center sm:w-auto sm:justify-start">
+                    <div className="inline-flex items-stretch rounded-lg border border-solana-border bg-white overflow-hidden">
+                      <button type="button" onClick={handleMinus} className="w-10 min-h-[44px] flex items-center justify-center bg-solana-light border-r border-solana-border"><Icons.Minus className="w-4 h-4"/></button>
+                      <input type="text" inputMode="decimal" ref={inputRef} placeholder={String(prod.stockActual)} value={realText}
+                        onChange={onNumChange} onKeyDown={handleKeyDown} onBlur={() => { if (realText !== '' && !isNaN(parseFloat(realText))) setRealText(String(Math.max(0, parseFloat(String(realText).replace(',', '.'))))); }}
+                        className={`stepper-input w-[3.75rem] min-h-[44px] text-sm font-bold font-sans text-solana-primary border-0 ${realText ? 'input-changed' : ''}`}/>
+                      <button type="button" onClick={handlePlus} className="w-10 min-h-[44px] flex items-center justify-center bg-solana-light border-l border-solana-border"><Icons.Plus className="w-4 h-4"/></button>
+                    </div>
+                  </div>
+                  <Button type="button" variant="terracotta" onClick={handleSave} className="min-h-[44px] w-full sm:w-auto sm:flex-initial flex-1 min-w-0 text-sm">Guardar</Button>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className={`rounded-xl md:rounded-2xl p-2.5 md:p-3 border-2 transition-all ${flashSaved ? 'flash-saved' : ''} ${bordeNivel} ${ringPendiente} ${atenuadoRevisado} ${tonoReabierto}`}>
+          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-12 lg:gap-x-3 lg:items-stretch">
+            {/* 1 · Identidad producto */}
+            <div className="lg:col-span-4 flex gap-2.5 min-w-0 lg:py-0.5">
+              <img src={prod.img} alt="" className="w-14 h-14 sm:w-[4.25rem] sm:h-[4.25rem] rounded-xl object-cover bg-solana-light border border-solana-border/50 shrink-0"/>
+              <div className="min-w-0 flex-1 flex flex-col justify-center">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-solana-muted mb-0.5">{familia || '—'}</p>
+                {revisado && !locked && (
+                  <p className="text-[11px] font-semibold text-emerald-800 mb-0.5">Revisado hoy</p>
+                )}
+                {reabiertoPendiente && !locked && (
+                  <span className="inline-flex w-fit mb-0.5"><Badge variant="warning" className="!text-[9px]">En corrección</Badge></span>
+                )}
+                <h3 className="font-bold text-lg sm:text-xl text-solana-primary leading-tight break-words pr-1">{prod.nombre}</h3>
+                <p className="text-xs sm:text-sm text-solana-muted mt-0.5 leading-snug">{provPref}</p>
+              </div>
+            </div>
+
+            {/* 2 · Stock teórico + barra + mín / obj */}
+            <div className="lg:col-span-5 min-w-0 pt-2 border-t border-solana-border/30 lg:border-t-0 lg:border-l lg:border-solana-border/35 lg:pl-3 lg:pt-0">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-solana-muted mb-0.5">Stock teórico</p>
+              <p className="text-xl sm:text-2xl font-bold text-solana-primary solana-qty leading-none">
+                <Qty>{fmtNum(prod.stockActual)}</Qty>
+                {unidad ? <span className="text-sm sm:text-base font-semibold text-solana-muted ml-1.5">{unidad}</span> : null}
+              </p>
+              {introNum !== null && (
+                <p className="text-xs sm:text-sm text-solana-muted mt-1.5">
+                  En pantalla: <Qty className="text-solana-terracotta font-bold">{fmtNum(introNum)}</Qty>
+                  <span className="font-semibold text-solana-muted"> {unidad}</span>
+                </p>
+              )}
+              <div className="h-5 mt-1 flex items-center overflow-hidden" aria-live="polite">
+                {diffStr ? (
+                  <p className="text-sm font-bold text-solana-primary leading-tight truncate w-full">Diferencia: {diffStr}</p>
+                ) : (
+                  <p className="text-sm font-bold leading-tight invisible pointer-events-none select-none w-full" aria-hidden>Diferencia: 0</p>
+                )}
+              </div>
+              <div className="mt-2 max-w-none">
+                <StockBar actual={prod.stockActual} minimo={prod.stockMinimo} objetivo={prod.stockObjetivo} preview={previewValue} unidad={unidad}/>
+              </div>
+            </div>
+
+            {/* 3 · Acción / revisión (secundaria) — columna alineada en altura con el bloque */}
+            <div className="lg:col-span-3 min-w-0 flex flex-col justify-center border-t border-solana-border/30 lg:border-t-0 lg:border-l lg:border-solana-border/35 lg:pl-3 pt-2.5 lg:pt-0 lg:self-stretch bg-solana-bg/25 lg:bg-solana-bg/20 px-2 py-2 rounded-lg lg:rounded-none lg:px-0">
+              {locked ? (
+                <div className="space-y-1.5 flex flex-col justify-center lg:flex-1 lg:min-h-0">
+                  <div className="flex items-start gap-2 text-xs text-solana-muted">
+                    <Icons.Lock className="w-4 h-4 text-solana-primary shrink-0 mt-0.5"/>
+                    <span className="leading-snug">Sesión cerrada. Reabre solo si necesitas corregir.</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onReopen(prod.id)}
+                    className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto min-h-[40px] px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold text-solana-primary bg-white border border-solana-border/80 hover:bg-solana-light transition-colors shadow-sm"
+                  >
+                    <Icons.Edit className="w-3.5 h-3.5 opacity-80"/>
+                    Reabrir edición
+                  </button>
+                </div>
+              ) : revisado ? accionesRevisado : (
+                <div className="flex flex-col gap-1.5 w-full justify-center lg:flex-1 lg:min-h-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-solana-muted lg:hidden">Conteo</p>
+                  {bloqueStepperYGuardar}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // ─── Admin Portal ────────────────────────────────────────────────────────────
+    const ADMIN_SECTIONS = [
+      { id: 'dashboard', label: 'Dashboard', icon: Icons.Store },
+      { id: 'planificador', label: 'Planificar pedido', icon: Icons.Truck },
+      { id: 'catalogo', label: 'Catálogo', icon: Icons.Package },
+      { id: 'directorio', label: 'Directorio', icon: Icons.Users },
+      { id: 'histConteos', label: 'Log de conteos', icon: Icons.Clipboard },
+      { id: 'histPedidos', label: 'Log de pedidos', icon: Icons.Archive },
+      { id: 'usuarios', label: 'Usuarios', icon: Icons.Settings },
+    ];
+
+    const AdminPortal = ({ adminGoDashboard = 0 }) => {
+      const [vista, setVista] = useState('dashboard');
+
+      useEffect(() => {
+        if (adminGoDashboard > 0) setVista('dashboard');
+      }, [adminGoDashboard]);
+
+      return (
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row gap-6 animate-fade-in pb-24 md:pb-20">
+          <div className="w-full md:w-56 shrink-0 space-y-3">
+            <h2 className="text-2xl md:text-3xl font-serif text-solana-primary px-0.5 md:mb-4">Admin</h2>
+
+            <div className="md:hidden">
+              <MobileNavMenu
+                value={vista}
+                onChange={setVista}
+                items={ADMIN_SECTIONS.map(s => {
+                  const Ico = s.icon;
+                  return { id: s.id, label: s.label, icon: <Ico className="w-4 h-4"/> };
+                })}
+              />
+            </div>
+
+            <nav className="hidden md:flex flex-col gap-1">
+              {ADMIN_SECTIONS.map(s => {
+                const Ico = s.icon;
+                return (
+                  <NavBtn key={s.id} active={vista === s.id} onClick={() => setVista(s.id)} icon={<Ico/>}>{s.label}</NavBtn>
+                );
+              })}
+            </nav>
+          </div>
+          <div className="flex-1 w-full min-w-0">
+            {vista === 'dashboard'    && <AdminDashboard setVista={setVista}/>}
+            {vista === 'planificador' && <AdminPlanificador/>}
+            {vista === 'catalogo'     && <AdminCatalogo/>}
+            {vista === 'directorio'   && <AdminDirectorio setVista={setVista}/>}
+            {vista === 'histConteos'  && <AdminHistorialConteos/>}
+            {vista === 'histPedidos'  && <AdminHistorialPedidos/>}
+            {vista === 'usuarios'     && <AdminUsuarios/>}
+          </div>
+        </div>
+      );
+    };
+
+    const NavBtn = ({ active, onClick, icon, children }) => (
+      <button onClick={onClick}
+        className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all whitespace-nowrap text-sm font-medium ${active ? 'bg-white shadow-sm text-solana-primary border border-solana-border/50' : 'text-solana-muted hover:bg-solana-light hover:text-solana-primary border border-transparent'}`}>
+        <span className={active ? "text-solana-terracotta" : ""}>{icon}</span>
+        <span>{children}</span>
+      </button>
+    );
+
+    /* Navegación móvil: disparador + panel popover (sin select nativo); cierre fuera / Escape */
+    const MobileNavMenu = ({ value, onChange, items }) => {
+      const [open, setOpen] = useState(false);
+      const wrapRef = useRef(null);
+      useEffect(() => {
+        if (!open) return;
+        const onDoc = (e) => {
+          if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+        };
+        document.addEventListener('mousedown', onDoc, true);
+        document.addEventListener('touchstart', onDoc, true);
+        return () => {
+          document.removeEventListener('mousedown', onDoc, true);
+          document.removeEventListener('touchstart', onDoc, true);
+        };
+      }, [open]);
+      useEffect(() => {
+        if (!open) return;
+        const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+      }, [open]);
+      const current = items.find(x => x.id === value) || items[0];
+      return (
+        <div className="relative" ref={wrapRef}>
+          <button
+            type="button"
+            onClick={() => setOpen(o => !o)}
+            className="w-full flex items-center justify-between gap-2 min-h-[44px] rounded-2xl border border-solana-border/70 bg-white/95 shadow-soft px-3 py-2 text-left transition-shadow hover:shadow-md"
+            aria-expanded={open}
+            aria-haspopup="listbox"
+            aria-label="Elegir sección"
+          >
+            <span className="flex items-center gap-2 min-w-0 flex-1">
+              {current.icon != null && (
+                <span className="text-solana-terracotta shrink-0 flex items-center justify-center">{current.icon}</span>
+              )}
+              <span className="text-sm font-bold text-solana-primary truncate">{current.label}</span>
+            </span>
+            <Icons.ChevronDown className={`w-5 h-5 text-solana-muted shrink-0 transition-transform duration-200 ease-out ${open ? 'rotate-180' : ''}`}/>
+          </button>
+          {open && (
+            <>
+              <div
+                className="fixed inset-0 z-[60] bg-solana-primary/[0.06] backdrop-blur-[2px] md:hidden animate-fade-in"
+                aria-hidden
+                onClick={() => setOpen(false)}
+              />
+              <ul
+                role="listbox"
+                className="absolute left-0 right-0 top-[calc(100%+0.375rem)] z-[70] rounded-2xl border border-solana-border/55 bg-white shadow-floating py-1 overflow-y-auto max-h-[min(70vh,22rem)] animate-fade-in divide-y divide-solana-border/35"
+              >
+                {items.map(item => (
+                  <li key={item.id} role="option" aria-selected={value === item.id}>
+                    <button
+                      type="button"
+                      onClick={() => { onChange(item.id); setOpen(false); }}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] text-left text-sm font-semibold transition-colors ${value === item.id ? 'bg-solana-light text-solana-primary' : 'text-solana-muted hover:bg-solana-bg/70 hover:text-solana-primary'}`}
+                    >
+                      {item.icon != null && (
+                        <span className={`shrink-0 flex items-center justify-center ${value === item.id ? 'text-solana-terracotta' : 'text-solana-muted'}`}>{item.icon}</span>
+                      )}
+                      <span className="truncate flex-1">{item.label}</span>
+                      {value === item.id && <Icons.Check className="w-4 h-4 text-solana-terracotta shrink-0"/>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      );
+    };
+
+    // ─── Admin Dashboard ─────────────────────────────────────────────────────────
+    const AdminDashboard = ({ setVista }) => {
+      const { db } = useApp();
+      const prods = db.productos.filter(p => p.activo);
+      const criticos = prods.filter(p => p.stockActual <= p.stockMinimo * 0.5);
+      const bajos = prods.filter(p => p.stockActual <= p.stockMinimo && p.stockActual > p.stockMinimo * 0.5);
+      const hoyIso = new Date().toISOString().split('T')[0];
+      const conteosHoy = db.historialConteos.filter(c => c.fechaOperativa === hoyIso);
+      const sesionDiaHoy = db.sesionesConteo?.[hoyIso];
+      const cerradoHoyAt = sesionDiaHoy?.cerradaAt || null;
+
+      const ultimoCierre = useMemo(() => {
+        const all = [...(db.cierresSesionConteo || [])].sort((a, b) => new Date(b.cerradaAt) - new Date(a.cerradaAt));
+        return all[0] || null;
+      }, [db.cierresSesionConteo]);
+
+      /** Tras finalizar, si tienda reabre/reedita una línea: sesión abierta de nuevo y pendiente de “Finalizar conteo”. */
+      const subidasReabiertasPendientes = useMemo(() => {
+        const out = [];
+        for (const [fecha, ses] of Object.entries(db.sesionesConteo || {})) {
+          if (ses && ses.modificadaTrasCierre && !ses.cerradaAt) {
+            out.push({ fecha, ses });
+          }
+        }
+        return out.sort((a, b) => a.fecha.localeCompare(b.fecha));
+      }, [db.sesionesConteo]);
+
+      const irPlanificar = (filtro) => {
+        try { sessionStorage.setItem('solana_plan_filtro', filtro); } catch (e) {}
+        setVista('planificador');
+      };
+
+      const nombreProveedorProducto = (productoId) => {
+        const r = db.relaciones.find(x => x.productoId === productoId && x.preferido);
+        const pr = r ? db.proveedores.find(x => x.id === r.proveedorId) : null;
+        return pr ? pr.nombre : '—';
+      };
+
+      return (
+        <div className="space-y-6 animate-fade-in">
+          <div>
+            <h1 className="text-2xl font-serif text-solana-primary">Visión operativa</h1>
+            <p className="text-sm text-solana-muted">Resumen del inventario y última sesión de tienda.</p>
+          </div>
+
+          {subidasReabiertasPendientes.length > 0 && (
+            <div className="rounded-2xl border-2 border-amber-500/70 bg-gradient-to-r from-amber-50 to-[#FFF8ED] px-4 py-3.5 shadow-md ring-1 ring-amber-300/40" role="status">
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-amber-950 tracking-tight">Subida reabierta — pendiente de finalizar</p>
+                  <p className="text-[12px] text-amber-900/95 mt-1 leading-snug">
+                    En tienda se reabrió o reeditó el conteo después de una subida cerrada. La sesión debe cerrarse de nuevo con <span className="font-semibold">Finalizar conteo</span> en el rol Tienda.
+                  </p>
+                  <p className="text-[11px] font-semibold text-amber-800/90 mt-2">
+                    {subidasReabiertasPendientes.length === 1 ? (
+                      <>Día operativo afectado: <span className="solana-qty">{new Date(subidasReabiertasPendientes[0].fecha + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span></>
+                    ) : (
+                      <>Días operativos pendientes: {subidasReabiertasPendientes.map(({ fecha }, i) => (
+                        <span key={fecha}>
+                          {i > 0 ? ' · ' : ''}
+                          <span className="solana-qty">{new Date(fecha + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                        </span>
+                      ))}</>
+                    )}
+                  </p>
+                </div>
+                <Icons.Alert className="w-6 h-6 text-amber-600 shrink-0 sm:mt-0.5" aria-hidden/>
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <button type="button" onClick={() => irPlanificar('critico')}
+              className={`text-left rounded-2xl border-2 shadow-soft transition-transform active:scale-[0.99] ${criticos.length > 0 ? 'border-red-600 bg-red-100 ring-2 ring-red-300/90' : 'border-solana-border/50 bg-white'}`}>
+              <div className="p-4">
+                <p className={`text-[10px] font-bold uppercase mb-1 ${criticos.length > 0 ? 'text-red-900' : 'text-red-800'}`}>Stock crítico</p>
+                <p className={`solana-qty text-4xl ${criticos.length > 0 ? 'text-red-800' : 'text-solana-primary'}`}>{criticos.length}</p>
+                <p className="text-[10px] text-solana-muted mt-1">≤ 50% del mínimo · tocar para planificar</p>
+              </div>
+            </button>
+            <button type="button" onClick={() => irPlanificar('bajo')}
+              className={`text-left rounded-2xl border-2 shadow-soft transition-transform active:scale-[0.99] ${bajos.length > 0 ? 'border-orange-500 bg-orange-100 ring-2 ring-orange-300/80' : 'border-solana-border/50 bg-white'}`}>
+              <div className="p-4">
+                <p className={`text-[10px] font-bold uppercase mb-1 ${bajos.length > 0 ? 'text-orange-900' : 'text-orange-800'}`}>Stock bajo</p>
+                <p className={`solana-qty text-4xl ${bajos.length > 0 ? 'text-orange-900' : 'text-solana-primary'}`}>{bajos.length}</p>
+                <p className="text-[10px] text-solana-muted mt-1">Entre mín. y 50% · tocar para planificar</p>
+              </div>
+            </button>
+            <Card className="border-2 border-solana-border/50 bg-white">
+              <p className="text-[10px] font-bold uppercase text-solana-muted mb-1">Último conteo completado</p>
+              {ultimoCierre ? (
+                <>
+                  <p className="text-sm font-bold text-solana-primary leading-snug solana-qty">
+                    {new Date(ultimoCierre.cerradaAt).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}
+                  </p>
+                  <p className="text-[11px] text-solana-muted mt-2 leading-snug">
+                    Día operativo:{' '}
+                    <span className="font-semibold text-solana-primary">
+                      {(ultimoCierre.fecha
+                        ? new Date(ultimoCierre.fecha + 'T12:00:00')
+                        : new Date(ultimoCierre.cerradaAt)
+                      ).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                    </span>
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-solana-muted">Aún no hay un cierre registrado.</p>
+              )}
+            </Card>
+          </div>
+
+          <div className="flex flex-col gap-6">
+            <Card className={`flex flex-col border-2 overflow-hidden ${criticos.length > 0 ? 'border-red-600 bg-red-50 shadow-md ring-2 ring-red-200/90' : 'border-solana-border/50'}`}>
+              <div className="flex justify-between items-center mb-3 px-1">
+                <h3 className={`font-bold text-sm uppercase tracking-wider ${criticos.length > 0 ? 'text-red-900' : 'text-solana-primary'}`}>Atención requerida</h3>
+                <Button variant="ghost" className="!p-2 min-w-[44px] min-h-[44px]" onClick={() => setVista('planificador')} aria-label="Ir a planificar">
+                  <Icons.Truck className="w-5 h-5"/>
+                </Button>
+              </div>
+              <div className="space-y-2 flex-1">
+                {[...criticos, ...bajos].slice(0, 8).map(p => {
+                  const prov = nombreProveedorProducto(p.id);
+                  const esCrit = p.stockActual <= p.stockMinimo * 0.5;
+                  return (
+                    <div key={p.id} className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 ${esCrit ? 'bg-red-100/80 border-red-300' : 'bg-orange-50/90 border-orange-200'}`}>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-solana-primary leading-snug break-words">{p.nombre}</p>
+                        <p className="text-[11px] text-solana-muted">
+                          Prov. <span className="font-semibold text-solana-primary">{prov}</span>
+                          {' · '}Stock <Qty>{fmtNum(p.stockActual)}</Qty> / mín <Qty>{fmtNum(p.stockMinimo)}</Qty>
+                        </p>
+                      </div>
+                      <Badge variant={esCrit ? 'critical' : 'warning'} className="!text-[9px] self-start sm:self-center">{esCrit ? 'CRÍTICO' : 'BAJO'}</Badge>
+                    </div>
+                  );
+                })}
+                {criticos.length === 0 && bajos.length === 0 && (
+                  <div className="flex items-center gap-2 text-sm text-green-800 bg-green-50 p-3 rounded-xl border border-green-200">
+                    <Icons.Check className="w-4 h-4 flex-shrink-0"/>
+                    <span className="font-medium">Sin alertas de stock.</span>
+                  </div>
+                )}
+              </div>
+            </Card>
+
+            <Card className="flex flex-col border-solana-border/50 shadow-soft">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between mb-3">
+                <div className="min-w-0">
+                  <h3 className="font-bold text-sm uppercase tracking-wider text-solana-primary">Conteo de hoy</h3>
+                  {cerradoHoyAt ? (
+                    <p className="text-[11px] text-solana-muted mt-1">
+                      Finalizado a las <span className="solana-qty text-solana-primary">{new Date(cerradoHoyAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>
+                    </p>
+                  ) : (
+                    <p className="text-[11px] font-bold text-amber-900/90 mt-1 inline-flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-200/90 px-2 py-0.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden/>
+                      Pendiente de subida
+                    </p>
+                  )}
+                </div>
+                <Button variant="ghost" className="!p-2 min-w-[44px] min-h-[44px] self-end sm:self-start shrink-0" onClick={() => setVista('histConteos')} aria-label="Ver log de conteos">
+                  <Icons.History className="w-5 h-5"/>
+                </Button>
+              </div>
+              {cerradoHoyAt && conteosHoy.length > 0 && (
+                <div className="divide-y divide-solana-border/50 border border-solana-border/40 rounded-xl overflow-hidden bg-white">
+                  {conteosHoy.slice(-24).reverse().map(c => {
+                    const p = db.productos.find(pr => pr.id === c.productoId);
+                    const uObj = p ? db.unidades.find(u => u.id === p.unidadBaseId) : null;
+                    const ab = uObj ? uObj.abrev : '';
+                    const nom = p ? p.nombre : 'Producto';
+                    const provLab = nombreProveedorProducto(c.productoId);
+                    const hora = new Date(c.fechaRegistro).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+                    return (
+                      <div key={c.id} className="flex items-start justify-between gap-3 px-2.5 py-2 hover:bg-solana-bg/35 transition-colors">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[13px] leading-snug text-solana-primary">
+                            <span className="font-bold">{nom}</span>
+                            {provLab && provLab !== '—' && (
+                              <span className="text-[11px] font-semibold text-solana-violet/85"> · {provLab}</span>
+                            )}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0 max-w-[48%]">
+                          <p className="text-[12px] font-semibold text-solana-primary leading-tight">
+                            <Qty>{fmtNum(c.teorico)}</Qty>
+                            <span className="text-solana-muted font-medium"> → </span>
+                            <Qty className="text-solana-terracotta">{fmtNum(c.real)}</Qty>
+                            {ab ? <span className="text-solana-muted font-medium"> {ab}</span> : null}
+                          </p>
+                          <p className="text-[10px] text-solana-muted solana-qty mt-0.5">{hora}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Card>
+          </div>
+        </div>
+      );
+    };
+
+    // ─── Admin Planificador ──────────────────────────────────────────────────────
+    const AdminPlanificador = () => {
+      const { db, setDb, addToast } = useApp();
+      const [cantidades, setCantidades] = useState({});
+      const [prepararProvId, setPrepararProvId] = useState(null);
+      const [filtroPlan, setFiltroPlan] = useState(() => {
+        try {
+          const f = sessionStorage.getItem('solana_plan_filtro');
+          sessionStorage.removeItem('solana_plan_filtro');
+          return f === 'critico' || f === 'bajo' ? f : null;
+        } catch (e) { return null; }
+      });
+
+      const nivelStock = (producto) => {
+        if (!producto) return 'ok';
+        if (producto.stockActual <= producto.stockMinimo * 0.5) return 'critico';
+        if (producto.stockActual <= producto.stockMinimo) return 'bajo';
+        return 'ok';
+      };
+
+      const fechaEntregaProv = (prov) => {
+        const hoy = new Date();
+        const dias = Math.max(1, Math.ceil((parseInt(String(prov.leadTime || '').replace(/\D/g, ''), 10) || 24) / 24));
+        const e = new Date(hoy);
+        e.setDate(e.getDate() + dias);
+        return e;
+      };
+
+      const bloques = useMemo(() => {
+        return db.proveedores.map(prov => {
+          const rels = db.relaciones.filter(r => r.preferido && r.proveedorId === prov.id);
+          const lineas = rels.map(rel => {
+            const producto = db.productos.find(p => p.id === rel.productoId);
+            if (!producto || !producto.activo) return null;
+            const faltanteBase = Math.max(0, producto.stockObjetivo - producto.stockActual);
+            const udsSug = compraUdsSugeridas(faltanteBase, rel.conversionBase, rel.multiploCompra);
+            const sub = udsSug * Number(rel.precioCompra || 0);
+            return { rel, producto, udsSug, sub, faltanteBase };
+          }).filter(Boolean);
+          const minP = prov.pedidoMinimo || 0;
+          const totalSug = lineas.reduce((a, l) => a + l.sub, 0);
+          const okMin = minP <= 0 || totalSug >= minP;
+          return { prov, lineas, minP, totalSug, okMin };
+        }).filter(b => b.lineas.length > 0);
+      }, [db.proveedores, db.relaciones, db.productos]);
+
+      const bloquesVista = useMemo(() => {
+        if (!filtroPlan) return bloques;
+        return bloques.map(b => ({
+          ...b,
+          lineas: b.lineas.filter(l => {
+            const n = nivelStock(l.producto);
+            if (filtroPlan === 'critico') return n === 'critico';
+            if (filtroPlan === 'bajo') return n === 'bajo';
+            return true;
+          })
+        })).filter(b => b.lineas.length > 0);
+      }, [bloques, filtroPlan]);
+
+      const getCant = (relId, sugerida) => {
+        const k = String(relId);
+        return cantidades[k] !== undefined ? cantidades[k] : sugerida;
+      };
+
+      const setCant = (relId, sugerida, val) => {
+        const k = String(relId);
+        const n = Math.max(0, Math.floor(Number(val) || 0));
+        setCantidades(prev => ({ ...prev, [k]: n }));
+      };
+
+      const adjustCant = (relId, sugerida, d) => {
+        const k = String(relId);
+        const cur = getCant(relId, sugerida);
+        setCantidades(prev => ({ ...prev, [k]: Math.max(0, cur + d) }));
+      };
+
+      const totalBloque = (lineas) => lineas.reduce((a, l) => a + getCant(l.rel.id, l.udsSug) * Number(l.rel.precioCompra || 0), 0);
+
+      const buildPedidoMail = (b) => {
+        const lineasTxt = b.lineas
+          .map(l => {
+            const c = getCant(l.rel.id, l.udsSug);
+            if (c <= 0) return null;
+            const sub = c * Number(l.rel.precioCompra || 0);
+            const sku = (l.rel.skuProveedor || '').trim() || '—';
+            return `• [SKU ${sku}] ${l.producto.nombre} — ${c} uds · ${l.rel.formatoCompra || '—'} — ${sub.toFixed(2)} €`;
+          })
+          .filter(Boolean);
+        const tot = totalBloque(b.lineas);
+        const prov = b.prov;
+        const subject = `Pedido SOLANA — ${prov.nombre}`;
+        const body = lineasTxt.length
+          ? `Buenos días${prov.contacto ? `, ${prov.contacto}` : ''},\n\n` +
+            `Solicitamos confirmación y preparación del siguiente pedido para SOLANA:\n\n${lineasTxt.join('\n')}\n\n` +
+            `Total estimado (sin IVA): ${tot.toFixed(2)} €\n\n` +
+            `Condiciones de referencia:\n` +
+            `· Lead time: ${prov.leadTime || '—'}\n` +
+            `· Hora límite de pedido: ${prov.cutoff || '—'}\n` +
+            `· Pedido mínimo: ${prov.pedidoMinimo > 0 ? `${prov.pedidoMinimo} €` : '—'}\n` +
+            `· Días de entrega habituales: ${prov.diasEntrega || '—'}\n` +
+            (prov.observaciones ? `\nObservaciones: ${prov.observaciones}\n` : '') +
+            `\nQuedamos atentos a su confirmación.\n\n— SOLANA`
+          : `Buenos días,\n\nEn este borrador no hay líneas con cantidad mayor que cero. Ajuste las unidades en el planificador antes de enviar el correo.\n\n— SOLANA`;
+        return { subject, body };
+      };
+
+      const bloqueMail = prepararProvId ? bloques.find(x => x.prov.id === prepararProvId) : null;
+      const mailPreview = bloqueMail ? buildPedidoMail(bloqueMail) : null;
+      const mailtoHref = mailPreview && bloqueMail
+        ? `mailto:${encodeURIComponent(bloqueMail.prov.email || '')}?subject=${encodeURIComponent(mailPreview.subject)}&body=${encodeURIComponent(mailPreview.body)}`
+        : '';
+
+      const exportarXLSXPlanificar = () => {
+        const aoa = [['Proveedor', 'SKU', 'Producto', 'Cantidad pedido', 'Formato', 'Precio ud', 'Subtotal', 'Stock actual', 'Stock mín.', 'Stock obj.', 'Sugerido uds']];
+        bloques.forEach(b => {
+          b.lineas.forEach(l => {
+            const c = getCant(l.rel.id, l.udsSug);
+            if (c <= 0) return;
+            const p = l.producto;
+            aoa.push([
+              b.prov.nombre,
+              l.rel.skuProveedor || '',
+              p.nombre,
+              c,
+              l.rel.formatoCompra || '',
+              Number(l.rel.precioCompra) || 0,
+              c * Number(l.rel.precioCompra || 0),
+              p.stockActual,
+              p.stockMinimo,
+              p.stockObjetivo,
+              l.udsSug
+            ]);
+          });
+        });
+        if (exportXLSX(`solana_planificar_pedido_${todayISO()}.xlsx`, aoa)) addToast('Excel exportado', 'success');
+        else addToast('No se pudo exportar Excel', 'error');
+      };
+
+      const guardarHistorial = () => {
+        const fechaBase = new Date();
+        const pedidos = [];
+        for (const b of bloques) {
+          const lineasPed = b.lineas.filter(l => getCant(l.rel.id, l.udsSug) > 0);
+          if (!lineasPed.length) continue;
+          const tot = lineasPed.reduce((a, l) => {
+            const c = getCant(l.rel.id, l.udsSug);
+            return a + c * Number(l.rel.precioCompra);
+          }, 0);
+          const minP = b.prov.pedidoMinimo || 0;
+          if (minP > 0 && tot < minP) {
+            addToast(`Pedido mínimo no alcanzado: ${b.prov.nombre}`, "error");
+            return;
+          }
+          pedidos.push({
+            id: Date.now() + pedidos.length + Math.random(),
+            fecha: fechaBase.toISOString(),
+            proveedorId: b.prov.id,
+            total: tot,
+            estado: 'Borrador',
+            entregaEstimada: fechaEntregaProv(b.prov).toISOString(),
+            lineas: lineasPed.map(l => {
+              const c = getCant(l.rel.id, l.udsSug);
+              const pr = Number(l.rel.precioCompra);
+              return { productoId: l.producto.id, nombre: l.producto.nombre, skuProveedor: l.rel.skuProveedor || '', cant: c, formato: l.rel.formatoCompra, precio: pr, subtotal: c * pr };
+            })
+          });
+        }
+        if (!pedidos.length) { addToast("No hay líneas con cantidad", "error"); return; }
+        setDb(prev => ({ ...prev, historialPedidos: [...pedidos, ...prev.historialPedidos] }));
+        addToast(`${pedidos.length} pedido(s) guardados en historial`, "success");
+        setCantidades({});
+      };
+
+      if (!bloques.length) {
+        return <div className="text-solana-muted animate-fade-in">Añade proveedores y relaciones preferentes con productos activos.</div>;
+      }
+
+      return (
+        <div className="space-y-4 animate-fade-in max-w-5xl">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 print-hide">
+            <div className="min-w-0">
+              <h1 className="text-2xl font-serif text-solana-primary">Planificar pedido</h1>
+              <p className="text-sm text-solana-muted">Stock actual / mínimo / objetivo, sugerido y SKU por línea. Ajusta unidades con el stepper.</p>
+              <div className="flex flex-wrap items-center gap-2 mt-3">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-solana-muted">Filtrar por stock</span>
+                <button type="button" onClick={() => setFiltroPlan(filtroPlan === 'critico' ? null : 'critico')}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold border transition-all ${filtroPlan === 'critico' ? 'bg-red-50 border-red-400 text-red-900 shadow-sm ring-1 ring-red-200/70' : 'bg-white/90 border-solana-border/50 text-solana-muted hover:border-red-300 hover:bg-red-50/40'}`}>
+                  Críticos
+                </button>
+                <button type="button" onClick={() => setFiltroPlan(filtroPlan === 'bajo' ? null : 'bajo')}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold border transition-all ${filtroPlan === 'bajo' ? 'bg-orange-50 border-orange-400 text-orange-900 shadow-sm ring-1 ring-orange-200/70' : 'bg-white/90 border-solana-border/50 text-solana-muted hover:border-orange-300 hover:bg-orange-50/40'}`}>
+                  Stock bajo
+                </button>
+              </div>
+              {filtroPlan && (
+                <p className="text-[10px] text-solana-muted mt-2">
+                  Mostrando {filtroPlan === 'critico' ? 'solo líneas en stock crítico' : 'solo líneas en stock bajo'} ·{' '}
+                  <button type="button" className="underline font-bold text-solana-terracotta" onClick={() => setFiltroPlan(null)}>Quitar filtro</button>
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" icon={<Icons.Download/>} onClick={exportarXLSXPlanificar}>Excel</Button>
+              <Button variant="primary" icon={<Icons.Save/>} onClick={guardarHistorial}>Registrar en historial</Button>
+            </div>
+          </div>
+
+          {bloquesVista.map(b => {
+            const tot = totalBloque(b.lineas);
+            const minP = b.prov.pedidoMinimo || 0;
+            const llega = minP <= 0 || tot >= minP;
+            const pct = minP > 0 ? Math.min(100, (tot / minP) * 100) : 100;
+            return (
+              <Card key={b.prov.id} className="p-0 overflow-hidden border-solana-border/60">
+                <div className="bg-solana-bg/60 border-b border-solana-border/50 p-3 sm:p-3.5">
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                    <h2 className="font-serif text-lg sm:text-xl text-solana-primary font-bold leading-tight">{b.prov.nombre}</h2>
+                    <div className="text-right sm:min-w-[7rem]">
+                      <p className="text-[9px] font-bold uppercase text-solana-muted">Total proveedor</p>
+                      <p className="text-xl"><Qty className="text-solana-primary">{tot.toFixed(2)}</Qty> <span className="text-sm font-semibold text-solana-muted">€</span></p>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-solana-muted">
+                    <span><span className="font-bold text-solana-primary">Lead</span> {b.prov.leadTime || '—'}</span>
+                    <span><span className="font-bold text-solana-primary">Corte</span> {b.prov.cutoff || '—'}</span>
+                    <span><span className="font-bold text-solana-primary">Entrega</span> {b.prov.diasEntrega || '—'}</span>
+                  </div>
+                  <div className="mt-2 flex flex-col sm:flex-row sm:items-center gap-2">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex justify-between items-baseline gap-2 text-[10px] mb-1">
+                        <span className="font-bold text-solana-primary uppercase tracking-wide leading-tight">
+                          Pedido mínimo
+                          {minP > 0 && (
+                            <span className="ml-1.5 normal-case text-solana-primary/90 solana-qty">{minP.toFixed(2)} €</span>
+                          )}
+                        </span>
+                        <span className={`font-bold shrink-0 solana-qty ${llega ? 'text-green-700' : 'text-solana-terracotta'}`}>
+                          {minP <= 0 ? '—' : llega ? 'OK ✓' : <>Faltan <Qty>{(minP - tot).toFixed(2)}</Qty> €</>}
+                        </span>
+                      </div>
+                      <div className="h-2.5 bg-white/90 border border-solana-border/45 rounded-full overflow-hidden shadow-inner">
+                        <div className={`h-full rounded-full transition-all ${llega ? 'bg-gradient-to-r from-green-500 to-emerald-400' : 'bg-gradient-to-r from-solana-terracotta to-orange-400'}`} style={{ width: `${pct}%` }}/>
+                      </div>
+                    </div>
+                    <div className="print-hide shrink-0">
+                      <Button variant="secondary" className="!py-2 !px-3 !text-xs min-h-[40px]" icon={<Icons.Mail className="w-4 h-4"/>} onClick={() => setPrepararProvId(b.prov.id)}>Preparar pedido</Button>
+                    </div>
+                  </div>
+                </div>
+                <div className="divide-y divide-solana-border/50">
+                  {b.lineas.map(l => {
+                    const cant = getCant(l.rel.id, l.udsSug);
+                    const precioUd = Number(l.rel.precioCompra || 0);
+                    const sub = cant * precioUd;
+                    const nv = nivelStock(l.producto);
+                    const rowAlert = nv === 'critico' ? 'bg-red-50/90 border-l-[3px] border-l-red-600' : nv === 'bajo' ? 'bg-orange-50/90 border-l-[3px] border-l-orange-500' : 'bg-white';
+                    return (
+                      <div key={l.rel.id} className={`px-2 py-1.5 sm:px-2.5 sm:py-2 ${rowAlert}`}>
+                        <div className="flex gap-2 items-center">
+                          <img src={l.producto.img} alt="" className="w-8 h-8 rounded-lg object-cover border border-solana-border/40 flex-shrink-0"/>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0">
+                              <p className="font-bold text-[13px] text-solana-primary leading-tight">{l.producto.nombre}</p>
+                              {nv === 'critico' && <Badge variant="critical" className="!text-[7px] !py-0">Crít.</Badge>}
+                              {nv === 'bajo' && <Badge variant="warning" className="!text-[7px] !py-0">Bajo</Badge>}
+                            </div>
+                            <p className="text-[9px] font-mono text-solana-terracotta/90 mt-0.5 truncate">SKU {l.rel.skuProveedor || '—'}</p>
+                            <p className="text-[9px] leading-snug text-solana-muted mt-0.5 line-clamp-2">
+                              <span className="text-solana-primary font-semibold">Act <Qty>{fmtNum(l.producto.stockActual)}</Qty></span>
+                              {' · '}mín <Qty>{fmtNum(l.producto.stockMinimo)}</Qty>
+                              {' · '}obj <Qty>{fmtNum(l.producto.stockObjetivo)}</Qty>
+                              {' · '}<span className="text-solana-violet font-bold">sug <Qty className="text-solana-violet">{String(l.udsSug)}</Qty></span>
+                              {' · '}{l.rel.formatoCompra || '—'}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                            <div className="flex rounded-lg border border-solana-border/50 bg-gradient-to-b from-white to-solana-bg/40 shadow-sm overflow-hidden ring-1 ring-solana-border/15">
+                              <button type="button" onClick={() => adjustCant(l.rel.id, l.udsSug, -1)} className="min-w-[30px] min-h-[34px] sm:min-w-[32px] sm:min-h-[36px] flex items-center justify-center text-solana-primary active:bg-solana-light/80 border-r border-solana-border/40 transition-colors"><Icons.Minus className="w-3.5 h-3.5"/></button>
+                              <input type="number" min="0" step="1" value={cant} onChange={e => setCant(l.rel.id, l.udsSug, e.target.value)}
+                                className="stepper-input w-[2.6rem] sm:w-[2.75rem] min-w-0 min-h-[34px] sm:min-h-[36px] text-xs sm:text-sm font-bold border-0 border-x border-solana-border/40 text-solana-primary bg-white/95"/>
+                              <button type="button" onClick={() => adjustCant(l.rel.id, l.udsSug, 1)} className="min-w-[30px] min-h-[34px] sm:min-w-[32px] sm:min-h-[36px] flex items-center justify-center text-solana-primary active:bg-solana-light/80 border-l border-solana-border/40 transition-colors"><Icons.Plus className="w-3.5 h-3.5"/></button>
+                            </div>
+                            <div className="hidden sm:flex flex-col justify-center pl-1.5 w-[4.25rem] sm:w-[4.5rem] border-l border-solana-border/35">
+                              <p className="text-[7px] uppercase tracking-wider text-solana-muted font-bold leading-none">Compra</p>
+                              <p className="text-[11px] sm:text-xs text-solana-primary leading-tight mt-0.5 solana-qty"><Qty>{precioUd.toFixed(2)}</Qty><span className="text-[9px] font-semibold text-solana-muted"> €/ud</span></p>
+                            </div>
+                            <div className="flex flex-col justify-center pl-1.5 sm:pl-2 min-w-[3.5rem] sm:min-w-[4rem] text-right border-l border-solana-border/35">
+                              <p className="text-[7px] uppercase tracking-wider text-solana-muted font-bold leading-none">Línea</p>
+                              <p className="text-xs sm:text-sm text-solana-primary leading-tight mt-0.5 solana-qty"><Qty>{sub.toFixed(2)}</Qty> <span className="text-[10px] font-semibold text-solana-muted">€</span></p>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="sm:hidden mt-1 pl-10 flex justify-end">
+                          <p className="text-[9px] text-solana-primary solana-qty"><Qty>{precioUd.toFixed(2)}</Qty> €/ud</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
+            );
+          })}
+
+          <Modal isOpen={!!prepararProvId && !!bloqueMail && !!mailPreview} onClose={() => setPrepararProvId(null)} title={`Preparar pedido — ${bloqueMail ? bloqueMail.prov.nombre : ''}`} maxWidth="max-w-2xl">
+            {bloqueMail && mailPreview && (
+              <div className="space-y-4">
+                <p className="text-sm text-solana-muted">Vista previa del mensaje. Puede copiarlo o abrirlo en su cliente de correo (se rellenará el destinatario si hay email de pedidos).</p>
+                <div>
+                  <p className="text-[11px] font-bold uppercase text-solana-muted mb-1">Asunto</p>
+                  <p className="text-sm font-medium text-solana-primary bg-white border border-solana-border rounded-lg px-3 py-2">{mailPreview.subject}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-bold uppercase text-solana-muted mb-1">Cuerpo</p>
+                  <textarea readOnly value={mailPreview.body} rows={14} className="w-full text-sm text-solana-primary bg-white border border-solana-border rounded-lg px-3 py-2 font-mono leading-relaxed resize-y min-h-[200px]"/>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-2">
+                  <Button variant="primary" icon={<Icons.Clipboard/>} onClick={() => {
+                    const txt = `Asunto: ${mailPreview.subject}\n\n${mailPreview.body}`;
+                    navigator.clipboard.writeText(txt).then(() => addToast('Texto copiado al portapapeles', 'success')).catch(() => addToast('No se pudo copiar', 'error'));
+                  }}>Copiar texto</Button>
+                  {bloqueMail.prov.email ? (
+                    <a href={mailtoHref} className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-solana-primary text-white text-sm font-bold hover:opacity-95 transition-opacity">
+                      <Icons.Mail className="w-4 h-4"/> Abrir correo
+                    </a>
+                  ) : (
+                    <span className="text-xs text-solana-muted self-center">Sin email en ficha de proveedor: use copiar y pegue manualmente.</span>
+                  )}
+                </div>
+              </div>
+            )}
+          </Modal>
+        </div>
+      );
+    };
+
+    // ─── Admin Catálogo ──────────────────────────────────────────────────────────
+    const CATALOG_TABS = [
+      { id: 'productos', label: 'Productos' },
+      { id: 'proveedores', label: 'Proveedores' },
+      { id: 'familias', label: 'Familias' },
+      { id: 'unidades', label: 'Unidades' },
+    ];
+
+    const AdminCatalogo = () => {
+      const [tab, setTab] = useState(() => {
+        try {
+          const t = sessionStorage.getItem('solana_open_catalog_tab');
+          if (t) {
+            sessionStorage.removeItem('solana_open_catalog_tab');
+            if (['productos', 'proveedores', 'familias', 'unidades'].includes(t)) return t;
+          }
+        } catch (e) {}
+        return 'productos';
+      });
+      return (
+        <div className="space-y-6 animate-fade-in">
+          <div>
+            <h1 className="text-2xl font-serif text-solana-primary">Gestión de Catálogo</h1>
+            <p className="text-sm text-solana-muted">Administra entidades maestras del sistema.</p>
+          </div>
+          <div className="md:hidden">
+            <MobileNavMenu
+              value={tab}
+              onChange={setTab}
+              items={CATALOG_TABS.map(t => ({ id: t.id, label: t.label }))}
+            />
+          </div>
+          <div className="hidden md:flex flex-wrap gap-2 border-b border-solana-border pb-px">
+            {CATALOG_TABS.map(t => (
+              <button key={t.id} type="button" onClick={() => setTab(t.id)}
+                className={`px-4 py-2.5 min-h-[44px] text-sm font-bold uppercase tracking-wider border-b-2 transition-colors rounded-t-lg ${tab === t.id ? 'border-solana-terracotta text-solana-primary bg-white' : 'border-transparent text-solana-muted hover:text-solana-primary'}`}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          {tab === 'productos'    && <CatalogoProductos/>}
+          {tab === 'proveedores'  && <CatalogoProveedores/>}
+          {tab === 'familias'     && <CatalogoFamilias/>}
+          {tab === 'unidades'     && <CatalogoUnidades/>}
+        </div>
+      );
+    };
+
+    const CatalogoProductos = () => {
+      const { db, setDb, addToast } = useApp();
+      const [editItem, setEditItem] = useState(null);
+      const [previewImg, setPreviewImg] = useState(null);
+      const imgInputGalleryRef = useRef(null);
+      const imgInputCameraRef = useRef(null);
+      const pendingWebcamFileRef = useRef(null);
+      const [isMobileViewport, setIsMobileViewport] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
+      const [webcamOpen, setWebcamOpen] = useState(false);
+      const [webcamShot, setWebcamShot] = useState(null);
+      const webcamVideoRef = useRef(null);
+      const webcamStreamRef = useRef(null);
+
+      const canUseWebcamApi = typeof navigator !== 'undefined' && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function';
+
+      useEffect(() => {
+        const onResize = () => setIsMobileViewport(window.innerWidth < 768);
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+      }, []);
+
+      useEffect(() => {
+        if (!webcamOpen || webcamShot) return;
+        let cancelled = false;
+        (async () => {
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+            if (cancelled) {
+              stream.getTracks().forEach(t => t.stop());
+              return;
+            }
+            webcamStreamRef.current = stream;
+            const v = webcamVideoRef.current;
+            if (v) {
+              v.srcObject = stream;
+              await v.play().catch(() => {});
+            }
+          } catch (err) {
+            if (!cancelled) {
+              addToast('No se pudo acceder a la cámara', 'error');
+              setWebcamOpen(false);
+            }
+          }
+        })();
+        return () => {
+          cancelled = true;
+          if (webcamStreamRef.current) {
+            webcamStreamRef.current.getTracks().forEach(t => t.stop());
+            webcamStreamRef.current = null;
+          }
+          const v = webcamVideoRef.current;
+          if (v) v.srcObject = null;
+        };
+      }, [webcamOpen, webcamShot]);
+
+      useEffect(() => {
+        setPreviewImg(null);
+        pendingWebcamFileRef.current = null;
+        if (imgInputGalleryRef.current) imgInputGalleryRef.current.value = '';
+        if (imgInputCameraRef.current) imgInputCameraRef.current.value = '';
+      }, [editItem && editItem.id]);
+
+      useEffect(() => {
+        if (!editItem) {
+          setWebcamOpen(false);
+          setWebcamShot(null);
+        }
+      }, [editItem]);
+
+      const prefRel = editItem && editItem.id ? db.relaciones.find(r => r.productoId === editItem.id && r.preferido) : null;
+
+      const aplicarProductoYRel = (item, fd, relProveedorId) => {
+        setDb(p => {
+          let productos = [...p.productos];
+          let relaciones = [...p.relaciones];
+          if (editItem.id) productos = productos.map(x => x.id === item.id ? item : x);
+          else productos.push(item);
+          const pid = item.id;
+          relaciones = relaciones.map(r => r.productoId === pid ? { ...r, preferido: false } : r);
+          if (relProveedorId) {
+            const ex = relaciones.find(r => r.productoId === pid && r.proveedorId === relProveedorId);
+            const nr = {
+              id: ex ? ex.id : Date.now() + Math.random(),
+              productoId: pid,
+              proveedorId: relProveedorId,
+              formatoCompra: fd.get('formatoCompra') || '',
+              unidadCompraId: parseInt(fd.get('unidadCompraId'), 10) || item.unidadBaseId,
+              conversionBase: parseFloat(fd.get('conversionBase')) || 1,
+              precioCompra: parseFloat(fd.get('precioCompra')) || 0,
+              multiploCompra: parseFloat(fd.get('multiploCompra')) || 1,
+              preferido: true,
+              skuProveedor: fd.get('skuProveedor') || ''
+            };
+            if (ex) relaciones = relaciones.map(r => r.id === ex.id ? nr : r);
+            else relaciones.push(nr);
+          }
+          return { ...p, productos, relaciones };
+        });
+        addToast(editItem.id ? "Producto actualizado" : "Producto creado", "success");
+        setEditItem(null);
+      };
+
+      const handleSave = (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const defImg = 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=150&q=80';
+        const item = {
+          id: editItem.id || Date.now(),
+          nombre: fd.get('nombre'),
+          familiaId: parseInt(fd.get('familiaId'), 10),
+          unidadBaseId: parseInt(fd.get('unidadBaseId'), 10),
+          stockMinimo: parseFloat(fd.get('stockMinimo')) || 0,
+          stockObjetivo: parseFloat(fd.get('stockObjetivo')) || 0,
+          stockActual: editItem.id ? editItem.stockActual : (parseFloat(fd.get('stockActual')) || 0),
+          activo: fd.get('activo') === 'on',
+          img: editItem.img || defImg
+        };
+        const _rp = fd.get('relProveedorId');
+        const relProv = _rp !== null && String(_rp).trim() !== '' ? (parseInt(_rp, 10) || 0) : 0;
+        const fileIn = e.target.querySelector('input[name="imgFile"]');
+        const camIn = e.target.querySelector('input[name="imgCamera"]');
+        const file = pendingWebcamFileRef.current
+          || (fileIn && fileIn.files && fileIn.files[0])
+          || (camIn && camIn.files && camIn.files[0]);
+        if (file) {
+          const fr = new FileReader();
+          fr.onload = () => {
+            aplicarProductoYRel({ ...item, img: fr.result }, fd, relProv);
+            pendingWebcamFileRef.current = null;
+            setPreviewImg(null);
+          };
+          fr.readAsDataURL(file);
+          return;
+        }
+        aplicarProductoYRel(item, fd, relProv);
+        pendingWebcamFileRef.current = null;
+        setPreviewImg(null);
+      };
+
+      const onImageFileChosen = (ev) => {
+        pendingWebcamFileRef.current = null;
+        const f = ev.target.files && ev.target.files[0];
+        const form = ev.target.form;
+        if (form) {
+          const otherName = ev.target.name === 'imgFile' ? 'imgCamera' : 'imgFile';
+          const other = form.querySelector(`input[name="${otherName}"]`);
+          if (other) other.value = '';
+        }
+        if (!f) { setPreviewImg(null); return; }
+        const fr = new FileReader();
+        fr.onload = () => setPreviewImg(fr.result);
+        fr.readAsDataURL(f);
+      };
+
+      const openWebcamModal = () => {
+        if (!canUseWebcamApi) {
+          addToast('La cámara no está disponible en este entorno', 'error');
+          return;
+        }
+        setWebcamShot(null);
+        setWebcamOpen(true);
+      };
+      const closeWebcamModal = () => {
+        setWebcamOpen(false);
+        setWebcamShot(null);
+      };
+      const captureWebcamFrame = () => {
+        const v = webcamVideoRef.current;
+        if (!v || !v.videoWidth) return;
+        const c = document.createElement('canvas');
+        c.width = v.videoWidth;
+        c.height = v.videoHeight;
+        c.getContext('2d').drawImage(v, 0, 0);
+        setWebcamShot(c.toDataURL('image/jpeg', 0.92));
+      };
+      const confirmWebcamShot = () => {
+        if (!webcamShot) return;
+        fetch(webcamShot)
+          .then(r => r.blob())
+          .then(blob => {
+            const file = new File([blob], 'solana-webcam.jpg', { type: 'image/jpeg' });
+            pendingWebcamFileRef.current = file;
+            setPreviewImg(webcamShot);
+            if (imgInputGalleryRef.current) imgInputGalleryRef.current.value = '';
+            if (imgInputCameraRef.current) imgInputCameraRef.current.value = '';
+            closeWebcamModal();
+          })
+          .catch(() => addToast('No se pudo procesar la foto', 'error'));
+      };
+      const retakeWebcam = () => setWebcamShot(null);
+
+      if (editItem) {
+        const imgSrc = previewImg != null ? previewImg : (editItem.img || '');
+        return (
+          <>
+          <Card className="max-w-2xl mx-auto animate-slide-up">
+            <h2 className="text-xl font-serif text-solana-primary border-b border-solana-border pb-3 mb-4">{editItem.id ? 'Editar Producto' : 'Nuevo Producto'}</h2>
+            <form key={editItem.id != null ? String(editItem.id) : 'new'} onSubmit={handleSave} className="space-y-4">
+              <InputLine label="Nombre" name="nombre" defaultValue={editItem.nombre} required/>
+              <div className="grid grid-cols-2 gap-4">
+                <SelectLine label="Familia" name="familiaId" defaultValue={editItem.familiaId} options={db.familias.map(f => ({ value: f.id, label: f.nombre }))} required/>
+                <SelectLine label="Unidad Base" name="unidadBaseId" defaultValue={editItem.unidadBaseId} options={db.unidades.map(u => ({ value: u.id, label: `${u.nombre} (${u.abrev})` }))} required/>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                <InputLine label="Stock Mínimo" name="stockMinimo" type="number" step="any" min="0" defaultValue={editItem.stockMinimo} required/>
+                <InputLine label="Stock Objetivo" name="stockObjetivo" type="number" step="any" min="0" defaultValue={editItem.stockObjetivo} required/>
+                {!editItem.id && <InputLine label="Stock Inicial" name="stockActual" type="number" step="any" min="0" defaultValue={0} required/>}
+                <label className="inline-flex items-center gap-2.5 rounded-xl border border-solana-border/50 bg-solana-bg/35 px-3 py-2 min-h-[2.75rem] cursor-pointer hover:bg-solana-bg/55 transition-colors self-end">
+                  <input type="checkbox" name="activo" defaultChecked={editItem.id ? editItem.activo : true} className="peer sr-only"/>
+                  <span className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-solana-border p-0.5 transition-colors peer-checked:bg-green-600 peer-checked:[&_.plan-knob]:translate-x-[1.125rem]">
+                    <span className="plan-knob h-4 w-4 rounded-full bg-white shadow-sm transition-transform translate-x-0"/>
+                  </span>
+                  <span className="text-[11px] font-semibold text-solana-primary">Activo</span>
+                </label>
+              </div>
+              <div className="border border-solana-border/60 rounded-xl p-4 bg-solana-bg/30 space-y-3">
+                <p className="text-[11px] font-bold text-solana-primary uppercase tracking-wider">Imagen del producto</p>
+                <p className="text-xs text-solana-muted">
+                  {isMobileViewport
+                    ? 'Elige una imagen de la galería o usa la cámara del dispositivo si el navegador lo permite.'
+                    : canUseWebcamApi
+                      ? 'Sube un archivo desde tu equipo o captura con la webcam.'
+                      : 'Sube una imagen desde tu equipo (archivo).'}
+                </p>
+                <input
+                  ref={imgInputGalleryRef}
+                  name="imgFile"
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-hidden
+                  onChange={onImageFileChosen}
+                />
+                <input
+                  ref={imgInputCameraRef}
+                  name="imgCamera"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-hidden
+                  onChange={onImageFileChosen}
+                />
+                <div className="flex flex-col sm:flex-row flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => imgInputGalleryRef.current && imgInputGalleryRef.current.click()}
+                    aria-label={isMobileViewport ? 'Elegir foto desde galería o archivos' : (canUseWebcamApi ? 'Elegir archivo de imagen' : 'Subir foto desde el equipo')}
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl border-2 border-solana-border bg-white text-sm font-bold text-solana-primary shadow-sm hover:bg-solana-light hover:border-solana-primary/30 transition-colors"
+                  >
+                    <Icons.Image className="w-4 h-4 text-solana-terracotta shrink-0"/>
+                    {isMobileViewport ? 'Elegir foto' : (canUseWebcamApi ? 'Elegir archivo' : 'Subir foto')}
+                  </button>
+                  {isMobileViewport ? (
+                    <button
+                      type="button"
+                      onClick={() => imgInputCameraRef.current && imgInputCameraRef.current.click()}
+                      aria-label="Tomar foto con la cámara del dispositivo"
+                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl border-2 border-solana-terracotta/40 bg-white text-sm font-bold text-solana-primary shadow-sm hover:bg-[#FFF8F0] hover:border-solana-terracotta transition-colors"
+                    >
+                      <Icons.Camera className="w-4 h-4 text-solana-terracotta shrink-0"/>
+                      Tomar foto
+                    </button>
+                  ) : canUseWebcamApi ? (
+                    <button
+                      type="button"
+                      onClick={openWebcamModal}
+                      aria-label="Tomar foto con la webcam"
+                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl border-2 border-solana-terracotta/40 bg-white text-sm font-bold text-solana-primary shadow-sm hover:bg-[#FFF8F0] hover:border-solana-terracotta transition-colors"
+                    >
+                      <Icons.Camera className="w-4 h-4 text-solana-terracotta shrink-0"/>
+                      Tomar foto
+                    </button>
+                  ) : null}
+                </div>
+                {imgSrc ? (
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-4 pt-1">
+                    <img src={imgSrc} alt="Vista previa" className="w-24 h-24 rounded-xl object-cover border border-solana-border shadow-sm shrink-0"/>
+                    <p className="text-xs text-solana-muted leading-relaxed">Vista previa. Se guardará en el dispositivo (localStorage) como imagen embebida.</p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-solana-muted">Sin imagen nueva: se mantiene la actual o se usará una imagen por defecto al guardar.</p>
+                )}
+              </div>
+              <div className="border border-solana-border/60 rounded-xl p-4 bg-white space-y-3">
+                <p className="text-[11px] font-bold text-solana-primary uppercase tracking-wider">Compra preferente</p>
+                <SelectLine label="Proveedor preferido" name="relProveedorId" defaultValue={prefRel ? prefRel.proveedorId : ''} options={[{ value: '', label: '— Ninguno —' }, ...db.proveedores.map(pr => ({ value: pr.id, label: pr.nombre }))]}/>
+                <div className="grid grid-cols-2 gap-3">
+                  <InputLine label="Formato compra" name="formatoCompra" defaultValue={prefRel ? prefRel.formatoCompra : ''}/>
+                  <InputLine label="SKU proveedor" name="skuProveedor" defaultValue={prefRel ? prefRel.skuProveedor : ''}/>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <SelectLine label="Unid. compra" name="unidadCompraId" defaultValue={prefRel ? prefRel.unidadCompraId : editItem.unidadBaseId} options={db.unidades.map(u => ({ value: u.id, label: u.abrev }))}/>
+                  <InputLine label="Conversión → base" name="conversionBase" type="number" step="any" min="0.01" defaultValue={prefRel ? prefRel.conversionBase : 1}/>
+                  <InputLine label="Múltiplo" name="multiploCompra" type="number" step="any" min="0.01" defaultValue={prefRel ? prefRel.multiploCompra : 1}/>
+                </div>
+                <InputLine label="Precio compra (€)" name="precioCompra" type="number" step="any" min="0" defaultValue={prefRel ? prefRel.precioCompra : 0}/>
+              </div>
+              <div className="flex justify-end gap-3 pt-4 border-t border-solana-border">
+                <Button variant="secondary" onClick={() => setEditItem(null)}>Cancelar</Button>
+                <Button variant="primary" type="submit">Guardar</Button>
+              </div>
+            </form>
+          </Card>
+          <Modal isOpen={webcamOpen} onClose={closeWebcamModal} title="Tomar foto" maxWidth="max-w-lg">
+            <div className="space-y-4">
+              {!webcamShot ? (
+                <>
+                  <div className="relative rounded-xl overflow-hidden border border-solana-border bg-solana-primary/5 aspect-video">
+                    <video ref={webcamVideoRef} className="w-full h-full object-cover" playsInline muted autoPlay/>
+                  </div>
+                  <div className="flex flex-wrap gap-2 justify-end">
+                    <Button type="button" variant="secondary" onClick={closeWebcamModal}>Cancelar</Button>
+                    <Button type="button" variant="primary" onClick={captureWebcamFrame} icon={<Icons.Camera className="w-4 h-4"/>}>Capturar</Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="rounded-xl overflow-hidden border border-solana-border bg-solana-bg">
+                    <img src={webcamShot} alt="Foto capturada" className="w-full max-h-[min(50vh,360px)] object-contain mx-auto"/>
+                  </div>
+                  <div className="flex flex-wrap gap-2 justify-end">
+                    <Button type="button" variant="secondary" onClick={closeWebcamModal}>Cancelar</Button>
+                    <Button type="button" variant="secondary" onClick={retakeWebcam}>Repetir</Button>
+                    <Button type="button" variant="primary" onClick={confirmWebcamShot} icon={<Icons.Check className="w-4 h-4"/>}>Confirmar</Button>
+                  </div>
+                </>
+              )}
+            </div>
+          </Modal>
+          </>
+        );
+      }
+
+      const THp = 'py-3 px-3 text-[11px] font-bold uppercase tracking-wide text-solana-primary bg-[rgba(60,10,55,0.12)] border-b-2 border-solana-primary/25 whitespace-nowrap';
+
+      return (
+        <Card className="p-0 overflow-hidden">
+          <div className="p-4 border-b border-solana-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-solana-bg/30">
+            <h3 className="font-bold text-sm text-solana-primary">Listado de Productos</h3>
+            <Button variant="primary" icon={<Icons.Plus/>} onClick={() => setEditItem({})}>Nuevo Producto</Button>
+          </div>
+          <div className="md:hidden divide-y divide-solana-border border-t border-solana-border/40">
+            {db.productos.map(p => {
+              const famObj = db.familias.find(f => f.id === p.familiaId);
+              const uniObj = db.unidades.find(u => u.id === p.unidadBaseId);
+              return (
+                <div key={p.id} className={`p-4 space-y-3 ${p.activo ? '' : 'opacity-70 bg-slate-50/80'}`}>
+                  <div className="flex gap-3">
+                    <img src={p.img} alt="" className="w-14 h-14 rounded-xl object-cover border border-solana-border/50 flex-shrink-0"/>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-solana-primary leading-snug break-words">{p.nombre}</p>
+                      <p className="text-[10px] text-solana-muted mt-0.5">{famObj ? famObj.nombre : '—'} · {uniObj ? uniObj.abrev : ''}</p>
+                      <p className="text-xs text-solana-muted mt-1">Mín. <span className="font-bold text-solana-primary">{p.stockMinimo}</span> · Obj. <span className="font-bold text-solana-primary">{p.stockObjetivo}</span></p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 justify-between">
+                    <button type="button" role="switch" aria-checked={p.activo} title={p.activo ? 'Desactivar' : 'Activar'}
+                      onClick={() => setDb(x => ({ ...x, productos: x.productos.map(pr => pr.id === p.id ? { ...pr, activo: !pr.activo } : pr) }))}
+                      className={`min-h-[40px] min-w-[5.75rem] rounded-full px-3 font-bold text-[10px] uppercase tracking-wide border transition-all active:scale-[0.98] ${p.activo ? 'bg-green-600 border-green-700 text-white shadow-sm' : 'bg-white border-solana-border text-solana-muted hover:bg-solana-bg'}`}>
+                      {p.activo ? 'Activo' : 'Off'}
+                    </button>
+                    <button type="button" onClick={() => setEditItem(p)} className="min-h-[44px] px-4 rounded-xl bg-solana-primary text-white text-xs font-bold">Editar</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left text-sm min-w-0">
+              <thead>
+                <tr>
+                  <th className={THp}>Prod / Familia</th>
+                  <th className={`${THp} text-center`}>Unidad</th>
+                  <th className={`${THp} text-center`}>Mín / Obj</th>
+                  <th className={`${THp} text-center`}>Activo</th>
+                  <th className={`${THp} text-right`}/>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-solana-border">
+                {db.productos.map(p => {
+                  const famObj = db.familias.find(f => f.id === p.familiaId);
+                  const uniObj = db.unidades.find(u => u.id === p.unidadBaseId);
+                  return (
+                    <tr key={p.id} className={`hover:bg-solana-bg/50 ${p.activo ? '' : 'opacity-60'}`}>
+                      <td className="py-2 px-4 align-top">
+                        <div className="flex items-center gap-3">
+                          <img src={p.img} alt="" className="w-8 h-8 rounded object-cover flex-shrink-0"/>
+                          <div className="min-w-0">
+                            <p className="font-bold text-solana-primary">{p.nombre}</p>
+                            <p className="text-[10px] text-solana-muted">{famObj ? famObj.nombre : ''}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-2 px-4 text-center font-bold text-solana-muted align-middle">{uniObj ? uniObj.abrev : ''}</td>
+                      <td className="py-2 px-4 text-center text-solana-muted align-middle">{p.stockMinimo} / {p.stockObjetivo}</td>
+                      <td className="py-2 px-4 text-center align-middle">
+                        <button type="button" role="switch" aria-checked={p.activo} title={p.activo ? 'Desactivar producto' : 'Activar producto'}
+                          onClick={() => setDb(x => ({ ...x, productos: x.productos.map(pr => pr.id === p.id ? { ...pr, activo: !pr.activo } : pr) }))}
+                          className={`min-h-[40px] min-w-[5.75rem] rounded-full px-3 font-bold text-[10px] uppercase tracking-wide border transition-all active:scale-[0.98] ${p.activo ? 'bg-green-600 border-green-700 text-white shadow-sm hover:bg-green-700' : 'bg-white border-solana-border text-solana-muted hover:bg-solana-bg'}`}>
+                          {p.activo ? 'Activo' : 'Off'}
+                        </button>
+                      </td>
+                      <td className="py-2 px-4 text-right align-middle"><button type="button" onClick={() => setEditItem(p)} className="text-solana-terracotta hover:underline font-bold text-[10px] uppercase">Editar</button></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      );
+    };
+
+    const CatalogoFamilias = () => {
+      const { db, setDb, addToast } = useApp();
+      const [editItem, setEditItem] = useState(null);
+      const handleSave = (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const item = { id: editItem.id || Date.now(), nombre: fd.get('nombre'), activa: fd.get('activa') === 'on' };
+        if (editItem.id) setDb(p => ({ ...p, familias: p.familias.map(x => x.id === item.id ? item : x) }));
+        else setDb(p => ({ ...p, familias: [...p.familias, item] }));
+        addToast("Familia guardada", "success"); setEditItem(null);
+      };
+      if (editItem) return (
+        <Card className="max-w-md mx-auto animate-slide-up">
+          <h2 className="text-xl font-serif text-solana-primary mb-4">{editItem.id ? 'Editar Familia' : 'Nueva Familia'}</h2>
+          <form onSubmit={handleSave} className="space-y-4">
+            <InputLine label="Nombre" name="nombre" defaultValue={editItem.nombre} required/>
+            <div className="flex items-center gap-2"><input type="checkbox" name="activa" id="activa" defaultChecked={editItem.id ? editItem.activa : true} className="w-4 h-4 accent-solana-primary"/><label htmlFor="activa" className="text-sm font-bold text-solana-primary">Activa</label></div>
+            <div className="flex justify-end gap-3 pt-4 border-t border-solana-border"><Button variant="secondary" onClick={() => setEditItem(null)}>Cancelar</Button><Button variant="primary" type="submit">Guardar</Button></div>
+          </form>
+        </Card>
+      );
+      return (
+        <Card className="p-0 overflow-hidden">
+          <div className="p-4 border-b border-solana-border flex justify-between items-center bg-solana-bg/30">
+            <h3 className="font-bold text-sm text-solana-primary">Familias de Producto</h3>
+            <Button variant="primary" icon={<Icons.Plus/>} onClick={() => setEditItem({})}>Nueva Familia</Button>
+          </div>
+          <table className="w-full text-left text-sm"><thead><tr><th className={TH}>Nombre</th><th className={`${TH} text-center`}>Estado</th><th className={`${TH} text-right`}/></tr></thead>
+          <tbody className="divide-y divide-solana-border">{db.familias.map(f => (<tr key={f.id} className="hover:bg-solana-bg/50"><td className="py-2 px-4 font-bold text-solana-primary">{f.nombre}</td><td className="py-2 px-4 text-center"><Badge variant={f.activa ? 'success' : 'gray'}>{f.activa ? 'Activa' : 'Inactiva'}</Badge></td><td className="py-2 px-4 text-right"><button onClick={() => setEditItem(f)} className="text-solana-terracotta text-[10px] font-bold uppercase">Editar</button></td></tr>))}</tbody></table>
+        </Card>
+      );
+    };
+
+    const CatalogoUnidades = () => {
+      const { db, setDb, addToast } = useApp();
+      const [editItem, setEditItem] = useState(null);
+      const handleSave = (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const item = { id: editItem.id || Date.now(), nombre: fd.get('nombre'), abrev: fd.get('abrev') };
+        if (editItem.id) setDb(p => ({ ...p, unidades: p.unidades.map(x => x.id === item.id ? item : x) }));
+        else setDb(p => ({ ...p, unidades: [...p.unidades, item] }));
+        addToast("Unidad guardada", "success"); setEditItem(null);
+      };
+      if (editItem) return (
+        <Card className="max-w-md mx-auto animate-slide-up">
+          <h2 className="text-xl font-serif text-solana-primary mb-4">{editItem.id ? 'Editar Unidad' : 'Nueva Unidad'}</h2>
+          <form onSubmit={handleSave} className="space-y-4">
+            <InputLine label="Nombre" name="nombre" defaultValue={editItem.nombre} required/>
+            <InputLine label="Abreviatura" name="abrev" defaultValue={editItem.abrev} required/>
+            <div className="flex justify-end gap-3 pt-4 border-t border-solana-border"><Button variant="secondary" onClick={() => setEditItem(null)}>Cancelar</Button><Button variant="primary" type="submit">Guardar</Button></div>
+          </form>
+        </Card>
+      );
+      return (
+        <Card className="p-0 overflow-hidden">
+          <div className="p-4 border-b border-solana-border flex justify-between items-center bg-solana-bg/30">
+            <h3 className="font-bold text-sm text-solana-primary">Unidades de medida</h3>
+            <Button variant="primary" icon={<Icons.Plus/>} onClick={() => setEditItem({})}>Nueva Unidad</Button>
+          </div>
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr>
+                <th className={TH}>Nombre</th>
+                <th className={`${TH} text-center`}>Abrev.</th>
+                <th className={`${TH} text-right`}/>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-solana-border">
+              {db.unidades.map(u => (
+                <tr key={u.id} className="hover:bg-solana-bg/50">
+                  <td className="py-2 px-4 font-bold text-solana-primary">{u.nombre}</td>
+                  <td className="py-2 px-4 text-center">
+                    <Badge variant="gray">{u.abrev}</Badge>
+                  </td>
+                  <td className="py-2 px-4 text-right">
+                    <button onClick={() => setEditItem(u)} className="text-solana-terracotta text-[10px] font-bold uppercase">Editar</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      );
+    };
+
+    const CatalogoProveedores = () => {
+      const { db, setDb, addToast } = useApp();
+      const [editItem, setEditItem] = useState(null);
+      useEffect(() => {
+        try {
+          if (sessionStorage.getItem('solana_nuevo_proveedor') === '1') {
+            sessionStorage.removeItem('solana_nuevo_proveedor');
+            setEditItem({});
+          }
+        } catch (e) {}
+      }, []);
+      const handleSave = (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const item = {
+          id: editItem.id || Date.now(), nombre: fd.get('nombre'), contacto: fd.get('contacto'),
+          email: fd.get('email'), tel: fd.get('tel'), web: fd.get('web'),
+          leadTime: fd.get('leadTime'), cutoff: fd.get('cutoff'), diasEntrega: fd.get('diasEntrega'),
+          pedidoMinimo: parseFloat(fd.get('pedidoMinimo')) || 0,
+          observaciones: fd.get('observaciones')
+        };
+        if (editItem.id) setDb(p => ({ ...p, proveedores: p.proveedores.map(x => x.id === item.id ? item : x) }));
+        else setDb(p => ({ ...p, proveedores: [...p.proveedores, item] }));
+        addToast("Proveedor guardado", "success"); setEditItem(null);
+      };
+      if (editItem) return (
+        <Card className="max-w-2xl mx-auto animate-slide-up">
+          <h2 className="text-xl font-serif text-solana-primary mb-4">{editItem.id ? 'Editar Proveedor' : 'Nuevo Proveedor'}</h2>
+          <form onSubmit={handleSave} className="space-y-4">
+            <InputLine label="Nombre de la empresa" name="nombre" defaultValue={editItem.nombre} required/>
+            <div className="grid grid-cols-2 gap-4">
+              <InputLine label="Contacto principal" name="contacto" defaultValue={editItem.contacto} required/>
+              <InputLine label="Teléfono" name="tel" defaultValue={editItem.tel} required/>
+              <InputLine label="Email de pedidos" name="email" type="email" defaultValue={editItem.email} required/>
+              <InputLine label="Sitio web" name="web" defaultValue={editItem.web}/>
+            </div>
+            <div className="grid grid-cols-3 gap-4 border-t border-solana-border pt-4">
+              <InputLine label="Lead Time" name="leadTime" defaultValue={editItem.leadTime}/>
+              <InputLine label="Hora Límite" name="cutoff" defaultValue={editItem.cutoff}/>
+              <InputLine label="Pedido Mínimo (€)" name="pedidoMinimo" type="number" step="any" min="0" defaultValue={editItem.pedidoMinimo}/>
+            </div>
+            <InputLine label="Días de entrega" name="diasEntrega" defaultValue={editItem.diasEntrega} placeholder="Lun, Mar, Mie..."/>
+            <div className="flex flex-col"><label className="text-[11px] font-bold text-solana-primary mb-1 uppercase tracking-wider">Observaciones</label><textarea name="observaciones" defaultValue={editItem.observaciones} className="bg-white border border-solana-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-solana-primary w-full min-h-[60px]"/></div>
+            {editItem.id && (
+              <div className="border-t border-solana-border pt-4">
+                <p className="text-[11px] font-bold text-solana-primary uppercase tracking-wider mb-2">Productos vinculados (relación preferente)</p>
+                <ul className="text-sm text-solana-muted space-y-1 max-h-40 overflow-y-auto">
+                  {db.relaciones.filter(r => r.proveedorId === editItem.id && r.preferido).length === 0 && <li className="italic">Ninguno</li>}
+                  {db.relaciones.filter(r => r.proveedorId === editItem.id && r.preferido).map(r => {
+                    const pr = db.productos.find(x => x.id === r.productoId);
+                    return <li key={r.id} className="text-solana-primary font-medium">· {pr ? pr.nombre : 'Producto #' + r.productoId} <span className="text-solana-muted font-normal">({r.formatoCompra})</span></li>;
+                  })}
+                </ul>
+              </div>
+            )}
+            <div className="flex justify-end gap-3 pt-4 border-t border-solana-border"><Button variant="secondary" onClick={() => setEditItem(null)}>Cancelar</Button><Button variant="primary" type="submit">Guardar</Button></div>
+          </form>
+        </Card>
+      );
+      return (
+        <Card className="p-0 overflow-hidden">
+          <div className="p-4 border-b border-solana-border flex justify-between items-center bg-solana-bg/30">
+            <h3 className="font-bold text-sm text-solana-primary">Listado de Proveedores</h3>
+            <Button variant="primary" icon={<Icons.Plus/>} onClick={() => setEditItem({})}>Nuevo Proveedor</Button>
+          </div>
+          <div className="md:hidden divide-y divide-solana-border border-t border-solana-border/40">
+            {db.proveedores.map(p => (
+              <div key={p.id} className="p-4 space-y-2">
+                <p className="font-bold text-solana-primary leading-snug">{p.nombre}</p>
+                <p className="text-xs text-solana-muted">{p.contacto}</p>
+                <div className="grid grid-cols-2 gap-2 text-[11px] text-solana-muted">
+                  <p><span className="font-bold text-solana-primary">Lead</span> {p.leadTime || '—'}</p>
+                  <p><span className="font-bold text-solana-primary">Corte</span> {p.cutoff || '—'}</p>
+                  <p className="col-span-2"><span className="font-bold text-solana-primary">Entrega</span> {p.diasEntrega || '—'}</p>
+                  <p className="col-span-2"><span className="font-bold text-solana-primary">Ped. mín.</span> {p.pedidoMinimo > 0 ? `${p.pedidoMinimo} €` : '—'}</p>
+                </div>
+                {p.observaciones && <p className="text-xs text-solana-muted line-clamp-3">{p.observaciones}</p>}
+                <button type="button" onClick={() => setEditItem(p)} className="min-h-[44px] w-full rounded-xl border-2 border-solana-terracotta/40 text-solana-terracotta font-bold text-xs uppercase">Editar</button>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr>
+                  <th className={`${TH} min-w-[8rem]`}>Proveedor</th>
+                  <th className={TH}>Lead / Hora lím.</th>
+                  <th className={TH}>Días entrega</th>
+                  <th className={`${TH} text-center`}>Ped. mín.</th>
+                  <th className={`${TH} min-w-[10rem]`}>Observaciones</th>
+                  <th className={`${TH} text-right`}/>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-solana-border">
+                {db.proveedores.map(p => (
+                  <tr key={p.id} className="hover:bg-solana-bg/50 align-top">
+                    <td className="py-2 px-3"><p className="font-bold text-solana-primary">{p.nombre}</p><p className="text-[11px] text-solana-muted mt-0.5">{p.contacto}</p></td>
+                    <td className="py-2 px-3 text-xs text-solana-muted whitespace-nowrap"><span className="font-semibold text-solana-primary">{p.leadTime || '—'}</span><span className="text-solana-muted"> · </span><span>{p.cutoff || '—'}</span></td>
+                    <td className="py-2 px-3 text-xs text-solana-primary">{p.diasEntrega || '—'}</td>
+                    <td className="py-2 px-3 text-center font-bold text-solana-muted whitespace-nowrap">{p.pedidoMinimo > 0 ? `${p.pedidoMinimo} €` : '—'}</td>
+                    <td className="py-2 px-3 text-xs text-solana-muted max-w-[14rem]"><span className="line-clamp-2" title={p.observaciones || ''}>{p.observaciones || '—'}</span></td>
+                    <td className="py-2 px-3 text-right"><button type="button" onClick={() => setEditItem(p)} className="text-solana-terracotta text-[10px] font-bold uppercase whitespace-nowrap">Editar</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      );
+    };
+
+    // ─── Admin Directorio ────────────────────────────────────────────────────────
+    const AdminDirectorio = ({ setVista }) => {
+      const { db, addToast } = useApp();
+      const copyToClipboard = (text, type) => {
+        navigator.clipboard.writeText(text).then(() => addToast(`${type} copiado`, "success")).catch(() => addToast("No se pudo copiar", "error"));
+      };
+      const irANuevoProveedor = () => {
+        try {
+          sessionStorage.setItem('solana_open_catalog_tab', 'proveedores');
+          sessionStorage.setItem('solana_nuevo_proveedor', '1');
+        } catch (e) {}
+        setVista('catalogo');
+      };
+      return (
+        <div className="space-y-6 animate-fade-in">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h1 className="text-2xl font-serif text-solana-primary">Directorio de proveedores</h1>
+            <Button variant="primary" icon={<Icons.Plus/>} onClick={irANuevoProveedor}>Añadir proveedor</Button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {db.proveedores.map(p => (
+              <Card key={p.id} className="flex flex-col relative overflow-hidden">
+                <div className="flex justify-between items-start mb-3 mt-1">
+                  <h3 className="font-bold text-lg text-solana-primary">{p.nombre}</h3>
+                </div>
+                <div className="space-y-2 text-sm flex-1">
+                  <p className="flex items-center gap-2 text-solana-muted"><Icons.Users className="w-4 h-4"/><span className="font-medium text-solana-primary">{p.contacto}</span></p>
+                  <button onClick={() => copyToClipboard(p.tel, 'Teléfono')} className="w-full text-left flex items-center gap-2 text-solana-muted hover:text-solana-primary transition-colors" title="Copiar"><Icons.Phone className="w-4 h-4"/><span>{p.tel}</span></button>
+                  <button onClick={() => copyToClipboard(p.email, 'Email')} className="w-full text-left flex items-center gap-2 text-solana-muted hover:text-solana-primary transition-colors truncate" title="Copiar"><Icons.Mail className="w-4 h-4"/><span className="truncate">{p.email}</span></button>
+                  {p.web && <a href={p.web} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-solana-muted hover:text-solana-primary"><Icons.ExternalLink className="w-4 h-4"/><span className="truncate">{p.web.replace(/^https?:\/\//, '')}</span></a>}
+                </div>
+                <div className="mt-4 pt-3 border-t border-solana-border/50 text-[11px] text-solana-muted bg-solana-light/30 rounded-lg p-3 space-y-1">
+                  <p><strong>Lead time:</strong> {p.leadTime || '—'} · <strong>Hora límite:</strong> {p.cutoff || '—'}</p>
+                  <p><strong>Pedido mínimo:</strong> {p.pedidoMinimo > 0 ? `${p.pedidoMinimo} €` : '—'} · <strong>Días de entrega:</strong> {p.diasEntrega || '—'}</p>
+                  {p.observaciones && <p className="mt-1 italic text-solana-primary/90"><strong>Observaciones:</strong> {p.observaciones}</p>}
+                </div>
+              </Card>
+            ))}
+          </div>
+        </div>
+      );
+    };
+
+    // ─── Historial Conteos ───────────────────────────────────────────────────────
+    const AdminHistorialConteos = () => {
+      const { db, addToast } = useApp();
+      const nombreProveedorProducto = (productoId) => {
+        const r = db.relaciones.find(x => x.productoId === productoId && x.preferido);
+        const pr = r ? db.proveedores.find(x => x.id === r.proveedorId) : null;
+        return pr ? pr.nombre : null;
+      };
+      const grupos = useMemo(() => {
+        const m = {};
+        (db.historialConteos || []).forEach(log => {
+          const d = log.fechaOperativa || new Date(log.fechaRegistro).toISOString().split('T')[0];
+          if (!m[d]) m[d] = [];
+          m[d].push(log);
+        });
+        return Object.keys(m).sort((a, b) => new Date(b) - new Date(a)).map(day => ({
+          day,
+          label: new Date(day + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+          logs: m[day].sort((a, b) => new Date(b.fechaRegistro) - new Date(a.fechaRegistro))
+        }));
+      }, [db.historialConteos]);
+
+      const exportarXLSXConteos = () => {
+        const aoa = [['Fecha registro', 'Fecha operativa', 'Producto', 'Unidad', 'Stock teórico', 'Conteo real', 'Variación']];
+        (db.historialConteos || []).forEach(log => {
+          const prod = db.productos.find(p => p.id === log.productoId);
+          const uo = prod ? db.unidades.find(u => u.id === prod.unidadBaseId) : null;
+          const ab = uo ? uo.abrev : '';
+          aoa.push([
+            new Date(log.fechaRegistro).toLocaleString('es-ES'),
+            log.fechaOperativa || '',
+            prod ? prod.nombre : '',
+            ab,
+            log.teorico,
+            log.real,
+            log.variacion
+          ]);
+        });
+        if (exportXLSX(`solana_log_conteos_${todayISO()}.xlsx`, aoa)) addToast('Excel exportado', 'success');
+        else addToast('Error al exportar', 'error');
+      };
+
+      return (
+        <div className="space-y-6 animate-fade-in max-w-4xl">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h1 className="text-2xl font-serif text-solana-primary">Log de conteos</h1>
+            <Button variant="secondary" icon={<Icons.Download className="w-4 h-4"/>} onClick={exportarXLSXConteos} className="min-h-[44px]">Exportar Excel</Button>
+          </div>
+          {grupos.length === 0 && <Card><p className="text-solana-muted text-sm">No hay conteos registrados.</p></Card>}
+          {grupos.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-solana-muted px-1">Pulse cada día para ver el detalle</p>
+              {grupos.map(g => (
+            <details key={g.day} className="group bg-white rounded-2xl border border-solana-border/50 shadow-soft overflow-hidden">
+              <summary className="px-4 py-3 cursor-pointer list-none flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 bg-[rgba(60,10,55,0.12)] border-b-2 border-solana-primary/25 text-solana-primary">
+                <div className="flex items-start justify-between gap-3 w-full sm:w-auto sm:flex-1 min-w-0">
+                  <span className="font-bold text-solana-primary leading-snug break-words capitalize">{g.label}</span>
+                  <Icons.ChevronDown className="w-5 h-5 text-solana-muted shrink-0 transition-transform group-open:rotate-180"/>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm w-full sm:w-auto justify-between sm:justify-end">
+                  <span className="text-[11px] text-solana-muted tabular-nums">{g.logs.length} {g.logs.length === 1 ? 'registro' : 'registros'}</span>
+                </div>
+              </summary>
+              <div className="px-4 py-3 border-t border-solana-border/30 text-sm bg-white">
+                <div className="md:hidden divide-y divide-solana-border/40">
+                  {g.logs.map(log => {
+                    const prod = db.productos.find(p => p.id === log.productoId);
+                    const uo = prod ? db.unidades.find(u => u.id === prod.unidadBaseId) : null;
+                    const ab = uo ? uo.abrev : '';
+                    const hora = new Date(log.fechaRegistro).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+                    const nom = prod ? prod.nombre : 'Producto';
+                    const provN = nombreProveedorProducto(log.productoId);
+                    return (
+                      <div key={log.id} className="py-2.5 bg-white">
+                        <p className="text-sm leading-snug text-solana-primary">
+                          <span className="font-bold">{nom}</span>
+                          {provN && <span className="text-[10px] font-semibold text-solana-violet/85"> · {provN}</span>}
+                        </p>
+                        <div className="flex justify-between gap-3 text-sm mt-1.5">
+                          <span className="text-[13px] text-solana-muted">
+                            <Qty>{fmtNum(log.teorico)}</Qty>
+                            <span className="font-medium"> → </span>
+                            <Qty className="text-solana-terracotta">{fmtNum(log.real)}</Qty>
+                            {ab ? <span className="font-medium"> {ab}</span> : ''}
+                          </span>
+                          <span className="text-[10px] text-solana-muted solana-qty shrink-0">{hora}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr>
+                        <th className={TH}>Producto</th>
+                        <th className={`${TH} text-right`}>Teórico → Real</th>
+                        <th className={`${TH} text-right`}>Hora</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-solana-border/40">
+                      {g.logs.map(log => {
+                        const prod = db.productos.find(p => p.id === log.productoId);
+                        const uo = prod ? db.unidades.find(u => u.id === prod.unidadBaseId) : null;
+                        const ab = uo ? uo.abrev : '';
+                        const hora = new Date(log.fechaRegistro).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+                        const nom = prod ? prod.nombre : 'Producto';
+                        const provN = nombreProveedorProducto(log.productoId);
+                        return (
+                          <tr key={log.id} className="bg-white hover:bg-solana-bg/30">
+                            <td className="py-2 px-3 align-top">
+                              <p className="text-sm leading-snug text-solana-primary">
+                                <span className="font-bold">{nom}</span>
+                                {provN && <span className="text-[10px] font-semibold text-solana-violet/80"> · {provN}</span>}
+                              </p>
+                            </td>
+                            <td className="py-2 px-3 text-right text-sm text-solana-muted">
+                              <Qty>{fmtNum(log.teorico)}</Qty>
+                              <span className="font-medium"> → </span>
+                              <Qty className="text-solana-terracotta">{fmtNum(log.real)}</Qty>
+                              {ab ? <> {ab}</> : null}
+                            </td>
+                            <td className="py-2 px-3 text-right text-[10px] text-solana-muted solana-qty">{hora}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </details>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    // ─── Historial Pedidos ───────────────────────────────────────────────────────
+    const AdminHistorialPedidos = () => {
+      const { db, addToast } = useApp();
+      const exportarXLSXPedidos = () => {
+        const aoa = [['Fecha registro', 'Proveedor', 'Estado', 'Total €', 'Entrega est.', 'Líneas (SKU proveedor obligatorio por línea)']];
+        db.historialPedidos.forEach(ped => {
+          const prov = db.proveedores.find(p => p.id === ped.proveedorId);
+          const det = (ped.lineas || []).map(l => {
+            const sku = (l.skuProveedor != null && String(l.skuProveedor).trim() !== '') ? String(l.skuProveedor).trim() : '—';
+            return `[SKU ${sku}] ${l.nombre} · ${l.cant} uds · ${l.formato || '—'} · ${Number(l.subtotal || 0).toFixed(2)} €`;
+          }).join('\n');
+          aoa.push([
+            new Date(ped.fecha).toLocaleString('es-ES'),
+            prov ? prov.nombre : '',
+            ped.estado,
+            Number(ped.total || 0),
+            new Date(ped.entregaEstimada).toLocaleDateString('es-ES'),
+            det
+          ]);
+        });
+        if (exportXLSX(`solana_historial_pedidos_${todayISO()}.xlsx`, aoa)) addToast('Excel exportado', 'success');
+        else addToast('Error al exportar', 'error');
+      };
+      return (
+        <div className="space-y-6 animate-fade-in max-w-4xl">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h1 className="text-2xl font-serif text-solana-primary">Historial de pedidos</h1>
+            <Button variant="secondary" icon={<Icons.Download className="w-4 h-4"/>} onClick={exportarXLSXPedidos} className="min-h-[44px]">Exportar Excel</Button>
+          </div>
+          {db.historialPedidos.length === 0 ? (
+            <Card><p className="text-solana-muted text-sm">No hay pedidos registrados.</p></Card>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-solana-muted px-1">Pulse cada pedido para ver líneas y detalles</p>
+              {db.historialPedidos.map(ped => {
+                const prov = db.proveedores.find(p => p.id === ped.proveedorId);
+                const fechaReg = new Date(ped.fecha).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+                return (
+                  <details key={ped.id} className="group bg-white rounded-2xl border border-solana-border/50 shadow-soft overflow-hidden">
+                    <summary className="px-4 py-3 cursor-pointer list-none flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 bg-[#E8E0D8] border-b-2 border-solana-primary/25 text-solana-primary">
+                      <div className="flex items-start justify-between gap-3 w-full sm:w-auto sm:flex-1 min-w-0">
+                        <span className="font-bold text-solana-primary leading-snug break-words">{prov ? prov.nombre : 'Proveedor desconocido'}</span>
+                        <Icons.ChevronDown className="w-5 h-5 text-solana-muted shrink-0 transition-transform group-open:rotate-180"/>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm w-full sm:w-auto justify-between sm:justify-end">
+                        <span className="text-[11px] text-solana-muted tabular-nums">{fechaReg}</span>
+                        <span className="font-serif font-bold text-solana-primary tabular-nums">{Number(ped.total || 0).toFixed(2)} €</span>
+                        <Badge variant={ped.estado === 'Borrador' ? 'warning' : 'success'}>{ped.estado}</Badge>
+                      </div>
+                    </summary>
+                    <div className="px-4 py-3 border-t border-solana-border/30 text-sm space-y-3 bg-white">
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-solana-muted">
+                        <span><span className="font-bold text-solana-primary">Registrado:</span> {new Date(ped.fecha).toLocaleString('es-ES', { dateStyle: 'full', timeStyle: 'short' })}</span>
+                        <span><span className="font-bold text-solana-primary">Entrega est.:</span> {new Date(ped.entregaEstimada).toLocaleDateString('es-ES', { dateStyle: 'medium' })}</span>
+                        <span><span className="font-bold text-solana-primary">Id:</span> #{String(ped.id).slice(-8)}</span>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-solana-primary mb-2">Líneas del pedido</p>
+                        <ul className="space-y-2">
+                          {(ped.lineas || []).length ? (ped.lineas || []).map((ln, i) => {
+                            const sku = (ln.skuProveedor != null && String(ln.skuProveedor).trim() !== '') ? ln.skuProveedor : '—';
+                            return (
+                              <li key={i} className="rounded-xl border border-solana-border/40 bg-solana-bg/40 px-3 py-2 text-xs">
+                                <span className="font-mono font-bold text-solana-terracotta">SKU {sku}</span>
+                                <span className="font-bold text-solana-primary block sm:inline sm:ml-2">{ln.nombre}</span>
+                                <span className="text-solana-muted block sm:inline sm:ml-2">{ln.cant} uds · {ln.formato || '—'} · {Number(ln.precio || 0).toFixed(2)} €/ud · <span className="font-bold text-solana-primary">{Number(ln.subtotal || 0).toFixed(2)} €</span></span>
+                              </li>
+                            );
+                          }) : <li className="text-solana-muted italic">Sin líneas en registro</li>}
+                        </ul>
+                      </div>
+                    </div>
+                  </details>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    // ─── Admin Usuarios (accesos internos; datos en localStorage con el resto del catálogo) ─
+    const AdminUsuarios = () => {
+      const { db, setDb, addToast } = useApp();
+      const [modalOpen, setModalOpen] = useState(false);
+      const [editId, setEditId] = useState(null);
+      const [nombre, setNombre] = useState('');
+      const [email, setEmail] = useState('');
+      const [passwordInicial, setPasswordInicial] = useState('');
+      const [rol, setRol] = useState('tienda');
+      const [activo, setActivo] = useState(true);
+
+      const usuarios = db.usuarios || [];
+
+      const portalEtiqueta = (r) => (r === 'tienda' ? 'Tienda' : 'Admin');
+
+      const openNuevo = () => {
+        setEditId(null);
+        setNombre('');
+        setEmail('');
+        setPasswordInicial('');
+        setRol('tienda');
+        setActivo(true);
+        setModalOpen(true);
+      };
+
+      const openEditar = (u) => {
+        setEditId(u.id);
+        setNombre(u.nombre || '');
+        setEmail(u.email || '');
+        setPasswordInicial('');
+        setRol(u.rol === 'admin' ? 'admin' : 'tienda');
+        setActivo(u.activo !== false);
+        setModalOpen(true);
+      };
+
+      const guardar = () => {
+        const nom = nombre.trim();
+        const em = email.trim().toLowerCase();
+        if (!nom) {
+          addToast('Indica el nombre', 'error');
+          return;
+        }
+        if (!em) {
+          addToast('Indica el correo electrónico', 'error');
+          return;
+        }
+        const dup = usuarios.some((u) => u.email.toLowerCase() === em && u.id !== editId);
+        if (dup) {
+          addToast('Ya existe un usuario con ese correo', 'error');
+          return;
+        }
+        if (!editId) {
+          if (!passwordInicial || passwordInicial.length < 8) {
+            addToast('La contraseña inicial debe tener al menos 8 caracteres', 'error');
+            return;
+          }
+          setDb((p) => ({
+            ...p,
+            usuarios: [
+              ...(p.usuarios || []),
+              {
+                id: Date.now(),
+                nombre: nom,
+                email: em,
+                passwordInicial,
+                rol,
+                activo,
+                creadoAt: new Date().toISOString(),
+              },
+            ],
+          }));
+          addToast('Usuario creado', 'success');
+        } else {
+          setDb((p) => ({
+            ...p,
+            usuarios: (p.usuarios || []).map((u) => {
+              if (u.id !== editId) return u;
+              const next = { ...u, nombre: nom, email: em, rol, activo };
+              if (passwordInicial.trim()) next.passwordInicial = passwordInicial.trim();
+              return next;
+            }),
+          }));
+          addToast('Usuario actualizado', 'success');
+        }
+        setModalOpen(false);
+      };
+
+      const toggleActivo = (u) => {
+        setDb((p) => ({
+          ...p,
+          usuarios: (p.usuarios || []).map((x) => (x.id === u.id ? { ...x, activo: !x.activo } : x)),
+        }));
+        addToast(u.activo !== false ? 'Acceso desactivado' : 'Acceso activado', 'success');
+      };
+
+      return (
+        <div className="space-y-6 animate-fade-in max-w-4xl">
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+            <div className="min-w-0">
+              <h1 className="text-2xl md:text-3xl font-serif text-solana-primary">Usuarios</h1>
+              <p className="text-sm text-solana-muted mt-1 max-w-2xl leading-relaxed">
+                Alta de accesos internos, roles y estado. Los datos se guardan en este dispositivo junto al catálogo (demo local).
+              </p>
+            </div>
+            <Button variant="primary" icon={<Icons.Plus className="w-4 h-4"/>} onClick={openNuevo} className="min-h-[44px] shrink-0 w-full sm:w-auto">
+              Nuevo usuario
+            </Button>
+          </div>
+
+          <Card className="p-0 overflow-hidden">
+            <div className="px-4 sm:px-5 py-3 border-b border-solana-border/50 bg-[rgba(60,10,55,0.04)]">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-solana-primary">Equipo</p>
+            </div>
+            {usuarios.length === 0 ? (
+              <p className="p-6 text-sm text-solana-muted">No hay usuarios. Crea el primero con «Nuevo usuario».</p>
+            ) : (
+              <ul className="divide-y divide-solana-border/60">
+                {usuarios.map((u) => (
+                  <li key={u.id} className="px-4 sm:px-5 py-4 flex flex-col lg:flex-row lg:items-center gap-3 hover:bg-[#EDE8E2]/90 transition-colors">
+                    <div className="flex-1 min-w-0 space-y-0.5">
+                      <p className="font-bold text-solana-primary leading-tight truncate">{u.nombre}</p>
+                      <p className="text-sm text-solana-muted truncate">{u.email}</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="primary" className="!normal-case !tracking-normal !text-xs font-semibold">
+                        {u.rol === 'admin' ? 'Admin' : 'Tienda'}
+                      </Badge>
+                      <Badge variant={u.activo !== false ? 'success' : 'gray'}>{u.activo !== false ? 'Activo' : 'Inactivo'}</Badge>
+                      <span className="text-[11px] font-semibold text-solana-muted border border-solana-border/60 rounded-full px-2 py-0.5">
+                        Acceso: {portalEtiqueta(u.rol)}
+                      </span>
+                      <div className="flex flex-wrap gap-2 w-full lg:w-auto lg:ml-2">
+                        <Button variant="secondary" className="!min-h-[40px] !text-xs !py-2" onClick={() => openEditar(u)}>
+                          Editar
+                        </Button>
+                        <Button variant="ghost" className="!min-h-[40px] !text-xs !py-2" onClick={() => toggleActivo(u)}>
+                          {u.activo !== false ? 'Desactivar' : 'Activar'}
+                        </Button>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editId ? 'Editar usuario' : 'Nuevo usuario'} maxWidth="max-w-lg">
+            <div className="space-y-4">
+              <InputLine label="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre y apellidos" />
+              <InputLine label="Correo electrónico" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="correo@empresa.com" />
+              <SelectLine
+                label="Rol"
+                value={rol}
+                onChange={(e) => setRol(e.target.value)}
+                options={[
+                  { value: 'tienda', label: 'Tienda (solo portal Tienda)' },
+                  { value: 'admin', label: 'Admin (portal Admin)' },
+                ]}
+              />
+              {!editId ? (
+                <div>
+                  <label className="text-[11px] font-bold text-solana-primary mb-1 uppercase tracking-wider block">
+                    Contraseña inicial <span className="text-solana-terracotta">*</span>
+                  </label>
+                  <input
+                    type="password"
+                    value={passwordInicial}
+                    onChange={(e) => setPasswordInicial(e.target.value)}
+                    className="bg-white border border-solana-border rounded-lg px-3 py-2 text-sm text-solana-primary focus:outline-none focus:border-solana-primary focus:ring-1 focus:ring-solana-primary transition-all w-full min-h-[44px]"
+                    placeholder="Mínimo 8 caracteres"
+                    autoComplete="new-password"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="text-[11px] font-bold text-solana-primary mb-1 uppercase tracking-wider block">
+                    Nueva contraseña inicial (opcional)
+                  </label>
+                  <input
+                    type="password"
+                    value={passwordInicial}
+                    onChange={(e) => setPasswordInicial(e.target.value)}
+                    className="bg-white border border-solana-border rounded-lg px-3 py-2 text-sm text-solana-primary focus:outline-none focus:border-solana-primary focus:ring-1 focus:ring-solana-primary transition-all w-full min-h-[44px]"
+                    placeholder="Solo si quieres reemplazar la anterior"
+                    autoComplete="new-password"
+                  />
+                </div>
+              )}
+              {!!editId && (
+                <label className="inline-flex items-center gap-3 rounded-xl border border-solana-border/70 px-3 py-2.5 cursor-pointer bg-white hover:bg-[#EDE8E2]/80">
+                  <input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} className="rounded border-solana-border" />
+                  <span className="text-sm font-semibold text-solana-primary">Cuenta activa (acceso permitido)</span>
+                </label>
+              )}
+              <p className="text-[11px] text-solana-muted leading-snug">
+                En la versión con servidor, las contraseñas se guardan con hash y sesiones seguras. Aquí es una demo local para maquetar el flujo.
+              </p>
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                <Button variant="secondary" onClick={() => setModalOpen(false)}>Cancelar</Button>
+                <Button variant="primary" onClick={guardar}>{editId ? 'Guardar cambios' : 'Crear usuario'}</Button>
+              </div>
+            </div>
+          </Modal>
+        </div>
+      );
+    };
+
+    // ─── App Root ────────────────────────────────────────────────────────────────
+    const App = () => {
+      const [role, setRole] = useState('tienda');
+      const [db, setDb] = useState(loadInitialState);
+      const [toast, setToast] = useState(null);
+      const toastTimer = useRef(null);
+
+      useEffect(() => {
+        try { localStorage.setItem('solana_stock_db', JSON.stringify(db)); } catch (e) {}
+      }, [db]);
+
+      const addToast = useCallback((msg, type = "success") => {
+        if (toastTimer.current) clearTimeout(toastTimer.current);
+        setToast({ msg, type, key: Date.now() });
+        toastTimer.current = setTimeout(() => setToast(null), 3200);
+      }, []);
+
+      const updateStock = useCallback((productoId, conteoReal, fechaOperativa, comentario = "") => {
+        setDb(prev => {
+          const prod = prev.productos.find(p => p.id === productoId);
+          if (!prod) return prev;
+          const variacion = parseFloat((conteoReal - prod.stockActual).toFixed(4));
+          const nuevoLog = {
+            id: Date.now() + Math.random(), fechaRegistro: new Date().toISOString(),
+            fechaOperativa, usuario: '',
+            productoId, teorico: prod.stockActual, real: conteoReal, variacion, comentario
+          };
+          return {
+            ...prev,
+            productos: prev.productos.map(p => p.id === productoId ? { ...p, stockActual: conteoReal } : p),
+            historialConteos: [...prev.historialConteos, nuevoLog]
+          };
+        });
+      }, []);
+
+      const guardarRevisionProducto = useCallback((fecha, productoId, conteoReal, comentario = "") => {
+        setDb(prev => {
+          const prod = prev.productos.find(p => p.id === productoId);
+          if (!prod) return prev;
+          const teorico = prod.stockActual;
+          const variacion = parseFloat((conteoReal - teorico).toFixed(4));
+          const nuevoLog = {
+            id: Date.now() + Math.random(), fechaRegistro: new Date().toISOString(),
+            fechaOperativa: fecha, usuario: '',
+            productoId, teorico, real: conteoReal, variacion, comentario
+          };
+          const ses0 = prev.sesionesConteo[fecha] || { lineas: {}, cerradaAt: null, modificadaTrasCierre: false };
+          const lineas = {
+            ...ses0.lineas,
+            [String(productoId)]: {
+              revisado: true,
+              valor: conteoReal,
+              guardadoAt: new Date().toISOString(),
+              teoricoAlGuardar: teorico,
+              reabiertoAt: null
+            }
+          };
+          return {
+            ...prev,
+            productos: prev.productos.map(p => p.id === productoId ? { ...p, stockActual: conteoReal } : p),
+            historialConteos: [...prev.historialConteos, nuevoLog],
+            sesionesConteo: {
+              ...prev.sesionesConteo,
+              [fecha]: { ...ses0, lineas, modificadaTrasCierre: ses0.modificadaTrasCierre }
+            }
+          };
+        });
+      }, []);
+
+      const reopenRevisionProducto = useCallback((fecha, productoId) => {
+        setDb(prev => {
+          const ses0 = prev.sesionesConteo[fecha];
+          if (!ses0 || !ses0.lineas[String(productoId)]) return prev;
+          const lineas = {
+            ...ses0.lineas,
+            [String(productoId)]: {
+              ...ses0.lineas[String(productoId)],
+              revisado: false,
+              reabiertoAt: new Date().toISOString()
+            }
+          };
+          let cerradaAt = ses0.cerradaAt;
+          let modificadaTrasCierre = ses0.modificadaTrasCierre;
+          if (cerradaAt) {
+            cerradaAt = null;
+            modificadaTrasCierre = true;
+          }
+          const cierres = (prev.cierresSesionConteo || []).map(c =>
+            c.fecha === fecha && c.vigente ? { ...c, vigente: false } : c
+          );
+          return {
+            ...prev,
+            sesionesConteo: {
+              ...prev.sesionesConteo,
+              [fecha]: { ...ses0, lineas, cerradaAt, modificadaTrasCierre }
+            },
+            cierresSesionConteo: cierres
+          };
+        });
+      }, []);
+
+      const finalizarSesionConteo = useCallback((fecha) => {
+        setDb(prev => {
+          const activos = prev.productos.filter(p => p.activo);
+          const ses = prev.sesionesConteo[fecha] || { lineas: {} };
+          if (ses.cerradaAt) return prev;
+          const todos = activos.length > 0 && activos.every(p => ses.lineas[String(p.id)]?.revisado === true);
+          if (!todos) return prev;
+          const cerradaAt = new Date().toISOString();
+          const id = Date.now() + Math.random();
+          return {
+            ...prev,
+            sesionesConteo: {
+              ...prev.sesionesConteo,
+              [fecha]: { ...ses, cerradaAt, modificadaTrasCierre: false }
+            },
+            cierresSesionConteo: [...(prev.cierresSesionConteo || []), { id, fecha, cerradaAt, vigente: true }]
+          };
+        });
+      }, []);
+
+      const [adminGoDashboard, setAdminGoDashboard] = useState(0);
+      const logoNav = () => {
+        if (role === 'tienda') {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          setAdminGoDashboard(x => x + 1);
+        }
+      };
+
+      return (
+        <AppContext.Provider value={{
+          db, setDb, updateStock, addToast,
+          guardarRevisionProducto, reopenRevisionProducto, finalizarSesionConteo
+        }}>
+          <div className="min-h-screen font-sans flex flex-col">
+            {/* Header */}
+            <header className="sticky top-0 z-40 w-full px-4 py-3 bg-solana-bg/95 backdrop-blur-md border-b border-solana-border shadow-sm">
+              <div className="max-w-7xl mx-auto flex items-center justify-between">
+                <button type="button" onClick={logoNav} className="flex items-center gap-3 text-left rounded-xl focus-visible:ring-2 focus-visible:ring-solana-terracotta focus:outline-none -m-1 p-1" title={role === 'tienda' ? 'Ir al inicio' : 'Ir al panel principal'}>
+                  <div className="w-9 h-9 rounded-xl bg-solana-primary flex items-center justify-center shadow-sm pointer-events-none">
+                    <Icons.Package className="text-[#F5F0EA] w-5 h-5"/>
+                  </div>
+                  <h1 className="text-2xl font-serif font-bold tracking-wide text-solana-primary hidden sm:block leading-none pointer-events-none">
+                    SOLANA <span className="text-sm font-sans font-normal opacity-60 ml-1">Stock</span>
+                  </h1>
+                </button>
+                <div className="flex items-center">
+                  <div className="inline-flex items-center rounded-2xl bg-white/90 border border-solana-border p-1 shadow-sm">
+                    <button type="button" onClick={() => setRole('tienda')} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all min-h-[44px] ${role === 'tienda' ? 'bg-solana-primary text-[#F5F0EA] shadow-md' : 'text-solana-muted hover:text-solana-primary'}`} aria-pressed={role === 'tienda'}>
+                      <Icons.Store className="w-4 h-4"/> Tienda
+                    </button>
+                    <button type="button" onClick={() => setRole('admin')} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all min-h-[44px] ${role === 'admin' ? 'bg-solana-primary text-[#F5F0EA] shadow-md' : 'text-solana-muted hover:text-solana-primary'}`} aria-pressed={role === 'admin'}>
+                      <Icons.Settings className="w-4 h-4"/> Admin
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </header>
+
+            <main className="flex-1 w-full px-4 py-6 md:px-8 max-w-full min-w-0">
+              {role === 'tienda' ? <TiendaPortal/> : <AdminPortal adminGoDashboard={adminGoDashboard}/>}
+            </main>
+
+            {/* Improved Toast with progress bar */}
+            {toast && (
+              <div key={toast.key}
+                className={`fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-3 rounded-xl shadow-floating flex items-center gap-3 z-50 min-w-[200px] overflow-hidden toast-in
+                  ${toast.type === 'success' ? 'bg-solana-primary text-solana-bg' : 'bg-red-600 text-white'}`}>
+                {toast.type === 'success' ? <Icons.Check className="w-4 h-4 flex-shrink-0"/> : <Icons.Alert className="w-4 h-4 flex-shrink-0"/>}
+                <span className="font-bold text-sm">{toast.msg}</span>
+                {/* Progress bar */}
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-white/20">
+                  <div className="h-full bg-white/50 origin-left" style={{ animation: 'toastBar 3.2s linear forwards' }}/>
+                </div>
+              </div>
+            )}
+          </div>
+        </AppContext.Provider>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App/>);
+  </script>
+</body>
+</html>
