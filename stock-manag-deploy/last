@@ -1,1 +1,230 @@
+Quiero que modifiques ESTE archivo HTML/React y que implementes exactamente lo siguiente. No hagas una reinterpretación libre. No cambies la arquitectura general ni la identidad visual de SOLANA; mejora usabilidad y operativa manteniendo la marca.
 
+OBJETIVO GENERAL
+Esta app es de practicidad operativa al 100%. La experiencia de TIENDA debe sentirse como una tarea diaria guiada, rápida y cerrable. La experiencia de ADMIN debe facilitar escaneo visual, planificación y exportación. Prioriza claridad, velocidad y control.
+
+REGLAS DE EJECUCIÓN
+1. Trabaja sobre el archivo actual, no rehagas la app desde cero.
+2. Mantén la estética SOLANA: paleta, tipografía, aire premium-cálido, bordes redondeados.
+3. No introduzcas complejidad innecesaria.
+4. Todos los botones táctiles reales deben sentirse claramente clicables.
+5. En móvil, prioriza legibilidad, tamaños táctiles cómodos y layouts que no se rompan.
+6. No me des solo recomendaciones: implementa los cambios.
+7. Al terminar, entrégame:
+   - el HTML completo actualizado
+   - un resumen corto de cambios
+   - una checklist final de validación cumplida / no cumplida
+
+PRINCIPIOS UX QUE DEBES RESPETAR
+- En móvil, los controles principales deben tener targets táctiles mínimos cómodos (48x48dp aprox.) y separación suficiente.
+- La tarea de conteo debe ser secuencial y cerrable: el usuario tiene que sentir “estoy haciendo el conteo de hoy”.
+- El sistema debe permitir editar/reabrir antes del cierre final del conteo.
+- La información crítica de tablas y headers debe tener mejor contraste y jerarquía visual.
+- La actividad reciente en admin debe ser compacta y escaneable de un vistazo.
+- Las exportaciones a Excel deben ser reales en XLSX, no solo CSV.
+
+A IMPLEMENTAR
+
+A. TIENDA: convertir el conteo en una sesión diaria real
+1. Crear el concepto de “Conteo del día”:
+   - La sesión se asocia a la fecha seleccionada.
+   - Arriba debe verse un bloque claro con:
+     - fecha del conteo
+     - progreso: X de Y productos revisados
+     - CTA principal de cierre: “Finalizar conteo del día”
+   - No permitir que parezca una colección suelta de productos; tiene que sentirse como una tarea del día.
+
+2. Cada producto debe requerir acción explícita:
+   - Aunque el stock no cambie, el usuario debe pulsar “Guardar” para marcarlo como revisado.
+   - Por tanto, “Guardar” no solo guarda cambios; también confirma revisión.
+   - El botón Guardar debe verse naranja / terracotta para productos pendientes del conteo del día.
+   - Una vez guardado:
+     - la fila pasa a gris / tono apagado
+     - el estado visual indica claramente “revisado hoy”
+   - Aunque esté revisado, debe existir una manera muy clara de reabrir/corregir la fila si hubo error.
+
+3. Reapertura / corrección:
+   - Diseña un patrón limpio para reabrir una fila ya guardada:
+     - opción recomendada: botón “Reabrir” o icono de edición visible solo una vez guardada
+     - al reabrir, la fila recupera estado editable
+     - al volver a guardar, actualiza el registro del día
+   - No quiero un patrón escondido ni confuso.
+
+4. Flujo de cierre de sesión:
+   - El botón “Finalizar conteo del día” solo debe activarse cuando todos los productos activos hayan sido revisados.
+   - Al finalizar:
+     - bloquear la sesión de forma ligera
+     - registrar fecha/hora de finalización
+     - generar feedback visual de éxito
+   - ADMIN debe poder ver que el conteo del día fue completado y a qué hora.
+   - Si luego se reabre una línea, el sistema debe marcar que el conteo fue modificado después del cierre o volver el estado a “en revisión”. Implementa la opción más limpia y robusta.
+
+5. Filtros TIENDA:
+   - Mantener solo filtros útiles.
+   - “Pendientes” debe seguir existiendo.
+   - Lo revisado hoy no desaparece necesariamente, pero sí debe verse apagado.
+   - Los productos pendientes deben seguir siendo fáciles de encontrar.
+   - Mantén categorías como único label visual fuerte.
+
+6. Fila de producto TIENDA:
+   - Mantén:
+     - nombre producto
+     - proveedor en pequeño debajo
+     - categoría
+     - stock teórico
+     - barra de stock
+     - stepper menos / input / más
+     - botón guardar
+   - Mejora para operativo:
+     - el stepper debe ser sólido y fácil
+     - guardar debe estar claramente separado como acción principal de confirmación
+     - si la fila ya fue guardada, el CTA principal debe cambiar a algo tipo “Reabrir” o “Editar revisión”, según el estado
+
+7. Estados visuales TIENDA:
+   - crítico: fila con acento rojo
+   - bajo: fila con acento naranja
+   - correcto: neutro
+   - revisado hoy: gris/apagado, pero legible
+   - revisado y luego reabierto: estado intermedio claro
+
+B. ADMIN DASHBOARD
+1. Boxes superiores:
+   - Eliminar “Sin proveedor”.
+   - Eliminar “Conteos hoy”.
+   - Crear un box que diga:
+     - “Último conteo completado”
+     - mostrar día y hora
+   - Mantener “Stock crítico” y “Stock bajo”, pero hacerlos mucho más evidentes:
+     - especialmente “Stock crítico” debe sentirse urgente, con caja roja clara
+   - Al hacer click en “Stock crítico” o “Stock bajo”, llevar a Planificar Pedido con filtro aplicado.
+
+2. Atención requerida:
+   - Debe notarse mucho más la urgencia.
+   - Si hay críticos, el bloque debe tener visual rojo más fuerte.
+   - Debe ser un overview accionable, no decorativo.
+
+3. Actividad reciente:
+   - Rediseñarla en formato compacto y escaneable.
+   - No usar tarjetas grandes una debajo de otra.
+   - Quiero algo más parecido a una lista compacta:
+     - producto a la izquierda
+     - cambio a la derecha
+     - fecha/hora visible pero secundaria
+   - Ejemplo de copy:
+     - “Harina de Almendra Ecológica” | “11 → 8 sacos” | “09:42”
+   - Debe permitir al admin escanear muchas líneas rápidamente.
+   - Elimina ruido visual innecesario.
+
+C. PLANIFICAR PEDIDO
+1. Mantener agrupación por proveedor.
+2. En cada línea de producto, mostrar de forma mucho más visible:
+   - stock actual
+   - stock mínimo
+   - stock objetivo
+   - sugerido
+   - SKU proveedor
+   - formato de compra
+   - precio compra
+3. Si un producto está en crítico o bajo, resaltarlo en rojo o naranja como en tienda.
+4. Mantener stepper menos/input/más para ajustar pedido manualmente.
+5. En el mail / preparación del pedido:
+   - incluir SKU proveedor explícitamente en cada línea
+6. Mantener visión global:
+   - el admin debe poder ver todos los proveedores y todos los productos sin perder orientación
+7. Exportación:
+   - además del CSV, implementar exportación real a Excel (.xlsx) de esta vista
+   - usa SheetJS en navegador con XLSX.writeFile
+   - nombre de archivo claro, por fecha
+
+D. CATÁLOGO
+1. Mejorar cabeceras:
+   - ahora el contraste/legibilidad de algunas cabeceras no es suficiente
+   - haz que headers de tablas sean claramente legibles y con buena jerarquía
+2. El control “Activo”:
+   - ahora parece label
+   - debe sentirse claramente como botón/switch interactivo
+3. Mantener posibilidad de activar/desactivar sin entrar en editar.
+4. No romper layout en tablas.
+
+E. DIRECTORIO
+1. “Añadir proveedor” debe abrir directamente el flujo de alta de proveedor, no mandar a una vista ambigua.
+2. Mantener consistencia con la experiencia de catálogo.
+
+F. LOG DE PEDIDOS
+1. Arreglar colores de cabeceras para que se lean bien.
+2. Debe poder verse:
+   - qué se pidió
+   - cuándo se envió / registró
+   - a qué proveedor
+   - estado
+3. Implementar exportación real a Excel (.xlsx) del historial de pedidos.
+4. Mantener también, si quieres, exportación CSV, pero Excel es obligatorio.
+
+G. LOG DE CONTEOS
+1. Mantener agrupación por día en desplegable.
+2. Arreglar cabeceras si hace falta para legibilidad.
+3. Implementar exportación real a Excel (.xlsx) del log de conteos.
+4. La exportación debe ser útil, con columnas claras, no un volcado desordenado.
+
+H. EXPORTACIONES EXCEL
+1. Implementar con SheetJS:
+   - incluir CDN oficial
+   - usar XLSX.utils.book_new, json_to_sheet / aoa_to_sheet, book_append_sheet y XLSX.writeFile
+2. Debe haber exportación XLSX para:
+   - Planificar pedido
+   - Historial de pedidos
+   - Log de conteos
+3. Nombres de archivo:
+   - solana_planificar_pedido_YYYY-MM-DD.xlsx
+   - solana_historial_pedidos_YYYY-MM-DD.xlsx
+   - solana_log_conteos_YYYY-MM-DD.xlsx
+
+I. DETALLE TÉCNICO DE DATOS PARA CONTEO DEL DÍA
+Implementa una estructura limpia para no mezclar “stock actual” con “producto revisado hoy” de forma frágil.
+
+Necesito algo así:
+- un registro de sesión diaria o similar
+- por cada fecha:
+  - productos revisados
+  - valor contado
+  - hora de guardado
+  - si fue reabierto o no
+  - hora de finalización global del conteo del día
+  - estado finalizado / en progreso
+
+No quiero basarlo solo en “si existe un log, entonces ya está”, porque ahora necesito:
+- guardar aunque no cambie el stock
+- reabrir una fila
+- finalizar una sesión completa
+- ver último conteo finalizado en admin
+
+J. MOBILE FIRST / ROBUSTEZ
+1. Revisa que ninguna fila se rompa en móvil.
+2. Las acciones principales deben ser fácilmente pulsables.
+3. La cabecera de tablas debe mantener contraste.
+4. Evita labels invasivos.
+5. Mantén la app rápida y simple.
+
+K. VALIDACIÓN FINAL OBLIGATORIA
+Antes de devolverme el resultado, comprueba y corrige si algo falla:
+- [ ] En tienda, TODOS los productos requieren Guardar aunque no cambie el stock
+- [ ] Guardar pendiente es naranja
+- [ ] Tras guardar, la fila se apaga / gris
+- [ ] Existe forma clara de reabrir una fila guardada
+- [ ] No se puede finalizar el conteo del día sin revisar todos los productos
+- [ ] Admin muestra “último conteo completado” con fecha y hora
+- [ ] Stock crítico y bajo son clicables y filtran Planificar Pedido
+- [ ] Actividad reciente es compacta y escaneable
+- [ ] Planificar Pedido muestra actual / mínimo / objetivo / sugerido / SKU
+- [ ] Productos críticos/bajos se resaltan en Planificar Pedido
+- [ ] Historial de pedidos muestra mejor cabecera y detalle útil
+- [ ] Log de conteos exporta a Excel
+- [ ] Historial de pedidos exporta a Excel
+- [ ] Planificar Pedido exporta a Excel
+- [ ] El control Activo parece interactivo, no decorativo
+- [ ] Ninguna vista móvil se rompe
+
+IMPORTANTE
+No me describas solo lo que harías. Quiero implementación real sobre el archivo actual.
+Si detectas que alguna parte del estado actual impide estos cambios, refactorízala de forma mínima pero robusta.
+No sacrifiques la identidad visual de SOLANA.
