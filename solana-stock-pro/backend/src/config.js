@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const isProd = process.env.NODE_ENV === 'production';
+const authTestMode = process.env.AUTH_TEST_MODE === 'true';
 
 const initialAdminEmail =
   process.env.INITIAL_ADMIN_EMAIL ||
@@ -32,9 +33,17 @@ export const config = {
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
   initialAdminEmail,
   initialAdminPassword,
+  authTestMode,
+  passwordPolicy: {
+    minLength: authTestMode ? 4 : 10,
+    defaultPassword: authTestMode ? '0000' : null,
+  },
 };
 
 export function assertConfig() {
+  if (config.authTestMode && process.env.NODE_ENV === 'production') {
+    throw new Error('AUTH_TEST_MODE no se puede usar en producción');
+  }
   if (!config.databaseUrl) {
     throw new Error('DATABASE_URL es obligatorio');
   }
