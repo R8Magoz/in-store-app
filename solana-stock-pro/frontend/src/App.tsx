@@ -34,15 +34,15 @@ function RequirePasswordOk({ children }: { children: ReactNode }) {
 
 function RequireAdmin({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  if (user?.role !== 'super_admin' && user?.role !== 'admin') {
+  if (user?.role !== 'admin') {
     return <Navigate to="/tienda" replace />;
   }
   return <>{children}</>;
 }
 
-function RequireTiendaOnly({ children }: { children: ReactNode }) {
+function RequireUser({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  if (user?.role === 'super_admin' || user?.role === 'admin') {
+  if (user?.role === 'admin') {
     return <Navigate to="/admin" replace />;
   }
   return <>{children}</>;
@@ -52,7 +52,7 @@ function HomeRedirect() {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
   if (user.passwordResetRequired) return <Navigate to="/cambiar-clave" replace />;
-  if (user.role === 'tienda') return <Navigate to="/tienda" replace />;
+  if (user.role === 'user') return <Navigate to="/tienda" replace />;
   return <Navigate to="/admin" replace />;
 }
 
@@ -127,11 +127,11 @@ export default function App() {
             <Route path="usuarios" element={<UsuariosPage />} />
           </Route>
           <Route
-            path="tienda"
+            path={`tienda`}
             element={
-              <RequireTiendaOnly>
+              <RequireUser>
                 <TiendaPortalPage />
-              </RequireTiendaOnly>
+              </RequireUser>
             }
           />
         </Route>

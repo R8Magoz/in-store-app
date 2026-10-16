@@ -6,7 +6,7 @@ CREATE TABLE users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   email VARCHAR(320) NOT NULL,
   password_hash TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('super_admin', 'admin', 'tienda')),
+  role TEXT NOT NULL CHECK (role IN ('admin', 'user')),
   password_reset_required BOOLEAN NOT NULL DEFAULT TRUE,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_by UUID REFERENCES users (id) ON DELETE SET NULL,

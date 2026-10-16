@@ -4,6 +4,25 @@ dotenv.config();
 
 const isProd = process.env.NODE_ENV === 'production';
 
+const initialAdminEmail =
+  process.env.INITIAL_ADMIN_EMAIL ||
+  process.env.INITIAL_SUPER_ADMIN_EMAIL ||
+  'r8magoz@gmail.com';
+
+const initialAdminPassword =
+  process.env.INITIAL_ADMIN_PASSWORD || process.env.INITIAL_SUPER_ADMIN_PASSWORD;
+
+if (!process.env.INITIAL_ADMIN_EMAIL && process.env.INITIAL_SUPER_ADMIN_EMAIL) {
+  console.warn(
+    '[deprecación] INITIAL_SUPER_ADMIN_EMAIL está obsoleto; usa INITIAL_ADMIN_EMAIL',
+  );
+}
+if (!process.env.INITIAL_ADMIN_PASSWORD && process.env.INITIAL_SUPER_ADMIN_PASSWORD) {
+  console.warn(
+    '[deprecación] INITIAL_SUPER_ADMIN_PASSWORD está obsoleto; usa INITIAL_ADMIN_PASSWORD',
+  );
+}
+
 export const config = {
   port: parseInt(process.env.PORT || '4000', 10),
   databaseUrl: process.env.DATABASE_URL,
@@ -11,8 +30,8 @@ export const config = {
   cookieSecure: process.env.COOKIE_SECURE === 'true' || (isProd && process.env.COOKIE_SECURE !== 'false'),
   trustProxy: process.env.TRUST_PROXY === 'true' || isProd,
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
-  initialSuperAdminEmail: process.env.INITIAL_SUPER_ADMIN_EMAIL || 'r8magoz@gmail.com',
-  initialSuperAdminPassword: process.env.INITIAL_SUPER_ADMIN_PASSWORD,
+  initialAdminEmail,
+  initialAdminPassword,
 };
 
 export function assertConfig() {

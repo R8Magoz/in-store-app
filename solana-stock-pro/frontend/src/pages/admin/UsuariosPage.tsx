@@ -1,13 +1,12 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 import type { User, UserRow } from '../../api/client';
 import { usersApi } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { SolanaButton } from '../../components/SolanaButton';
 
-const ROLES: { id: string; label: string }[] = [
-  { id: 'super_admin', label: 'Super admin' },
-  { id: 'admin', label: 'Admin' },
-  { id: 'tienda', label: 'Tienda' },
+const ROLES: { id: 'admin' | 'user'; label: string }[] = [
+  { id: 'admin', label: 'Administrador' },
+  { id: 'user', label: 'Usuario' },
 ];
 
 function roleLabel(r: string) {
@@ -16,7 +15,7 @@ function roleLabel(r: string) {
 
 /** Etiqueta de portal según rol */
 function portalAccess(role: string) {
-  return role === 'tienda' ? 'Tienda' : 'Admin';
+  return role === 'user' ? 'Tienda' : 'Admin';
 }
 
 type ModalProps = {
@@ -30,19 +29,13 @@ type ModalProps = {
 };
 
 function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: ModalProps) {
-  const actorRole = actor?.role;
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('tienda');
+  const [role, setRole] = useState<'admin' | 'user'>('user');
   const [isActive, setIsActive] = useState(true);
   const [newPasswordOptional, setNewPasswordOptional] = useState('');
   const [err, setErr] = useState('');
-
-  const assignableRoles = useMemo(() => {
-    if (actorRole === 'super_admin') return ROLES;
-    return ROLES.filter((r) => r.id === 'tienda');
-  }, [actorRole]);
 
   useEffect(() => {
     if (!open) return;
@@ -52,15 +45,15 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
     if (editing) {
       setFullName(editing.fullName || '');
       setEmail(editing.email);
-      setRole(editing.role);
+      setRole(editing.role === 'admin' ? 'admin' : 'user');
       setIsActive(editing.isActive !== false);
     } else {
       setFullName('');
       setEmail('');
-      setRole(actorRole === 'super_admin' ? 'tienda' : 'tienda');
+      setRole('user');
       setIsActive(true);
     }
-  }, [open, editing, actorRole]);
+  }, [open, editing]);
 
   useEffect(() => {
     if (!open) return;
@@ -202,11 +195,11 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
               <label className="block text-[11px] font-bold text-solana-primary uppercase tracking-wide mb-1">Rol</label>
               <select
                 value={role}
-                onChange={(e) => setRole(e.target.value)}
+                onChange={(e) => setRole(e.target.value as 'admin' | 'user')}
                 disabled={!!editing && !!actor && editing.id === actor.id}
                 className="w-full rounded-xl border-2 border-solana-border px-3 py-2.5 text-sm min-h-[44px] bg-white text-solana-primary focus:outline-none focus:border-solana-terracotta disabled:opacity-60"
               >
-                {assignableRoles.map((r) => (
+                {ROLES.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.label}
                   </option>
@@ -287,9 +280,7 @@ export default function UsuariosPage() {
 
   const canEdit = (u: UserRow) => {
     if (!actor) return false;
-    if (actor.role === 'super_admin') return true;
-    if (actor.role === 'admin') return u.role === 'tienda';
-    return false;
+    return actor.role === 'admin';
   };
 
   function openCreate() {
