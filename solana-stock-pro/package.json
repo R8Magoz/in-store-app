@@ -1,0 +1,11 @@
+{
+  "name": "solana-stock-pro",
+  "private": true,
+  "version": "1.0.0",
+  "description": "SOLANA Stock Pro monorepo scripts",
+  "scripts": {
+    "check": "npm run check:frontend && npm run check:backend",
+    "check:frontend": "npm --prefix frontend run typecheck && npm --prefix frontend run build",
+    "check:backend": "node scripts/check-backend.mjs"
+  }
+}
