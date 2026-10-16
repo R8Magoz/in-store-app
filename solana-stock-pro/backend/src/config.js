@@ -26,7 +26,10 @@ if (!process.env.INITIAL_ADMIN_PASSWORD && process.env.INITIAL_SUPER_ADMIN_PASSW
 
 export const config = {
   port: parseInt(process.env.PORT || '4000', 10),
-  databaseUrl: process.env.DATABASE_URL,
+  databaseUrl:
+    process.env.NODE_ENV === 'test' && process.env.TEST_DATABASE_URL
+      ? process.env.TEST_DATABASE_URL
+      : process.env.DATABASE_URL,
   sessionSecret: process.env.SESSION_SECRET,
   cookieSecure: process.env.COOKIE_SECURE === 'true' || (isProd && process.env.COOKIE_SECURE !== 'false'),
   trustProxy: process.env.TRUST_PROXY === 'true' || isProd,
