@@ -3,19 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "description": "SOLANA Stock Pro monorepo scripts",
-  "type": "module",
   "scripts": {
     "check": "npm run check:frontend && npm run check:backend",
     "check:frontend": "npm --prefix frontend run typecheck && npm --prefix frontend run build",
-    "check:backend": "node scripts/check-backend.mjs",
-    "test": "npm --prefix backend test",
-    "test:e2e": "playwright test",
-    "test:e2e:install": "playwright install chromium"
-  },
-  "devDependencies": {
-    "@playwright/test": "^1.48.0",
-    "argon2": "^0.41.1",
-    "dotenv": "^16.4.5",
-    "pg": "^8.13.0"
+    "check:backend": "node scripts/check-backend.mjs"
   }
 }

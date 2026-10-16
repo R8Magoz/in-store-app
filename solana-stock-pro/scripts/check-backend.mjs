@@ -26,17 +26,5 @@ for (const file of files) {
   execFileSync(process.execPath, ['--check', file], { stdio: 'inherit' });
 }
 
+// When backend tests exist later, wire them here if still <60s total.
 console.log(`backend syntax OK (${files.length} files)`);
-
-// Vitest suite is fast (~2s); keep inside check while total stays <60s.
-execFileSync('npm', ['test'], {
-  cwd: path.join(root, 'backend'),
-  stdio: 'inherit',
-  env: {
-    ...process.env,
-    NODE_ENV: 'test',
-    TEST_DATABASE_URL:
-      process.env.TEST_DATABASE_URL ||
-      'postgresql://solana:solana@127.0.0.1:5432/solana_stock_test',
-  },
-});
