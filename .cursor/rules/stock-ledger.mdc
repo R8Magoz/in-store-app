@@ -1,0 +1,12 @@
+---
+description: stock quantities, counts, movements — ledger-derived stock only
+alwaysApply: false
+---
+
+# Stock ledger
+
+- Stock is **never a stored column** on products (or similar).
+- Quantities are **always derived** from the movements ledger through **one** shared function or DB view.
+- Every screen, report, and export that shows stock must use that **same** derivation — no parallel formulas.
+- Counts and adjustments write **movements**; they do not patch a cached stock field.
+- If unsure, search for the shared ledger helper/view before adding stock math.

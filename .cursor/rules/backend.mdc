@@ -1,0 +1,13 @@
+---
+globs: solana-stock-pro/backend/**
+alwaysApply: false
+---
+
+# Backend
+
+- Every **write** route: `requireAuth` + role check + server-side validation + `audit.js` call.
+- **Soft delete only** (e.g. `is_active = false`); never hard-delete business rows unless the task says so.
+- Client errors in **Spanish** with correct status: 400 validation, 403 forbidden, 409 conflict.
+- SQL **only** via parameterised `pg` queries (`$1`, `$2`, …) — never string-concatenate user input.
+- Multi-table writes run inside a **transaction** (`BEGIN` / `COMMIT` / `ROLLBACK`).
+- Prefer existing middleware in `src/middleware/` and services in `src/services/`.
