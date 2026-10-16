@@ -1,0 +1,12 @@
+---
+globs: solana-stock-pro/backend/migrations/**
+alwaysApply: false
+---
+
+# Migrations
+
+- **Never edit an existing migration** — always add a new numbered `.sql` file.
+- Seeds must be **idempotent** (safe to re-run).
+- Tables use **UUID PKs** plus `created_at` / `updated_at` / `created_by` / `updated_by` unless the task specifies otherwise.
+- Prefer additive changes; avoid destructive DDL without an explicit requirement.
+- Apply with `cd backend && npm run migrate` from `solana-stock-pro/`.
