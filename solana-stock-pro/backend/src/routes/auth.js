@@ -32,6 +32,13 @@ async function regenerateSession(req, user) {
   });
 }
 
+router.get('/policy', (_req, res) => {
+  res.json({
+    testMode: config.authTestMode,
+    minLength: config.passwordPolicy.minLength,
+  });
+});
+
 router.post('/login', loginRateLimiter, async (req, res, next) => {
   try {
     const email = normalizeEmail(req.body?.email);
