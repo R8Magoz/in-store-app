@@ -2,7 +2,61 @@
 @tailwind components;
 @tailwind utilities;
 
-*:focus-visible {
-  outline: 2px solid #c4622d;
-  outline-offset: 2px;
+:root {
+  /* Brand palette — docs/BRAND.md */
+  --color-oliva: #a6b57e;
+  --color-azulejo: #6974b7;
+  --color-azulejo-hover: #5662a3;
+  --color-teja: #bc575d;
+  --color-teja-hover: #a34a50;
+  --color-sol: #ffe380;
+  --color-harina: #f3f2ec;
+  --color-sal: #ffffff;
+
+  --color-text: #1f1f1f;
+  --color-text-muted: #5c5a55;
+  --color-text-faint: #8c877e;
+  --color-border: #d8d4cb;
+  --color-border-light: #e5e0d8;
+  --color-surface-warm: #edeae2;
+
+  --color-approved-bg: #d1fae5;
+  --color-approved-text: #065f46;
+  --color-rejected-bg: #fee2e2;
+  --color-rejected-text: #991b1b;
+  --color-pending-bg: #fef3c7;
+  --color-pending-text: #92400e;
+  --color-danger: #dc2626;
+
+  --alpha-teja-04: rgba(188, 87, 93, 0.04);
+  --alpha-teja-07: rgba(188, 87, 93, 0.07);
+  --alpha-teja-09: rgba(188, 87, 93, 0.09);
+  --alpha-teja-20: rgba(188, 87, 93, 0.2);
+  --alpha-black-06: rgba(0, 0, 0, 0.06);
+  --alpha-black-09: rgba(0, 0, 0, 0.09);
+  --alpha-black-35: rgba(0, 0, 0, 0.35);
+
+  --font-sans: 'JetBrains Mono', ui-monospace, monospace;
+  --motion-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-duration-micro: 150ms;
+  --motion-duration-standard: 200ms;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-harina);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--color-teja);
+    outline-offset: 2px;
+  }
 }
