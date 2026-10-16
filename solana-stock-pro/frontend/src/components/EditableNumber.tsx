@@ -43,7 +43,7 @@ export function EditableNumber({
           if (raw === '') onChange(null);
           else onChange(Number(raw));
         }}
-        className={`inp
+        className={`inp ${inputClassName}`}
       />
       {suffix ? <span className="text-sm text-text-muted shrink-0">{suffix}</span> : null}
     </div>

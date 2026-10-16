@@ -24,8 +24,7 @@ export function EditableText({
   if (!editing) {
     return <Tag className={className}>{value || '—'}</Tag>;
   }
-  const shared =
-    'inp
+  const shared = 'inp';
   if (multiline) {
     return (
       <textarea

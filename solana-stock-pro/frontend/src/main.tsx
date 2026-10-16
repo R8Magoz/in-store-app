@@ -12,6 +12,7 @@ import AdminModulePlaceholder from './pages/admin/AdminModulePlaceholder';
 import UsuariosPage from './pages/admin/UsuariosPage';
 import GuidesListPage from './pages/guides/GuidesListPage';
 import GuideDetailPage from './pages/guides/GuideDetailPage';
+import BrandKitPage from './pages/dev/BrandKitPage';
 import './index.css';
 
 function Shell() {
@@ -96,6 +97,9 @@ const router = createBrowserRouter([
     element: <Shell />,
     children: [
       { path: '/login', element: <LoginGate /> },
+      ...(import.meta.env.DEV
+        ? [{ path: '/dev/marca', element: <BrandKitPage /> }]
+        : []),
       {
         path: '/cambiar-clave',
         element: <RequireAuth />,

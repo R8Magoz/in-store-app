@@ -24,11 +24,7 @@ export function EditableSelect({
     return <span className={className}>{label || emptyLabel}</span>;
   }
   return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={`inp
-    >
+    <select value={value} onChange={(e) => onChange(e.target.value)} className={`inp ${className}`}>
       <option value="">{emptyLabel}</option>
       {options.map((o) => (
         <option key={o.value} value={o.value}>
