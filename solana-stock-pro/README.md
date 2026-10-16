@@ -2,6 +2,10 @@
 
 Monorepo con **API Node/Express + PostgreSQL** (sesiones en BD, Argon2id, auditoría) y **frontend Vite + React** con identidad visual SOLANA.
 
+## Alcance
+
+Stock + recetas/guías con vídeo; fichaje fuera de alcance.
+
 ## Requisitos
 
 - Node.js 20+
