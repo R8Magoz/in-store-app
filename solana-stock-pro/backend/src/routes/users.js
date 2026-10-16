@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import argon2 from 'argon2';
+import { config } from '../config.js';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { ROLES, requireAdmin, canAssignRole, canManageTargetRole, isValidRole } from '../middleware/roles.js';
@@ -68,8 +69,11 @@ router.post('/', async (req, res, next) => {
     if (!email || !password || !role) {
       return res.status(400).json({ error: 'Email, contraseña temporal y rol son obligatorios' });
     }
-    if (String(password).length < 10) {
-      return res.status(400).json({ error: 'La contraseña temporal debe tener al menos 10 caracteres' });
+    const minLen = config.passwordPolicy.minLength;
+    if (String(password).length < minLen) {
+      return res.status(400).json({
+        error: `La contraseña temporal debe tener al menos ${minLen} caracteres`,
+      });
     }
     if (!isValidRole(role) || !canAssignRole(req.user.role, role)) {
       return res.status(403).json({ error: 'No puedes asignar ese rol' });
@@ -266,8 +270,11 @@ router.post('/:id/reset-password', async (req, res, next) => {
   try {
     const targetId = req.params.id;
     const newPassword = req.body?.newPassword;
-    if (!newPassword || String(newPassword).length < 10) {
-      return res.status(400).json({ error: 'La nueva contraseña temporal debe tener al menos 10 caracteres' });
+    const minLen = config.passwordPolicy.minLength;
+    if (!newPassword || String(newPassword).length < minLen) {
+      return res.status(400).json({
+        error: `La nueva contraseña temporal debe tener al menos ${minLen} caracteres`,
+      });
     }
 
     const target = await getUserById(targetId);

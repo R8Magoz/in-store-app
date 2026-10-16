@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import argon2 from 'argon2';
+import { config } from '../config.js';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { loginRateLimiter } from '../middleware/rateLimit.js';
@@ -141,8 +142,11 @@ router.post('/change-password', requireAuth, async (req, res, next) => {
   try {
     const currentPassword = req.body?.currentPassword;
     const newPassword = req.body?.newPassword;
-    if (!newPassword || String(newPassword).length < 10) {
-      return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 10 caracteres' });
+    const minLen = config.passwordPolicy.minLength;
+    if (!newPassword || String(newPassword).length < minLen) {
+      return res.status(400).json({
+        error: `La nueva contraseña debe tener al menos ${minLen} caracteres`,
+      });
     }
 
     const { rows } = await pool.query('SELECT password_hash, password_reset_required FROM users WHERE id = $1', [
