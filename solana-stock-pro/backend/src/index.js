@@ -7,6 +7,9 @@ import { assertConfig, config } from './config.js';
 import { pool } from './db.js';
 import authRoutes from './routes/auth.js';
 import usersRoutes from './routes/users.js';
+import guidesRoutes from './routes/guides.js';
+import videosRoutes from './routes/videos.js';
+import catalogueRoutes from './routes/catalogue.js';
 
 assertConfig();
 
@@ -56,6 +59,9 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRoutes);
+app.use('/api/guides', guidesRoutes);
+app.use('/api/videos', videosRoutes);
+app.use('/api', catalogueRoutes);
 
 app.use((err, _req, res, _next) => {
   console.error(err);

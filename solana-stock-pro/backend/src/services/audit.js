@@ -10,6 +10,13 @@ const ACTIONS = {
   ROLE_CHANGE: 'role_change',
   USER_ACTIVATED: 'user_activated',
   USER_DEACTIVATED: 'user_deactivated',
+  GUIDE_CREATED: 'guide_created',
+  GUIDE_UPDATED: 'guide_updated',
+  GUIDE_PUBLISHED: 'guide_published',
+  GUIDE_UNPUBLISHED: 'guide_unpublished',
+  GUIDE_SOFT_DELETED: 'guide_soft_deleted',
+  GUIDE_CATEGORY_CREATED: 'guide_category_created',
+  VIDEO_UPSERT: 'video_upsert',
 };
 
 export { ACTIONS };
