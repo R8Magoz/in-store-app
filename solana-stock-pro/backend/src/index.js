@@ -1,66 +1,9 @@
-import express from 'express';
-import cors from 'cors';
-import helmet from 'helmet';
-import session from 'express-session';
-import connectPgSimple from 'connect-pg-simple';
 import { assertConfig, config } from './config.js';
-import { pool } from './db.js';
-import authRoutes from './routes/auth.js';
-import usersRoutes from './routes/users.js';
+import { createApp } from './app.js';
 
 assertConfig();
 
-const app = express();
-const PgSession = connectPgSimple(session);
-
-if (config.trustProxy) {
-  app.set('trust proxy', 1);
-}
-
-app.use(
-  helmet({
-    crossOriginResourcePolicy: { policy: 'cross-origin' },
-  }),
-);
-app.use(
-  cors({
-    origin: config.corsOrigin,
-    credentials: true,
-  }),
-);
-app.use(express.json({ limit: '200kb' }));
-
-app.use(
-  session({
-    store: new PgSession({
-      pool,
-      tableName: 'session',
-      createTableIfMissing: false,
-    }),
-    name: 'solana.sid',
-    secret: config.sessionSecret,
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      httpOnly: true,
-      secure: config.cookieSecure,
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    },
-  }),
-);
-
-app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, service: 'solana-stock-pro-api' });
-});
-
-app.use('/api/auth', authRoutes);
-app.use('/api/users', usersRoutes);
-
-app.use((err, _req, res, _next) => {
-  console.error(err);
-  res.status(500).json({ error: 'Error interno' });
-});
+const app = createApp();
 
 app.listen(config.port, () => {
   console.log(`API SOLANA Stock Pro en http://localhost:${config.port}`);
