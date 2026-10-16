@@ -1,7 +1,6 @@
 const ROLES = {
-  SUPER_ADMIN: 'super_admin',
   ADMIN: 'admin',
-  TIENDA: 'tienda',
+  USER: 'user',
 };
 
 export { ROLES };
@@ -21,30 +20,22 @@ export function requireRoles(...allowedRoles) {
   };
 }
 
-/** Panel admin (operativo + usuarios): super_admin y admin */
-export function requireAdminPanel(req, res, next) {
-  return requireRoles(ROLES.SUPER_ADMIN, ROLES.ADMIN)(req, res, next);
+/** Gestión de usuarios y panel admin: solo rol admin */
+export function requireAdmin(req, res, next) {
+  return requireRoles(ROLES.ADMIN)(req, res, next);
 }
 
-/** Solo gestión de usuarios (misma ruta, permisos finos en el handler) */
-export function requireUsersSection(req, res, next) {
-  return requireRoles(ROLES.SUPER_ADMIN, ROLES.ADMIN)(req, res, next);
+export function isValidRole(role) {
+  return role === ROLES.ADMIN || role === ROLES.USER;
 }
 
-export function canManageTargetRole(actorRole, targetRole) {
-  if (actorRole === ROLES.SUPER_ADMIN) return true;
-  if (actorRole === ROLES.ADMIN) {
-    return targetRole === ROLES.TIENDA;
-  }
-  return false;
-}
-
+/** Admin puede asignar cualquiera de los dos roles */
 export function canAssignRole(actorRole, newRole) {
-  if (actorRole === ROLES.SUPER_ADMIN) {
-    return [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.TIENDA].includes(newRole);
-  }
-  if (actorRole === ROLES.ADMIN) {
-    return newRole === ROLES.TIENDA;
-  }
-  return false;
+  if (actorRole !== ROLES.ADMIN) return false;
+  return isValidRole(newRole);
+}
+
+/** Admin puede gestionar cualquier cuenta */
+export function canManageTargetRole(actorRole, _targetRole) {
+  return actorRole === ROLES.ADMIN;
 }

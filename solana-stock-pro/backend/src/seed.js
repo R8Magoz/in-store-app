@@ -4,10 +4,10 @@ import { assertConfig, config } from './config.js';
 
 async function seed() {
   assertConfig();
-  const email = normalizeEmail(config.initialSuperAdminEmail);
-  const plain = config.initialSuperAdminPassword;
+  const email = normalizeEmail(config.initialAdminEmail);
+  const plain = config.initialAdminPassword;
   if (!plain || String(plain).length < 10) {
-    throw new Error('INITIAL_SUPER_ADMIN_PASSWORD debe tener al menos 10 caracteres');
+    throw new Error('INITIAL_ADMIN_PASSWORD debe tener al menos 10 caracteres');
   }
 
   const { rows } = await pool.query('SELECT id FROM users WHERE lower(trim(email)) = $1', [email]);
@@ -20,11 +20,11 @@ async function seed() {
   const hash = await argon2.hash(plain, { type: argon2.argon2id });
   await pool.query(
     `INSERT INTO users (full_name, email, password_hash, role, password_reset_required, is_active, created_by, updated_by)
-     VALUES ($1, $2, $3, 'super_admin', true, true, NULL, NULL)`,
-    ['Super admin', email, hash],
+     VALUES ($1, $2, $3, 'admin', true, true, NULL, NULL)`,
+    ['Administrador', email, hash],
   );
 
-  console.log('Super admin sembrado:', email, '(rol: super_admin, debe cambiar contraseña en primer acceso)');
+  console.log('Admin sembrado:', email, '(rol: admin, debe cambiar contraseña en primer acceso)');
   await pool.end();
 }
 

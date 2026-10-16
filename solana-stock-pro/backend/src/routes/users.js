@@ -2,7 +2,7 @@ import { Router } from 'express';
 import argon2 from 'argon2';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
-import { requireUsersSection, canAssignRole, canManageTargetRole } from '../middleware/roles.js';
+import { ROLES, requireAdmin, canAssignRole, canManageTargetRole, isValidRole } from '../middleware/roles.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 
 const router = Router();
@@ -22,12 +22,21 @@ async function getUserById(id) {
   return rows[0] || null;
 }
 
-router.use(requireAuth, requireUsersSection);
+async function countOtherActiveAdmins(excludeId) {
+  const { rows } = await pool.query(
+    `SELECT COUNT(*)::int AS n FROM users
+     WHERE role = $1 AND is_active = true AND id <> $2`,
+    [ROLES.ADMIN, excludeId],
+  );
+  return rows[0]?.n ?? 0;
+}
+
+router.use(requireAuth, requireAdmin);
 
 router.get('/', async (req, res, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT id, email, role,
+      `SELECT id, email, full_name AS "fullName", role,
               password_reset_required AS "passwordResetRequired",
               is_active AS "isActive",
               last_login_at AS "lastLoginAt",
@@ -62,7 +71,7 @@ router.post('/', async (req, res, next) => {
     if (String(password).length < 10) {
       return res.status(400).json({ error: 'La contraseña temporal debe tener al menos 10 caracteres' });
     }
-    if (!canAssignRole(req.user.role, role)) {
+    if (!isValidRole(role) || !canAssignRole(req.user.role, role)) {
       return res.status(403).json({ error: 'No puedes asignar ese rol' });
     }
 
@@ -115,6 +124,29 @@ router.patch('/:id', async (req, res, next) => {
     const vals = [];
     let p = 1;
 
+    const resultingRole = newRole !== undefined ? newRole : target.role;
+    const resultingActive = isActive !== undefined ? Boolean(isActive) : target.isActive;
+    const wasActiveAdmin = target.role === ROLES.ADMIN && target.isActive;
+    const remainsActiveAdmin = resultingRole === ROLES.ADMIN && resultingActive;
+    const self = targetId === req.user.id;
+    const demoting = newRole !== undefined && target.role === ROLES.ADMIN && newRole !== ROLES.ADMIN;
+    const deactivating = isActive !== undefined && isActive === false && target.isActive;
+
+    if (wasActiveAdmin && !remainsActiveAdmin) {
+      const others = await countOtherActiveAdmins(targetId);
+      if (others < 1) {
+        return res.status(409).json({
+          error: 'Debe quedar al menos un administrador activo',
+        });
+      }
+    }
+
+    if (self && (demoting || deactivating)) {
+      return res.status(409).json({
+        error: 'No puedes desactivarte ni degradar tu propio rol de administrador',
+      });
+    }
+
     if (bodyFullName !== undefined) {
       const fn = String(bodyFullName).trim();
       if (!fn) {
@@ -143,22 +175,16 @@ router.patch('/:id', async (req, res, next) => {
     }
 
     if (newRole !== undefined) {
-      if (!canAssignRole(req.user.role, newRole)) {
+      if (!isValidRole(newRole) || !canAssignRole(req.user.role, newRole)) {
         return res.status(403).json({ error: 'No puedes asignar ese rol' });
-      }
-      if (!canManageTargetRole(req.user.role, newRole)) {
-        return res.status(403).json({ error: 'No puedes dejar al usuario en ese rol' });
       }
       sets.push(`role = $${p++}`);
       vals.push(newRole);
     }
 
     if (isActive !== undefined) {
-      if (targetId === req.user.id && isActive === false) {
-        return res.status(400).json({ error: 'No puedes desactivarte a ti mismo' });
-      }
       sets.push(`is_active = $${p++}`);
-      vals.push(isActive);
+      vals.push(Boolean(isActive));
     }
 
     if (sets.length === 0) {
@@ -200,7 +226,7 @@ router.patch('/:id', async (req, res, next) => {
       });
     }
 
-    if (isActive !== undefined && isActive !== target.isActive) {
+    if (isActive !== undefined && Boolean(isActive) !== target.isActive) {
       await writeAudit({
         actorUserId: req.user.id,
         action: isActive ? ACTIONS.USER_ACTIVATED : ACTIONS.USER_DEACTIVATED,

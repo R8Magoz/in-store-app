@@ -4,7 +4,7 @@ export type User = {
   id: string;
   email: string;
   fullName?: string;
-  role: 'super_admin' | 'admin' | 'tienda';
+  role: 'admin' | 'user';
   passwordResetRequired: boolean;
   lastLoginAt?: string | null;
 };
