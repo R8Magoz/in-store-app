@@ -24,16 +24,16 @@ export function VideoEmbed({ provider, externalId, startSeconds = 0, title = 'V�
   const [loaded, setLoaded] = useState(false);
   const src = embedSrc(provider, externalId, startSeconds);
   if (!src) {
-    return <p className="text-sm text-solana-muted">Vídeo no disponible</p>;
+    return <p className="text-sm text-text-muted">Vídeo no disponible</p>;
   }
 
   return (
-    <div className={`relative w-full overflow-hidden rounded-xl border border-solana-border bg-solana-light aspect-video ${className}`}>
+    <div className={`relative w-full overflow-hidden rounded-xl border border-border bg-alpha-teja-7 aspect-video ${className}`}>
       {!loaded && (
         <button
           type="button"
           onClick={() => setLoaded(true)}
-          className="absolute inset-0 flex items-center justify-center text-sm font-semibold text-solana-primary hover:bg-solana-light/80"
+          className="absolute inset-0 flex items-center justify-center text-sm font-semibold text-text hover:bg-alpha-teja-7/80"
         >
           Cargar vídeo
         </button>

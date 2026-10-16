@@ -73,8 +73,8 @@ export default function GuidesListPage({ basePath }: Props) {
     <div className="space-y-6 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-serif text-solana-primary">Recetas y guías</h1>
-          <p className="text-sm text-solana-muted mt-1">{filteredHint}</p>
+          <h1 className="text-2xl md:text-3xl text-text">Recetas y guías</h1>
+          <p className="text-sm text-text-muted mt-1">{filteredHint}</p>
         </div>
         {isAdmin && (
           <SolanaButton className="w-full sm:w-auto shrink-0" onClick={createGuide} disabled={busy}>
@@ -88,12 +88,12 @@ export default function GuidesListPage({ basePath }: Props) {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Buscar…"
-          className="sm:col-span-2 rounded-xl border-2 border-solana-border px-3 py-2.5 text-sm min-h-[44px] bg-white text-solana-primary focus:outline-none focus:border-solana-terracotta"
+          className="inp"
         />
         <select
           value={type}
           onChange={(e) => setType(e.target.value)}
-          className="rounded-xl border-2 border-solana-border px-3 py-2.5 text-sm min-h-[44px] bg-white text-solana-primary"
+          className="inp"
         >
           <option value="">Todos los tipos</option>
           <option value="receta">Recetas</option>
@@ -102,7 +102,7 @@ export default function GuidesListPage({ basePath }: Props) {
         <select
           value={categoryId}
           onChange={(e) => setCategoryId(e.target.value)}
-          className="rounded-xl border-2 border-solana-border px-3 py-2.5 text-sm min-h-[44px] bg-white text-solana-primary"
+          className="inp"
         >
           <option value="">Todas las categorías</option>
           {categories.map((c) => (
@@ -116,25 +116,25 @@ export default function GuidesListPage({ basePath }: Props) {
         </SolanaButton>
       </form>
 
-      {err && <p className="text-sm text-red-700 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{err}</p>}
+      {err && <p className="text-sm toast toast--error rounded-lg px-3 py-2">{err}</p>}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {guides.map((g) => (
           <Link
             key={g.id}
             to={`${basePath}/${g.slug || g.id}`}
-            className="rounded-2xl border border-solana-border bg-white overflow-hidden shadow-soft hover:shadow-floating transition-shadow flex flex-col"
+            className="card !p-0 overflow-hidden hover:shadow-card transition-shadow flex flex-col"
           >
-            <div className="aspect-[16/10] bg-solana-light overflow-hidden">
+            <div className="aspect-[16/10] bg-alpha-teja-7 overflow-hidden">
               {g.coverImageUrl ? (
                 <img src={g.coverImageUrl} alt="" className="w-full h-full object-cover" />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-solana-muted text-sm">Sin portada</div>
+                <div className="w-full h-full flex items-center justify-center text-text-muted text-sm">Sin portada</div>
               )}
             </div>
             <div className="p-4 space-y-2 flex-1">
               <div className="flex flex-wrap gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-solana-light text-solana-primary border border-solana-border/60">
+                <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-alpha-teja-7 text-text border border-border/60">
                   {g.type === 'receta' ? 'Receta' : 'Procedimiento'}
                 </span>
                 {isAdmin && !g.isPublished && (
@@ -143,16 +143,16 @@ export default function GuidesListPage({ basePath }: Props) {
                   </span>
                 )}
               </div>
-              <h2 className="font-serif text-lg text-solana-primary leading-snug">{g.title}</h2>
-              <p className="text-sm text-solana-muted line-clamp-2">{g.summary || 'Sin resumen'}</p>
-              {g.category && <p className="text-xs text-solana-violet font-semibold">{g.category.name}</p>}
+              <h2 className="text-lg text-text leading-snug">{g.title}</h2>
+              <p className="text-sm text-text-muted line-clamp-2">{g.summary || 'Sin resumen'}</p>
+              {g.category && <p className="text-xs text-azulejo font-semibold">{g.category.name}</p>}
             </div>
           </Link>
         ))}
       </div>
 
       {guides.length === 0 && !err && (
-        <p className="text-center text-sm text-solana-muted py-10">No hay guías con estos filtros.</p>
+        <p className="text-center text-sm text-text-muted py-10">No hay guías con estos filtros.</p>
       )}
     </div>
   );

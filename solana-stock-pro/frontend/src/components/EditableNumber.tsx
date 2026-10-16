@@ -43,9 +43,9 @@ export function EditableNumber({
           if (raw === '') onChange(null);
           else onChange(Number(raw));
         }}
-        className={`w-full rounded-xl border-2 border-solana-border bg-white px-3 py-2 text-solana-primary focus:outline-none focus:border-solana-terracotta min-h-[44px] ${inputClassName}`}
+        className={`inp
       />
-      {suffix ? <span className="text-sm text-solana-muted shrink-0">{suffix}</span> : null}
+      {suffix ? <span className="text-sm text-text-muted shrink-0">{suffix}</span> : null}
     </div>
   );
 }
