@@ -1,3 +1,4 @@
+<!-- DEPRECATED: functional reference only. Not deployed. Do not extend. Product lives in frontend/ + backend/. -->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -137,16 +138,6 @@
       text-transform: uppercase;
       line-height: 1.25;
     }
-    @keyframes pinShake {
-      0%   { transform: translateX(0); }
-      15%  { transform: translateX(-8px); }
-      30%  { transform: translateX(7px); }
-      45%  { transform: translateX(-5px); }
-      60%  { transform: translateX(4px); }
-      75%  { transform: translateX(-2px); }
-      100% { transform: translateX(0); }
-    }
-    .pin-shake { animation: pinShake 0.45s ease-out forwards; }
   </style>
 </head>
 <body>
@@ -255,7 +246,6 @@
           nombre: 'Usuario tienda (ejemplo)',
           email: 'tienda.demo@solana.local',
           passwordInicial: 'DemoTienda01',
-          pin: '1234',
           rol: 'tienda',
           activo: true,
           creadoAt: '2025-01-15T10:00:00.000Z',
@@ -265,13 +255,11 @@
           nombre: 'Usuario admin (ejemplo)',
           email: 'admin.demo@solana.local',
           passwordInicial: 'DemoAdmin01',
-          pin: '5678',
           rol: 'admin',
           activo: true,
           creadoAt: '2025-01-15T10:00:00.000Z',
         },
       ],
-      fichajes: [],
     };
 
     const normalizeDb = (parsed) => {
@@ -295,11 +283,10 @@
           : [],
         sesionesConteo: safe.sesionesConteo && typeof safe.sesionesConteo === 'object' ? safe.sesionesConteo : {},
         cierresSesionConteo: Array.isArray(safe.cierresSesionConteo) ? safe.cierresSesionConteo : [],
-        usuarios: Array.isArray(safe.usuarios) ? safe.usuarios.map(u => ({
-          ...u,
-          pin: u.pin || '1234',
-        })) : [...initialDB.usuarios],
-        fichajes: Array.isArray(safe.fichajes) ? safe.fichajes : [],
+        usuarios: Array.isArray(safe.usuarios) ? safe.usuarios.map(u => {
+          const { pin: _removedPin, ...rest } = u;
+          return rest;
+        }) : [...initialDB.usuarios],
       };
     };
 
@@ -332,107 +319,6 @@
       const s = x.toFixed(3).replace(/\.?0+$/, '');
       return s;
     };
-
-    const fmtDuracion = (minutos) => {
-      if (!minutos && minutos !== 0) return '—';
-      const h = Math.floor(Math.abs(minutos) / 60);
-      const m = Math.round(Math.abs(minutos) % 60);
-      if (h === 0) return `${m}m`;
-      if (m === 0) return `${h}h`;
-      return `${h}h ${m}m`;
-    };
-
-    const fmtHora = (isoStr) => {
-      if (!isoStr) return '—';
-      return new Date(isoStr).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-    };
-
-    const fmtHoraConSegundos = (isoStr) => {
-      if (!isoStr) return '—';
-      const d = new Date(isoStr);
-      return [
-        String(d.getHours()).padStart(2, '0'),
-        String(d.getMinutes()).padStart(2, '0'),
-        String(d.getSeconds()).padStart(2, '0'),
-      ].join(':');
-    };
-
-    const calcTurno = (fichajesDelDia) => {
-      const sorted = [...fichajesDelDia].sort((a, b) => new Date(a.ts) - new Date(b.ts));
-
-      let workedMs = 0;
-      let pausedMs = 0;
-      let activeEntrada = null;
-      let activePausa = null;
-      const now = new Date();
-
-      for (const f of sorted) {
-        const ts = new Date(f.ts);
-
-        if (f.tipo === 'entrada' || f.tipo === 'fin_pausa') {
-          if (activePausa) {
-            pausedMs += ts - activePausa;
-            activePausa = null;
-          }
-          activeEntrada = ts;
-        } else if (f.tipo === 'inicio_pausa') {
-          if (activeEntrada) {
-            workedMs += ts - activeEntrada;
-            activeEntrada = null;
-          }
-          activePausa = ts;
-        } else if (f.tipo === 'salida') {
-          if (activeEntrada) {
-            workedMs += ts - activeEntrada;
-            activeEntrada = null;
-          }
-          if (activePausa) {
-            pausedMs += ts - activePausa;
-            activePausa = null;
-          }
-        }
-      }
-
-      const lastFichaje = sorted[sorted.length - 1];
-      const isClosed = lastFichaje?.tipo === 'salida';
-
-      if (!isClosed) {
-        if (activeEntrada) workedMs += now - activeEntrada;
-        if (activePausa) pausedMs += now - activePausa;
-      }
-
-      const worked = Math.round(workedMs / 60000);
-      const paused = Math.round(pausedMs / 60000);
-      const overtime = Math.max(0, worked - 480);
-
-      const estado =
-        !lastFichaje ? 'sin_fichar' :
-        lastFichaje.tipo === 'salida' ? 'salido' :
-        lastFichaje.tipo === 'inicio_pausa' ? 'en_pausa' :
-        'trabajando';
-
-      return { worked, paused, overtime, estado, lastFichaje, isClosed };
-    };
-
-    const addDaysToISO = (isoYmd, deltaDays) => {
-      const d = new Date(isoYmd + 'T12:00:00');
-      d.setDate(d.getDate() + deltaDays);
-      return d.toISOString().slice(0, 10);
-    };
-
-    const FICHAJE_TIPO_LABEL = {
-      entrada: 'Entrada',
-      salida: 'Salida',
-      inicio_pausa: 'Inicio de pausa',
-      fin_pausa: 'Fin de pausa',
-    };
-
-    const tipoLabel = (tipo) => ({
-      entrada: 'entrada',
-      salida: 'salida',
-      inicio_pausa: 'inicio de pausa',
-      fin_pausa: 'fin de pausa',
-    }[tipo] || tipo);
 
     const Qty = ({ children, className = '' }) => <span className={`solana-qty ${className}`.trim()}>{children}</span>;
 
@@ -1150,1081 +1036,6 @@
       );
     };
 
-    // ─── Fichaje Portal (kiosk PIN) ───────────────────────────────────────────────
-    const fechaDesdeTs = (iso) => {
-      const d = new Date(iso);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    };
-
-    const FichajePortal = ({ showPinModal = false }) => {
-      const { db, setDb, addToast } = useApp();
-      const [pinInput, setPinInput] = useState('');
-      const [pinError, setPinError] = useState(false);
-      const [worker, setWorker] = useState(null);
-      const [pendingAction, setPendingAction] = useState(null);
-      const [successView, setSuccessView] = useState(null);
-      const [successCountdown, setSuccessCountdown] = useState(5);
-      const [dimmed, setDimmed] = useState(false);
-      const [now, setNow] = useState(() => new Date());
-      const shakeRef = useRef(null);
-      const pinErrorKeyRef = useRef(0);
-      const dimTimerRef = useRef(null);
-      const resetIdleTimerRef = useRef(null);
-      const pinTimeoutRef = useRef(null);
-
-      useEffect(() => {
-        const t = setInterval(() => setNow(new Date()), 1000);
-        return () => clearInterval(t);
-      }, []);
-
-      useEffect(() => {
-        if (!pinError || !shakeRef.current) return;
-        const el = shakeRef.current;
-        pinErrorKeyRef.current += 1;
-        el.classList.remove('pin-shake');
-        void el.offsetWidth;
-        el.classList.add('pin-shake');
-        const rm = setTimeout(() => el.classList.remove('pin-shake'), 450);
-        return () => clearTimeout(rm);
-      }, [pinError]);
-
-      const resetToIdle = useCallback((delay = 5000) => {
-        if (resetIdleTimerRef.current) clearTimeout(resetIdleTimerRef.current);
-        resetIdleTimerRef.current = setTimeout(() => {
-          resetIdleTimerRef.current = null;
-          setWorker(null);
-          setPinInput('');
-          setPendingAction(null);
-          setPinError(false);
-          setSuccessView(null);
-          setSuccessCountdown(5);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }, delay);
-      }, []);
-
-      useEffect(() => {
-        return () => {
-          if (resetIdleTimerRef.current) clearTimeout(resetIdleTimerRef.current);
-        };
-      }, []);
-
-      useEffect(() => {
-        return () => clearTimeout(pinTimeoutRef.current);
-      }, []);
-
-      useEffect(() => {
-        if (worker !== null) return;
-        if (showPinModal) return;
-        clearTimeout(pinTimeoutRef.current);
-        if (!pinInput.length || pinInput.length >= 4) return;
-        pinTimeoutRef.current = setTimeout(() => {
-          setPinInput('');
-          setPinError(false);
-        }, 10000);
-        return () => clearTimeout(pinTimeoutRef.current);
-      }, [pinInput, worker, showPinModal]);
-
-      useEffect(() => {
-        if (worker !== null) return;
-        if (showPinModal) return;
-        const onKey = (e) => {
-          const tag = document.activeElement?.tagName?.toLowerCase();
-          if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-          if (e.key >= '0' && e.key <= '9') {
-            e.preventDefault();
-            const d = e.key;
-            setPinInput((prev) => {
-              if (prev.length >= 4) return prev;
-              const next = prev + d;
-              setPinError(false);
-              if (next.length === 4) setTimeout(() => resolvePinRef.current(next), 150);
-              return next;
-            });
-          } else if (e.key === 'Backspace') {
-            e.preventDefault();
-            setPinInput((prev) => prev.slice(0, -1));
-            setPinError(false);
-          }
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-      }, [worker, showPinModal]);
-
-      const resolvePinRef = useRef(() => {});
-
-      const fichajesHoy = !worker
-        ? []
-        : (db.fichajes || [])
-            .filter(f => f.trabajadorId === worker.id && f.fecha === todayISO())
-            .sort((a, b) => new Date(a.ts) - new Date(b.ts));
-      const turno = worker ? calcTurno(fichajesHoy) : null;
-
-      const registrarFichaje = (trabajadorId, tipo, tsIso) => {
-        const ts = tsIso || new Date().toISOString();
-        const nuevoFichaje = {
-          id: Date.now() + Math.random(),
-          trabajadorId,
-          fecha: fechaDesdeTs(ts),
-          tipo,
-          ts,
-          nota: '',
-        };
-        setDb(prev => ({ ...prev, fichajes: [...(prev.fichajes || []), nuevoFichaje] }));
-      };
-
-      const resolvePin = useCallback((code) => {
-        const found = (db.usuarios || []).find(u => u.activo !== false && String(u.pin || '') === code);
-        if (found) {
-          if (resetIdleTimerRef.current) {
-            clearTimeout(resetIdleTimerRef.current);
-            resetIdleTimerRef.current = null;
-          }
-          setWorker(found);
-          setPinInput('');
-          setPinError(false);
-          setSuccessView(null);
-          setSuccessCountdown(5);
-        } else {
-          setPinError(true);
-          setTimeout(() => {
-            setPinInput('');
-            setPinError(false);
-          }, 800);
-        }
-      }, [db.usuarios]);
-
-      resolvePinRef.current = resolvePin;
-
-      const handleNumpad = (digit) => {
-        if (pinInput.length >= 4) return;
-        const next = pinInput + digit;
-        setPinInput(next);
-        setPinError(false);
-        if (next.length === 4) setTimeout(() => resolvePin(next), 150);
-      };
-
-      const handleDelete = () => {
-        setPinInput(prev => prev.slice(0, -1));
-        setPinError(false);
-      };
-
-      const validateAction = (tipo) => {
-        const sorted = [...fichajesHoy].sort((a, b) => new Date(a.ts) - new Date(b.ts));
-        const last = sorted[sorted.length - 1];
-        if (tipo === 'entrada') {
-          if (last && last.tipo !== 'salida') {
-            addToast('Ya tienes una entrada activa hoy. Usa «Iniciar pausa» o «Salir».', 'error');
-            return false;
-          }
-        }
-        if (tipo === 'salida') {
-          const t = calcTurno(fichajesHoy);
-          if (t.estado !== 'trabajando' && t.estado !== 'en_pausa') {
-            addToast('No hay entrada activa. Contacta con el administrador.', 'error');
-            return false;
-          }
-        }
-        return true;
-      };
-
-      const handleActionTap = (tipo) => {
-        if (!validateAction(tipo)) return;
-        setPendingAction({ tipo, ts: new Date().toISOString() });
-      };
-
-      const confirmarFichaje = () => {
-        if (!pendingAction || !worker) return;
-        const pa = pendingAction;
-        registrarFichaje(worker.id, pa.tipo, pa.ts);
-        setPendingAction(null);
-        addToast(`${tipoLabel(pa.tipo)} registrada ✓`, 'success');
-        setSuccessView({ tipo: pa.tipo, ts: pa.ts });
-        resetToIdle(5000);
-      };
-
-      const getInitials = (nombre) => nombre.trim().split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
-
-      const firstName = (n) => (n || '').trim().split(/\s+/)[0] || '';
-
-      const greetingSuccess = (tipo, nombre) => {
-        const fn = firstName(nombre);
-        if (tipo === 'entrada') return `¡Buenas, ${fn}!`;
-        if (tipo === 'inicio_pausa') return `¡Descansa, ${fn}!`;
-        if (tipo === 'fin_pausa') return `¡A por ello, ${fn}!`;
-        if (tipo === 'salida') return `¡Hasta luego, ${fn}!`;
-        return 'Registrado';
-      };
-
-      const rolEtiqueta = (w) => (w.rol === 'admin' ? 'Administración' : 'Tienda');
-
-      const estadoDot = (estado) => (
-        estado === 'sin_fichar' ? 'bg-red-600' :
-        estado === 'trabajando' ? 'bg-green-600' :
-        estado === 'en_pausa' ? 'bg-amber-500' : 'bg-solana-muted'
-      );
-
-      const estadoTexto = (estado) => (
-        estado === 'sin_fichar' ? 'Sin fichar' :
-        estado === 'trabajando' ? 'Trabajando' :
-        estado === 'en_pausa' ? 'En pausa' : 'Turno completado'
-      );
-
-      const estadoColorClass = (estado) => (
-        estado === 'sin_fichar' ? 'text-red-700' :
-        estado === 'trabajando' ? 'text-green-700' :
-        estado === 'en_pausa' ? 'text-amber-700' : 'text-solana-muted'
-      );
-
-      const dotClass = (tipo) => (
-        tipo === 'entrada' || tipo === 'fin_pausa' ? 'bg-green-600' :
-        tipo === 'inicio_pausa' ? 'bg-amber-500' : 'bg-solana-muted'
-      );
-
-      const liveHM = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-
-      const ultimasJornadas = useMemo(() => {
-        if (!worker) return [];
-        const hoy = todayISO();
-        const datesSet = new Set();
-        (db.fichajes || []).forEach(f => {
-          if (f.trabajadorId === worker.id && f.fecha !== hoy) datesSet.add(f.fecha);
-        });
-        const dates = [...datesSet].sort((a, b) => b.localeCompare(a)).slice(0, 5);
-        return dates.map(fecha => {
-          const fs = (db.fichajes || []).filter(f => f.trabajadorId === worker.id && f.fecha === fecha)
-            .sort((a, b) => new Date(a.ts) - new Date(b.ts));
-          const t = calcTurno(fs);
-          const entradas = fs.filter(f => f.tipo === 'entrada');
-          const salidas = fs.filter(f => f.tipo === 'salida');
-          const firstEnt = entradas[0];
-          const lastSal = salidas.length ? salidas[salidas.length - 1] : null;
-          const salidaStr = lastSal ? fmtHoraConSegundos(lastSal.ts) : ((t.estado === 'trabajando' || t.estado === 'en_pausa') ? 'activo' : '—');
-          return {
-            fecha,
-            label: new Date(fecha + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).toLowerCase(),
-            ent: firstEnt ? fmtHoraConSegundos(firstEnt.ts) : '—',
-            sal: salidaStr,
-            worked: t.worked,
-            overtime: t.overtime,
-          };
-        });
-      }, [db.fichajes, worker, now]);
-
-      const headerDateIdle = now.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toLowerCase();
-      const headerDateWorker = now.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toLowerCase();
-      const clockFull = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-
-      const cambiarUsuario = () => {
-        setWorker(null);
-        setPinInput('');
-        setPendingAction(null);
-        setPinError(false);
-        setSuccessView(null);
-        setSuccessCountdown(5);
-      };
-
-      useEffect(() => {
-        if (!successView) return;
-        setSuccessCountdown(5);
-        const iv = setInterval(() => {
-          setSuccessCountdown(prev => (prev <= 1 ? 0 : prev - 1));
-        }, 1000);
-        return () => clearInterval(iv);
-      }, [successView]);
-
-      const resetDimTimer = useCallback(() => {
-        if (dimTimerRef.current) clearTimeout(dimTimerRef.current);
-        setDimmed(false);
-        dimTimerRef.current = setTimeout(() => setDimmed(true), 2 * 60 * 1000);
-      }, []);
-
-      useEffect(() => {
-        if (worker !== null || showPinModal) return;
-        resetDimTimer();
-        const onAct = () => resetDimTimer();
-        window.addEventListener('pointerdown', onAct);
-        window.addEventListener('keydown', onAct);
-        return () => {
-          window.removeEventListener('pointerdown', onAct);
-          window.removeEventListener('keydown', onAct);
-          if (dimTimerRef.current) clearTimeout(dimTimerRef.current);
-        };
-      }, [worker, showPinModal, resetDimTimer]);
-
-      return (
-        <div className="w-full max-w-sm mx-auto flex flex-col min-h-0 h-[100dvh] max-h-[100dvh] overflow-hidden bg-solana-bg animate-fade-in safe-pb">
-          {worker === null ? (
-            <div className="w-full px-4 sm:px-0 relative flex-1 flex flex-col min-h-0">
-              {dimmed && (
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={resetDimTimer}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') resetDimTimer(); }}
-                  className="absolute inset-0 bg-solana-bg/90 z-10 flex items-center justify-center cursor-pointer"
-                >
-                  <p className="font-serif text-solana-muted text-lg">Toca para continuar</p>
-                </div>
-              )}
-              <div className="bg-solana-primary rounded-xl px-5 py-4 flex items-baseline justify-between">
-                <span className="font-serif text-2xl text-solana-bg tracking-widest">SOLANA</span>
-                <span className="font-serif text-xl text-solana-bg/80 tabular-nums">{clockFull}</span>
-              </div>
-              <p className="text-[11px] text-solana-muted/55 tracking-wide mt-2 mb-0 text-center">{headerDateIdle}</p>
-              <p className="text-sm text-solana-muted text-center mt-8 mb-5">Introduce tu código</p>
-              <div className="w-full max-w-xs mx-auto px-4 sm:px-0 pb-6">
-                <div ref={shakeRef} className="flex justify-center gap-4 mb-8">
-                  {[0, 1, 2, 3].map(i => (
-                    <div
-                      key={i}
-                      className={`w-3.5 h-3.5 rounded-full transition-all duration-150 ${
-                        i < pinInput.length
-                          ? pinError ? 'border border-red-400 bg-red-200 scale-110' : 'bg-solana-terracotta border border-transparent scale-110'
-                          : pinError ? 'border border-red-400 bg-red-200' : 'border border-solana-primary/20 bg-transparent'
-                      }`}
-                    />
-                  ))}
-                </div>
-                <div className="grid grid-cols-3 gap-2.5">
-                  {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(d => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => handleNumpad(d)}
-                      className="aspect-[4/3] bg-white border border-solana-border rounded-xl font-serif text-2xl font-bold text-solana-primary flex items-center justify-center active:scale-95 active:bg-solana-light transition-transform min-h-[56px] sm:min-h-[64px]"
-                    >
-                      {d}
-                    </button>
-                  ))}
-                  <div />
-                  <button
-                    type="button"
-                    onClick={() => handleNumpad('0')}
-                    className="aspect-[4/3] bg-white border border-solana-border rounded-xl font-serif text-2xl font-bold text-solana-primary flex items-center justify-center active:scale-95 active:bg-solana-light transition-transform min-h-[56px] sm:min-h-[64px]"
-                  >
-                    0
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDelete}
-                    className="aspect-[4/3] bg-white border border-solana-border rounded-xl font-sans text-sm text-solana-muted flex items-center justify-center active:scale-95 active:bg-solana-light transition-transform min-h-[56px] sm:min-h-[64px]"
-                  >
-                    ⌫
-                  </button>
-                </div>
-                {pinError && (
-                  <p className="text-red-600 text-sm text-center mt-4">Código incorrecto. Inténtalo de nuevo.</p>
-                )}
-              </div>
-            </div>
-          ) : (
-            <>
-              <header className="bg-solana-primary px-4 py-4 shrink-0">
-                <div className="flex items-start gap-3">
-                  <div className="w-14 h-14 rounded-full bg-solana-terracotta flex items-center justify-center text-xl font-bold text-white shrink-0">
-                    {getInitials(worker.nombre)}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold text-solana-bg leading-tight break-words">{worker.nombre}</p>
-                    <p className="text-solana-bg/70 text-sm mt-0.5">{rolEtiqueta(worker)}</p>
-                  </div>
-                </div>
-                <p className="font-serif text-5xl text-solana-bg tabular-nums tracking-tight mt-4 text-center">{clockFull}</p>
-                <p className="text-solana-bg/60 text-sm text-center mt-1">{headerDateWorker}</p>
-              </header>
-              <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-2xl border border-solana-border bg-white p-3">
-                    <p className="text-[9px] font-sans uppercase tracking-widest text-solana-muted">Hoy trabajado</p>
-                    <p className="font-serif text-xl text-solana-primary mt-1">{turno.worked > 0 ? fmtDuracion(turno.worked) : '—'}</p>
-                  </div>
-                  <div className="rounded-2xl border border-solana-border bg-white p-3">
-                    <p className="text-[9px] font-sans uppercase tracking-widest text-solana-muted">Estado</p>
-                    {turno.estado === 'en_pausa' ? (
-                      <div className="mt-1">
-                        <div className="flex items-center gap-2">
-                          <div className="w-2 h-2 rounded-full bg-amber-500 flex-shrink-0"/>
-                          <span className="text-sm font-bold text-amber-700">En pausa</span>
-                        </div>
-                        <p className="text-[10px] text-amber-600/70 mt-0.5 ml-4">
-                          {fmtDuracion(turno.paused)} de pausa
-                        </p>
-                      </div>
-                    ) : (
-                      <p className={`text-xl font-serif mt-1 flex items-center gap-2 ${estadoColorClass(turno.estado)}`}>
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${estadoDot(turno.estado)}`}/>
-                        {estadoTexto(turno.estado)}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {successView ? (
-                  <div className="text-center py-6 bg-white rounded-2xl border border-solana-border/50 px-3">
-                    <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                      <Icons.Check className="w-8 h-8 text-green-700"/>
-                    </div>
-                    <p className="text-xl font-serif text-solana-primary font-bold">{greetingSuccess(successView.tipo, worker.nombre)}</p>
-                    <p className="text-sm text-solana-muted mt-1">Registrado a las {fmtHoraConSegundos(successView.ts)}</p>
-                    <p className="text-xs text-solana-muted/60 mt-3">Pantalla se reiniciará en {successCountdown}s</p>
-                  </div>
-                ) : pendingAction ? (
-                      <div className="bg-solana-light border border-solana-border rounded-2xl p-4 mb-3">
-                        <p className="text-base font-bold text-solana-primary mb-1">
-                          ¿Confirmar {tipoLabel(pendingAction.tipo)}?
-                        </p>
-                        <p className="text-sm text-solana-muted mb-1">a las</p>
-                        <p className="text-2xl font-serif text-solana-primary mb-4">{fmtHoraConSegundos(pendingAction.ts)}</p>
-                        <div className="flex gap-3">
-                          <button
-                            type="button"
-                            onClick={confirmarFichaje}
-                            className="flex-1 min-h-[56px] bg-solana-primary text-solana-bg rounded-xl font-bold text-base"
-                          >
-                            Sí, registrar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPendingAction(null)}
-                            className="flex-1 min-h-[56px] border border-solana-border rounded-xl text-solana-muted text-base bg-white"
-                          >
-                            Cancelar
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        {turno.overtime > 0 && (
-                          <div className="flex items-center gap-2 bg-orange-50 border border-orange-200 rounded-xl px-3 py-2 mb-1">
-                            <Icons.Alert className="w-4 h-4 text-orange-600 shrink-0"/>
-                            <span className="text-xs font-bold text-orange-800">
-                              Horas extra: {fmtDuracion(turno.overtime)} — avisa al responsable
-                            </span>
-                          </div>
-                        )}
-                        {turno.estado === 'sin_fichar' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleActionTap('entrada')}
-                              className="w-full min-h-[72px] rounded-xl bg-green-700 text-white text-lg font-serif font-bold shadow-sm"
-                            >
-                              Entrar — {liveHM}
-                            </button>
-                            <p className="text-[10px] text-solana-muted/40 text-center tracking-wide mt-1 mb-4">Toca para confirmar</p>
-                          </>
-                        )}
-                        {turno.estado === 'trabajando' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleActionTap('inicio_pausa')}
-                              className="w-full min-h-[72px] rounded-xl bg-solana-primary text-solana-bg text-lg font-serif font-bold shadow-sm"
-                            >
-                              Iniciar pausa — {liveHM}
-                            </button>
-                            <p className="text-[10px] text-solana-muted/40 text-center tracking-wide mt-1 mb-2">Toca para confirmar</p>
-                            <button
-                              type="button"
-                              onClick={() => handleActionTap('salida')}
-                              className="w-full mt-1 min-h-[52px] rounded-xl border border-solana-border bg-transparent text-solana-muted text-sm font-medium"
-                            >
-                              Salir del turno — {liveHM}
-                            </button>
-                          </>
-                        )}
-                        {turno.estado === 'en_pausa' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleActionTap('fin_pausa')}
-                              className="w-full min-h-[72px] rounded-xl bg-solana-terracotta text-white text-lg font-serif font-bold shadow-sm"
-                            >
-                              Retomar trabajo — {fmtHora(now.toISOString())}
-                            </button>
-                            <p className="text-[10px] text-solana-muted/40 text-center tracking-wide mt-1 mb-2">Toca para confirmar</p>
-                            <button
-                              type="button"
-                              onClick={() => handleActionTap('salida')}
-                              className="w-full min-h-[52px] rounded-xl border border-solana-border bg-transparent text-solana-muted text-sm font-medium"
-                            >
-                              Salir del turno — {fmtHora(now.toISOString())}
-                            </button>
-                          </>
-                        )}
-                        {turno.estado === 'salido' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleActionTap('entrada')}
-                              className="w-full min-h-[72px] rounded-xl bg-solana-primary/70 text-solana-bg text-lg font-serif font-bold shadow-sm"
-                            >
-                              Registrar nueva entrada — {liveHM}
-                            </button>
-                            <p className="text-[10px] text-solana-muted/40 text-center tracking-wide mt-1 mb-4">Toca para confirmar</p>
-                          </>
-                        )}
-                      </>
-                    )}
-
-                <div className="pt-2">
-                  <p className="text-center text-[9px] font-medium uppercase tracking-widest text-solana-muted/50 mb-2">Registro de hoy</p>
-                  {fichajesHoy.length === 0 ? (
-                    <p className="text-sm text-solana-muted text-center">Sin registros hoy</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {(() => {
-                        const sorted = [...fichajesHoy].sort((a, b) => new Date(a.ts) - new Date(b.ts));
-                        return sorted.map((f, i) => {
-                          let durLabel = '';
-                          if (f.tipo === 'inicio_pausa') {
-                            const next = sorted[i + 1];
-                            if (next && next.tipo === 'fin_pausa') {
-                              const mins = Math.round((new Date(next.ts) - new Date(f.ts)) / 60000);
-                              durLabel = fmtDuracion(mins);
-                            } else {
-                              const mins = Math.round((now - new Date(f.ts)) / 60000);
-                              durLabel = `${fmtDuracion(mins)} en curso`;
-                            }
-                          }
-                          return (
-                            <div key={f.id} className="flex gap-2 items-center text-sm">
-                              <span className="text-solana-muted tabular-nums min-w-[5.5rem] shrink-0">{fmtHoraConSegundos(f.ts)}</span>
-                              <span className={`w-2 h-2 rounded-full shrink-0 ${dotClass(f.tipo)}`}/>
-                              <span className="font-medium text-solana-primary flex-1 min-w-0">{FICHAJE_TIPO_LABEL[f.tipo] || f.tipo}</span>
-                              {durLabel ? <span className="text-xs text-solana-muted shrink-0">{durLabel}</span> : null}
-                            </div>
-                          );
-                        });
-                      })()}
-                    </div>
-                  )}
-                </div>
-
-                <div className="pt-2 border-t border-solana-border/40">
-                  <p className="text-center text-[9px] font-medium uppercase tracking-widest text-solana-muted/50 mb-2">Últimas jornadas</p>
-                  {ultimasJornadas.length === 0 ? (
-                    <p className="text-xs text-solana-muted text-center">Sin jornadas anteriores</p>
-                  ) : (
-                    <ul className="space-y-2 text-xs">
-                      {ultimasJornadas.map(j => (
-                        <li key={j.fecha} className={`flex flex-wrap justify-between gap-1 ${j.overtime > 0 ? 'text-orange-800 font-semibold' : 'text-solana-primary'}`}>
-                          <span className="capitalize">{j.label}</span>
-                          <span className="tabular-nums">{j.ent}→{j.sal} · {fmtDuracion(j.worked)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={cambiarUsuario}
-                  className="w-full text-sm text-solana-muted py-3 underline min-h-[44px]"
-                >
-                  Cambiar usuario
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      );
-    };
-
-    // ─── Admin Horarios (fichaje) ─────────────────────────────────────────────────
-    const AdminHorarios = () => {
-      const { db, setDb, addToast } = useApp();
-      const [subTab, setSubTab] = useState('hoy');
-      const [nowTick, setNowTick] = useState(() => new Date());
-      const [manualOpen, setManualOpen] = useState(false);
-      const [manualWorker, setManualWorker] = useState(null);
-      const [mTipo, setMTipo] = useState('entrada');
-      const [mFecha, setMFecha] = useState(todayISO());
-      const [mHora, setMHora] = useState(() => {
-        const d = new Date();
-        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-      });
-      const [mNota, setMNota] = useState('');
-
-      useEffect(() => {
-        const t = setInterval(() => setNowTick(new Date()), 1000);
-        return () => clearInterval(t);
-      }, []);
-
-      const activos = useMemo(() => (db.usuarios || []).filter(u => u.activo !== false), [db.usuarios]);
-      const hoyStr = todayISO();
-
-      const fichajesPorTrabajadorHoy = useMemo(() => {
-        const m = {};
-        (db.fichajes || []).forEach(f => {
-          if (f.fecha !== hoyStr) return;
-          if (!m[f.trabajadorId]) m[f.trabajadorId] = [];
-          m[f.trabajadorId].push(f);
-        });
-        Object.keys(m).forEach(k => { m[k].sort((a, b) => new Date(a.ts) - new Date(b.ts)); });
-        return m;
-      }, [db.fichajes, hoyStr, nowTick]);
-
-      const lastSalidaAyer = (workerId) => {
-        const ayer = addDaysToISO(hoyStr, -1);
-        const fs = (db.fichajes || []).filter(f => f.trabajadorId === workerId && f.fecha === ayer)
-          .sort((a, b) => new Date(a.ts) - new Date(b.ts));
-        const salidas = fs.filter(f => f.tipo === 'salida');
-        return salidas.length ? salidas[salidas.length - 1] : null;
-      };
-
-      const openManual = (u) => {
-        setManualWorker(u);
-        setMTipo('entrada');
-        setMFecha(todayISO());
-        const d = new Date();
-        setMHora(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
-        setMNota('Añadido manualmente por admin');
-        setManualOpen(true);
-      };
-
-      const guardarManual = () => {
-        if (!manualWorker) return;
-        const ts = new Date(`${mFecha}T${mHora}:00`);
-        if (Number.isNaN(ts.getTime())) {
-          addToast('Fecha u hora no válida', 'error');
-          return;
-        }
-        const nuevo = {
-          id: Date.now() + Math.random(),
-          trabajadorId: manualWorker.id,
-          fecha: mFecha,
-          tipo: mTipo,
-          ts: ts.toISOString(),
-          nota: mNota.trim(),
-        };
-        setDb(prev => ({ ...prev, fichajes: [...(prev.fichajes || []), nuevo] }));
-        addToast('Fichaje manual guardado ✓', 'success');
-        setManualOpen(false);
-        setManualWorker(null);
-      };
-
-      const ayerSinSalida = (workerId) => {
-        const ayer = addDaysToISO(hoyStr, -1);
-        const fs = (db.fichajes || []).filter(f => f.trabajadorId === workerId && f.fecha === ayer)
-          .sort((a, b) => new Date(a.ts) - new Date(b.ts));
-        if (!fs.length) return false;
-        const last = fs[fs.length - 1];
-        return last.tipo === 'entrada' || last.tipo === 'fin_pausa';
-      };
-
-      const primeraEntradaHoy = (workerId) => {
-        const fs = fichajesPorTrabajadorHoy[workerId] || [];
-        const ent = fs.find(f => f.tipo === 'entrada');
-        return ent ? ent.ts : null;
-      };
-
-      const descansoMenos12h = (workerId) => {
-        const salAnt = lastSalidaAyer(workerId);
-        const entHoy = primeraEntradaHoy(workerId);
-        if (!salAnt || !entHoy) return false;
-        const ms = new Date(entHoy) - new Date(salAnt.ts);
-        return ms >= 0 && ms < 12 * 60 * 60 * 1000;
-      };
-
-      const estadoBadgeVariant = (estado) => (
-        estado === 'trabajando' ? 'success' :
-        estado === 'en_pausa' ? 'warning' :
-        estado === 'salido' ? 'gray' : 'critical'
-      );
-
-      const countsHoy = useMemo(() => {
-        let trab = 0, paus = 0, sal = 0;
-        activos.forEach(u => {
-          const fs = fichajesPorTrabajadorHoy[u.id] || [];
-          const t = calcTurno(fs);
-          if (t.estado === 'trabajando') trab++;
-          else if (t.estado === 'en_pausa') paus++;
-          else if (t.estado === 'salido') sal++;
-        });
-        return { trab, paus, sal };
-      }, [activos, fichajesPorTrabajadorHoy, nowTick]);
-
-      const horaUmbral = () => {
-        const d = new Date();
-        return d.getHours() > 9 || (d.getHours() === 9 && d.getMinutes() > 0);
-      };
-
-      return (
-        <div className="space-y-6 animate-fade-in max-w-6xl">
-          <h1 className="text-2xl font-serif text-solana-primary">Horarios</h1>
-          <div className="flex flex-wrap gap-2 border-b border-solana-border pb-px">
-            <button type="button" onClick={() => setSubTab('hoy')} className={`px-4 py-2.5 min-h-[44px] text-sm font-bold rounded-t-lg border-b-2 ${subTab === 'hoy' ? 'border-solana-terracotta text-solana-primary bg-white' : 'border-transparent text-solana-muted'}`}>Hoy</button>
-            <button type="button" onClick={() => setSubTab('historial')} className={`px-4 py-2.5 min-h-[44px] text-sm font-bold rounded-t-lg border-b-2 ${subTab === 'historial' ? 'border-solana-terracotta text-solana-primary bg-white' : 'border-transparent text-solana-muted'}`}>Historial</button>
-          </div>
-          {subTab === 'hoy' ? (
-            <>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <Card className="!p-4"><p className="text-[11px] font-bold text-solana-muted uppercase">Trabajando ahora</p><p className="text-3xl font-serif font-bold text-solana-primary">{countsHoy.trab}</p></Card>
-              <Card className="!p-4"><p className="text-[11px] font-bold text-solana-muted uppercase">En pausa</p><p className="text-3xl font-serif font-bold text-solana-primary">{countsHoy.paus}</p></Card>
-              <Card className="!p-4"><p className="text-[11px] font-bold text-solana-muted uppercase">Han salido</p><p className="text-3xl font-serif font-bold text-solana-primary">{countsHoy.sal}</p></Card>
-            </div>
-
-            <div className="space-y-2">
-              {activos.filter(u => ayerSinSalida(u.id)).map(u => (
-                <div key={`warn-${u.id}`} className="rounded-xl border border-orange-200 bg-orange-50/80 px-3 py-2 text-sm text-orange-900">
-                  {u.nombre} no fichó salida ayer
-                </div>
-              ))}
-            </div>
-
-            <div className="overflow-x-auto rounded-2xl border border-solana-border/50 bg-white shadow-soft">
-              <table className="w-full text-sm min-w-[720px]">
-                <thead>
-                  <tr className="border-b border-solana-border bg-[rgba(60,10,55,0.06)]">
-                    <th className={TH}>Trabajador</th>
-                    <th className={TH}>Estado</th>
-                    <th className={TH}>Entrada</th>
-                    <th className={TH}>Salida</th>
-                    <th className={TH}>Horas trab.</th>
-                    <th className={TH}>Pausa</th>
-                    <th className={TH}>Extra</th>
-                    <th className={TH}>Alerta</th>
-                    <th className={TH}> </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {activos.map(u => {
-                    const fs = fichajesPorTrabajadorHoy[u.id] || [];
-                    const t = calcTurno(fs);
-                    const entradas = fs.filter(f => f.tipo === 'entrada');
-                    const salidas = fs.filter(f => f.tipo === 'salida');
-                    const primeraEnt = entradas[0];
-                    const ultimaSal = salidas.length ? salidas[salidas.length - 1] : null;
-                    const alerts = [];
-                    if (t.estado === 'sin_fichar' && horaUmbral()) alerts.push({ key: 'late', text: 'Sin fichar', variant: 'warning' });
-                    if (t.overtime > 0) alerts.push({ key: 'ot', text: 'Extra', variant: 'critical' });
-                    if (t.paused > 60) alerts.push({ key: 'br', text: 'Pausa larga', variant: 'warning' });
-                    if (descansoMenos12h(u.id)) alerts.push({ key: 'rest', text: '<12h desc.', variant: 'warning' });
-                    const pausaDisplay = t.estado === 'en_pausa' && !t.isClosed
-                      ? `${fmtDuracion(t.paused)} (activa)`
-                      : t.paused > 0
-                        ? fmtDuracion(t.paused)
-                        : '—';
-                    return (
-                      <tr key={u.id} className="border-b border-solana-border/40 hover:bg-solana-bg/30">
-                        <td className="py-3 px-3 font-bold text-solana-primary">{u.nombre}</td>
-                        <td className="py-3 px-3"><Badge variant={estadoBadgeVariant(t.estado)}>{t.estado === 'trabajando' ? 'Trabajando' : t.estado === 'en_pausa' ? 'En pausa' : t.estado === 'salido' ? 'Salido' : 'Sin fichar'}</Badge></td>
-                        <td className="py-3 px-3 tabular-nums">{primeraEnt ? fmtHoraConSegundos(primeraEnt.ts) : '—'}</td>
-                        <td className="py-3 px-3 tabular-nums">{ultimaSal ? fmtHoraConSegundos(ultimaSal.ts) : '—'}</td>
-                        <td className="py-3 px-3">{t.estado === 'sin_fichar' && t.worked === 0 ? '—' : fmtDuracion(t.worked)}</td>
-                        <td className="py-3 px-3">
-                          <span className={t.estado === 'en_pausa' && !t.isClosed ? 'text-amber-700 font-medium' : ''}>
-                            {pausaDisplay}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3">{t.overtime > 0 ? fmtDuracion(t.overtime) : '—'}</td>
-                        <td className="py-3 px-3">
-                          <div className="flex flex-wrap gap-1">
-                            {alerts.map(a => <Badge key={a.key} variant={a.variant || 'warning'} className="!text-[9px] !normal-case">{a.text}</Badge>)}
-                          </div>
-                        </td>
-                        <td className="py-3 px-3">
-                          <Button variant="secondary" className="min-h-[44px] !text-xs" onClick={() => openManual(u)}>Añadir fichaje</Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            <Modal isOpen={manualOpen} onClose={() => { setManualOpen(false); setManualWorker(null); }} title="Fichaje manual" maxWidth="max-w-md">
-              {manualWorker && (
-                <div className="space-y-4">
-                  <div>
-                    <label className="text-[11px] font-bold text-solana-primary uppercase">Trabajador</label>
-                    <p className="text-sm font-bold mt-1">{manualWorker.nombre}</p>
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-bold text-solana-primary uppercase">Tipo</label>
-                    <select value={mTipo} onChange={e => setMTipo(e.target.value)} className="mt-1 w-full min-h-[44px] rounded-lg border border-solana-border bg-white px-3 text-sm">
-                      <option value="entrada">entrada</option>
-                      <option value="salida">salida</option>
-                      <option value="inicio_pausa">inicio_pausa</option>
-                      <option value="fin_pausa">fin_pausa</option>
-                    </select>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-[11px] font-bold text-solana-primary uppercase">Fecha</label>
-                      <input type="date" value={mFecha} onChange={e => setMFecha(e.target.value)} className="mt-1 w-full min-h-[44px] rounded-lg border border-solana-border px-2 text-sm"/>
-                    </div>
-                    <div>
-                      <label className="text-[11px] font-bold text-solana-primary uppercase">Hora</label>
-                      <input type="time" value={mHora} onChange={e => setMHora(e.target.value)} className="mt-1 w-full min-h-[44px] rounded-lg border border-solana-border px-2 text-sm"/>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-bold text-solana-primary uppercase">Nota</label>
-                    <input value={mNota} onChange={e => setMNota(e.target.value)} className="mt-1 w-full min-h-[44px] rounded-lg border border-solana-border px-3 text-sm"/>
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <Button variant="secondary" onClick={() => { setManualOpen(false); setManualWorker(null); }}>Cancelar</Button>
-                    <Button variant="primary" onClick={guardarManual}>Guardar</Button>
-                  </div>
-                </div>
-              )}
-            </Modal>
-            </>
-          ) : (
-            <AdminHorariosHistorial />
-          )}
-        </div>
-      );
-    };
-
-    const AdminHorariosHistorial = () => {
-      const { db, addToast } = useApp();
-      const [nowTickHist, setNowTickHist] = useState(() => new Date());
-      const [filtroTrab, setFiltroTrab] = useState('todos');
-      const [periodo, setPeriodo] = useState('mes');
-      const [from, setFrom] = useState(() => addDaysToISO(todayISO(), -6));
-      const [to, setTo] = useState(() => todayISO());
-      const [filtroTipo, setFiltroTipo] = useState('todos');
-      const [search, setSearch] = useState('');
-
-      useEffect(() => {
-        const t = setInterval(() => setNowTickHist(new Date()), 60000);
-        return () => clearInterval(t);
-      }, []);
-
-      const activos = useMemo(() => (db.usuarios || []).filter(u => u.activo !== false), [db.usuarios]);
-
-      const rangoFechas = useMemo(() => {
-        let a = from;
-        let b = to;
-        if (new Date(a + 'T12:00') > new Date(b + 'T12:00')) [a, b] = [b, a];
-        const t = todayISO();
-        if (periodo === 'semana') {
-          const d = new Date();
-          const day = d.getDay();
-          const diff = (day + 6) % 7;
-          const mon = new Date(d);
-          mon.setDate(d.getDate() - diff);
-          a = mon.toISOString().slice(0, 10);
-          b = t;
-        } else if (periodo === 'mes') {
-          const d = new Date();
-          const y = d.getFullYear();
-          const m = d.getMonth();
-          const firstDay = new Date(y, m, 1);
-          const lastDay = new Date(y, m + 1, 0);
-          const fmt = (dt) =>
-            `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-          a = fmt(firstDay);
-          b = fmt(lastDay);
-        }
-        const list = [];
-        let cur = a;
-        while (cur <= b) {
-          list.push(cur);
-          cur = addDaysToISO(cur, 1);
-        }
-        return { from: a, to: b, list };
-      }, [periodo, from, to]);
-
-      const fichajesFiltrados = useMemo(() => {
-        let f = [...(db.fichajes || [])];
-        f = f.filter(x => x.fecha >= rangoFechas.from && x.fecha <= rangoFechas.to);
-        if (filtroTrab !== 'todos') f = f.filter(x => x.trabajadorId === Number(filtroTrab));
-        if (filtroTipo === 'entradas') f = f.filter(x => x.tipo === 'entrada');
-        else if (filtroTipo === 'salidas') f = f.filter(x => x.tipo === 'salida');
-        else if (filtroTipo === 'pausas') f = f.filter(x => x.tipo === 'inicio_pausa' || x.tipo === 'fin_pausa');
-        if (search.trim()) {
-          const q = search.trim().toLowerCase();
-          f = f.filter(x => {
-            const w = db.usuarios.find(u => u.id === x.trabajadorId);
-            return (w && w.nombre.toLowerCase().includes(q)) || (x.nota && x.nota.toLowerCase().includes(q));
-          });
-        }
-        f.sort((a, b) => new Date(b.ts) - new Date(a.ts));
-        return f;
-      }, [db.fichajes, db.usuarios, rangoFechas, filtroTrab, filtroTipo, search]);
-
-      const exportarFichajesXLSX = () => {
-        const headers = ['Fecha', 'Trabajador', 'Tipo', 'Hora', 'Nota'];
-        const rows = fichajesFiltrados.map(f => {
-          const worker = db.usuarios.find(u => u.id === f.trabajadorId);
-          return [f.fecha, worker ? worker.nombre : 'Desconocido', f.tipo, fmtHoraConSegundos(f.ts), f.nota || ''];
-        });
-        if (exportXLSX(exportFilename('fichajes_solana'), [headers, ...rows])) addToast('Excel exportado', 'success');
-        else addToast('Error al exportar', 'error');
-      };
-
-      const exportarResumenMensualXLSX = () => {
-        const headers = ['Trabajador', 'Fecha', 'Entrada 1', 'Salida 1', 'Entrada 2', 'Salida 2', 'Horas trabajadas', 'Pausa', 'Horas extra', 'Alertas'];
-        const rows = [];
-        activos.forEach(u => {
-          rangoFechas.list.forEach(fecha => {
-            const fs = (db.fichajes || []).filter(f => f.trabajadorId === u.id && f.fecha === fecha)
-              .sort((a, b) => new Date(a.ts) - new Date(b.ts));
-            const t = calcTurno(fs);
-            const entradas = fs.filter(x => x.tipo === 'entrada');
-            const salidas = fs.filter(x => x.tipo === 'salida');
-            const alertas = [];
-            const ayer = addDaysToISO(fecha, -1);
-            const fsAyer = (db.fichajes || []).filter(f => f.trabajadorId === u.id && f.fecha === ayer).sort((a, b) => new Date(a.ts) - new Date(b.ts));
-            const lastSal = fsAyer.filter(x => x.tipo === 'salida').pop();
-            const firstEnt = entradas[0];
-            if (lastSal && firstEnt && new Date(firstEnt.ts) - new Date(lastSal.ts) < 12 * 60 * 60 * 1000) alertas.push('Descanso<12h');
-            if (t.overtime > 0) alertas.push('Extra');
-            if (t.paused > 60) alertas.push('Pausa larga');
-            rows.push([
-              u.nombre,
-              fecha,
-              entradas[0] ? fmtHoraConSegundos(entradas[0].ts) : '—',
-              salidas[0] ? fmtHoraConSegundos(salidas[0].ts) : '—',
-              entradas[1] ? fmtHoraConSegundos(entradas[1].ts) : '—',
-              salidas[1] ? fmtHoraConSegundos(salidas[1].ts) : '—',
-              fmtDuracion(t.worked),
-              fmtDuracion(t.paused),
-              t.overtime > 0 ? fmtDuracion(t.overtime) : '—',
-              alertas.join('; ') || '—'
-            ]);
-          });
-        });
-        if (exportXLSX(exportFilename('resumen_fichajes_solana'), [headers, ...rows])) addToast('Resumen exportado', 'success');
-        else addToast('Error al exportar', 'error');
-      };
-
-      const resumenPorTrabajador = useMemo(() => {
-        return activos.map(u => {
-          let dias = 0, worked = 0, paused = 0, ot = 0;
-          rangoFechas.list.forEach(fecha => {
-            const fs = (db.fichajes || []).filter(f => f.trabajadorId === u.id && f.fecha === fecha);
-            const t = calcTurno(fs);
-            if (fs.length) dias++;
-            worked += t.worked;
-            paused += t.paused;
-            ot += t.overtime;
-          });
-          return { u, dias, worked, paused, ot };
-        });
-      }, [activos, db.fichajes, rangoFechas.list, nowTickHist]);
-
-      return (
-        <>
-          <Card className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div>
-                <label className="text-[11px] font-bold text-solana-primary uppercase">Trabajador</label>
-                <select value={filtroTrab} onChange={e => setFiltroTrab(e.target.value)} className="mt-1 w-full min-h-[44px] rounded-lg border border-solana-border px-2 text-sm">
-                  <option value="todos">Todos</option>
-                  {activos.map(u => <option key={u.id} value={String(u.id)}>{u.nombre}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="text-[11px] font-bold text-solana-primary uppercase">Periodo</label>
-                <select value={periodo} onChange={e => setPeriodo(e.target.value)} className="mt-1 w-full min-h-[44px] rounded-lg border border-solana-border px-2 text-sm">
-                  <option value="semana">Semana</option>
-                  <option value="mes">Mes</option>
-                  <option value="rango">Rango personalizado</option>
-                </select>
-              </div>
-              {periodo === 'rango' && (
-                <>
-                  <div>
-                    <label className="text-[11px] font-bold text-solana-primary uppercase">Desde</label>
-                    <input type="date" value={from} onChange={e => setFrom(e.target.value)} className="mt-1 w-full min-h-[44px] rounded-lg border border-solana-border px-2 text-sm"/>
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-bold text-solana-primary uppercase">Hasta</label>
-                    <input type="date" value={to} onChange={e => setTo(e.target.value)} className="mt-1 w-full min-h-[44px] rounded-lg border border-solana-border px-2 text-sm"/>
-                  </div>
-                </>
-              )}
-              <div>
-                <label className="text-[11px] font-bold text-solana-primary uppercase">Tipo</label>
-                <select value={filtroTipo} onChange={e => setFiltroTipo(e.target.value)} className="mt-1 w-full min-h-[44px] rounded-lg border border-solana-border px-2 text-sm">
-                  <option value="todos">Todos</option>
-                  <option value="entradas">Entradas</option>
-                  <option value="salidas">Salidas</option>
-                  <option value="pausas">Pausas</option>
-                </select>
-              </div>
-            </div>
-            <div>
-              <label className="text-[11px] font-bold text-solana-primary uppercase">Buscar</label>
-              <div className="relative mt-1">
-                <Icons.Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-solana-muted"/>
-                <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Nombre o nota" className="w-full min-h-[44px] pl-10 pr-3 rounded-lg border border-solana-border text-sm"/>
-              </div>
-            </div>
-          </Card>
-
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" icon={<Icons.Download className="w-4 h-4"/>} className="min-h-[44px]" onClick={exportarFichajesXLSX}>Exportar registro completo (Excel)</Button>
-            <Button variant="secondary" icon={<Icons.Download className="w-4 h-4"/>} className="min-h-[44px]" onClick={exportarResumenMensualXLSX}>Exportar resumen mensual (Excel)</Button>
-          </div>
-
-          <div className="overflow-x-auto rounded-2xl border border-solana-border/50 bg-white">
-            <table className="w-full text-sm min-w-[640px]">
-              <thead>
-                <tr className="border-b border-solana-border bg-[rgba(60,10,55,0.06)]">
-                  <th className={TH}>Fecha op.</th>
-                  <th className={TH}>Trabajador</th>
-                  <th className={TH}>Tipo</th>
-                  <th className={TH}>Hora</th>
-                  <th className={TH}>Nota</th>
-                </tr>
-              </thead>
-              <tbody>
-                {fichajesFiltrados.length === 0 ? (
-                  <tr><td colSpan={5} className="p-6 text-center text-solana-muted">Sin resultados.</td></tr>
-                ) : fichajesFiltrados.map(f => {
-                  const w = db.usuarios.find(u => u.id === f.trabajadorId);
-                  const bv = f.tipo === 'entrada' || f.tipo === 'fin_pausa' ? 'success' : f.tipo === 'inicio_pausa' ? 'warning' : 'gray';
-                  return (
-                    <tr key={f.id} className="border-b border-solana-border/30">
-                      <td className="py-2 px-3">{f.fecha}</td>
-                      <td className="py-2 px-3">{w ? w.nombre : '—'}</td>
-                      <td className="py-2 px-3"><Badge variant={bv}>{f.tipo}</Badge></td>
-                      <td className="py-2 px-3 tabular-nums">{fmtHoraConSegundos(f.ts)}</td>
-                      <td className="py-2 px-3 text-solana-muted">{f.nota || '—'}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <Card>
-            <h3 className="font-serif font-bold text-solana-primary mb-4">Resumen por trabajador ({rangoFechas.from} → {rangoFechas.to})</h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-solana-border text-solana-muted text-[11px] uppercase">
-                    <th className="text-left py-2">Trabajador</th>
-                    <th className="text-right py-2">Días con fichaje</th>
-                    <th className="text-right py-2">Horas trab.</th>
-                    <th className="text-right py-2">Pausa</th>
-                    <th className="text-right py-2">Extra</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {resumenPorTrabajador.map(({ u, dias, worked, paused, ot }) => (
-                    <tr key={u.id} className="border-b border-solana-border/30">
-                      <td className="py-2 font-bold text-solana-primary">{u.nombre}</td>
-                      <td className="py-2 text-right">{dias}</td>
-                      <td className="py-2 text-right">{fmtDuracion(worked)}</td>
-                      <td className="py-2 text-right">{fmtDuracion(paused)}</td>
-                      <td className="py-2 text-right">{ot > 0 ? fmtDuracion(ot) : '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        </>
-      );
-    };
-
     // ─── Admin Portal ────────────────────────────────────────────────────────────
     const ADMIN_SECTIONS = [
       { id: 'dashboard', label: 'Dashboard', icon: Icons.Store },
@@ -2233,7 +1044,6 @@
       { id: 'directorio', label: 'Directorio', icon: Icons.Users },
       { id: 'histConteos', label: 'Log de conteos', icon: Icons.Clipboard },
       { id: 'histPedidos', label: 'Log de pedidos', icon: Icons.Archive },
-      { id: 'horarios', label: 'Horarios', icon: Icons.Clock },
       { id: 'usuarios', label: 'Usuarios', icon: Icons.Settings },
     ];
 
@@ -2276,7 +1086,6 @@
             {vista === 'directorio'   && <AdminDirectorio setVista={setVista}/>}
             {vista === 'histConteos'  && <AdminHistorialConteos/>}
             {vista === 'histPedidos'  && <AdminHistorialPedidos/>}
-            {vista === 'horarios'     && <AdminHorarios/>}
             {vista === 'usuarios'     && <AdminUsuarios/>}
           </div>
         </div>
@@ -3962,28 +2771,6 @@
     };
 
     // ─── Admin Usuarios (accesos internos; datos en localStorage con el resto del catálogo) ─
-    const UsuarioPinReveal = ({ pin }) => {
-      const [show, setShow] = useState(false);
-      useEffect(() => {
-        if (!show) return;
-        const t = setTimeout(() => setShow(false), 3000);
-        return () => clearTimeout(t);
-      }, [show]);
-      return (
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-solana-muted">Código: {show ? (pin || '—') : '••••'}</span>
-          <button
-            type="button"
-            onClick={() => setShow(true)}
-            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg border border-solana-border/60 bg-white text-solana-primary hover:bg-solana-light transition-colors"
-            aria-label="Mostrar código de fichaje"
-          >
-            <Icons.Eye className="w-4 h-4"/>
-          </button>
-        </div>
-      );
-    };
-
     const AdminUsuarios = () => {
       const { db, setDb, addToast } = useApp();
       const [modalOpen, setModalOpen] = useState(false);
@@ -3991,9 +2778,6 @@
       const [nombre, setNombre] = useState('');
       const [email, setEmail] = useState('');
       const [passwordInicial, setPasswordInicial] = useState('');
-      const [pinFichaje, setPinFichaje] = useState('1234');
-      const [pinFichajeVisible, setPinFichajeVisible] = useState(false);
-      const [pinErrorDup, setPinErrorDup] = useState(false);
       const [rol, setRol] = useState('tienda');
       const [activo, setActivo] = useState(true);
 
@@ -4006,9 +2790,6 @@
         setNombre('');
         setEmail('');
         setPasswordInicial('');
-        setPinFichaje('1234');
-        setPinFichajeVisible(false);
-        setPinErrorDup(false);
         setRol('tienda');
         setActivo(true);
         setModalOpen(true);
@@ -4019,9 +2800,6 @@
         setNombre(u.nombre || '');
         setEmail(u.email || '');
         setPasswordInicial('');
-        setPinFichaje(String(u.pin || '1234'));
-        setPinFichajeVisible(false);
-        setPinErrorDup(false);
         setRol(u.rol === 'admin' ? 'admin' : 'tienda');
         setActivo(u.activo !== false);
         setModalOpen(true);
@@ -4043,18 +2821,6 @@
           addToast('Ya existe un usuario con ese correo', 'error');
           return;
         }
-        const pinClean = pinFichaje.replace(/\D/g, '').slice(0, 4);
-        if (pinClean.length !== 4 || !/^\d{4}$/.test(pinClean)) {
-          addToast('El código de fichaje debe tener exactamente 4 dígitos', 'error');
-          return;
-        }
-        const pinDup = usuarios.some((u) => u.id !== editId && String(u.pin || '') === pinClean);
-        if (pinDup) {
-          setPinErrorDup(true);
-          addToast('Este código ya está en uso', 'error');
-          return;
-        }
-        setPinErrorDup(false);
         if (!editId) {
           if (!passwordInicial || passwordInicial.length < 8) {
             addToast('La contraseña inicial debe tener al menos 8 caracteres', 'error');
@@ -4069,7 +2835,6 @@
                 nombre: nom,
                 email: em,
                 passwordInicial,
-                pin: pinClean,
                 rol,
                 activo,
                 creadoAt: new Date().toISOString(),
@@ -4082,7 +2847,7 @@
             ...p,
             usuarios: (p.usuarios || []).map((u) => {
               if (u.id !== editId) return u;
-              const next = { ...u, nombre: nom, email: em, rol, activo, pin: pinClean };
+              const next = { ...u, nombre: nom, email: em, rol, activo };
               if (passwordInicial.trim()) next.passwordInicial = passwordInicial.trim();
               return next;
             }),
@@ -4127,7 +2892,6 @@
                     <div className="flex-1 min-w-0 space-y-0.5">
                       <p className="font-bold text-solana-primary leading-tight truncate">{u.nombre}</p>
                       <p className="text-sm text-solana-muted truncate">{u.email}</p>
-                      <UsuarioPinReveal pin={u.pin} />
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="primary" className="!normal-case !tracking-normal !text-xs font-semibold">
@@ -4165,33 +2929,6 @@
                   { value: 'admin', label: 'Admin (portal Admin)' },
                 ]}
               />
-              <div>
-                <label className="text-[11px] font-bold text-solana-primary mb-1 uppercase tracking-wider block">
-                  Código de fichaje (4 dígitos)
-                </label>
-                <div className="flex gap-2 items-stretch">
-                  <input
-                    type={pinFichajeVisible ? 'text' : 'password'}
-                    inputMode="numeric"
-                    maxLength={4}
-                    pattern="[0-9]{4}"
-                    value={pinFichaje}
-                    onChange={(e) => { setPinFichaje(e.target.value.replace(/\D/g, '').slice(0, 4)); setPinErrorDup(false); }}
-                    className="flex-1 bg-white border border-solana-border rounded-lg px-3 py-2 text-sm text-solana-primary focus:outline-none focus:border-solana-primary focus:ring-1 focus:ring-solana-primary transition-all min-h-[44px] tracking-widest"
-                    placeholder="0000"
-                    autoComplete="off"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setPinFichajeVisible(v => !v)}
-                    className="shrink-0 px-3 min-h-[44px] rounded-lg border border-solana-border bg-white text-sm font-bold text-solana-primary hover:bg-solana-light"
-                  >
-                    {pinFichajeVisible ? 'Ocultar' : 'Mostrar'}
-                  </button>
-                </div>
-                <p className="text-[11px] text-solana-muted mt-1">4 dígitos. Lo usará el trabajador para fichar.</p>
-                {pinErrorDup && <p className="text-sm text-red-600 mt-1">Este código ya está en uso</p>}
-              </div>
               {!editId ? (
                 <div>
                   <label className="text-[11px] font-bold text-solana-primary mb-1 uppercase tracking-wider block">
@@ -4244,7 +2981,7 @@
     const App = () => {
       // TODO: move to settings
       const ADMIN_PIN = '1234';
-      const [role, setRole] = useState('fichaje');
+      const [role, setRole] = useState('tienda');
       const [adminUnlocked, setAdminUnlocked] = useState(false);
       const [showPinModal, setShowPinModal] = useState(false);
       const [pinInput, setPinInput] = useState('');
@@ -4396,7 +3133,7 @@
       };
 
       const logoNav = () => {
-        if (role === 'tienda' || role === 'fichaje') {
+        if (role === 'tienda') {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
           setAdminGoDashboard(x => x + 1);
@@ -4412,7 +3149,7 @@
             {/* Header */}
             <header className="sticky top-0 z-40 w-full px-4 py-3 bg-solana-bg/95 backdrop-blur-md border-b border-solana-border shadow-sm">
               <div className="max-w-7xl mx-auto flex items-center justify-between">
-                <button type="button" onClick={logoNav} className="flex items-center gap-3 text-left rounded-xl focus-visible:ring-2 focus-visible:ring-solana-terracotta focus:outline-none -m-1 p-1" title={role === 'tienda' || role === 'fichaje' ? 'Ir al inicio' : 'Ir al panel principal'}>
+                <button type="button" onClick={logoNav} className="flex items-center gap-3 text-left rounded-xl focus-visible:ring-2 focus-visible:ring-solana-terracotta focus:outline-none -m-1 p-1" title={role === 'tienda' ? 'Ir al inicio' : 'Ir al panel principal'}>
                   <div className="w-9 h-9 rounded-xl bg-solana-primary flex items-center justify-center shadow-sm pointer-events-none">
                     <Icons.Package className="text-[#F5F0EA] w-5 h-5"/>
                   </div>
@@ -4422,9 +3159,6 @@
                 </button>
                 <div className="flex items-center">
                   <div className="inline-flex flex-wrap items-center justify-end gap-1 rounded-2xl bg-white/90 border border-solana-border p-1 shadow-sm max-w-[100vw]">
-                    <button type="button" onClick={() => setRole('fichaje')} className={`flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl text-sm font-bold transition-all min-h-[44px] ${role === 'fichaje' ? 'bg-solana-primary text-[#F5F0EA] shadow-md' : 'text-solana-muted hover:text-solana-primary'}`} aria-pressed={role === 'fichaje'}>
-                      <Icons.Clock className="w-4 h-4"/> Fichar
-                    </button>
                     <button type="button" onClick={() => setRole('tienda')} className={`flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl text-sm font-bold transition-all min-h-[44px] ${role === 'tienda' ? 'bg-solana-primary text-[#F5F0EA] shadow-md' : 'text-solana-muted hover:text-solana-primary'}`} aria-pressed={role === 'tienda'}>
                       <Icons.Store className="w-4 h-4"/> Tienda
                     </button>
@@ -4436,8 +3170,8 @@
               </div>
             </header>
 
-            <main className={`flex-1 w-full px-4 py-6 md:px-8 max-w-full min-w-0 ${role === 'fichaje' ? 'overflow-hidden' : ''}`}>
-              {role === 'tienda' ? <TiendaPortal/> : role === 'fichaje' ? <FichajePortal showPinModal={showPinModal}/> : <AdminPortal adminGoDashboard={adminGoDashboard}/>}
+            <main className="flex-1 w-full px-4 py-6 md:px-8 max-w-full min-w-0">
+              {role === 'tienda' ? <TiendaPortal/> : <AdminPortal adminGoDashboard={adminGoDashboard}/>}
             </main>
 
             {/* Improved Toast with progress bar */}
