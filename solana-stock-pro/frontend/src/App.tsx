@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
+import { TestModeBanner } from './components/TestModeBanner';
 import ChangePasswordPage from './pages/ChangePasswordPage';
 import LoginPage from './pages/LoginPage';
 import TiendaPortalPage from './pages/TiendaPortalPage';
@@ -89,6 +90,7 @@ function ChangePasswordGate() {
 export default function App() {
   return (
     <AuthProvider>
+      <TestModeBanner />
       <Routes>
         <Route path="/login" element={<LoginGate />} />
         <Route

@@ -29,6 +29,10 @@ type ModalProps = {
 };
 
 function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: ModalProps) {
+  const { policy } = useAuth();
+  const minLength = policy.minLength;
+  const testMode = policy.testMode;
+  const passwordPlaceholder = testMode ? '0000 por defecto' : `Mínimo ${minLength} caracteres`;
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -74,8 +78,8 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
       return;
     }
     if (editing) {
-      if (newPasswordOptional && newPasswordOptional.length < 10) {
-        setErr('La nueva contraseña temporal debe tener al menos 10 caracteres');
+      if (newPasswordOptional && newPasswordOptional.length < minLength) {
+        setErr(`La nueva contraseña temporal debe tener al menos ${minLength} caracteres`);
         return;
       }
       setBusy(true);
@@ -101,8 +105,12 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
         setErr('Indica el correo');
         return;
       }
-      if (!password || password.length < 10) {
-        setErr('La contraseña inicial debe tener al menos 10 caracteres');
+      if (!testMode && (!password || password.length < minLength)) {
+        setErr(`La contraseña inicial debe tener al menos ${minLength} caracteres`);
+        return;
+      }
+      if (testMode && password && password.length < minLength) {
+        setErr(`La contraseña inicial debe tener al menos ${minLength} caracteres`);
         return;
       }
       setBusy(true);
@@ -110,7 +118,7 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
         await usersApi.create({
           fullName: fullName.trim(),
           email: email.trim(),
-          password,
+          password: password || '',
           role,
         });
         await onSaved();
@@ -181,11 +189,11 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
               </label>
               <input
                 type="password"
-                required
+                required={!testMode}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full rounded-xl border-2 border-solana-border px-3 py-2.5 text-sm min-h-[44px] text-solana-primary focus:outline-none focus:border-solana-terracotta focus:ring-1 focus:ring-solana-terracotta/25"
-                placeholder="Mínimo 10 caracteres"
+                placeholder={passwordPlaceholder}
                 autoComplete="new-password"
               />
             </div>
@@ -236,7 +244,7 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
                 value={newPasswordOptional}
                 onChange={(e) => setNewPasswordOptional(e.target.value)}
                 className="w-full rounded-xl border-2 border-solana-border px-3 py-2.5 text-sm min-h-[44px] text-solana-primary focus:outline-none focus:border-solana-terracotta focus:ring-1 focus:ring-solana-terracotta/25"
-                placeholder="Solo si quieres forzar un nuevo acceso temporal"
+                placeholder={testMode ? passwordPlaceholder : 'Solo si quieres forzar un nuevo acceso temporal'}
                 autoComplete="new-password"
               />
             </div>
