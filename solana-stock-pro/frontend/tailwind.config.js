@@ -4,24 +4,61 @@ export default {
   theme: {
     extend: {
       colors: {
-        solana: {
-          bg: '#F5F0EA',
-          primary: '#3C0A37',
-          hover: '#52114B',
-          light: 'rgba(60,10,55,0.07)',
-          terracotta: '#C4622D',
-          violet: '#7A4F9A',
-          border: 'rgba(60,10,55,0.1)',
-          muted: 'rgba(60,10,55,0.6)',
+        oliva: 'var(--color-oliva)',
+        azulejo: {
+          DEFAULT: 'var(--color-azulejo)',
+          hover: 'var(--color-azulejo-hover)',
+        },
+        teja: {
+          DEFAULT: 'var(--color-teja)',
+          hover: 'var(--color-teja-hover)',
+        },
+        sol: 'var(--color-sol)',
+        harina: 'var(--color-harina)',
+        sal: 'var(--color-sal)',
+        text: {
+          DEFAULT: 'var(--color-text)',
+          muted: 'var(--color-text-muted)',
+          faint: 'var(--color-text-faint)',
+        },
+        border: {
+          DEFAULT: 'var(--color-border)',
+          light: 'var(--color-border-light)',
+        },
+        'surface-warm': 'var(--color-surface-warm)',
+        approved: {
+          bg: 'var(--color-approved-bg)',
+          text: 'var(--color-approved-text)',
+        },
+        rejected: {
+          bg: 'var(--color-rejected-bg)',
+          text: 'var(--color-rejected-text)',
+        },
+        pending: {
+          bg: 'var(--color-pending-bg)',
+          text: 'var(--color-pending-text)',
+        },
+        danger: 'var(--color-danger)',
+        'alpha-teja': {
+          4: 'var(--alpha-teja-04)',
+          7: 'var(--alpha-teja-07)',
+          9: 'var(--alpha-teja-09)',
+          20: 'var(--alpha-teja-20)',
         },
       },
       fontFamily: {
-        sans: ['"DM Sans"', 'system-ui', 'sans-serif'],
-        serif: ['"Playfair Display"', 'Georgia', 'serif'],
+        sans: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
       boxShadow: {
-        soft: '0 4px 20px rgba(60,10,55,0.05)',
-        floating: '0 10px 40px rgba(60,10,55,0.1)',
+        card: '0 1px 4px var(--alpha-black-06)',
+        'card-hover': '0 3px 10px var(--alpha-black-09)',
+      },
+      transitionTimingFunction: {
+        brand: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+      transitionDuration: {
+        micro: '150ms',
+        standard: '200ms',
       },
     },
   },

@@ -24,11 +24,7 @@ export function EditableSelect({
     return <span className={className}>{label || emptyLabel}</span>;
   }
   return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={`w-full rounded-xl border-2 border-solana-border bg-white px-3 py-2.5 text-sm text-solana-primary focus:outline-none focus:border-solana-terracotta min-h-[44px] ${className}`}
-    >
+    <select value={value} onChange={(e) => onChange(e.target.value)} className={`inp ${className}`}>
       <option value="">{emptyLabel}</option>
       {options.map((o) => (
         <option key={o.value} value={o.value}>
