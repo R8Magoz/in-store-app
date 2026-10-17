@@ -7,12 +7,13 @@ import { SolanaLogo } from '../components/SolanaLogo';
 
 export default function ChangePasswordPage() {
   const nav = useNavigate();
-  const { refresh, user } = useAuth();
+  const { refresh, user, policy } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const minLength = policy.minLength;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -21,8 +22,8 @@ export default function ChangePasswordPage() {
       setErr('Las contraseñas nuevas no coinciden');
       return;
     }
-    if (newPassword.length < 10) {
-      setErr('Mínimo 10 caracteres');
+    if (newPassword.length < minLength) {
+      setErr(`Mínimo ${minLength} caracteres`);
       return;
     }
     setBusy(true);

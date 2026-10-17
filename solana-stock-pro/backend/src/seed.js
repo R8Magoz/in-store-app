@@ -5,8 +5,9 @@ import { assertConfig, config } from './config.js';
 async function seedAdmin() {
   const email = normalizeEmail(config.initialAdminEmail);
   const plain = config.initialAdminPassword;
-  if (!plain || String(plain).length < 10) {
-    throw new Error('INITIAL_ADMIN_PASSWORD debe tener al menos 10 caracteres');
+  const minLen = config.passwordPolicy.minLength;
+  if (!plain || String(plain).length < minLen) {
+    throw new Error(`INITIAL_ADMIN_PASSWORD debe tener al menos ${minLen} caracteres`);
   }
 
   const { rows } = await pool.query('SELECT id FROM users WHERE lower(trim(email)) = $1', [email]);

@@ -59,10 +59,31 @@ Abre `http://localhost:5173`. El proxy de Vite reenvía `/api` a `http://localho
 | `COOKIE_SECURE` | backend | `true` si solo HTTPS |
 | `TRUST_PROXY` | backend | `true` detrás de nginx/traefik |
 | `INITIAL_ADMIN_EMAIL` | backend | Email sembrado (default `r8magoz@gmail.com`) |
-| `INITIAL_ADMIN_PASSWORD` | backend | Contraseña temporal del seed (≥10) |
+| `INITIAL_ADMIN_PASSWORD` | backend | Contraseña temporal del seed (≥10; en modo prueba se ignora a favor de `0000`) |
+| `AUTH_TEST_MODE` | backend | `true` habilita modo prueba (prohibido con `NODE_ENV=production`) |
 | `VITE_API_BASE` | frontend | URL base de la API si no usas proxy (ej. prod) |
 
 `INITIAL_SUPER_ADMIN_EMAIL` / `INITIAL_SUPER_ADMIN_PASSWORD` siguen admitidos como alias deprecados (aviso en consola).
+
+## Modo prueba
+
+Para pruebas manuales locales, en `backend/.env`:
+
+```bash
+AUTH_TEST_MODE=true
+NODE_ENV=development
+```
+
+Luego `npm run migrate && npm run seed`. El seed deja dos cuentas con contraseña **`0000`** y sin cambio forzado:
+
+| Rol | Email | Contraseña |
+|-----|--------|------------|
+| admin | `r8magoz@gmail.com` (o `INITIAL_ADMIN_EMAIL`) | `0000` |
+| user | `usuario@solana.test` | `0000` |
+
+El frontend muestra un banner ámbar fijo y `GET /api/auth/policy` responde `{ testMode: true, minLength: 4 }`. Crear o resetear un usuario con contraseña vacía usa `0000`.
+
+**No uses modo prueba con datos reales.** Con `AUTH_TEST_MODE=true` y `NODE_ENV=production` el servidor **no arranca**.
 
 ## Arquitectura
 

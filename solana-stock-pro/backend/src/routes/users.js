@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import argon2 from 'argon2';
+import { config } from '../config.js';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { ROLES, requireAdmin, canAssignRole, canManageTargetRole, isValidRole } from '../middleware/roles.js';
@@ -59,8 +60,15 @@ router.post('/', async (req, res, next) => {
   try {
     const fullName = String(req.body?.fullName ?? '').trim();
     const email = normalizeEmail(req.body?.email);
-    const password = req.body?.password;
     const role = req.body?.role;
+    let password = req.body?.password;
+    let passwordResetRequired = true;
+    const usedTestDefault =
+      config.authTestMode && (password === undefined || password === null || String(password) === '');
+    if (usedTestDefault) {
+      password = config.passwordPolicy.defaultPassword;
+      passwordResetRequired = false;
+    }
 
     if (!fullName) {
       return res.status(400).json({ error: 'El nombre es obligatorio' });
@@ -68,8 +76,11 @@ router.post('/', async (req, res, next) => {
     if (!email || !password || !role) {
       return res.status(400).json({ error: 'Email, contraseña temporal y rol son obligatorios' });
     }
-    if (String(password).length < 10) {
-      return res.status(400).json({ error: 'La contraseña temporal debe tener al menos 10 caracteres' });
+    const minLen = config.passwordPolicy.minLength;
+    if (String(password).length < minLen) {
+      return res.status(400).json({
+        error: `La contraseña temporal debe tener al menos ${minLen} caracteres`,
+      });
     }
     if (!isValidRole(role) || !canAssignRole(req.user.role, role)) {
       return res.status(403).json({ error: 'No puedes asignar ese rol' });
@@ -79,9 +90,9 @@ router.post('/', async (req, res, next) => {
 
     const { rows } = await pool.query(
       `INSERT INTO users (full_name, email, password_hash, role, password_reset_required, is_active, created_by, updated_by)
-       VALUES ($1, $2, $3, $4, true, true, $5, $5)
+       VALUES ($1, $2, $3, $4, $5, true, $6, $6)
        RETURNING id, full_name AS "fullName", email, role, password_reset_required AS "passwordResetRequired", is_active AS "isActive", created_at AS "createdAt"`,
-      [fullName, email, hash, role, req.user.id],
+      [fullName, email, hash, role, passwordResetRequired, req.user.id],
     );
 
     const created = rows[0];
@@ -89,7 +100,12 @@ router.post('/', async (req, res, next) => {
       actorUserId: req.user.id,
       action: ACTIONS.USER_CREATED,
       entityId: created.id,
-      metadata: { email: created.email, role: created.role, fullName: created.fullName },
+      metadata: {
+        email: created.email,
+        role: created.role,
+        fullName: created.fullName,
+        ...(usedTestDefault ? { testMode: true } : {}),
+      },
       req,
     });
 
@@ -265,9 +281,21 @@ router.patch('/:id', async (req, res, next) => {
 router.post('/:id/reset-password', async (req, res, next) => {
   try {
     const targetId = req.params.id;
-    const newPassword = req.body?.newPassword;
-    if (!newPassword || String(newPassword).length < 10) {
-      return res.status(400).json({ error: 'La nueva contraseña temporal debe tener al menos 10 caracteres' });
+    let newPassword = req.body?.newPassword;
+    let passwordResetRequired = true;
+    const usedTestDefault =
+      config.authTestMode &&
+      (newPassword === undefined || newPassword === null || String(newPassword) === '');
+    if (usedTestDefault) {
+      newPassword = config.passwordPolicy.defaultPassword;
+      passwordResetRequired = false;
+    }
+
+    const minLen = config.passwordPolicy.minLength;
+    if (!newPassword || String(newPassword).length < minLen) {
+      return res.status(400).json({
+        error: `La nueva contraseña temporal debe tener al menos ${minLen} caracteres`,
+      });
     }
 
     const target = await getUserById(targetId);
@@ -282,10 +310,10 @@ router.post('/:id/reset-password', async (req, res, next) => {
     const hash = await argon2.hash(newPassword, { type: argon2.argon2id });
 
     const { rows: rp } = await pool.query(
-      `UPDATE users SET password_hash = $1, password_reset_required = true,
-         session_version = session_version + 1, updated_at = now(), updated_by = $2 WHERE id = $3
+      `UPDATE users SET password_hash = $1, password_reset_required = $2,
+         session_version = session_version + 1, updated_at = now(), updated_by = $3 WHERE id = $4
        RETURNING session_version AS "sessionVersion"`,
-      [hash, req.user.id, targetId],
+      [hash, passwordResetRequired, req.user.id, targetId],
     );
     const newSv = rp[0]?.sessionVersion;
 
@@ -293,7 +321,10 @@ router.post('/:id/reset-password', async (req, res, next) => {
       actorUserId: req.user.id,
       action: ACTIONS.PASSWORD_RESET,
       entityId: targetId,
-      metadata: { email: target.email },
+      metadata: {
+        email: target.email,
+        ...(usedTestDefault ? { testMode: true } : {}),
+      },
       req,
     });
 
@@ -304,7 +335,7 @@ router.post('/:id/reset-password', async (req, res, next) => {
           req.session.userId = req.user.id;
           req.session.email = req.user.email;
           req.session.role = req.user.role;
-          req.session.passwordResetRequired = true;
+          req.session.passwordResetRequired = passwordResetRequired;
           req.session.sessionVersion = newSv;
           req.session.save((e2) => (e2 ? reject(e2) : resolve()));
         });

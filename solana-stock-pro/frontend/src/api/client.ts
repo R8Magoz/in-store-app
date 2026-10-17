@@ -38,7 +38,13 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+export type AuthPolicy = {
+  testMode: boolean;
+  minLength: number;
+};
+
 export const authApi = {
+  policy: () => api<AuthPolicy>('/api/auth/policy'),
   me: () => api<{ user: User }>('/api/auth/me'),
   login: (body: { email: string; password: string }) =>
     api<{ user: User }>('/api/auth/login', { method: 'POST', body: JSON.stringify(body) }),
