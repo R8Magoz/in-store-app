@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { authApi } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { SolanaButton } from '../components/SolanaButton';
+import { SolanaLogo } from '../components/SolanaLogo';
 
 export default function LoginPage() {
   const nav = useNavigate();
@@ -28,51 +29,51 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center px-4 py-10">
+    <div className="min-h-screen flex flex-col items-center justify-center px-4 py-10 bg-harina">
       <div className="w-full max-w-md">
-        <p className="font-serif text-3xl md:text-4xl text-center text-solana-primary mb-1">SOLANA</p>
-        <p className="text-center text-solana-muted text-sm mb-8">Stock Pro — acceso interno</p>
+        <div className="flex justify-center mb-2">
+          <SolanaLogo />
+        </div>
+        <p className="text-center text-text-muted text-sm mb-8">Stock — acceso interno</p>
 
-        <div className="bg-white rounded-2xl border border-solana-border shadow-floating p-6 md:p-8">
-          <h1 className="text-lg font-bold text-solana-primary mb-1">Iniciar sesión</h1>
-          <p className="text-xs text-solana-muted mb-6">Credenciales asignadas por administración.</p>
+        <div className="card">
+          <h1 className="text-lg font-semibold text-text mb-1">Iniciar sesión</h1>
+          <p className="text-xs text-text-muted mb-6">Credenciales asignadas por administración.</p>
 
           <form onSubmit={onSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wide text-solana-primary mb-1.5">
-                Email
-              </label>
+              <label className="lbl">Correo</label>
               <input
                 type="email"
                 autoComplete="username"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border-2 border-solana-border bg-solana-bg/40 px-3 py-2.5 text-sm focus:outline-none focus:border-solana-terracotta min-h-[44px]"
+                className={`inp ${err ? 'inp--invalid' : ''}`}
               />
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wide text-solana-primary mb-1.5">
-                Contraseña
-              </label>
+              <label className="lbl">Contraseña</label>
               <input
                 type="password"
                 autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border-2 border-solana-border bg-solana-bg/40 px-3 py-2.5 text-sm focus:outline-none focus:border-solana-terracotta min-h-[44px]"
+                className="inp"
               />
             </div>
             {err && (
-              <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{err}</p>
+              <p className="toast toast--error" role="alert">
+                {err}
+              </p>
             )}
             <SolanaButton type="submit" className="w-full" disabled={busy}>
               {busy ? 'Entrando…' : 'Entrar'}
             </SolanaButton>
           </form>
         </div>
-        <p className="text-center text-[11px] text-solana-muted mt-6">Uso exclusivo del equipo SOLANA.</p>
+        <p className="text-center text-[11px] text-text-faint mt-6">Uso interno del equipo Solana.</p>
       </div>
     </div>
   );

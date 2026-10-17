@@ -12,6 +12,7 @@ import AdminModulePlaceholder from './pages/admin/AdminModulePlaceholder';
 import UsuariosPage from './pages/admin/UsuariosPage';
 import GuidesListPage from './pages/guides/GuidesListPage';
 import GuideDetailPage from './pages/guides/GuideDetailPage';
+import BrandKitPage from './pages/dev/BrandKitPage';
 import './index.css';
 
 function Shell() {
@@ -26,7 +27,7 @@ function RequireAuth() {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-solana-muted text-sm">
+      <div className="min-h-screen flex items-center justify-center text-text-muted text-sm">
         Cargando sesión…
       </div>
     );
@@ -65,7 +66,7 @@ function LoginGate() {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-solana-muted text-sm">
+      <div className="min-h-screen flex items-center justify-center text-text-muted text-sm">
         Cargando…
       </div>
     );
@@ -81,7 +82,7 @@ function ChangePasswordGate() {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-solana-muted text-sm">
+      <div className="min-h-screen flex items-center justify-center text-text-muted text-sm">
         Cargando…
       </div>
     );
@@ -96,6 +97,9 @@ const router = createBrowserRouter([
     element: <Shell />,
     children: [
       { path: '/login', element: <LoginGate /> },
+      ...(import.meta.env.DEV
+        ? [{ path: '/dev/marca', element: <BrandKitPage /> }]
+        : []),
       {
         path: '/cambiar-clave',
         element: <RequireAuth />,
@@ -121,8 +125,8 @@ const router = createBrowserRouter([
                       { path: 'planificar', element: <AdminModulePlaceholder title="Planificar pedido" /> },
                       { path: 'catalogo', element: <AdminModulePlaceholder title="Catálogo" /> },
                       { path: 'directorio', element: <AdminModulePlaceholder title="Directorio" /> },
-                      { path: 'log-conteos', element: <AdminModulePlaceholder title="Log de conteos" /> },
-                      { path: 'log-pedidos', element: <AdminModulePlaceholder title="Log de pedidos" /> },
+                      { path: 'log-conteos', element: <AdminModulePlaceholder title="Historial de conteos" /> },
+                      { path: 'log-pedidos', element: <AdminModulePlaceholder title="Historial de pedidos" /> },
                       { path: 'usuarios', element: <UsuariosPage /> },
                     ],
                   },

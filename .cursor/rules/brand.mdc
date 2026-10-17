@@ -1,0 +1,13 @@
+---
+globs: solana-stock-pro/frontend/**
+alwaysApply: false
+---
+
+# Brand
+
+Follow `solana-stock-pro/docs/BRAND.md`.
+
+- Only colour/font tokens from `tailwind.config.js` (backed by CSS variables). **No hex in components.**
+- Name is always **Solana** — never "SOLANA".
+- Logo (`logo.png`) only on **sal**, **sol**, or **oliva** surfaces (`.logo-surface` / `--sol` / `--oliva`). Never on dark, teja, azulejo, or harina; never recolour.
+- No English UI copy. Spanish, short and direct. Never "exclusivo", "auténtico", "honesto", "cercano".
