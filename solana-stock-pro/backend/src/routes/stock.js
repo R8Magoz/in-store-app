@@ -178,22 +178,26 @@ router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
               p.family_id AS "familyId", f.name AS "familyName",
               u.abrev AS "unitAbrev",
               cl.counted_qty::float8 AS "countedQty",
-              cl.note, cl.counted_at AS "countedAt",
-              COALESCE(ps.quantity, 0)::float8 AS "expectedQty"
+              cl.note, cl.counted_at AS "countedAt"
        FROM count_lines cl
        JOIN products p ON p.id = cl.product_id
        LEFT JOIN families f ON f.id = p.family_id
        LEFT JOIN units u ON u.id = p.unit_base_id
-       LEFT JOIN product_stock ps ON ps.product_id = p.id
        WHERE cl.session_id = $1
        ORDER BY f.sort_order ASC NULLS LAST, p.name ASC`,
       [req.params.id],
     );
 
-    const enriched = lines.map((l) => ({
-      ...l,
-      diff: Number(l.countedQty) - Number(l.expectedQty),
-    }));
+    const stockRows = await getStock(lines.map((l) => l.productId));
+    const stockById = Object.fromEntries(stockRows.map((s) => [s.productId, s.quantity]));
+    const enriched = lines.map((l) => {
+      const expectedQty = Number(stockById[l.productId] ?? 0);
+      return {
+        ...l,
+        expectedQty,
+        diff: Number(l.countedQty) - expectedQty,
+      };
+    });
 
     res.json({ session: sessions[0], lines: enriched });
   } catch (e) {
