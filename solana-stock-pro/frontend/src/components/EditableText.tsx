@@ -24,8 +24,7 @@ export function EditableText({
   if (!editing) {
     return <Tag className={className}>{value || '—'}</Tag>;
   }
-  const shared =
-    'w-full rounded-xl border-2 border-solana-border bg-white px-3 py-2 text-solana-primary focus:outline-none focus:border-solana-terracotta min-h-[44px]';
+  const shared = 'inp';
   if (multiline) {
     return (
       <textarea

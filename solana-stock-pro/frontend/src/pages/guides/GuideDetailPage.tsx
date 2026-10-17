@@ -250,16 +250,16 @@ export default function GuideDetailPage({ basePath }: Props) {
   if (err && !draft) {
     return (
       <div className="space-y-4">
-        <Link to={basePath} className="text-sm font-semibold text-solana-terracotta hover:underline">
+        <Link to={basePath} className="text-sm font-semibold text-teja hover:underline">
           ← Volver al listado
         </Link>
-        <p className="text-red-700 text-sm">{err}</p>
+        <p className="text-rejected-text text-sm">{err}</p>
       </div>
     );
   }
 
   if (!draft) {
-    return <p className="text-sm text-solana-muted">Cargando guía…</p>;
+    return <p className="text-sm text-text-muted">Cargando guía…</p>;
   }
 
   const steps = draft.steps;
@@ -267,7 +267,7 @@ export default function GuideDetailPage({ basePath }: Props) {
   return (
     <div className={`space-y-6 ${editing ? 'pb-28' : 'pb-8'}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <Link to={basePath} className="text-sm font-semibold text-solana-terracotta hover:underline">
+        <Link to={basePath} className="text-sm font-semibold text-teja hover:underline">
           ← Volver al listado
         </Link>
         {isAdmin && !editing && (
@@ -278,18 +278,18 @@ export default function GuideDetailPage({ basePath }: Props) {
       </div>
 
       {toast && (
-        <div className="rounded-xl bg-solana-primary text-white px-4 py-2 text-sm font-semibold shadow-floating">
+        <div className="rounded-xl bg-teja text-white px-4 py-2 text-sm font-semibold shadow-card">
           {toast}
         </div>
       )}
-      {err && <p className="text-sm text-red-700 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{err}</p>}
+      {err && <p className="text-sm toast toast--error rounded-lg px-3 py-2">{err}</p>}
 
-      <div className="rounded-2xl border border-solana-border bg-white overflow-hidden shadow-soft">
-        <div className="aspect-[21/9] bg-solana-light">
+      <div className="card !p-0 overflow-hidden">
+        <div className="aspect-[21/9] bg-alpha-teja-7">
           {draft.coverImageUrl ? (
             <img src={draft.coverImageUrl} alt="" className="w-full h-full object-cover" />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-solana-muted text-sm">Sin portada</div>
+            <div className="w-full h-full flex items-center justify-center text-text-muted text-sm">Sin portada</div>
           )}
         </div>
         <div className="p-4 sm:p-6 space-y-4">
@@ -305,7 +305,7 @@ export default function GuideDetailPage({ basePath }: Props) {
               className="!w-auto text-[11px] font-bold uppercase"
             />
             {editing ? (
-              <label className="inline-flex items-center gap-2 text-sm font-semibold text-solana-primary">
+              <label className="inline-flex items-center gap-2 text-sm font-semibold text-text">
                 <input
                   type="checkbox"
                   checked={draft.isPublished}
@@ -327,7 +327,7 @@ export default function GuideDetailPage({ basePath }: Props) {
             value={draft.title}
             onChange={(v) => touch((d) => ({ ...d, title: v }))}
             as="h1"
-            className="text-2xl md:text-3xl font-serif text-solana-primary"
+            className="text-2xl md:text-3xl text-text"
           />
 
           {editing && (
@@ -347,7 +347,7 @@ export default function GuideDetailPage({ basePath }: Props) {
             options={categories.map((c) => ({ value: c.id, label: c.name }))}
             displayLabel={draft.category?.name}
             emptyLabel="Sin categoría"
-            className="text-sm text-solana-violet font-semibold"
+            className="text-sm text-azulejo font-semibold"
           />
 
           <EditableText
@@ -355,13 +355,13 @@ export default function GuideDetailPage({ basePath }: Props) {
             value={draft.summary || ''}
             onChange={(v) => touch((d) => ({ ...d, summary: v }))}
             multiline
-            className="text-sm text-solana-muted leading-relaxed"
+            className="text-sm text-text-muted leading-relaxed"
             placeholder="Resumen"
           />
 
-          <div className="flex flex-wrap gap-4 text-sm text-solana-primary">
+          <div className="flex flex-wrap gap-4 text-sm text-text">
             <div>
-              <span className="text-[11px] font-bold uppercase text-solana-muted block">Prep.</span>
+              <span className="text-[11px] font-bold uppercase text-text-muted block">Prep.</span>
               <EditableNumber
                 editing={editing}
                 value={draft.prepMinutes}
@@ -372,7 +372,7 @@ export default function GuideDetailPage({ basePath }: Props) {
             </div>
             {draft.type === 'receta' && (
               <div>
-                <span className="text-[11px] font-bold uppercase text-solana-muted block">Ración base</span>
+                <span className="text-[11px] font-bold uppercase text-text-muted block">Ración base</span>
                 <div className="flex items-center gap-2">
                   <EditableNumber
                     editing={editing}
@@ -398,13 +398,13 @@ export default function GuideDetailPage({ basePath }: Props) {
 
       {/* Videos principales */}
       <section className="space-y-3">
-        <h2 className="font-serif text-xl text-solana-primary">Vídeos</h2>
-        {draft.videos.length === 0 && <p className="text-sm text-solana-muted">Sin vídeos principales.</p>}
+        <h2 className="text-xl text-text">Vídeos</h2>
+        {draft.videos.length === 0 && <p className="text-sm text-text-muted">Sin vídeos principales.</p>}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {draft.videos.map((v) => (
             <div key={v.id} className="space-y-2">
               <VideoEmbed provider={v.provider} externalId={v.externalId} startSeconds={v.startSeconds} title={v.title} />
-              <p className="text-sm font-semibold text-solana-primary">{v.title}</p>
+              <p className="text-sm font-semibold text-text">{v.title}</p>
               {editing && (
                 <SolanaButton
                   variant="ghost"
@@ -429,7 +429,7 @@ export default function GuideDetailPage({ basePath }: Props) {
               value={pasteUrl}
               onChange={(e) => setPasteUrl(e.target.value)}
               placeholder="Pegar enlace YouTube o Vimeo"
-              className="flex-1 rounded-xl border-2 border-solana-border px-3 py-2.5 text-sm min-h-[44px]"
+              className="inp"
             />
             <SolanaButton variant="secondary" onClick={() => addVideoFromUrl(pasteUrl)} disabled={!pasteUrl.trim()}>
               Añadir vídeo
@@ -442,9 +442,9 @@ export default function GuideDetailPage({ basePath }: Props) {
       {draft.type === 'receta' && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="font-serif text-xl text-solana-primary">Ingredientes</h2>
+            <h2 className="text-xl text-text">Ingredientes</h2>
             {!editing && yieldBase && (
-              <label className="text-sm text-solana-primary flex items-center gap-2">
+              <label className="text-sm text-text flex items-center gap-2">
                 Porciones
                 <input
                   type="number"
@@ -452,19 +452,19 @@ export default function GuideDetailPage({ basePath }: Props) {
                   step={1}
                   value={portions}
                   onChange={(e) => setPortions(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-20 rounded-lg border-2 border-solana-border px-2 py-1.5 min-h-[40px]"
+                  className="w-20 rounded-lg border-2 border-border px-2 py-1.5 min-h-[40px]"
                 />
               </label>
             )}
           </div>
           <ul className="space-y-2">
             {draft.ingredients.map((ing, idx) => (
-              <li key={idx} className="rounded-xl border border-solana-border bg-white px-3 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2">
+              <li key={idx} className="rounded-xl border border-border bg-sal px-3 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2">
                 {editing ? (
                   <>
                     <div className="flex-1 min-w-0 space-y-1">
                       {ing.productId ? (
-                        <p className="text-sm font-semibold text-solana-primary">{ing.productName || 'Producto'}</p>
+                        <p className="text-sm font-semibold text-text">{ing.productName || 'Producto'}</p>
                       ) : (
                         <input
                           value={ing.freeTextName || ''}
@@ -475,7 +475,7 @@ export default function GuideDetailPage({ basePath }: Props) {
                               return { ...d, ingredients };
                             })
                           }
-                          className="w-full rounded-lg border border-solana-border px-2 py-1.5 text-sm min-h-[40px]"
+                          className="w-full rounded-lg border border-border px-2 py-1.5 text-sm min-h-[40px]"
                         />
                       )}
                     </div>
@@ -490,7 +490,7 @@ export default function GuideDetailPage({ basePath }: Props) {
                           return { ...d, ingredients };
                         })
                       }
-                      className="w-24 rounded-lg border border-solana-border px-2 py-1.5 text-sm min-h-[40px]"
+                      className="w-24 rounded-lg border border-border px-2 py-1.5 text-sm min-h-[40px]"
                     />
                     <select
                       value={ing.unitId || ''}
@@ -501,7 +501,7 @@ export default function GuideDetailPage({ basePath }: Props) {
                           return { ...d, ingredients };
                         })
                       }
-                      className="rounded-lg border border-solana-border px-2 py-1.5 text-sm min-h-[40px]"
+                      className="rounded-lg border border-border px-2 py-1.5 text-sm min-h-[40px]"
                     >
                       <option value="">—</option>
                       {units.map((u) => (
@@ -524,20 +524,20 @@ export default function GuideDetailPage({ basePath }: Props) {
                     </SolanaButton>
                   </>
                 ) : (
-                  <p className="text-sm text-solana-primary">
+                  <p className="text-sm text-text">
                     <span className="font-bold tabular-nums">
                       {formatQty((ing.quantity || 0) * scale)}
                       {ing.unit?.abrev ? ` ${ing.unit.abrev}` : ''}
                     </span>{' '}
                     {ing.productName || ing.freeTextName}
-                    {ing.notes ? <span className="text-solana-muted"> — {ing.notes}</span> : null}
+                    {ing.notes ? <span className="text-text-muted"> — {ing.notes}</span> : null}
                   </p>
                 )}
               </li>
             ))}
           </ul>
           {editing && (
-            <div className="space-y-2 rounded-xl border border-dashed border-solana-border p-3">
+            <div className="space-y-2 rounded-xl border border-dashed border-border p-3">
               <SolanaButton variant="secondary" className="!text-xs" onClick={() => addIngredient('free')}>
                 + Texto libre
               </SolanaButton>
@@ -545,15 +545,15 @@ export default function GuideDetailPage({ basePath }: Props) {
                 value={productQ}
                 onChange={(e) => searchProducts(e.target.value)}
                 placeholder="Buscar producto del catálogo…"
-                className="w-full rounded-xl border-2 border-solana-border px-3 py-2 text-sm min-h-[44px]"
+                className="inp"
               />
               {productHits.length > 0 && (
-                <ul className="bg-white border border-solana-border rounded-xl divide-y max-h-40 overflow-auto">
+                <ul className="bg-sal border border-border rounded-xl divide-y max-h-40 overflow-auto">
                   {productHits.map((p) => (
                     <li key={p.id}>
                       <button
                         type="button"
-                        className="w-full text-left px-3 py-2 text-sm hover:bg-solana-light"
+                        className="w-full text-left px-3 py-2 text-sm hover:bg-alpha-teja-7"
                         onClick={() => addIngredient('product', p)}
                       >
                         {p.name}
@@ -569,7 +569,7 @@ export default function GuideDetailPage({ basePath }: Props) {
 
       {/* Steps */}
       <section className="space-y-3">
-        <h2 className="font-serif text-xl text-solana-primary">Pasos</h2>
+        <h2 className="text-xl text-text">Pasos</h2>
 
         {/* Mobile: one step */}
         <div className="md:hidden space-y-3">
@@ -606,7 +606,7 @@ export default function GuideDetailPage({ basePath }: Props) {
             >
               Anterior
             </SolanaButton>
-            <span className="text-sm text-solana-muted self-center">
+            <span className="text-sm text-text-muted self-center">
               {mobileStep + 1} / {steps.length || 1}
             </span>
             <SolanaButton
@@ -709,9 +709,9 @@ function StepCard({
   }, [timerLeft]);
 
   return (
-    <article className="rounded-2xl border border-solana-border bg-white p-4 sm:p-5 shadow-soft space-y-3">
+    <article className="card space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-solana-terracotta">Paso {index + 1}</p>
+        <p className="text-[11px] font-bold uppercase tracking-wider text-teja">Paso {index + 1}</p>
         {editing && (
           <div className="flex flex-wrap gap-1">
             <SolanaButton variant="ghost" className="!min-h-[36px] !text-xs !px-2" onClick={onMoveUp}>
@@ -731,7 +731,7 @@ function StepCard({
         value={step.instruction}
         onChange={(v) => onChange({ ...step, instruction: v })}
         multiline
-        className="text-sm text-solana-primary leading-relaxed"
+        className="text-sm text-text leading-relaxed"
         placeholder="Instrucción del paso"
       />
       {(editing || step.tip) && (
@@ -741,7 +741,7 @@ function StepCard({
           onChange={(v) => onChange({ ...step, tip: v })}
           multiline
           rows={2}
-          className="text-sm text-solana-violet italic"
+          className="text-sm text-azulejo italic"
           placeholder="Consejo (opcional)"
         />
       )}
@@ -778,7 +778,7 @@ function StepCard({
             value={pasteUrl}
             onChange={(e) => setPasteUrl(e.target.value)}
             placeholder="Vídeo del paso (URL)"
-            className="flex-1 rounded-xl border-2 border-solana-border px-3 py-2 text-sm min-h-[44px]"
+            className="inp"
           />
           <SolanaButton variant="secondary" className="!text-xs" onClick={onAddVideo} disabled={!pasteUrl.trim()}>
             Pegar enlace

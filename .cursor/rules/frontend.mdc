@@ -6,7 +6,7 @@ alwaysApply: false
 # Frontend
 
 - API calls **only** via `src/api/client.ts` (no raw `fetch` scattered in pages).
-- Colors/fonts/shadows: **SOLANA tokens from `tailwind.config.js` only** — no raw hex in components.
+- Colors/fonts/shadows: **brand tokens from `tailwind.config.js` only** — no raw hex in components (see `docs/BRAND.md`).
 - **Mobile-first**; usable at **375px** width.
 - Reuse `src/components/` before creating new shared UI.
 - Keep Spanish copy; match existing layout patterns (`AdminLayout`, portal headers).

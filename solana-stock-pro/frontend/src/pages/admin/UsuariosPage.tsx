@@ -133,19 +133,19 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-solana-primary/35 backdrop-blur-sm"
+      className="modal-overlay"
       role="dialog"
       aria-modal="true"
       aria-labelledby="user-modal-title"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="bg-solana-bg w-full max-w-lg rounded-2xl shadow-floating border border-solana-border overflow-hidden max-h-[90vh] flex flex-col">
-        <div className="px-5 py-4 border-b border-solana-border/60 bg-white/80 flex justify-between items-start gap-3">
+      <div className="modal-panel !max-w-lg w-full max-h-[90vh] overflow-hidden flex flex-col !p-0">
+        <div className="px-5 py-4 border-b border-border flex justify-between items-start gap-3">
           <div>
-            <h2 id="user-modal-title" className="font-serif text-xl text-solana-primary">
+            <h2 id="user-modal-title" className="text-xl text-text">
               {editing ? 'Editar usuario' : 'Nuevo usuario'}
             </h2>
-            <p className="text-xs text-solana-muted mt-0.5">
+            <p className="text-xs text-text-muted mt-0.5">
               {editing
                 ? 'Actualiza datos, rol o acceso. La contraseña solo si necesitas una nueva temporal.'
                 : 'Credenciales iniciales; el usuario podrá operar según el rol.'}
@@ -154,7 +154,7 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
           <button
             type="button"
             onClick={onClose}
-            className="text-solana-muted hover:text-solana-terracotta text-sm font-bold px-2 py-1 rounded-lg"
+            className="text-text-muted hover:text-teja text-sm font-bold px-2 py-1 rounded-lg"
             aria-label="Cerrar"
           >
             ✕
@@ -162,29 +162,29 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
         </div>
         <form onSubmit={onSubmit} className="p-5 overflow-y-auto space-y-4">
           <div>
-            <label className="block text-[11px] font-bold text-solana-primary uppercase tracking-wide mb-1">Nombre</label>
+            <label className="lbl">Nombre</label>
             <input
               required
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="w-full rounded-xl border-2 border-solana-border px-3 py-2.5 text-sm min-h-[44px] text-solana-primary placeholder:text-solana-muted/50 focus:outline-none focus:border-solana-terracotta focus:ring-1 focus:ring-solana-terracotta/25"
+              className="inp"
               placeholder="Nombre visible"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-solana-primary uppercase tracking-wide mb-1">Correo electrónico</label>
+            <label className="lbl">Correo electrónico</label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-xl border-2 border-solana-border px-3 py-2.5 text-sm min-h-[44px] text-solana-primary focus:outline-none focus:border-solana-terracotta focus:ring-1 focus:ring-solana-terracotta/25"
+              className="inp"
               autoComplete="off"
             />
           </div>
           {!editing && (
             <div>
-              <label className="block text-[11px] font-bold text-solana-primary uppercase tracking-wide mb-1">
+              <label className="lbl">
                 Contraseña inicial
               </label>
               <input
@@ -192,20 +192,20 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
                 required={!testMode}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border-2 border-solana-border px-3 py-2.5 text-sm min-h-[44px] text-solana-primary focus:outline-none focus:border-solana-terracotta focus:ring-1 focus:ring-solana-terracotta/25"
-                placeholder={passwordPlaceholder}
+                className="inp"
+                placeholder="Mínimo 10 caracteres"
                 autoComplete="new-password"
               />
             </div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-bold text-solana-primary uppercase tracking-wide mb-1">Rol</label>
+              <label className="lbl">Rol</label>
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value as 'admin' | 'user')}
                 disabled={!!editing && !!actor && editing.id === actor.id}
-                className="w-full rounded-xl border-2 border-solana-border px-3 py-2.5 text-sm min-h-[44px] bg-white text-solana-primary focus:outline-none focus:border-solana-terracotta disabled:opacity-60"
+                className="inp"
               >
                 {ROLES.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -216,10 +216,10 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
             </div>
             {editing && (
               <div className="flex flex-col justify-end">
-                <label className="block text-[11px] font-bold text-solana-primary uppercase tracking-wide mb-1">Estado</label>
+                <label className="lbl">Estado</label>
                 <label
-                  className={`inline-flex items-center gap-3 rounded-xl border-2 border-solana-border px-3 py-2 min-h-[44px] bg-white transition-colors ${
-                    editing && actor && editing.id === actor.id ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer hover:bg-solana-light/80'
+                  className={`inline-flex items-center gap-3 rounded-[7px] border border-border px-3 py-2 min-h-[44px] bg-sal transition-colors ${
+                    editing && actor && editing.id === actor.id ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer hover:bg-alpha-teja-7/80'
                   }`}
                 >
                   <input
@@ -227,30 +227,30 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
                     checked={isActive}
                     onChange={(e) => setIsActive(e.target.checked)}
                     disabled={!!editing && !!actor && editing.id === actor.id}
-                    className="rounded border-solana-border text-solana-primary focus:ring-solana-terracotta disabled:cursor-not-allowed"
+                    className="rounded border-border text-text focus:ring-teja disabled:cursor-not-allowed"
                   />
-                  <span className="text-sm font-semibold text-solana-primary">Cuenta activa</span>
+                  <span className="text-sm font-semibold text-text">Cuenta activa</span>
                 </label>
               </div>
             )}
           </div>
           {editing && (
             <div>
-              <label className="block text-[11px] font-bold text-solana-primary uppercase tracking-wide mb-1">
+              <label className="lbl">
                 Nueva contraseña temporal (opcional)
               </label>
               <input
                 type="password"
                 value={newPasswordOptional}
                 onChange={(e) => setNewPasswordOptional(e.target.value)}
-                className="w-full rounded-xl border-2 border-solana-border px-3 py-2.5 text-sm min-h-[44px] text-solana-primary focus:outline-none focus:border-solana-terracotta focus:ring-1 focus:ring-solana-terracotta/25"
-                placeholder={testMode ? passwordPlaceholder : 'Solo si quieres forzar un nuevo acceso temporal'}
+                className="inp"
+                placeholder="Solo si quieres forzar un nuevo acceso temporal"
                 autoComplete="new-password"
               />
             </div>
           )}
-          {err && <p className="text-sm text-red-700 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{err}</p>}
-          <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-solana-border/50">
+          {err && <p className="toast toast--error" role="alert">{err}</p>}
+          <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-border/50">
             <SolanaButton type="button" variant="secondary" onClick={onClose} disabled={busy}>
               Cancelar
             </SolanaButton>
@@ -305,9 +305,9 @@ export default function UsuariosPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl md:text-3xl font-serif text-solana-primary">Usuarios</h1>
-          <p className="text-sm text-solana-muted mt-1 max-w-2xl leading-relaxed">
-            Gestiona quién accede a SOLANA Stock: alta interna, roles y retirada de acceso sin perder el historial de la cuenta.
+          <h1 className="text-2xl md:text-3xl text-text">Usuarios</h1>
+          <p className="text-sm text-text-muted mt-1 max-w-2xl leading-relaxed">
+            Gestiona quién accede a Solana Stock: alta interna, roles y retirada de acceso sin perder el historial de la cuenta.
           </p>
         </div>
         <SolanaButton className="shrink-0 w-full sm:w-auto" onClick={openCreate}>
@@ -315,43 +315,43 @@ export default function UsuariosPage() {
         </SolanaButton>
       </div>
 
-      <section className="rounded-2xl border border-solana-border bg-white overflow-hidden shadow-soft">
-        <div className="px-4 sm:px-5 py-3 border-b border-solana-border flex flex-wrap items-center justify-between gap-2 bg-[rgba(60,10,55,0.03)]">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-solana-primary">Equipo y accesos</h2>
+      <section className="card !p-0 overflow-hidden">
+        <div className="px-4 sm:px-5 py-3 border-b border-border flex flex-wrap items-center justify-between gap-2 bg-surface-warm">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-text">Equipo y accesos</h2>
           <button
             type="button"
-            className="text-xs font-semibold text-solana-terracotta hover:underline underline-offset-2"
+            className="text-xs font-semibold text-teja hover:underline underline-offset-2"
             onClick={() => load()}
             disabled={busy}
           >
             Actualizar lista
           </button>
         </div>
-        {loadErr && <p className="p-4 text-red-700 text-sm">{loadErr}</p>}
-        <ul className="divide-y divide-solana-border/70">
+        {loadErr && <p className="p-4 text-rejected-text text-sm">{loadErr}</p>}
+        <ul className="divide-y divide-border/70">
           {rows.map((u) => (
             <li
               key={u.id}
-              className="px-4 sm:px-5 py-4 hover:bg-solana-light/40 transition-colors flex flex-col lg:flex-row lg:items-center gap-4"
+              className="px-4 sm:px-5 py-4 hover:bg-alpha-teja-7/40 transition-colors flex flex-col lg:flex-row lg:items-center gap-4"
             >
               <div className="flex-1 min-w-0 space-y-1">
-                <p className="font-bold text-solana-primary text-base leading-tight truncate">
+                <p className="font-bold text-text text-base leading-tight truncate">
                   {u.fullName || u.email?.split('@')[0] || '—'}
                 </p>
-                <p className="text-sm text-solana-muted truncate">{u.email}</p>
+                <p className="text-sm text-text-muted truncate">{u.email}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2 lg:gap-3">
-                <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide bg-solana-light text-solana-primary border border-solana-border/60">
+                <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide bg-alpha-teja-7 text-text border border-border/60">
                   {roleLabel(u.role)}
                 </span>
                 <span
                   className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
-                    u.isActive !== false ? 'bg-emerald-50 text-emerald-900 border border-emerald-200' : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
+                    u.isActive !== false ? 'badge badge--approved' : 'badge badge--pending'
                   }`}
                 >
                   {u.isActive !== false ? 'Activo' : 'Inactivo'}
                 </span>
-                <span className="inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-white text-solana-primary border border-solana-border/80">
+                <span className="inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-sal text-text border border-border/80">
                   Acceso: {portalAccess(u.role)}
                 </span>
                 {canEdit(u) ? (
@@ -359,14 +359,14 @@ export default function UsuariosPage() {
                     Editar
                   </SolanaButton>
                 ) : (
-                  <span className="text-[11px] text-solana-muted px-2">—</span>
+                  <span className="text-[11px] text-text-muted px-2">—</span>
                 )}
               </div>
             </li>
           ))}
         </ul>
         {rows.length === 0 && !loadErr && (
-          <p className="p-8 text-center text-sm text-solana-muted">No hay usuarios que mostrar.</p>
+          <p className="p-8 text-center text-sm text-text-muted">No hay usuarios que mostrar.</p>
         )}
       </section>
 
