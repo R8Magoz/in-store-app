@@ -345,6 +345,7 @@ export type StockProduct = {
   quantity: number;
   lastMovementAt?: string | null;
   status: StockStatus;
+  preferredPurchaseFormat?: string | null;
 };
 
 export type StockMovement = {

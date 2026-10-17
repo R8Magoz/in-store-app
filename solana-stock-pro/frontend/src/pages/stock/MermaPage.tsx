@@ -92,7 +92,8 @@ export default function MermaPage({ basePath }: Props) {
           Cantidad {selected ? `(${selected.unitAbrev || 'ud'})` : ''}
         </label>
         <input
-          className="inp text-base min-h-[48px]"
+          className="inp !text-[16px] min-h-[48px]"
+          style={{ fontSize: '16px' }}
           inputMode="decimal"
           placeholder="0"
           value={qty}

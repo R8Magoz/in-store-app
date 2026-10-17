@@ -99,11 +99,18 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
                     p.min_stock::float8 AS "minStock", p.target_stock::float8 AS "targetStock",
                     p.img_url AS "imgUrl",
                     COALESCE(ps.quantity, 0)::float8 AS quantity,
-                    ps.last_movement_at AS "lastMovementAt"
+                    ps.last_movement_at AS "lastMovementAt",
+                    pref.purchase_format AS "preferredPurchaseFormat"
              FROM products p
              LEFT JOIN families f ON f.id = p.family_id
              LEFT JOIN units u ON u.id = p.unit_base_id
              LEFT JOIN product_stock ps ON ps.product_id = p.id
+             LEFT JOIN LATERAL (
+               SELECT ps2.purchase_format
+               FROM product_suppliers ps2
+               WHERE ps2.product_id = p.id AND ps2.is_preferred = TRUE
+               LIMIT 1
+             ) pref ON TRUE
              WHERE p.is_active = TRUE`;
   if (q) {
     params.push(`%${q}%`);

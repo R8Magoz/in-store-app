@@ -229,11 +229,15 @@ export default function ConteoPage({ basePath }: Props) {
                   <p className="font-semibold text-text text-sm leading-snug">{r.product.name}</p>
                   <p className="text-[11px] text-text-muted mt-0.5">
                     {r.product.unitAbrev || 'ud'}
+                    {r.product.preferredPurchaseFormat
+                      ? ` · ${r.product.preferredPurchaseFormat}`
+                      : ''}
                     {r.saving ? ' · guardando…' : r.saved != null ? ' · ok' : ''}
                   </p>
                 </div>
                 <input
-                  className="inp !text-base !min-h-[48px] w-[7.5rem] text-right font-bold"
+                  className="inp !text-[16px] !min-h-[48px] w-[7.5rem] text-right font-bold"
+                  style={{ fontSize: '16px' }}
                   inputMode="decimal"
                   disabled={!session}
                   placeholder="—"
