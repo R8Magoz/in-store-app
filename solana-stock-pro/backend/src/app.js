@@ -52,13 +52,26 @@ export function createApp() {
         httpOnly: true,
         secure: config.cookieSecure,
         sameSite: 'lax',
+        // No Domain attribute — host-only cookie for the Pages origin via proxy.
         maxAge: 7 * 24 * 60 * 60 * 1000,
       },
     }),
   );
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'solana-stock-pro-api' });
+  app.get('/api/health', async (_req, res) => {
+    let db = false;
+    try {
+      await pool.query('SELECT 1');
+      db = true;
+    } catch {
+      db = false;
+    }
+    const ok = db;
+    res.status(ok ? 200 : 503).json({
+      ok,
+      db,
+      testMode: Boolean(config.authTestMode),
+    });
   });
 
   app.use('/api/auth', authRoutes);
