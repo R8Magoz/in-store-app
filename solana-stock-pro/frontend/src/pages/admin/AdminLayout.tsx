@@ -15,6 +15,7 @@ const navItems = [
   { to: '/admin/planificar', label: 'Planificar pedido' },
   { to: '/admin/catalogo', label: 'Catálogo' },
   { to: '/admin/directorio', label: 'Directorio' },
+  { to: '/admin/ajustes', label: 'Ajustes' },
   { to: '/admin/log-conteos', label: 'Historial de conteos' },
   { to: '/admin/log-pedidos', label: 'Historial de pedidos' },
   { to: '/admin/usuarios', label: 'Usuarios' },
