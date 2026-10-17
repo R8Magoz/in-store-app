@@ -9,9 +9,15 @@ type Env = {
   PROXY_SHARED_SECRET: string;
 };
 
+type PagesContext = {
+  request: Request;
+  env: Env;
+  params: { path?: string | string[] };
+};
+
 const PROXY_TIMEOUT_MS = 100_000;
 
-export const onRequest: PagesFunction<Env> = async (context) => {
+export const onRequest = async (context: PagesContext): Promise<Response> => {
   const { request, env, params } = context;
   const origin = String(env.API_ORIGIN || '').replace(/\/$/, '');
   if (!origin) {

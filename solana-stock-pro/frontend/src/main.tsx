@@ -21,13 +21,16 @@ import StockPage from './pages/stock/StockPage';
 import MermaPage from './pages/stock/MermaPage';
 import ConteoPage from './pages/stock/ConteoPage';
 import CountHistoryPage from './pages/stock/CountHistoryPage';
+import { ColdStartGate } from './components/ColdStartGate';
 import './index.css';
 
 function Shell() {
   return (
-    <AuthProvider>
-      <Outlet />
-    </AuthProvider>
+    <ColdStartGate>
+      <AuthProvider>
+        <Outlet />
+      </AuthProvider>
+    </ColdStartGate>
   );
 }
 
