@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
+import { pool } from '../src/db.js';
+import { insertUser } from './helpers/users.js';
+
+const app = createApp();
+
+async function loginAs(role, email) {
+  await insertUser(pool, {
+    email,
+    password: 'ValidPass12',
+    role,
+    passwordResetRequired: false,
+  });
+  const agent = request.agent(app);
+  const login = await agent.post('/api/auth/login').send({
+    email,
+    password: 'ValidPass12',
+  });
+  expect(login.status).toBe(200);
+  return agent;
+}
+
+async function seedBaseCatalogue() {
+  const unit = await pool.query(
+    `INSERT INTO units (name, abrev, sort_order) VALUES ('Kilogramos', 'kg', 0) RETURNING id`,
+  );
+  const unit2 = await pool.query(
+    `INSERT INTO units (name, abrev, sort_order) VALUES ('Sacos', 'sacos', 1) RETURNING id`,
+  );
+  const family = await pool.query(
+    `INSERT INTO families (name, color_token, sort_order) VALUES ('Secos', 'harina', 0) RETURNING id`,
+  );
+  const supplierA = await pool.query(
+    `INSERT INTO suppliers (name, contact_name) VALUES ('Proveedor A', 'Ana') RETURNING id`,
+  );
+  const supplierB = await pool.query(
+    `INSERT INTO suppliers (name, contact_name) VALUES ('Proveedor B', 'Bea') RETURNING id`,
+  );
+  return {
+    unitId: unit.rows[0].id,
+    unit2Id: unit2.rows[0].id,
+    familyId: family.rows[0].id,
+    supplierAId: supplierA.rows[0].id,
+    supplierBId: supplierB.rows[0].id,
+  };
+}
+
+describe('catalogue writes require admin', () => {
+  it('returns 403 for role user on every catalogue write', async () => {
+    const agent = await loginAs('user', 'shop-cat@example.com');
+    const ids = await seedBaseCatalogue();
+
+    const writes = [
+      () => agent.post('/api/units').send({ name: 'X', abrev: 'x' }),
+      () => agent.patch(`/api/units/${ids.unitId}`).send({ name: 'Kg' }),
+      () => agent.delete(`/api/units/${ids.unitId}`),
+      () => agent.put('/api/units/reorder').send({ ids: [ids.unitId] }),
+      () => agent.post('/api/families').send({ name: 'Nueva', colorToken: 'oliva' }),
+      () => agent.patch(`/api/families/${ids.familyId}`).send({ name: 'Secos 2' }),
+      () => agent.delete(`/api/families/${ids.familyId}`),
+      () => agent.put('/api/families/reorder').send({ ids: [ids.familyId] }),
+      () => agent.post('/api/suppliers').send({ name: 'Nuevo Prov' }),
+      () => agent.patch(`/api/suppliers/${ids.supplierAId}`).send({ name: 'Prov A2' }),
+      () => agent.delete(`/api/suppliers/${ids.supplierAId}`),
+      () =>
+        agent.post('/api/products').send({
+          name: 'Producto X',
+          unitBaseId: ids.unitId,
+          familyId: ids.familyId,
+        }),
+      () =>
+        agent.put(`/api/products/${ids.unitId}`).send({
+          name: 'Nope',
+          unitBaseId: ids.unitId,
+        }),
+      () => agent.delete(`/api/products/${ids.unitId}`),
+      () =>
+        agent.put(`/api/products/${ids.unitId}/suppliers`).send({
+          suppliers: [],
+        }),
+      () => agent.patch('/api/settings').send({ storeName: 'Hack' }),
+    ];
+
+    for (const call of writes) {
+      const res = await call();
+      expect(res.status).toBe(403);
+      expect(res.body.error).toBe('No autorizado');
+    }
+  });
+});
+
+describe('preferred supplier swap', () => {
+  it('leaves exactly one preferred after swap in the same transaction', async () => {
+    const agent = await loginAs('admin', 'admin-pref@example.com');
+    const ids = await seedBaseCatalogue();
+
+    const create = await agent.post('/api/products').send({
+      name: 'Harina test',
+      unitBaseId: ids.unitId,
+      familyId: ids.familyId,
+      suppliers: [
+        {
+          supplierId: ids.supplierAId,
+          purchaseFormat: 'Saco',
+          purchaseUnitId: ids.unit2Id,
+          conversionToBase: 1,
+          price: 10,
+          purchaseMultiple: 1,
+          isPreferred: true,
+          supplierSku: 'A-1',
+        },
+        {
+          supplierId: ids.supplierBId,
+          purchaseFormat: 'Caja',
+          purchaseUnitId: ids.unitId,
+          conversionToBase: 2,
+          price: 20,
+          purchaseMultiple: 1,
+          isPreferred: false,
+          supplierSku: 'B-1',
+        },
+      ],
+    });
+    expect(create.status).toBe(201);
+    const productId = create.body.product.id;
+
+    const swap = await agent.put(`/api/products/${productId}/suppliers`).send({
+      suppliers: [
+        {
+          supplierId: ids.supplierAId,
+          purchaseFormat: 'Saco',
+          purchaseUnitId: ids.unit2Id,
+          conversionToBase: 1,
+          price: 10,
+          purchaseMultiple: 1,
+          isPreferred: false,
+          supplierSku: 'A-1',
+        },
+        {
+          supplierId: ids.supplierBId,
+          purchaseFormat: 'Caja',
+          purchaseUnitId: ids.unitId,
+          conversionToBase: 2,
+          price: 20,
+          purchaseMultiple: 1,
+          isPreferred: true,
+          supplierSku: 'B-1',
+        },
+      ],
+    });
+    expect(swap.status).toBe(200);
+    const preferred = swap.body.suppliers.filter((s) => s.isPreferred);
+    expect(preferred).toHaveLength(1);
+    expect(preferred[0].supplierId).toBe(ids.supplierBId);
+
+    const { rows } = await pool.query(
+      `SELECT COUNT(*)::int AS c FROM product_suppliers
+       WHERE product_id = $1 AND is_preferred = TRUE`,
+      [productId],
+    );
+    expect(rows[0].c).toBe(1);
+  });
+});
+
+describe('soft-deleted product', () => {
+  it('remains resolvable by id after deactivation', async () => {
+    const agent = await loginAs('admin', 'admin-soft@example.com');
+    const ids = await seedBaseCatalogue();
+
+    const create = await agent.post('/api/products').send({
+      name: 'Producto soft',
+      unitBaseId: ids.unitId,
+      familyId: ids.familyId,
+    });
+    expect(create.status).toBe(201);
+    const productId = create.body.product.id;
+
+    const del = await agent.delete(`/api/products/${productId}`);
+    expect(del.status).toBe(200);
+    expect(del.body.product.isActive).toBe(false);
+
+    const list = await agent.get('/api/products');
+    expect(list.status).toBe(200);
+    expect(list.body.products.find((p) => p.id === productId)).toBeUndefined();
+
+    const byId = await agent.get(`/api/products/${productId}`);
+    expect(byId.status).toBe(200);
+    expect(byId.body.product.id).toBe(productId);
+    expect(byId.body.product.isActive).toBe(false);
+  });
+});
+
+describe('duplicate family name', () => {
+  it('returns 409', async () => {
+    const agent = await loginAs('admin', 'admin-fam@example.com');
+    const first = await agent.post('/api/families').send({
+      name: 'Secos',
+      colorToken: 'oliva',
+    });
+    expect(first.status).toBe(201);
+
+    const dup = await agent.post('/api/families').send({
+      name: '  secos ',
+      colorToken: 'teja',
+    });
+    expect(dup.status).toBe(409);
+    expect(dup.body.error).toMatch(/familia/i);
+  });
+});
+
+describe('settings', () => {
+  it('allows authenticated GET and admin PATCH', async () => {
+    const userAgent = await loginAs('user', 'settings-user@example.com');
+    const getUser = await userAgent.get('/api/settings');
+    expect(getUser.status).toBe(200);
+    expect(getUser.body.settings.storeName).toBeTruthy();
+
+    const patchUser = await userAgent.patch('/api/settings').send({ storeName: 'No' });
+    expect(patchUser.status).toBe(403);
+
+    const adminAgent = await loginAs('admin', 'settings-admin@example.com');
+    const patch = await adminAgent.patch('/api/settings').send({
+      storeName: 'Solana Test',
+      currency: 'EUR',
+      defaultMinStock: 2,
+    });
+    expect(patch.status).toBe(200);
+    expect(patch.body.settings.storeName).toBe('Solana Test');
+    expect(patch.body.settings.defaultMinStock).toBe(2);
+  });
+});

@@ -7,6 +7,10 @@ import { config } from './config.js';
 import { pool } from './db.js';
 import authRoutes from './routes/auth.js';
 import usersRoutes from './routes/users.js';
+import guidesRoutes from './routes/guides.js';
+import videosRoutes from './routes/videos.js';
+import catalogueRoutes from './routes/catalogue.js';
+import settingsRoutes from './routes/settings.js';
 
 /**
  * Build the Express app (no listen). Used by index.js and tests.
@@ -58,6 +62,10 @@ export function createApp() {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/users', usersRoutes);
+  app.use('/api/guides', guidesRoutes);
+  app.use('/api/videos', videosRoutes);
+  app.use('/api/settings', settingsRoutes);
+  app.use('/api', catalogueRoutes);
 
   app.use((err, _req, res, _next) => {
     console.error(err);

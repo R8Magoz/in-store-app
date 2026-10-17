@@ -17,6 +17,22 @@ const ACTIONS = {
   GUIDE_SOFT_DELETED: 'guide_soft_deleted',
   GUIDE_CATEGORY_CREATED: 'guide_category_created',
   VIDEO_UPSERT: 'video_upsert',
+  UNIT_CREATED: 'unit_created',
+  UNIT_UPDATED: 'unit_updated',
+  UNIT_DEACTIVATED: 'unit_deactivated',
+  UNIT_REORDERED: 'unit_reordered',
+  FAMILY_CREATED: 'family_created',
+  FAMILY_UPDATED: 'family_updated',
+  FAMILY_DEACTIVATED: 'family_deactivated',
+  FAMILY_REORDERED: 'family_reordered',
+  SUPPLIER_CREATED: 'supplier_created',
+  SUPPLIER_UPDATED: 'supplier_updated',
+  SUPPLIER_DEACTIVATED: 'supplier_deactivated',
+  PRODUCT_CREATED: 'product_created',
+  PRODUCT_UPDATED: 'product_updated',
+  PRODUCT_DEACTIVATED: 'product_deactivated',
+  PRODUCT_SUPPLIERS_UPDATED: 'product_suppliers_updated',
+  SETTINGS_UPDATED: 'settings_updated',
 };
 
 export { ACTIONS };

@@ -10,9 +10,13 @@ import AdminHome from './pages/admin/AdminHome';
 import AdminLayout from './pages/admin/AdminLayout';
 import AdminModulePlaceholder from './pages/admin/AdminModulePlaceholder';
 import UsuariosPage from './pages/admin/UsuariosPage';
+import CatalogoPage from './pages/admin/catalogo/CatalogoPage';
+import DirectorioPage from './pages/admin/DirectorioPage';
+import AjustesPage from './pages/admin/AjustesPage';
 import GuidesListPage from './pages/guides/GuidesListPage';
 import GuideDetailPage from './pages/guides/GuideDetailPage';
 import BrandKitPage from './pages/dev/BrandKitPage';
+import ProductosPage from './pages/tienda/ProductosPage';
 import './index.css';
 
 function Shell() {
@@ -123,8 +127,9 @@ const router = createBrowserRouter([
                       { path: 'guias', element: <GuidesListPage basePath="/admin/guias" /> },
                       { path: 'guias/:idOrSlug', element: <GuideDetailPage basePath="/admin/guias" /> },
                       { path: 'planificar', element: <AdminModulePlaceholder title="Planificar pedido" /> },
-                      { path: 'catalogo', element: <AdminModulePlaceholder title="Catálogo" /> },
-                      { path: 'directorio', element: <AdminModulePlaceholder title="Directorio" /> },
+                      { path: 'catalogo', element: <CatalogoPage /> },
+                      { path: 'directorio', element: <DirectorioPage /> },
+                      { path: 'ajustes', element: <AjustesPage /> },
                       { path: 'log-conteos', element: <AdminModulePlaceholder title="Historial de conteos" /> },
                       { path: 'log-pedidos', element: <AdminModulePlaceholder title="Historial de pedidos" /> },
                       { path: 'usuarios', element: <UsuariosPage /> },
@@ -140,6 +145,7 @@ const router = createBrowserRouter([
                     element: <UserLayout />,
                     children: [
                       { index: true, element: <TiendaPortalPage /> },
+                      { path: 'productos', element: <ProductosPage /> },
                       { path: 'guias', element: <GuidesListPage basePath="/tienda/guias" /> },
                       { path: 'guias/:idOrSlug', element: <GuideDetailPage basePath="/tienda/guias" /> },
                     ],

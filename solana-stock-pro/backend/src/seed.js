@@ -27,6 +27,278 @@ async function seedAdmin() {
   return inserted.rows[0].id;
 }
 
+const COLOR_TOKENS = ['oliva', 'azulejo', 'teja', 'sol', 'harina'];
+
+/** Prototype initialDB mapped to 007 schema (no stockActual). */
+const CATALOGUE_SEED = {
+  families: [
+    { name: 'Secos', colorToken: 'harina' },
+    { name: 'Líquidos', colorToken: 'oliva' },
+    { name: 'Café', colorToken: 'teja' },
+    { name: 'Empaque', colorToken: 'azulejo' },
+  ],
+  units: [
+    { name: 'Kilogramos', abrev: 'kg', sortOrder: 0 },
+    { name: 'Gramos', abrev: 'g', sortOrder: 1 },
+    { name: 'Litros', abrev: 'L', sortOrder: 2 },
+    { name: 'Sacos', abrev: 'sacos', sortOrder: 3 },
+    { name: 'Cajas', abrev: 'cajas', sortOrder: 4 },
+    { name: 'Unidades', abrev: 'ud', sortOrder: 5 },
+    { name: 'Mililitros', abrev: 'ml', sortOrder: 6 },
+  ],
+  suppliers: [
+    {
+      name: 'Distribuciones Mediterráneo',
+      contactName: 'Carlos Roca',
+      phone: '+34 600 123 456',
+      email: 'pedidos@distmed.com',
+      orderNotes: 'Entregas por la puerta trasera.',
+    },
+    {
+      name: 'Finca Los Olivos',
+      contactName: 'María Silva',
+      phone: '+34 611 222 333',
+      email: 'ventas@fincaolivos.es',
+      orderNotes: 'Aceite de alta gama.',
+    },
+  ],
+  products: [
+    {
+      name: 'Harina de Almendra Ecológica',
+      family: 'Secos',
+      unit: 'Sacos',
+      minStock: 8,
+      targetStock: 15,
+      imgUrl:
+        'https://images.unsplash.com/photo-1578334460454-e0b503049b25?auto=format&fit=crop&w=150&q=80',
+      suppliers: [
+        {
+          supplier: 'Distribuciones Mediterráneo',
+          purchaseFormat: 'Saco 10kg',
+          purchaseUnit: 'Sacos',
+          conversionToBase: 1,
+          price: 45.0,
+          purchaseMultiple: 1,
+          isPreferred: true,
+          supplierSku: 'HAR-001',
+        },
+      ],
+    },
+    {
+      name: 'Aceite de Oliva Virgen Extra',
+      family: 'Líquidos',
+      unit: 'Litros',
+      minStock: 15,
+      targetStock: 30,
+      imgUrl:
+        'https://images.unsplash.com/photo-1474965044302-8a9d15024b45?auto=format&fit=crop&w=150&q=80',
+      suppliers: [
+        {
+          supplier: 'Finca Los Olivos',
+          purchaseFormat: 'Lata 5L',
+          purchaseUnit: 'Litros',
+          conversionToBase: 5,
+          price: 32.5,
+          purchaseMultiple: 1,
+          isPreferred: true,
+          supplierSku: 'AOVE-5L',
+        },
+      ],
+    },
+    {
+      name: 'Café en Grano (Tueste Oscuro)',
+      family: 'Café',
+      unit: 'Kilogramos',
+      minStock: 10,
+      targetStock: 20,
+      imgUrl:
+        'https://images.unsplash.com/photo-1559525839-b184a4d698c7?auto=format&fit=crop&w=150&q=80',
+      suppliers: [
+        {
+          supplier: 'Distribuciones Mediterráneo',
+          purchaseFormat: 'Caja 6x1kg',
+          purchaseUnit: 'Kilogramos',
+          conversionToBase: 6,
+          price: 72.0,
+          purchaseMultiple: 1,
+          isPreferred: true,
+          supplierSku: 'CAF-06',
+        },
+      ],
+    },
+    {
+      name: 'Cajas de Empaque (Medianas)',
+      family: 'Empaque',
+      unit: 'Cajas',
+      minStock: 5,
+      targetStock: 10,
+      imgUrl:
+        'https://images.unsplash.com/photo-1605600659873-d808a1d82f7c?auto=format&fit=crop&w=150&q=80',
+      suppliers: [
+        {
+          supplier: 'Distribuciones Mediterráneo',
+          purchaseFormat: 'Pack 100uds',
+          purchaseUnit: 'Cajas',
+          conversionToBase: 1,
+          price: 25.0,
+          purchaseMultiple: 1,
+          isPreferred: true,
+          supplierSku: 'CAJ-MED',
+        },
+      ],
+    },
+  ],
+};
+
+async function upsertByName(table, name, insertSql, insertParams, updateSql, updateParams) {
+  const existing = await pool.query(
+    `SELECT id FROM ${table} WHERE lower(trim(name)) = lower(trim($1))`,
+    [name],
+  );
+  if (existing.rows[0]) {
+    if (updateSql) {
+      await pool.query(updateSql, [...updateParams, existing.rows[0].id]);
+    }
+    return existing.rows[0].id;
+  }
+  const { rows } = await pool.query(insertSql, insertParams);
+  return rows[0].id;
+}
+
+async function seedCatalogue(actorId) {
+  const familyIds = {};
+  for (let i = 0; i < CATALOGUE_SEED.families.length; i++) {
+    const f = CATALOGUE_SEED.families[i];
+    const colorToken = f.colorToken || COLOR_TOKENS[i % COLOR_TOKENS.length];
+    const id = await upsertByName(
+      'families',
+      f.name,
+      `INSERT INTO families (name, color_token, sort_order, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $4) RETURNING id`,
+      [f.name, colorToken, i, actorId],
+      `UPDATE families SET color_token = $1, sort_order = $2, is_active = TRUE,
+         updated_at = now(), updated_by = $3 WHERE id = $4`,
+      [colorToken, i, actorId],
+    );
+    familyIds[f.name] = id;
+  }
+  console.log('Familias sembradas:', Object.keys(familyIds).length);
+
+  const unitIds = {};
+  for (const u of CATALOGUE_SEED.units) {
+    const id = await upsertByName(
+      'units',
+      u.name,
+      `INSERT INTO units (name, abrev, sort_order, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $4) RETURNING id`,
+      [u.name, u.abrev, u.sortOrder, actorId],
+      `UPDATE units SET abrev = $1, sort_order = $2, is_active = TRUE,
+         updated_at = now(), updated_by = $3 WHERE id = $4`,
+      [u.abrev, u.sortOrder, actorId],
+    );
+    unitIds[u.name] = id;
+  }
+  console.log('Unidades sembradas:', Object.keys(unitIds).length);
+
+  const supplierIds = {};
+  for (const s of CATALOGUE_SEED.suppliers) {
+    const id = await upsertByName(
+      'suppliers',
+      s.name,
+      `INSERT INTO suppliers (name, contact_name, phone, email, order_notes, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $6) RETURNING id`,
+      [s.name, s.contactName, s.phone, s.email, s.orderNotes, actorId],
+      `UPDATE suppliers SET contact_name = $1, phone = $2, email = $3, order_notes = $4,
+         is_active = TRUE, updated_at = now(), updated_by = $5 WHERE id = $6`,
+      [s.contactName, s.phone, s.email, s.orderNotes, actorId],
+    );
+    supplierIds[s.name] = id;
+  }
+  console.log('Proveedores sembrados:', Object.keys(supplierIds).length);
+
+  for (const p of CATALOGUE_SEED.products) {
+    const familyId = familyIds[p.family] || null;
+    const unitBaseId = unitIds[p.unit] || null;
+    const productId = await upsertByName(
+      'products',
+      p.name,
+      `INSERT INTO products (
+         name, family_id, unit_base_id, min_stock, target_stock, img_url, created_by, updated_by
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $7) RETURNING id`,
+      [p.name, familyId, unitBaseId, p.minStock, p.targetStock, p.imgUrl, actorId],
+      `UPDATE products SET family_id = $1, unit_base_id = $2, min_stock = $3, target_stock = $4,
+         img_url = $5, is_active = TRUE, updated_at = now(), updated_by = $6 WHERE id = $7`,
+      [familyId, unitBaseId, p.minStock, p.targetStock, p.imgUrl, actorId],
+    );
+
+    for (const link of p.suppliers || []) {
+      const supplierId = supplierIds[link.supplier];
+      const purchaseUnitId = unitIds[link.purchaseUnit] || null;
+      if (!supplierId) continue;
+      const existing = await pool.query(
+        `SELECT id FROM product_suppliers WHERE product_id = $1 AND supplier_id = $2`,
+        [productId, supplierId],
+      );
+      if (existing.rows[0]) {
+        // Ensure at most one preferred: clear others first if this link is preferred
+        if (link.isPreferred) {
+          await pool.query(
+            `UPDATE product_suppliers SET is_preferred = FALSE, updated_at = now(), updated_by = $1
+             WHERE product_id = $2 AND id <> $3 AND is_preferred = TRUE`,
+            [actorId, productId, existing.rows[0].id],
+          );
+        }
+        await pool.query(
+          `UPDATE product_suppliers SET
+             purchase_format = $1, purchase_unit_id = $2, conversion_to_base = $3,
+             price = $4, purchase_multiple = $5, is_preferred = $6, supplier_sku = $7,
+             updated_at = now(), updated_by = $8
+           WHERE id = $9`,
+          [
+            link.purchaseFormat,
+            purchaseUnitId,
+            link.conversionToBase,
+            link.price,
+            link.purchaseMultiple,
+            Boolean(link.isPreferred),
+            link.supplierSku,
+            actorId,
+            existing.rows[0].id,
+          ],
+        );
+      } else {
+        if (link.isPreferred) {
+          await pool.query(
+            `UPDATE product_suppliers SET is_preferred = FALSE, updated_at = now(), updated_by = $1
+             WHERE product_id = $2 AND is_preferred = TRUE`,
+            [actorId, productId],
+          );
+        }
+        await pool.query(
+          `INSERT INTO product_suppliers (
+             product_id, supplier_id, purchase_format, purchase_unit_id,
+             conversion_to_base, price, purchase_multiple, is_preferred, supplier_sku,
+             created_by, updated_by
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10)`,
+          [
+            productId,
+            supplierId,
+            link.purchaseFormat,
+            purchaseUnitId,
+            link.conversionToBase,
+            link.price,
+            link.purchaseMultiple,
+            Boolean(link.isPreferred),
+            link.supplierSku,
+            actorId,
+          ],
+        );
+      }
+    }
+  }
+  console.log('Productos sembrados:', CATALOGUE_SEED.products.length);
+}
+
 async function seedGuides(actorId) {
   // Categories
   const cats = [
@@ -121,6 +393,7 @@ async function seed() {
     );
     actorId = rows[0]?.id || null;
   }
+  await seedCatalogue(actorId);
   await seedGuides(actorId);
   await pool.end();
 }

@@ -1,40 +1,1081 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
+import { ROLES, requireAdmin } from '../middleware/roles.js';
+import { ACTIONS, writeAudit } from '../services/audit.js';
 
 const router = Router();
 
-router.get('/units', requireAuth, async (_req, res, next) => {
-  try {
-    const { rows } = await pool.query(
-      `SELECT id, name, abrev, is_active AS "isActive"
-       FROM units WHERE is_active = TRUE
-       ORDER BY name ASC`,
+const COLOR_TOKENS = new Set(['oliva', 'azulejo', 'teja', 'sol', 'harina']);
+
+function isAdmin(req) {
+  return req.user?.role === ROLES.ADMIN;
+}
+
+function truthyQuery(v) {
+  return v === '1' || v === 'true' || v === 'yes';
+}
+
+function parseNum(v, { allowNull = false } = {}) {
+  if (v === undefined || v === null || v === '') return allowNull ? null : NaN;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+function mapUnit(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    abrev: row.abrev,
+    sortOrder: row.sort_order,
+    isActive: row.is_active,
+  };
+}
+
+function mapFamily(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    colorToken: row.color_token,
+    sortOrder: row.sort_order,
+    isActive: row.is_active,
+  };
+}
+
+function mapSupplier(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    contactName: row.contact_name,
+    phone: row.phone,
+    email: row.email,
+    orderNotes: row.order_notes,
+    isActive: row.is_active,
+  };
+}
+
+function mapProductSupplier(row, { includePrice = true } = {}) {
+  const base = {
+    id: row.id,
+    productId: row.product_id,
+    supplierId: row.supplier_id,
+    supplierName: row.supplier_name ?? undefined,
+    purchaseFormat: row.purchase_format,
+    purchaseUnitId: row.purchase_unit_id,
+    purchaseUnitAbrev: row.purchase_unit_abrev ?? undefined,
+    conversionToBase: row.conversion_to_base != null ? Number(row.conversion_to_base) : null,
+    purchaseMultiple: row.purchase_multiple != null ? Number(row.purchase_multiple) : null,
+    isPreferred: row.is_preferred,
+  };
+  if (includePrice) {
+    base.price = row.price != null ? Number(row.price) : null;
+    base.supplierSku = row.supplier_sku;
+  }
+  return base;
+}
+
+function mapProduct(row, { includeAdminFields = false } = {}) {
+  const product = {
+    id: row.id,
+    name: row.name,
+    unitBaseId: row.unit_base_id,
+    unitName: row.unit_name ?? undefined,
+    unitAbrev: row.unit_abrev ?? undefined,
+    imgUrl: row.img_url,
+    familyId: row.family_id,
+    familyName: row.family_name ?? undefined,
+    familyColorToken: row.family_color_token ?? undefined,
+    isActive: row.is_active,
+  };
+  if (includeAdminFields) {
+    product.minStock = row.min_stock != null ? Number(row.min_stock) : 0;
+    product.targetStock = row.target_stock != null ? Number(row.target_stock) : 0;
+    product.notes = row.notes;
+  }
+  return product;
+}
+
+async function loadProductRow(client, id) {
+  const { rows } = await client.query(
+    `SELECT p.id, p.name, p.unit_base_id, p.img_url, p.family_id, p.min_stock, p.target_stock,
+            p.notes, p.is_active,
+            u.name AS unit_name, u.abrev AS unit_abrev,
+            f.name AS family_name, f.color_token AS family_color_token
+     FROM products p
+     LEFT JOIN units u ON u.id = p.unit_base_id
+     LEFT JOIN families f ON f.id = p.family_id
+     WHERE p.id = $1`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+async function loadProductSuppliers(client, productId) {
+  const { rows } = await client.query(
+    `SELECT ps.*, s.name AS supplier_name, u.abrev AS purchase_unit_abrev
+     FROM product_suppliers ps
+     JOIN suppliers s ON s.id = ps.supplier_id
+     LEFT JOIN units u ON u.id = ps.purchase_unit_id
+     WHERE ps.product_id = $1
+     ORDER BY ps.is_preferred DESC, s.name ASC`,
+    [productId],
+  );
+  return rows;
+}
+
+/**
+ * Replace product_suppliers for a product. Unsets previous preferred when a new one is set.
+ * Runs inside an existing transaction (client).
+ */
+async function replaceProductSuppliers(client, productId, links, userId) {
+  if (!Array.isArray(links)) {
+    throw Object.assign(new Error('Los proveedores del producto deben ser una lista'), { status: 400 });
+  }
+
+  const seen = new Set();
+  let preferredCount = 0;
+  const normalized = [];
+
+  for (const raw of links) {
+    const supplierId = raw?.supplierId ? String(raw.supplierId).trim() : '';
+    if (!supplierId) {
+      throw Object.assign(new Error('Cada vínculo necesita un proveedor'), { status: 400 });
+    }
+    if (seen.has(supplierId)) {
+      throw Object.assign(new Error('No se puede vincular el mismo proveedor dos veces'), { status: 400 });
+    }
+    seen.add(supplierId);
+
+    const conversionToBase = parseNum(raw.conversionToBase);
+    if (!(conversionToBase > 0)) {
+      throw Object.assign(new Error('La conversión a unidad base debe ser mayor que 0'), { status: 400 });
+    }
+    const price = parseNum(raw.price ?? 0);
+    if (!(price >= 0)) {
+      throw Object.assign(new Error('El precio no puede ser negativo'), { status: 400 });
+    }
+    const purchaseMultiple = parseNum(raw.purchaseMultiple ?? 1);
+    if (!(purchaseMultiple > 0)) {
+      throw Object.assign(new Error('El múltiplo de compra debe ser mayor que 0'), { status: 400 });
+    }
+    const isPreferred = Boolean(raw.isPreferred);
+    if (isPreferred) preferredCount += 1;
+
+    normalized.push({
+      supplierId,
+      purchaseFormat: raw.purchaseFormat != null ? String(raw.purchaseFormat).trim() || null : null,
+      purchaseUnitId: raw.purchaseUnitId || null,
+      conversionToBase,
+      price,
+      purchaseMultiple,
+      isPreferred,
+      supplierSku: raw.supplierSku != null ? String(raw.supplierSku).trim() || null : null,
+    });
+  }
+
+  if (preferredCount > 1) {
+    throw Object.assign(new Error('Solo puede haber un proveedor preferido por producto'), { status: 400 });
+  }
+
+  await client.query('DELETE FROM product_suppliers WHERE product_id = $1', [productId]);
+
+  for (const link of normalized) {
+    // Insert non-preferred first conceptually; preferred last is fine with unique index
+    // because we deleted all rows first. If isPreferred, insert with false then update,
+    // or insert preferred last — delete-all then insert is enough.
+    await client.query(
+      `INSERT INTO product_suppliers (
+         product_id, supplier_id, purchase_format, purchase_unit_id,
+         conversion_to_base, price, purchase_multiple, is_preferred, supplier_sku,
+         created_by, updated_by
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10)`,
+      [
+        productId,
+        link.supplierId,
+        link.purchaseFormat,
+        link.purchaseUnitId,
+        link.conversionToBase,
+        link.price,
+        link.purchaseMultiple,
+        link.isPreferred,
+        link.supplierSku,
+        userId,
+      ],
     );
-    res.json({ units: rows });
+  }
+
+  return normalized;
+}
+
+async function reorderByIds(client, table, ids, userId) {
+  if (!Array.isArray(ids) || ids.length === 0) {
+    throw Object.assign(new Error('La lista de orden es obligatoria'), { status: 400 });
+  }
+  for (let i = 0; i < ids.length; i++) {
+    await client.query(
+      `UPDATE ${table} SET sort_order = $1, updated_at = now(), updated_by = $2 WHERE id = $3`,
+      [i, userId, ids[i]],
+    );
+  }
+}
+
+// ─── Units ───────────────────────────────────────────────────────────────────
+
+router.get('/units', requireAuth, async (req, res, next) => {
+  try {
+    const includeInactive = truthyQuery(req.query.inactive) && isAdmin(req);
+    const q = String(req.query.q || '').trim();
+    const params = [];
+    let sql = `SELECT id, name, abrev, sort_order, is_active FROM units WHERE 1=1`;
+    if (!includeInactive) {
+      sql += ` AND is_active = TRUE`;
+    }
+    if (q) {
+      params.push(`%${q}%`);
+      sql += ` AND (name ILIKE $${params.length} OR abrev ILIKE $${params.length})`;
+    }
+    sql += ` ORDER BY sort_order ASC, name ASC`;
+    const { rows } = await pool.query(sql, params);
+    res.json({ units: rows.map(mapUnit) });
   } catch (e) {
     next(e);
   }
 });
 
+router.put('/units/reorder', requireAuth, requireAdmin, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await reorderByIds(client, 'units', req.body?.ids, req.user.id);
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.UNIT_REORDERED,
+      entityType: 'unit',
+      entityId: null,
+      metadata: { ids: req.body?.ids },
+      req,
+    });
+    await client.query('COMMIT');
+    const { rows } = await pool.query(
+      `SELECT id, name, abrev, sort_order, is_active FROM units ORDER BY sort_order ASC, name ASC`,
+    );
+    res.json({ units: rows.map(mapUnit) });
+  } catch (e) {
+    await client.query('ROLLBACK');
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    next(e);
+  } finally {
+    client.release();
+  }
+});
+
+router.get('/units/:id', requireAuth, async (req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, name, abrev, sort_order, is_active FROM units WHERE id = $1`,
+      [req.params.id],
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Unidad no encontrada' });
+    res.json({ unit: mapUnit(rows[0]) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.post('/units', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const name = String(req.body?.name || '').trim();
+    const abrev = String(req.body?.abrev || '').trim();
+    const sortOrder = Number.isFinite(Number(req.body?.sortOrder)) ? Number(req.body.sortOrder) : 0;
+    if (!name) return res.status(400).json({ error: 'El nombre de la unidad es obligatorio' });
+    if (!abrev) return res.status(400).json({ error: 'La abreviatura es obligatoria' });
+
+    const { rows } = await pool.query(
+      `INSERT INTO units (name, abrev, sort_order, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $4)
+       RETURNING id, name, abrev, sort_order, is_active`,
+      [name, abrev, sortOrder, req.user.id],
+    );
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.UNIT_CREATED,
+      entityType: 'unit',
+      entityId: rows[0].id,
+      metadata: { name, abrev },
+      req,
+    });
+    res.status(201).json({ unit: mapUnit(rows[0]) });
+  } catch (e) {
+    if (e.code === '23505') return res.status(409).json({ error: 'Ya existe una unidad con ese nombre' });
+    next(e);
+  }
+});
+
+router.patch('/units/:id', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const { rows: existing } = await pool.query(`SELECT * FROM units WHERE id = $1`, [req.params.id]);
+    if (!existing[0]) return res.status(404).json({ error: 'Unidad no encontrada' });
+
+    const name = req.body?.name !== undefined ? String(req.body.name).trim() : existing[0].name;
+    const abrev = req.body?.abrev !== undefined ? String(req.body.abrev).trim() : existing[0].abrev;
+    const sortOrder =
+      req.body?.sortOrder !== undefined && Number.isFinite(Number(req.body.sortOrder))
+        ? Number(req.body.sortOrder)
+        : existing[0].sort_order;
+    const isActive =
+      req.body?.isActive !== undefined ? Boolean(req.body.isActive) : existing[0].is_active;
+
+    if (!name) return res.status(400).json({ error: 'El nombre de la unidad es obligatorio' });
+    if (!abrev) return res.status(400).json({ error: 'La abreviatura es obligatoria' });
+
+    const { rows } = await pool.query(
+      `UPDATE units
+       SET name = $1, abrev = $2, sort_order = $3, is_active = $4,
+           updated_at = now(), updated_by = $5
+       WHERE id = $6
+       RETURNING id, name, abrev, sort_order, is_active`,
+      [name, abrev, sortOrder, isActive, req.user.id, req.params.id],
+    );
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.UNIT_UPDATED,
+      entityType: 'unit',
+      entityId: rows[0].id,
+      metadata: { name, abrev, isActive },
+      req,
+    });
+    res.json({ unit: mapUnit(rows[0]) });
+  } catch (e) {
+    if (e.code === '23505') return res.status(409).json({ error: 'Ya existe una unidad con ese nombre' });
+    next(e);
+  }
+});
+
+router.delete('/units/:id', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `UPDATE units SET is_active = FALSE, updated_at = now(), updated_by = $1
+       WHERE id = $2 AND is_active = TRUE
+       RETURNING id, name, abrev, sort_order, is_active`,
+      [req.user.id, req.params.id],
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Unidad no encontrada' });
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.UNIT_DEACTIVATED,
+      entityType: 'unit',
+      entityId: rows[0].id,
+      metadata: { name: rows[0].name },
+      req,
+    });
+    res.json({ unit: mapUnit(rows[0]) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+// ─── Families ────────────────────────────────────────────────────────────────
+
+router.get('/families', requireAuth, async (req, res, next) => {
+  try {
+    const includeInactive = truthyQuery(req.query.inactive) && isAdmin(req);
+    const q = String(req.query.q || '').trim();
+    const params = [];
+    let sql = `SELECT id, name, color_token, sort_order, is_active FROM families WHERE 1=1`;
+    if (!includeInactive) sql += ` AND is_active = TRUE`;
+    if (q) {
+      params.push(`%${q}%`);
+      sql += ` AND name ILIKE $${params.length}`;
+    }
+    sql += ` ORDER BY sort_order ASC, name ASC`;
+    const { rows } = await pool.query(sql, params);
+    res.json({ families: rows.map(mapFamily) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.put('/families/reorder', requireAuth, requireAdmin, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await reorderByIds(client, 'families', req.body?.ids, req.user.id);
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.FAMILY_REORDERED,
+      entityType: 'family',
+      entityId: null,
+      metadata: { ids: req.body?.ids },
+      req,
+    });
+    await client.query('COMMIT');
+    const { rows } = await pool.query(
+      `SELECT id, name, color_token, sort_order, is_active FROM families ORDER BY sort_order ASC, name ASC`,
+    );
+    res.json({ families: rows.map(mapFamily) });
+  } catch (e) {
+    await client.query('ROLLBACK');
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    next(e);
+  } finally {
+    client.release();
+  }
+});
+
+router.get('/families/:id', requireAuth, async (req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, name, color_token, sort_order, is_active FROM families WHERE id = $1`,
+      [req.params.id],
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Familia no encontrada' });
+    res.json({ family: mapFamily(rows[0]) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.post('/families', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const name = String(req.body?.name || '').trim();
+    const colorToken = String(req.body?.colorToken || 'oliva').trim();
+    const sortOrder = Number.isFinite(Number(req.body?.sortOrder)) ? Number(req.body.sortOrder) : 0;
+    if (!name) return res.status(400).json({ error: 'El nombre de la familia es obligatorio' });
+    if (!COLOR_TOKENS.has(colorToken)) {
+      return res.status(400).json({ error: 'El color debe ser un token de marca válido' });
+    }
+
+    const { rows } = await pool.query(
+      `INSERT INTO families (name, color_token, sort_order, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $4)
+       RETURNING id, name, color_token, sort_order, is_active`,
+      [name, colorToken, sortOrder, req.user.id],
+    );
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.FAMILY_CREATED,
+      entityType: 'family',
+      entityId: rows[0].id,
+      metadata: { name, colorToken },
+      req,
+    });
+    res.status(201).json({ family: mapFamily(rows[0]) });
+  } catch (e) {
+    if (e.code === '23505') return res.status(409).json({ error: 'Ya existe una familia con ese nombre' });
+    next(e);
+  }
+});
+
+router.patch('/families/:id', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const { rows: existing } = await pool.query(`SELECT * FROM families WHERE id = $1`, [req.params.id]);
+    if (!existing[0]) return res.status(404).json({ error: 'Familia no encontrada' });
+
+    const name = req.body?.name !== undefined ? String(req.body.name).trim() : existing[0].name;
+    const colorToken =
+      req.body?.colorToken !== undefined
+        ? String(req.body.colorToken).trim()
+        : existing[0].color_token;
+    const sortOrder =
+      req.body?.sortOrder !== undefined && Number.isFinite(Number(req.body.sortOrder))
+        ? Number(req.body.sortOrder)
+        : existing[0].sort_order;
+    const isActive =
+      req.body?.isActive !== undefined ? Boolean(req.body.isActive) : existing[0].is_active;
+
+    if (!name) return res.status(400).json({ error: 'El nombre de la familia es obligatorio' });
+    if (!COLOR_TOKENS.has(colorToken)) {
+      return res.status(400).json({ error: 'El color debe ser un token de marca válido' });
+    }
+
+    const { rows } = await pool.query(
+      `UPDATE families
+       SET name = $1, color_token = $2, sort_order = $3, is_active = $4,
+           updated_at = now(), updated_by = $5
+       WHERE id = $6
+       RETURNING id, name, color_token, sort_order, is_active`,
+      [name, colorToken, sortOrder, isActive, req.user.id, req.params.id],
+    );
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.FAMILY_UPDATED,
+      entityType: 'family',
+      entityId: rows[0].id,
+      metadata: { name, colorToken, isActive },
+      req,
+    });
+    res.json({ family: mapFamily(rows[0]) });
+  } catch (e) {
+    if (e.code === '23505') return res.status(409).json({ error: 'Ya existe una familia con ese nombre' });
+    next(e);
+  }
+});
+
+router.delete('/families/:id', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `UPDATE families SET is_active = FALSE, updated_at = now(), updated_by = $1
+       WHERE id = $2 AND is_active = TRUE
+       RETURNING id, name, color_token, sort_order, is_active`,
+      [req.user.id, req.params.id],
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Familia no encontrada' });
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.FAMILY_DEACTIVATED,
+      entityType: 'family',
+      entityId: rows[0].id,
+      metadata: { name: rows[0].name },
+      req,
+    });
+    res.json({ family: mapFamily(rows[0]) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+// ─── Suppliers ───────────────────────────────────────────────────────────────
+
+router.get('/suppliers', requireAuth, async (req, res, next) => {
+  try {
+    const includeInactive = truthyQuery(req.query.inactive) && isAdmin(req);
+    const q = String(req.query.q || '').trim();
+    const params = [];
+    let sql = `SELECT id, name, contact_name, phone, email, order_notes, is_active
+               FROM suppliers WHERE 1=1`;
+    if (!includeInactive) sql += ` AND is_active = TRUE`;
+    if (q) {
+      params.push(`%${q}%`);
+      sql += ` AND (name ILIKE $${params.length} OR contact_name ILIKE $${params.length}
+                    OR email ILIKE $${params.length} OR phone ILIKE $${params.length})`;
+    }
+    sql += ` ORDER BY name ASC`;
+    const { rows } = await pool.query(sql, params);
+    res.json({ suppliers: rows.map(mapSupplier) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.get('/suppliers/:id', requireAuth, async (req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, name, contact_name, phone, email, order_notes, is_active
+       FROM suppliers WHERE id = $1`,
+      [req.params.id],
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Proveedor no encontrado' });
+
+    const products = await pool.query(
+      `SELECT p.id, p.name, p.is_active AS "isActive", ps.is_preferred AS "isPreferred"
+       FROM product_suppliers ps
+       JOIN products p ON p.id = ps.product_id
+       WHERE ps.supplier_id = $1
+       ORDER BY p.name ASC`,
+      [req.params.id],
+    );
+
+    res.json({
+      supplier: mapSupplier(rows[0]),
+      products: products.rows,
+    });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.post('/suppliers', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const name = String(req.body?.name || '').trim();
+    if (!name) return res.status(400).json({ error: 'El nombre del proveedor es obligatorio' });
+    const contactName =
+      req.body?.contactName != null ? String(req.body.contactName).trim() || null : null;
+    const phone = req.body?.phone != null ? String(req.body.phone).trim() || null : null;
+    const email = req.body?.email != null ? String(req.body.email).trim() || null : null;
+    const orderNotes =
+      req.body?.orderNotes != null ? String(req.body.orderNotes).trim() || null : null;
+
+    const { rows } = await pool.query(
+      `INSERT INTO suppliers (name, contact_name, phone, email, order_notes, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $6)
+       RETURNING id, name, contact_name, phone, email, order_notes, is_active`,
+      [name, contactName, phone, email, orderNotes, req.user.id],
+    );
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.SUPPLIER_CREATED,
+      entityType: 'supplier',
+      entityId: rows[0].id,
+      metadata: { name },
+      req,
+    });
+    res.status(201).json({ supplier: mapSupplier(rows[0]) });
+  } catch (e) {
+    if (e.code === '23505') return res.status(409).json({ error: 'Ya existe un proveedor con ese nombre' });
+    next(e);
+  }
+});
+
+router.patch('/suppliers/:id', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const { rows: existing } = await pool.query(`SELECT * FROM suppliers WHERE id = $1`, [
+      req.params.id,
+    ]);
+    if (!existing[0]) return res.status(404).json({ error: 'Proveedor no encontrado' });
+
+    const name = req.body?.name !== undefined ? String(req.body.name).trim() : existing[0].name;
+    if (!name) return res.status(400).json({ error: 'El nombre del proveedor es obligatorio' });
+    const contactName =
+      req.body?.contactName !== undefined
+        ? String(req.body.contactName || '').trim() || null
+        : existing[0].contact_name;
+    const phone =
+      req.body?.phone !== undefined
+        ? String(req.body.phone || '').trim() || null
+        : existing[0].phone;
+    const email =
+      req.body?.email !== undefined
+        ? String(req.body.email || '').trim() || null
+        : existing[0].email;
+    const orderNotes =
+      req.body?.orderNotes !== undefined
+        ? String(req.body.orderNotes || '').trim() || null
+        : existing[0].order_notes;
+    const isActive =
+      req.body?.isActive !== undefined ? Boolean(req.body.isActive) : existing[0].is_active;
+
+    const { rows } = await pool.query(
+      `UPDATE suppliers
+       SET name = $1, contact_name = $2, phone = $3, email = $4, order_notes = $5,
+           is_active = $6, updated_at = now(), updated_by = $7
+       WHERE id = $8
+       RETURNING id, name, contact_name, phone, email, order_notes, is_active`,
+      [name, contactName, phone, email, orderNotes, isActive, req.user.id, req.params.id],
+    );
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.SUPPLIER_UPDATED,
+      entityType: 'supplier',
+      entityId: rows[0].id,
+      metadata: { name, isActive },
+      req,
+    });
+    res.json({ supplier: mapSupplier(rows[0]) });
+  } catch (e) {
+    if (e.code === '23505') return res.status(409).json({ error: 'Ya existe un proveedor con ese nombre' });
+    next(e);
+  }
+});
+
+router.delete('/suppliers/:id', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `UPDATE suppliers SET is_active = FALSE, updated_at = now(), updated_by = $1
+       WHERE id = $2 AND is_active = TRUE
+       RETURNING id, name, contact_name, phone, email, order_notes, is_active`,
+      [req.user.id, req.params.id],
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Proveedor no encontrado' });
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.SUPPLIER_DEACTIVATED,
+      entityType: 'supplier',
+      entityId: rows[0].id,
+      metadata: { name: rows[0].name },
+      req,
+    });
+    res.json({ supplier: mapSupplier(rows[0]) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+// ─── Products ────────────────────────────────────────────────────────────────
+
 router.get('/products', requireAuth, async (req, res, next) => {
   try {
     const q = String(req.query.q || '').trim();
+    const familyId = req.query.familyId ? String(req.query.familyId) : null;
+    const includeInactive = truthyQuery(req.query.inactive) && isAdmin(req);
+    const adminView = isAdmin(req);
+    // Guide picker uses ?q= with a small limit; admin list can request more via limit=
+    const limitRaw = Number(req.query.limit);
+    const limit = Number.isFinite(limitRaw)
+      ? Math.min(Math.max(Math.trunc(limitRaw), 1), 500)
+      : q && !adminView
+        ? 40
+        : 200;
+
     const params = [];
-    let sql = `SELECT p.id, p.name, p.unit_base_id AS "unitBaseId", p.img_url AS "imgUrl",
-                      u.name AS "unitName", u.abrev AS "unitAbrev"
+    let sql = `SELECT p.id, p.name, p.unit_base_id, p.img_url, p.family_id, p.min_stock,
+                      p.target_stock, p.notes, p.is_active,
+                      u.name AS unit_name, u.abrev AS unit_abrev,
+                      f.name AS family_name, f.color_token AS family_color_token
                FROM products p
                LEFT JOIN units u ON u.id = p.unit_base_id
-               WHERE p.is_active = TRUE`;
+               LEFT JOIN families f ON f.id = p.family_id
+               WHERE 1=1`;
+    if (!includeInactive) {
+      sql += ` AND p.is_active = TRUE`;
+    }
     if (q) {
       params.push(`%${q}%`);
-      sql += ` AND p.name ILIKE $1`;
+      sql += ` AND p.name ILIKE $${params.length}`;
     }
-    sql += ` ORDER BY p.name ASC LIMIT 40`;
+    if (familyId) {
+      params.push(familyId);
+      sql += ` AND p.family_id = $${params.length}`;
+    }
+    params.push(limit);
+    sql += ` ORDER BY p.name ASC LIMIT $${params.length}`;
+
     const { rows } = await pool.query(sql, params);
-    res.json({ products: rows });
+    res.json({
+      products: rows.map((r) => mapProduct(r, { includeAdminFields: adminView })),
+    });
   } catch (e) {
     next(e);
+  }
+});
+
+router.get('/products/:id', requireAuth, async (req, res, next) => {
+  try {
+    const row = await loadProductRow(pool, req.params.id);
+    if (!row) return res.status(404).json({ error: 'Producto no encontrado' });
+
+    const adminView = isAdmin(req);
+    const product = mapProduct(row, { includeAdminFields: adminView });
+
+    if (adminView) {
+      const suppliers = await loadProductSuppliers(pool, req.params.id);
+      product.suppliers = suppliers.map((s) => mapProductSupplier(s, { includePrice: true }));
+    }
+
+    res.json({ product });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.post('/products', requireAuth, requireAdmin, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const name = String(req.body?.name || '').trim();
+    if (!name) return res.status(400).json({ error: 'El nombre del producto es obligatorio' });
+
+    const unitBaseId = req.body?.unitBaseId || null;
+    const familyId = req.body?.familyId || null;
+    const imgUrl = req.body?.imgUrl != null ? String(req.body.imgUrl).trim() || null : null;
+    const notes = req.body?.notes != null ? String(req.body.notes).trim() || null : null;
+    const minStock = parseNum(req.body?.minStock ?? 0);
+    const targetStock = parseNum(req.body?.targetStock ?? 0);
+    if (!(minStock >= 0)) return res.status(400).json({ error: 'El stock mínimo no puede ser negativo' });
+    if (!(targetStock >= 0)) {
+      return res.status(400).json({ error: 'El stock objetivo no puede ser negativo' });
+    }
+
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `INSERT INTO products (
+         name, unit_base_id, family_id, img_url, min_stock, target_stock, notes,
+         created_by, updated_by
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8)
+       RETURNING id`,
+      [name, unitBaseId, familyId, imgUrl, minStock, targetStock, notes, req.user.id],
+    );
+    const id = rows[0].id;
+
+    if (Array.isArray(req.body?.suppliers)) {
+      await replaceProductSuppliers(client, id, req.body.suppliers, req.user.id);
+    }
+
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.PRODUCT_CREATED,
+      entityType: 'product',
+      entityId: id,
+      metadata: { name },
+      req,
+    });
+    await client.query('COMMIT');
+
+    const row = await loadProductRow(pool, id);
+    const suppliers = await loadProductSuppliers(pool, id);
+    const product = mapProduct(row, { includeAdminFields: true });
+    product.suppliers = suppliers.map((s) => mapProductSupplier(s));
+    res.status(201).json({ product });
+  } catch (e) {
+    await client.query('ROLLBACK');
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    if (e.code === '23505') return res.status(409).json({ error: 'Ya existe un producto con ese nombre' });
+    if (e.code === '23503') return res.status(400).json({ error: 'Referencia inválida (familia, unidad o proveedor)' });
+    next(e);
+  } finally {
+    client.release();
+  }
+});
+
+router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const existing = await loadProductRow(client, req.params.id);
+    if (!existing) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Producto no encontrado' });
+    }
+
+    const name = req.body?.name !== undefined ? String(req.body.name).trim() : existing.name;
+    if (!name) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'El nombre del producto es obligatorio' });
+    }
+    const unitBaseId =
+      req.body?.unitBaseId !== undefined ? req.body.unitBaseId || null : existing.unit_base_id;
+    const familyId =
+      req.body?.familyId !== undefined ? req.body.familyId || null : existing.family_id;
+    const imgUrl =
+      req.body?.imgUrl !== undefined
+        ? String(req.body.imgUrl || '').trim() || null
+        : existing.img_url;
+    const notes =
+      req.body?.notes !== undefined
+        ? String(req.body.notes || '').trim() || null
+        : existing.notes;
+    const minStock =
+      req.body?.minStock !== undefined ? parseNum(req.body.minStock) : Number(existing.min_stock);
+    const targetStock =
+      req.body?.targetStock !== undefined
+        ? parseNum(req.body.targetStock)
+        : Number(existing.target_stock);
+    const isActive =
+      req.body?.isActive !== undefined ? Boolean(req.body.isActive) : existing.is_active;
+
+    if (!(minStock >= 0)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'El stock mínimo no puede ser negativo' });
+    }
+    if (!(targetStock >= 0)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'El stock objetivo no puede ser negativo' });
+    }
+
+    await client.query(
+      `UPDATE products
+       SET name = $1, unit_base_id = $2, family_id = $3, img_url = $4,
+           min_stock = $5, target_stock = $6, notes = $7, is_active = $8,
+           updated_at = now(), updated_by = $9
+       WHERE id = $10`,
+      [
+        name,
+        unitBaseId,
+        familyId,
+        imgUrl,
+        minStock,
+        targetStock,
+        notes,
+        isActive,
+        req.user.id,
+        req.params.id,
+      ],
+    );
+
+    if (Array.isArray(req.body?.suppliers)) {
+      await replaceProductSuppliers(client, req.params.id, req.body.suppliers, req.user.id);
+    }
+
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.PRODUCT_UPDATED,
+      entityType: 'product',
+      entityId: req.params.id,
+      metadata: { name, isActive },
+      req,
+    });
+    await client.query('COMMIT');
+
+    const row = await loadProductRow(pool, req.params.id);
+    const suppliers = await loadProductSuppliers(pool, req.params.id);
+    const product = mapProduct(row, { includeAdminFields: true });
+    product.suppliers = suppliers.map((s) => mapProductSupplier(s));
+    res.json({ product });
+  } catch (e) {
+    await client.query('ROLLBACK');
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    if (e.code === '23505') return res.status(409).json({ error: 'Ya existe un producto con ese nombre' });
+    if (e.code === '23503') return res.status(400).json({ error: 'Referencia inválida (familia, unidad o proveedor)' });
+    next(e);
+  } finally {
+    client.release();
+  }
+});
+
+router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const existing = await loadProductRow(client, req.params.id);
+    if (!existing) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Producto no encontrado' });
+    }
+
+    const name = req.body?.name !== undefined ? String(req.body.name).trim() : existing.name;
+    if (!name) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'El nombre del producto es obligatorio' });
+    }
+    const unitBaseId =
+      req.body?.unitBaseId !== undefined ? req.body.unitBaseId || null : existing.unit_base_id;
+    const familyId =
+      req.body?.familyId !== undefined ? req.body.familyId || null : existing.family_id;
+    const imgUrl =
+      req.body?.imgUrl !== undefined
+        ? String(req.body.imgUrl || '').trim() || null
+        : existing.img_url;
+    const notes =
+      req.body?.notes !== undefined
+        ? String(req.body.notes || '').trim() || null
+        : existing.notes;
+    const minStock =
+      req.body?.minStock !== undefined ? parseNum(req.body.minStock) : Number(existing.min_stock);
+    const targetStock =
+      req.body?.targetStock !== undefined
+        ? parseNum(req.body.targetStock)
+        : Number(existing.target_stock);
+    const isActive =
+      req.body?.isActive !== undefined ? Boolean(req.body.isActive) : existing.is_active;
+
+    if (!(minStock >= 0)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'El stock mínimo no puede ser negativo' });
+    }
+    if (!(targetStock >= 0)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'El stock objetivo no puede ser negativo' });
+    }
+
+    await client.query(
+      `UPDATE products
+       SET name = $1, unit_base_id = $2, family_id = $3, img_url = $4,
+           min_stock = $5, target_stock = $6, notes = $7, is_active = $8,
+           updated_at = now(), updated_by = $9
+       WHERE id = $10`,
+      [
+        name,
+        unitBaseId,
+        familyId,
+        imgUrl,
+        minStock,
+        targetStock,
+        notes,
+        isActive,
+        req.user.id,
+        req.params.id,
+      ],
+    );
+
+    if (Array.isArray(req.body?.suppliers)) {
+      await replaceProductSuppliers(client, req.params.id, req.body.suppliers, req.user.id);
+    }
+
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.PRODUCT_UPDATED,
+      entityType: 'product',
+      entityId: req.params.id,
+      metadata: { name, isActive },
+      req,
+    });
+    await client.query('COMMIT');
+
+    const row = await loadProductRow(pool, req.params.id);
+    const suppliers = await loadProductSuppliers(pool, req.params.id);
+    const product = mapProduct(row, { includeAdminFields: true });
+    product.suppliers = suppliers.map((s) => mapProductSupplier(s));
+    res.json({ product });
+  } catch (e) {
+    await client.query('ROLLBACK');
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    if (e.code === '23505') return res.status(409).json({ error: 'Ya existe un producto con ese nombre' });
+    if (e.code === '23503') return res.status(400).json({ error: 'Referencia inválida (familia, unidad o proveedor)' });
+    next(e);
+  } finally {
+    client.release();
+  }
+});
+
+router.delete('/products/:id', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `UPDATE products SET is_active = FALSE, updated_at = now(), updated_by = $1
+       WHERE id = $2 AND is_active = TRUE
+       RETURNING id, name`,
+      [req.user.id, req.params.id],
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Producto no encontrado' });
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.PRODUCT_DEACTIVATED,
+      entityType: 'product',
+      entityId: rows[0].id,
+      metadata: { name: rows[0].name },
+      req,
+    });
+    const row = await loadProductRow(pool, rows[0].id);
+    res.json({ product: mapProduct(row, { includeAdminFields: true }) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.get('/products/:id/suppliers', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const row = await loadProductRow(pool, req.params.id);
+    if (!row) return res.status(404).json({ error: 'Producto no encontrado' });
+    const suppliers = await loadProductSuppliers(pool, req.params.id);
+    res.json({ suppliers: suppliers.map((s) => mapProductSupplier(s)) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.put('/products/:id/suppliers', requireAuth, requireAdmin, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const existing = await loadProductRow(client, req.params.id);
+    if (!existing) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Producto no encontrado' });
+    }
+
+    // Preferred swap: replaceProductSuppliers deletes all then inserts — one preferred max.
+    // When client sends a new preferred, previous is unset automatically in the same TX.
+    await replaceProductSuppliers(client, req.params.id, req.body?.suppliers ?? req.body, req.user.id);
+
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.PRODUCT_SUPPLIERS_UPDATED,
+      entityType: 'product',
+      entityId: req.params.id,
+      metadata: { name: existing.name },
+      req,
+    });
+    await client.query('COMMIT');
+
+    const suppliers = await loadProductSuppliers(pool, req.params.id);
+    res.json({ suppliers: suppliers.map((s) => mapProductSupplier(s)) });
+  } catch (e) {
+    await client.query('ROLLBACK');
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    if (e.code === '23505') {
+      return res.status(409).json({ error: 'Conflicto al guardar proveedores (preferido o duplicado)' });
+    }
+    if (e.code === '23503') return res.status(400).json({ error: 'Referencia inválida (proveedor o unidad)' });
+    next(e);
+  } finally {
+    client.release();
   }
 });
 
