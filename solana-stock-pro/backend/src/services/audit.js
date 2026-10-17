@@ -33,6 +33,11 @@ const ACTIONS = {
   PRODUCT_DEACTIVATED: 'product_deactivated',
   PRODUCT_SUPPLIERS_UPDATED: 'product_suppliers_updated',
   SETTINGS_UPDATED: 'settings_updated',
+  STOCK_MERMA: 'stock_merma',
+  STOCK_MOVEMENT: 'stock_movement',
+  COUNT_SESSION_STARTED: 'count_session_started',
+  COUNT_SESSION_CLOSED: 'count_session_closed',
+  COUNT_SESSION_CANCELLED: 'count_session_cancelled',
 };
 
 export { ACTIONS };

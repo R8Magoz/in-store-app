@@ -1,0 +1,338 @@
+import { Router } from 'express';
+import { pool } from '../db.js';
+import { requireAuth } from '../middleware/auth.js';
+import { requireAdmin } from '../middleware/roles.js';
+import { ACTIONS, writeAudit } from '../services/audit.js';
+import {
+  cancelCountSession,
+  closeCountSession,
+  getStock,
+  insertMovement,
+  listStockProducts,
+} from '../services/stock.js';
+
+const router = Router();
+
+const MERMA_REASONS = new Set(['caducado', 'roto', 'error de preparación', 'otro']);
+const ADMIN_MOVEMENT_TYPES = new Set(['inicial', 'entrada', 'salida_manual']);
+
+router.get('/', requireAuth, async (req, res, next) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    const familyId = req.query.familyId ? String(req.query.familyId) : null;
+    const products = await listStockProducts({ q, familyId });
+    res.json({ products });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.post('/merma', requireAuth, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const productId = req.body?.productId;
+    const qty = Number(req.body?.quantity);
+    const reasonKey = String(req.body?.reason || '').trim().toLowerCase();
+    const reasonText =
+      req.body?.reasonText != null ? String(req.body.reasonText).trim() : '';
+
+    if (!productId) return res.status(400).json({ error: 'El producto es obligatorio' });
+    if (!(qty > 0)) return res.status(400).json({ error: 'La cantidad de merma debe ser mayor que 0' });
+    if (!MERMA_REASONS.has(reasonKey)) {
+      return res.status(400).json({ error: 'El motivo de merma no es válido' });
+    }
+    if (reasonKey === 'otro' && !reasonText) {
+      return res.status(400).json({ error: 'Describe el motivo de la merma' });
+    }
+
+    const reason = reasonKey === 'otro' ? `otro: ${reasonText}` : reasonKey;
+
+    await client.query('BEGIN');
+    const movement = await insertMovement(client, {
+      productId,
+      quantity: -Math.abs(qty),
+      type: 'merma',
+      reason,
+      createdBy: req.user.id,
+    });
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.STOCK_MERMA,
+      entityType: 'stock_movement',
+      entityId: movement.id,
+      metadata: { productId, quantity: movement.quantity, reason },
+      req,
+    });
+    await client.query('COMMIT');
+    const stock = await getStock([productId]);
+    res.status(201).json({ movement, quantity: stock[0]?.quantity ?? 0 });
+  } catch (e) {
+    await client.query('ROLLBACK');
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    if (e.code === '23503') return res.status(400).json({ error: 'Producto no válido' });
+    next(e);
+  } finally {
+    client.release();
+  }
+});
+
+router.post('/movements', requireAuth, requireAdmin, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const productId = req.body?.productId;
+    const type = String(req.body?.type || '').trim();
+    const reason = String(req.body?.reason || '').trim();
+    let qty = Number(req.body?.quantity);
+
+    if (!productId) return res.status(400).json({ error: 'El producto es obligatorio' });
+    if (!ADMIN_MOVEMENT_TYPES.has(type)) {
+      return res.status(400).json({ error: 'Tipo de movimiento no permitido' });
+    }
+    if (!reason) return res.status(400).json({ error: 'El motivo es obligatorio' });
+    if (!Number.isFinite(qty) || qty === 0) {
+      return res.status(400).json({ error: 'La cantidad no puede ser cero' });
+    }
+    if (type === 'salida_manual') qty = -Math.abs(qty);
+    if (type === 'entrada' || type === 'inicial') qty = Math.abs(qty);
+
+    await client.query('BEGIN');
+    const movement = await insertMovement(client, {
+      productId,
+      quantity: qty,
+      type,
+      reason,
+      createdBy: req.user.id,
+    });
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.STOCK_MOVEMENT,
+      entityType: 'stock_movement',
+      entityId: movement.id,
+      metadata: { productId, quantity: movement.quantity, type, reason },
+      req,
+    });
+    await client.query('COMMIT');
+    const stock = await getStock([productId]);
+    res.status(201).json({ movement, quantity: stock[0]?.quantity ?? 0 });
+  } catch (e) {
+    await client.query('ROLLBACK');
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    if (e.code === '23503') return res.status(400).json({ error: 'Producto no válido' });
+    next(e);
+  } finally {
+    client.release();
+  }
+});
+
+// ─── Count sessions ──────────────────────────────────────────────────────────
+
+// ─── Count sessions ──────────────────────────────────────────────────────────
+
+router.get('/counts/sessions', requireAuth, async (req, res, next) => {
+  try {
+    const status = req.query.status ? String(req.query.status) : null;
+    const params = [];
+    let sql = `SELECT cs.id, cs.status, cs.started_at AS "startedAt", cs.closed_at AS "closedAt",
+                      cs.notes, cs.started_by AS "startedBy", cs.closed_by AS "closedBy",
+                      u.full_name AS "startedByName",
+                      (SELECT COUNT(*)::int FROM count_lines cl WHERE cl.session_id = cs.id) AS "lineCount"
+               FROM count_sessions cs
+               LEFT JOIN users u ON u.id = cs.started_by
+               WHERE 1=1`;
+    if (status) {
+      params.push(status);
+      sql += ` AND cs.status = $${params.length}`;
+    }
+    sql += ` ORDER BY cs.started_at DESC LIMIT 100`;
+    const { rows } = await pool.query(sql, params);
+    res.json({ sessions: rows });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.get('/counts/sessions/open', requireAuth, async (_req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, status, started_at AS "startedAt", notes, started_by AS "startedBy"
+       FROM count_sessions WHERE status = 'abierto' LIMIT 1`,
+    );
+    res.json({ session: rows[0] || null });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
+  try {
+    const { rows: sessions } = await pool.query(
+      `SELECT id, status, started_at AS "startedAt", closed_at AS "closedAt",
+              notes, started_by AS "startedBy", closed_by AS "closedBy"
+       FROM count_sessions WHERE id = $1`,
+      [req.params.id],
+    );
+    if (!sessions[0]) return res.status(404).json({ error: 'Sesión de conteo no encontrada' });
+
+    const { rows: lines } = await pool.query(
+      `SELECT cl.id, cl.product_id AS "productId", p.name AS "productName",
+              p.family_id AS "familyId", f.name AS "familyName",
+              u.abrev AS "unitAbrev",
+              cl.counted_qty::float8 AS "countedQty",
+              cl.note, cl.counted_at AS "countedAt",
+              COALESCE(ps.quantity, 0)::float8 AS "expectedQty"
+       FROM count_lines cl
+       JOIN products p ON p.id = cl.product_id
+       LEFT JOIN families f ON f.id = p.family_id
+       LEFT JOIN units u ON u.id = p.unit_base_id
+       LEFT JOIN product_stock ps ON ps.product_id = p.id
+       WHERE cl.session_id = $1
+       ORDER BY f.sort_order ASC NULLS LAST, p.name ASC`,
+      [req.params.id],
+    );
+
+    const enriched = lines.map((l) => ({
+      ...l,
+      diff: Number(l.countedQty) - Number(l.expectedQty),
+    }));
+
+    res.json({ session: sessions[0], lines: enriched });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.post('/counts/sessions', requireAuth, async (req, res, next) => {
+  try {
+    const notes = req.body?.notes != null ? String(req.body.notes).trim() || null : null;
+    const { rows } = await pool.query(
+      `INSERT INTO count_sessions (started_by, notes)
+       VALUES ($1, $2)
+       RETURNING id, status, started_at AS "startedAt", notes, started_by AS "startedBy"`,
+      [req.user.id, notes],
+    );
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.COUNT_SESSION_STARTED,
+      entityType: 'count_session',
+      entityId: rows[0].id,
+      req,
+    });
+    res.status(201).json({ session: rows[0] });
+  } catch (e) {
+    if (e.code === '23505') {
+      return res.status(409).json({ error: 'Ya hay una sesión de conteo abierta' });
+    }
+    next(e);
+  }
+});
+
+router.put('/counts/sessions/:id/lines', requireAuth, async (req, res, next) => {
+  try {
+    const { rows: sessions } = await pool.query(
+      `SELECT id, status FROM count_sessions WHERE id = $1`,
+      [req.params.id],
+    );
+    if (!sessions[0]) return res.status(404).json({ error: 'Sesión de conteo no encontrada' });
+    if (sessions[0].status !== 'abierto') {
+      return res.status(409).json({ error: 'La sesión de conteo no está abierta' });
+    }
+
+    const productId = req.body?.productId;
+    const rawQty = req.body?.countedQty;
+    const note = req.body?.note != null ? String(req.body.note).trim() || null : null;
+    if (!productId) return res.status(400).json({ error: 'El producto es obligatorio' });
+
+    let countedQty = Number(
+      typeof rawQty === 'string' ? String(rawQty).replace(',', '.') : rawQty,
+    );
+    if (!Number.isFinite(countedQty) || countedQty < 0) {
+      return res.status(400).json({ error: 'La cantidad contada no es válida' });
+    }
+
+    const { rows } = await pool.query(
+      `INSERT INTO count_lines (session_id, product_id, counted_qty, counted_by, note, counted_at)
+       VALUES ($1, $2, $3, $4, $5, now())
+       ON CONFLICT (session_id, product_id) DO UPDATE SET
+         counted_qty = EXCLUDED.counted_qty,
+         counted_by = EXCLUDED.counted_by,
+         note = EXCLUDED.note,
+         counted_at = now()
+       RETURNING id, product_id AS "productId", counted_qty::float8 AS "countedQty",
+                 note, counted_at AS "countedAt"`,
+      [req.params.id, productId, countedQty, req.user.id, note],
+    );
+
+    res.json({ line: rows[0] });
+  } catch (e) {
+    if (e.code === '23503') return res.status(400).json({ error: 'Producto no válido' });
+    next(e);
+  }
+});
+
+router.post('/counts/sessions/:id/close', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const result = await closeCountSession(req.params.id, req.user.id);
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.COUNT_SESSION_CLOSED,
+      entityType: 'count_session',
+      entityId: req.params.id,
+      metadata: { movementCount: result.movements.length },
+      req,
+    });
+    res.json(result);
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    next(e);
+  }
+});
+
+router.post('/counts/sessions/:id/cancel', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const session = await cancelCountSession(req.params.id, req.user.id);
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.COUNT_SESSION_CANCELLED,
+      entityType: 'count_session',
+      entityId: session.id,
+      req,
+    });
+    res.json({ session });
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    next(e);
+  }
+});
+
+router.get('/:productId/movements', requireAuth, async (req, res, next) => {
+  try {
+    const limit = Math.min(Math.max(parseInt(String(req.query.limit || '50'), 10) || 50, 1), 200);
+    const offset = Math.max(parseInt(String(req.query.offset || '0'), 10) || 0, 0);
+    const { rows: product } = await pool.query(
+      `SELECT id, name FROM products WHERE id = $1`,
+      [req.params.productId],
+    );
+    if (!product[0]) return res.status(404).json({ error: 'Producto no encontrado' });
+
+    const { rows } = await pool.query(
+      `SELECT id, product_id AS "productId", quantity::float8 AS quantity, type, reason,
+              ref_type AS "refType", ref_id AS "refId",
+              occurred_at AS "occurredAt", created_at AS "createdAt", created_by AS "createdBy"
+       FROM stock_movements
+       WHERE product_id = $1
+       ORDER BY occurred_at DESC, created_at DESC
+       LIMIT $2 OFFSET $3`,
+      [req.params.productId, limit, offset],
+    );
+    const stock = await getStock([req.params.productId]);
+    res.json({
+      product: product[0],
+      quantity: stock[0]?.quantity ?? 0,
+      movements: rows,
+    });
+  } catch (e) {
+    next(e);
+  }
+});
+
+export default router;
