@@ -121,8 +121,74 @@ export type Guide = {
 export type GuideListItem = Omit<Guide, 'ingredients' | 'steps' | 'videos' | 'yieldQty' | 'yieldUnit' | 'yieldUnitId'>;
 
 export type GuideCategory = { id: string; name: string; sortOrder: number };
-export type Unit = { id: string; name: string; abrev: string };
-export type ProductHit = { id: string; name: string; unitBaseId?: string | null; unitAbrev?: string | null };
+export type Unit = {
+  id: string;
+  name: string;
+  abrev: string;
+  sortOrder?: number;
+  isActive?: boolean;
+};
+export type ProductHit = {
+  id: string;
+  name: string;
+  unitBaseId?: string | null;
+  unitAbrev?: string | null;
+  unitName?: string | null;
+  familyId?: string | null;
+  familyName?: string | null;
+  familyColorToken?: string | null;
+  imgUrl?: string | null;
+  minStock?: number;
+  targetStock?: number;
+  notes?: string | null;
+  isActive?: boolean;
+};
+
+export type ColorToken = 'oliva' | 'azulejo' | 'teja' | 'sol' | 'harina';
+
+export type Family = {
+  id: string;
+  name: string;
+  colorToken: ColorToken | string;
+  sortOrder: number;
+  isActive: boolean;
+};
+
+export type Supplier = {
+  id: string;
+  name: string;
+  contactName?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  orderNotes?: string | null;
+  isActive: boolean;
+};
+
+export type ProductSupplierLink = {
+  id?: string;
+  productId?: string;
+  supplierId: string;
+  supplierName?: string;
+  purchaseFormat?: string | null;
+  purchaseUnitId?: string | null;
+  purchaseUnitAbrev?: string | null;
+  conversionToBase: number;
+  price?: number | null;
+  purchaseMultiple: number;
+  isPreferred: boolean;
+  supplierSku?: string | null;
+};
+
+export type Product = ProductHit & {
+  suppliers?: ProductSupplierLink[];
+};
+
+export type AppSettings = {
+  storeName: string;
+  currency: string;
+  defaultMinStock: number;
+  allowedVideoHosts: string[];
+};
 
 export class ApiError extends Error {
   status: number;
@@ -170,8 +236,94 @@ export const videosApi = {
     api<{ video: GuideVideo }>('/api/videos', { method: 'POST', body: JSON.stringify(body) }),
 };
 
+function qs(params: Record<string, string | undefined | boolean | number>) {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === '' || v === false) continue;
+    sp.set(k, String(v));
+  }
+  const s = sp.toString();
+  return s ? `?${s}` : '';
+}
+
 export const catalogueApi = {
-  units: () => api<{ units: Unit[] }>('/api/units'),
-  products: (q?: string) =>
-    api<{ products: ProductHit[] }>(`/api/products${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  units: (params?: { q?: string; inactive?: boolean }) =>
+    api<{ units: Unit[] }>(`/api/units${qs({ q: params?.q, inactive: params?.inactive ? '1' : undefined })}`),
+  createUnit: (body: { name: string; abrev: string; sortOrder?: number }) =>
+    api<{ unit: Unit }>('/api/units', { method: 'POST', body: JSON.stringify(body) }),
+  patchUnit: (id: string, body: Partial<{ name: string; abrev: string; sortOrder: number; isActive: boolean }>) =>
+    api<{ unit: Unit }>(`/api/units/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteUnit: (id: string) => api<{ unit: Unit }>(`/api/units/${id}`, { method: 'DELETE' }),
+  reorderUnits: (ids: string[]) =>
+    api<{ units: Unit[] }>('/api/units/reorder', { method: 'PUT', body: JSON.stringify({ ids }) }),
+
+  families: (params?: { q?: string; inactive?: boolean }) =>
+    api<{ families: Family[] }>(
+      `/api/families${qs({ q: params?.q, inactive: params?.inactive ? '1' : undefined })}`,
+    ),
+  createFamily: (body: { name: string; colorToken: string; sortOrder?: number }) =>
+    api<{ family: Family }>('/api/families', { method: 'POST', body: JSON.stringify(body) }),
+  patchFamily: (
+    id: string,
+    body: Partial<{ name: string; colorToken: string; sortOrder: number; isActive: boolean }>,
+  ) => api<{ family: Family }>(`/api/families/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteFamily: (id: string) => api<{ family: Family }>(`/api/families/${id}`, { method: 'DELETE' }),
+  reorderFamilies: (ids: string[]) =>
+    api<{ families: Family[] }>('/api/families/reorder', { method: 'PUT', body: JSON.stringify({ ids }) }),
+
+  suppliers: (params?: { q?: string; inactive?: boolean }) =>
+    api<{ suppliers: Supplier[] }>(
+      `/api/suppliers${qs({ q: params?.q, inactive: params?.inactive ? '1' : undefined })}`,
+    ),
+  getSupplier: (id: string) =>
+    api<{ supplier: Supplier; products: { id: string; name: string; isActive: boolean; isPreferred: boolean }[] }>(
+      `/api/suppliers/${id}`,
+    ),
+  createSupplier: (body: {
+    name: string;
+    contactName?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    orderNotes?: string | null;
+  }) => api<{ supplier: Supplier }>('/api/suppliers', { method: 'POST', body: JSON.stringify(body) }),
+  patchSupplier: (
+    id: string,
+    body: Partial<{
+      name: string;
+      contactName: string | null;
+      phone: string | null;
+      email: string | null;
+      orderNotes: string | null;
+      isActive: boolean;
+    }>,
+  ) => api<{ supplier: Supplier }>(`/api/suppliers/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteSupplier: (id: string) =>
+    api<{ supplier: Supplier }>(`/api/suppliers/${id}`, { method: 'DELETE' }),
+
+  products: (params?: { q?: string; familyId?: string; inactive?: boolean; limit?: number } | string) => {
+    if (typeof params === 'string' || params === undefined) {
+      const q = typeof params === 'string' ? params : undefined;
+      return api<{ products: ProductHit[] }>(`/api/products${qs({ q })}`);
+    }
+    return api<{ products: Product[] }>(
+      `/api/products${qs({
+        q: params.q,
+        familyId: params.familyId,
+        inactive: params.inactive ? '1' : undefined,
+        limit: params.limit,
+      })}`,
+    );
+  },
+  getProduct: (id: string) => api<{ product: Product }>(`/api/products/${id}`),
+  createProduct: (body: Record<string, unknown>) =>
+    api<{ product: Product }>('/api/products', { method: 'POST', body: JSON.stringify(body) }),
+  saveProduct: (id: string, body: Record<string, unknown>) =>
+    api<{ product: Product }>(`/api/products/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteProduct: (id: string) => api<{ product: Product }>(`/api/products/${id}`, { method: 'DELETE' }),
+};
+
+export const settingsApi = {
+  get: () => api<{ settings: AppSettings }>('/api/settings'),
+  patch: (body: Partial<AppSettings> & { storeName?: string; allowedVideoHosts?: string[] }) =>
+    api<{ settings: AppSettings }>('/api/settings', { method: 'PATCH', body: JSON.stringify(body) }),
 };

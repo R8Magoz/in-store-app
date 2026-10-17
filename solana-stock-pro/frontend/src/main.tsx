@@ -10,6 +10,7 @@ import AdminHome from './pages/admin/AdminHome';
 import AdminLayout from './pages/admin/AdminLayout';
 import AdminModulePlaceholder from './pages/admin/AdminModulePlaceholder';
 import UsuariosPage from './pages/admin/UsuariosPage';
+import CatalogoPage from './pages/admin/catalogo/CatalogoPage';
 import GuidesListPage from './pages/guides/GuidesListPage';
 import GuideDetailPage from './pages/guides/GuideDetailPage';
 import BrandKitPage from './pages/dev/BrandKitPage';
@@ -123,7 +124,7 @@ const router = createBrowserRouter([
                       { path: 'guias', element: <GuidesListPage basePath="/admin/guias" /> },
                       { path: 'guias/:idOrSlug', element: <GuideDetailPage basePath="/admin/guias" /> },
                       { path: 'planificar', element: <AdminModulePlaceholder title="Planificar pedido" /> },
-                      { path: 'catalogo', element: <AdminModulePlaceholder title="Catálogo" /> },
+                      { path: 'catalogo', element: <CatalogoPage /> },
                       { path: 'directorio', element: <AdminModulePlaceholder title="Directorio" /> },
                       { path: 'log-conteos', element: <AdminModulePlaceholder title="Historial de conteos" /> },
                       { path: 'log-pedidos', element: <AdminModulePlaceholder title="Historial de pedidos" /> },
