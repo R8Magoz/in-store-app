@@ -12,6 +12,7 @@ const linkCls = ({ isActive }: { isActive: boolean }) =>
 const navItems = [
   { to: '/admin', end: true, label: 'Inicio' },
   { to: '/admin/guias', label: 'Recetas y guías' },
+  { to: '/admin/stock', label: 'Stock' },
   { to: '/admin/planificar', label: 'Planificar pedido' },
   { to: '/admin/catalogo', label: 'Catálogo' },
   { to: '/admin/directorio', label: 'Directorio' },

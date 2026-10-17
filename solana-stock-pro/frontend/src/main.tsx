@@ -17,6 +17,10 @@ import GuidesListPage from './pages/guides/GuidesListPage';
 import GuideDetailPage from './pages/guides/GuideDetailPage';
 import BrandKitPage from './pages/dev/BrandKitPage';
 import ProductosPage from './pages/tienda/ProductosPage';
+import StockPage from './pages/stock/StockPage';
+import MermaPage from './pages/stock/MermaPage';
+import ConteoPage from './pages/stock/ConteoPage';
+import CountHistoryPage from './pages/stock/CountHistoryPage';
 import './index.css';
 
 function Shell() {
@@ -130,7 +134,10 @@ const router = createBrowserRouter([
                       { path: 'catalogo', element: <CatalogoPage /> },
                       { path: 'directorio', element: <DirectorioPage /> },
                       { path: 'ajustes', element: <AjustesPage /> },
-                      { path: 'log-conteos', element: <AdminModulePlaceholder title="Historial de conteos" /> },
+                      { path: 'stock', element: <StockPage basePath="/admin/stock" /> },
+                      { path: 'stock/merma', element: <MermaPage basePath="/admin/stock" /> },
+                      { path: 'stock/conteo', element: <ConteoPage basePath="/admin/stock" /> },
+                      { path: 'log-conteos', element: <CountHistoryPage /> },
                       { path: 'log-pedidos', element: <AdminModulePlaceholder title="Historial de pedidos" /> },
                       { path: 'usuarios', element: <UsuariosPage /> },
                     ],
@@ -146,6 +153,9 @@ const router = createBrowserRouter([
                     children: [
                       { index: true, element: <TiendaPortalPage /> },
                       { path: 'productos', element: <ProductosPage /> },
+                      { path: 'stock', element: <StockPage basePath="/tienda/stock" /> },
+                      { path: 'stock/merma', element: <MermaPage basePath="/tienda/stock" /> },
+                      { path: 'stock/conteo', element: <ConteoPage basePath="/tienda/stock" /> },
                       { path: 'guias', element: <GuidesListPage basePath="/tienda/guias" /> },
                       { path: 'guias/:idOrSlug', element: <GuideDetailPage basePath="/tienda/guias" /> },
                     ],
