@@ -327,3 +327,115 @@ export const settingsApi = {
   patch: (body: Partial<AppSettings> & { storeName?: string; allowedVideoHosts?: string[] }) =>
     api<{ settings: AppSettings }>('/api/settings', { method: 'PATCH', body: JSON.stringify(body) }),
 };
+
+export type StockStatus = 'sin_stock' | 'bajo_minimo' | 'ok' | 'sobre_objetivo';
+
+export type StockProduct = {
+  id: string;
+  name: string;
+  familyId?: string | null;
+  familyName?: string | null;
+  familyColorToken?: string | null;
+  unitBaseId?: string | null;
+  unitName?: string | null;
+  unitAbrev?: string | null;
+  minStock: number;
+  targetStock: number;
+  imgUrl?: string | null;
+  quantity: number;
+  lastMovementAt?: string | null;
+  status: StockStatus;
+  preferredPurchaseFormat?: string | null;
+};
+
+export type StockMovement = {
+  id: string;
+  productId: string;
+  quantity: number;
+  type: string;
+  reason?: string | null;
+  refType?: string | null;
+  refId?: string | null;
+  occurredAt: string;
+  createdAt?: string;
+};
+
+export type CountSession = {
+  id: string;
+  status: 'abierto' | 'cerrado' | 'cancelado';
+  startedAt: string;
+  closedAt?: string | null;
+  notes?: string | null;
+  startedBy?: string | null;
+  closedBy?: string | null;
+  startedByName?: string | null;
+  lineCount?: number;
+};
+
+export type CountLine = {
+  id?: string;
+  productId: string;
+  productName?: string;
+  familyId?: string | null;
+  familyName?: string | null;
+  unitAbrev?: string | null;
+  countedQty: number;
+  expectedQty?: number;
+  diff?: number;
+  note?: string | null;
+  countedAt?: string;
+};
+
+export const stockApi = {
+  list: (params?: { q?: string; familyId?: string }) =>
+    api<{ products: StockProduct[] }>(
+      `/api/stock${qs({ q: params?.q, familyId: params?.familyId })}`,
+    ),
+  movements: (productId: string, params?: { limit?: number; offset?: number }) =>
+    api<{ product: { id: string; name: string }; quantity: number; movements: StockMovement[] }>(
+      `/api/stock/${productId}/movements${qs({ limit: params?.limit, offset: params?.offset })}`,
+    ),
+  merma: (body: { productId: string; quantity: number; reason: string; reasonText?: string }) =>
+    api<{ movement: StockMovement; quantity: number }>('/api/stock/merma', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  createMovement: (body: {
+    productId: string;
+    type: 'inicial' | 'entrada' | 'salida_manual';
+    quantity: number;
+    reason: string;
+  }) =>
+    api<{ movement: StockMovement; quantity: number }>('/api/stock/movements', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  openSession: () =>
+    api<{ session: CountSession | null }>('/api/stock/counts/sessions/open'),
+  listSessions: (status?: string) =>
+    api<{ sessions: CountSession[] }>(
+      `/api/stock/counts/sessions${qs({ status })}`,
+    ),
+  getSession: (id: string) =>
+    api<{ session: CountSession; lines: CountLine[] }>(`/api/stock/counts/sessions/${id}`),
+  startSession: (notes?: string) =>
+    api<{ session: CountSession }>('/api/stock/counts/sessions', {
+      method: 'POST',
+      body: JSON.stringify({ notes: notes || null }),
+    }),
+  saveLine: (sessionId: string, body: { productId: string; countedQty: number; note?: string }) =>
+    api<{ line: CountLine }>(`/api/stock/counts/sessions/${sessionId}/lines`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  closeSession: (id: string) =>
+    api<{ sessionId: string; movements: StockMovement[] }>(`/api/stock/counts/sessions/${id}/close`, {
+      method: 'POST',
+      body: '{}',
+    }),
+  cancelSession: (id: string) =>
+    api<{ session: CountSession }>(`/api/stock/counts/sessions/${id}/cancel`, {
+      method: 'POST',
+      body: '{}',
+    }),
+};

@@ -69,7 +69,7 @@ export default function CatalogoPage() {
     try {
       if (tab === 'familias') {
         const { family } = await catalogueApi.createFamily({
-          name: 'Nueva familia',
+          name: `Nueva familia ${Date.now()}`,
           colorToken: 'oliva',
           sortOrder: families.length,
         });
@@ -79,8 +79,8 @@ export default function CatalogoPage() {
       }
       if (tab === 'unidades') {
         await catalogueApi.createUnit({
-          name: 'Nueva unidad',
-          abrev: 'n',
+          name: `Nueva unidad ${Date.now()}`,
+          abrev: `n${String(Date.now()).slice(-4)}`,
           sortOrder: units.length,
         });
         setToast('Unidad creada');
@@ -88,14 +88,14 @@ export default function CatalogoPage() {
         return;
       }
       if (tab === 'proveedores') {
-        await catalogueApi.createSupplier({ name: 'Nuevo proveedor' });
+        await catalogueApi.createSupplier({ name: `Nuevo proveedor ${Date.now()}` });
         setToast('Proveedor creado');
         await reloadLists();
         return;
       }
       const firstUnit = units[0]?.id;
       const { product } = await catalogueApi.createProduct({
-        name: 'Nuevo producto',
+        name: `Nuevo producto ${Date.now()}`,
         unitBaseId: firstUnit || null,
         familyId: familyFilter || families[0]?.id || null,
         minStock: 0,

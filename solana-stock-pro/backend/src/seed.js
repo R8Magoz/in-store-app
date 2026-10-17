@@ -1,6 +1,7 @@
 import argon2 from 'argon2';
 import { pool } from './db.js';
 import { assertConfig, config } from './config.js';
+import { insertMovement } from './services/stock.js';
 
 async function seedAdmin() {
   const email = normalizeEmail(config.initialAdminEmail);
@@ -382,6 +383,53 @@ function normalizeEmail(e) {
   return String(e || '').trim().toLowerCase();
 }
 
+/** Prototype stockActual values — only as inicial movements when AUTH_TEST_MODE. */
+const INITIAL_STOCK_BY_NAME = {
+  'Harina de Almendra Ecológica': 5,
+  'Aceite de Oliva Virgen Extra': 10.5,
+  'Café en Grano (Tueste Oscuro)': 4.25,
+  'Cajas de Empaque (Medianas)': 6,
+};
+
+async function seedInitialStock(actorId) {
+  if (!config.authTestMode) {
+    console.log('Seed stock inicial omitido (AUTH_TEST_MODE=false)');
+    return;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const [name, qty] of Object.entries(INITIAL_STOCK_BY_NAME)) {
+      const { rows } = await client.query(
+        `SELECT id FROM products WHERE lower(trim(name)) = lower(trim($1)) AND is_active = TRUE`,
+        [name],
+      );
+      if (!rows[0]) continue;
+      const productId = rows[0].id;
+      const existing = await client.query(
+        `SELECT id FROM stock_movements
+         WHERE product_id = $1 AND type = 'inicial' LIMIT 1`,
+        [productId],
+      );
+      if (existing.rows[0]) continue;
+      await insertMovement(client, {
+        productId,
+        quantity: qty,
+        type: 'inicial',
+        reason: 'Stock inicial (modo prueba)',
+        createdBy: actorId,
+      });
+    }
+    await client.query('COMMIT');
+    console.log('Movimientos iniciales sembrados (AUTH_TEST_MODE)');
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
 async function seed() {
   assertConfig();
   const adminId = await seedAdmin();
@@ -394,6 +442,7 @@ async function seed() {
     actorId = rows[0]?.id || null;
   }
   await seedCatalogue(actorId);
+  await seedInitialStock(actorId);
   await seedGuides(actorId);
   await pool.end();
 }

@@ -39,6 +39,9 @@ export default function UserLayout() {
             <NavLink to="/tienda" end className={linkCls}>
               Inicio
             </NavLink>
+            <NavLink to="/tienda/stock" className={linkCls}>
+              Stock
+            </NavLink>
             <NavLink to="/tienda/productos" className={linkCls}>
               Productos
             </NavLink>
