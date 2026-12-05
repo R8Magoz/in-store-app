@@ -113,8 +113,13 @@ test.describe('stock ledger e2e', () => {
     for (let i = 0; i < names.length; i++) {
       const card = cardByName(names[i]);
       const input = card.locator('input[inputmode="decimal"]');
+      await card.scrollIntoViewIfNeeded();
+      const saved = page.waitForResponse(
+        (res) => res.url().includes('/lines') && res.request().method() === 'PUT' && res.ok(),
+      );
       await input.fill(String(3 + i));
       await input.blur();
+      await saved;
       await expect(card.getByRole('button', { name: 'Reabrir' })).toBeVisible();
     }
 
@@ -163,14 +168,14 @@ test.describe('stock ledger e2e', () => {
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
     await expect(page.getByText('Sesión cerrada')).toBeVisible();
 
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/admin/stock');
-    await expect(page.locator('ul li button').first()).toBeVisible();
-    // Open first counted product — quantity should be one of the values entered (3–5)
-    await page.locator('ul li button').first().click();
-    await expect(page.getByText(/Stock:/)).toBeVisible();
-    const detail = await page.locator('main').innerText();
-    expect(detail).toMatch(/Stock:\s*[0-9]+/);
-    // History should include a conteo_ajuste from the close
+    await page.getByLabel('Buscar producto').fill(names[0]);
+    const countedRow = page.locator('ul li button').filter({ hasText: names[0] });
+    await expect(countedRow).toHaveCount(1);
+    await countedRow.click();
+    await expect(page.getByRole('heading', { name: names[0], exact: true })).toBeVisible();
+    await expect(page.getByText(/Stock:\s*3(\D|$)/)).toBeVisible();
     await expect(page.getByText(/conteo_ajuste/).first()).toBeVisible();
   });
 });

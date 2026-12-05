@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { CountLine, CountSession, StockProduct } from '../../api/client';
 import { stockApi } from '../../api/client';
@@ -71,8 +71,10 @@ export default function ConteoPage({ basePath }: Props = {}) {
   const [review, setReview] = useState<CountLine[] | null>(null);
   const [partial, setPartial] = useState(false);
   const [closing, setClosing] = useState(false);
+  const loadGen = useRef(0);
 
   const load = useCallback(async () => {
+    const gen = ++loadGen.current;
     setErr('');
     try {
       const [openRes, stockRes, closedRes] = await Promise.all([
@@ -91,22 +93,26 @@ export default function ConteoPage({ basePath }: Props = {}) {
           open = again.session;
         }
       }
+      if (gen !== loadGen.current) return;
       setSession(open);
       setProducts(stockRes.products);
       setClosed(latestClosed);
       const next: Record<string, LineMeta> = {};
       if (open) {
         const detail = await stockApi.getSession(open.id);
+        if (gen !== loadGen.current) return;
         for (const line of detail.lines) {
           next[line.productId] = { countedQty: line.countedQty, reviewed: line.reviewed === true };
         }
       }
+      if (gen !== loadGen.current) return;
       setLines(next);
       setDrafts({});
     } catch (e) {
+      if (gen !== loadGen.current) return;
       setErr(e instanceof Error ? e.message : 'No se pudo cargar el conteo');
     } finally {
-      setLoading(false);
+      if (gen === loadGen.current) setLoading(false);
     }
   }, []);
 
@@ -203,9 +209,8 @@ export default function ConteoPage({ basePath }: Props = {}) {
     void saveQty(product, next);
   }
 
-  function onBlur(product: StockProduct) {
-    const raw = drafts[product.id];
-    if (raw == null) return;
+  function onBlur(product: StockProduct, raw: string) {
+    if (!session || raw.trim() === '') return;
     const parsed = parseQty(raw);
     if (parsed == null) {
       setErr('La cantidad contada no es válida');
@@ -508,7 +513,7 @@ export default function ConteoPage({ basePath }: Props = {}) {
                             placeholder="0"
                             disabled={!session}
                             onChange={(e) => setDrafts((prev) => ({ ...prev, [product.id]: e.target.value }))}
-                            onBlur={() => onBlur(product)}
+                            onBlur={(e) => onBlur(product, e.currentTarget.value)}
                           />
                           <button
                             type="button"
