@@ -329,6 +329,10 @@ function shrinkProductImage(file: File): Promise<string> {
         canvas.height = Math.max(1, Math.round(img.height * scale));
         const ctx = canvas.getContext('2d');
         if (!ctx) throw new Error('No se pudo leer la imagen');
+        // JPEG has no alpha. Draw onto white first so transparent pixels stay
+        // white in the preview and the saved image instead of turning black.
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         return canvas.toDataURL('image/jpeg', quality);
       };
