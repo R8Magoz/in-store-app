@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { SolanaLogo } from './SolanaLogo';
 
@@ -6,6 +6,7 @@ export type ShellItem = {
   to: string;
   label: string;
   end?: boolean;
+  group?: string;
 };
 
 type Props = {
@@ -20,6 +21,22 @@ type Props = {
 
 function navClass({ isActive }: { isActive: boolean }) {
   return isActive ? 'shell-nav-link shell-nav-link--active' : 'shell-nav-link';
+}
+
+function NavItems({ items }: { items: readonly ShellItem[] }) {
+  let lastGroup = '';
+  return items.map((item) => {
+    const showGroup = Boolean(item.group && item.group !== lastGroup);
+    if (item.group) lastGroup = item.group;
+    return (
+      <Fragment key={`${item.group || ''}:${item.to}:${item.label}`}>
+        {showGroup ? <p className="shell-nav-group">{item.group}</p> : null}
+        <NavLink to={item.to} end={item.end} className={navClass}>
+          {item.label}
+        </NavLink>
+      </Fragment>
+    );
+  });
 }
 
 function AccountMenu({
@@ -81,11 +98,7 @@ export function AppShell({ tagline, navLabel, homeTo, items, userLabel, onLogout
           <div className="sidebar-tagline">{tagline}</div>
         </NavLink>
         <nav className="shell-nav" aria-label={navLabel}>
-          {items.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end} className={navClass}>
-              {item.label}
-            </NavLink>
-          ))}
+          <NavItems items={items} />
         </nav>
         <div className="shell-user">
           <AccountMenu userLabel={userLabel} open={menuOpen} onToggle={toggleMenu} onLogout={logout} />
@@ -101,11 +114,7 @@ export function AppShell({ tagline, navLabel, homeTo, items, userLabel, onLogout
         </header>
         <main className="shell-content">{children}</main>
         <nav className="shell-bottom mob-only" aria-label={navLabel}>
-          {items.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end} className={navClass}>
-              {item.label}
-            </NavLink>
-          ))}
+          <NavItems items={items} />
         </nav>
       </div>
     </div>

@@ -45,7 +45,7 @@ test('admin plans a supplier order and receives it into stock', async ({ page })
   await shot(page, 'home', 1280);
   await shot(page, 'home', 375);
 
-  await nav.getByRole('link', { name: 'Planificar pedido' }).click();
+  await nav.getByRole('link', { name: 'Planificar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Planificar pedido' })).toBeVisible();
   const block = page.locator('section').filter({
     has: page.getByRole('heading', { name: 'Obrador local (Enrich, Ballbeni)' }),

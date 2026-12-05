@@ -372,11 +372,20 @@
     min-height: 0;
   }
 
+  .shell-nav-group {
+    margin: 10px 9px 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-faint);
+  }
+
   .shell-nav-link {
     padding: 6px 9px;
     border-radius: 6px;
     cursor: pointer;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 500;
     margin-bottom: 2px;
     color: var(--color-text-muted);
@@ -564,7 +573,11 @@
     border-radius: 0;
     padding: 8px 10px 6px;
     text-align: center;
-    font-size: 11px;
+    font-size: 12px;
+  }
+
+  .shell-bottom .shell-nav-group {
+    display: none;
   }
 
   .shell-bottom .shell-nav-link--active {
