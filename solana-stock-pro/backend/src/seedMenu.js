@@ -154,6 +154,25 @@ async function seedCatalogue(actorId) {
 
   const productIds = {};
   for (const p of menu.products) {
+    const sourceKey = norm(p.name);
+    const touched = await pool.query(
+      `SELECT id, edited_at, source_key FROM products
+       WHERE source_key = $1
+          OR (source_key IS NULL AND lower(trim(name)) = lower(trim($2)))
+       ORDER BY (source_key = $1) DESC
+       LIMIT 1`,
+      [sourceKey, p.name],
+    );
+    if (touched.rows[0]?.edited_at) {
+      if (!touched.rows[0].source_key) {
+        await pool.query(`UPDATE products SET source_key = $1 WHERE id = $2 AND source_key IS NULL`, [
+          sourceKey,
+          touched.rows[0].id,
+        ]);
+      }
+      productIds[sourceKey] = touched.rows[0].id;
+      continue;
+    }
     const familyId = familyIds[p.family] || null;
     const unitBaseId = unitIds[p.unit] || null;
     const productId = await upsertByName(
@@ -168,6 +187,10 @@ async function seedCatalogue(actorId) {
       [p.name, familyId, unitBaseId, actorId],
     );
     productIds[norm(p.name)] = productId;
+    await pool.query(`UPDATE products SET source_key = $1 WHERE id = $2 AND source_key IS NULL`, [
+      norm(p.name),
+      productId,
+    ]);
 
     if (!p.supplier) continue;
     const supplierId = supplierIds[p.supplier];
@@ -249,9 +272,28 @@ function productForIngredient(name, productIds) {
   return productIds[key] || null;
 }
 
+const CATEGORY_ORDER = ['Pitas', 'Lleugers', 'Snacks', 'Dolc', 'Bases', 'Elaboración'];
+
+function asBatch(guide) {
+  if (guide.yieldUnit === 'g' && guide.yieldQty) {
+    const grams = Number(guide.yieldQty);
+    const pretty = Number.isInteger(grams) ? String(grams) : String(grams).replace('.', ',');
+    const prefix = `Rinde ${pretty} g por lote.`;
+    const summary = String(guide.summary || '').startsWith('Rinde ')
+      ? guide.summary
+      : `${prefix} ${guide.summary || ''}`.trim();
+    return { yieldQty: 1, yieldUnit: 'ud', summary };
+  }
+  return { yieldQty: guide.yieldQty, yieldUnit: guide.yieldUnit, summary: guide.summary };
+}
+
 async function seedGuides(actorId, productIds, unitIds) {
   const catIds = {};
-  const categories = [...new Set(menu.guides.map((g) => g.category))];
+  const categories = [...new Set(menu.guides.map((g) => g.category))].sort((a, b) => {
+    const ia = CATEGORY_ORDER.indexOf(a);
+    const ib = CATEGORY_ORDER.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
   for (let i = 0; i < categories.length; i++) {
     const name = categories[i];
     const id = await upsertByName(
@@ -268,17 +310,22 @@ async function seedGuides(actorId, productIds, unitIds) {
   }
 
   for (const guide of menu.guides) {
-    const yieldUnitId = guide.yieldUnit ? unitIds[guide.yieldUnit] || null : null;
-    const existing = await pool.query(`SELECT id FROM guides WHERE slug = $1`, [guide.slug]);
+    const batch = asBatch(guide);
+    const yieldUnitId = batch.yieldUnit ? unitIds[batch.yieldUnit] || null : null;
+    const existing = await pool.query(
+      `SELECT id, edited_at FROM guides WHERE slug = $1`,
+      [guide.slug],
+    );
+    if (existing.rows[0]?.edited_at) continue;
     let guideId = existing.rows[0]?.id;
     if (guideId) {
       await pool.query(
         `UPDATE guides SET
            type = 'receta', title = $1, category_id = $2, summary = $3,
-           yield_qty = $4, yield_unit_id = $5, is_published = TRUE, is_active = TRUE,
+           yield_qty = $4, yield_unit_id = $5, is_published = FALSE, is_active = TRUE,
            updated_at = now(), updated_by = $6
-         WHERE id = $7`,
-        [guide.title, catIds[guide.category], guide.summary, guide.yieldQty, yieldUnitId, actorId, guideId],
+         WHERE id = $7 AND edited_at IS NULL`,
+        [guide.title, catIds[guide.category], batch.summary, batch.yieldQty, yieldUnitId, actorId, guideId],
       );
       await pool.query(`DELETE FROM guide_ingredients WHERE guide_id = $1`, [guideId]);
       await pool.query(`DELETE FROM guide_steps WHERE guide_id = $1`, [guideId]);
@@ -287,9 +334,9 @@ async function seedGuides(actorId, productIds, unitIds) {
         `INSERT INTO guides (
            type, title, slug, category_id, summary, yield_qty, yield_unit_id,
            is_published, version, created_by, updated_by
-         ) VALUES ('receta', $1, $2, $3, $4, $5, $6, TRUE, 1, $7, $7)
+         ) VALUES ('receta', $1, $2, $3, $4, $5, $6, FALSE, 1, $7, $7)
          RETURNING id`,
-        [guide.title, guide.slug, catIds[guide.category], guide.summary, guide.yieldQty, yieldUnitId, actorId],
+        [guide.title, guide.slug, catIds[guide.category], batch.summary, batch.yieldQty, yieldUnitId, actorId],
       );
       guideId = rows[0].id;
     }

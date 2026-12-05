@@ -36,7 +36,7 @@ export default function TiendaPortalPage() {
           className="rounded-xl border border-border bg-sal px-4 py-3 shadow-card hover:bg-alpha-teja-4 transition-colors"
         >
           <span className="block font-semibold text-text">Recetas y guías</span>
-          <span className="block text-xs text-text-muted mt-0.5">Procedimientos de tienda</span>
+          <span className="block text-xs text-text-muted mt-0.5">Las recetas que ya están publicadas</span>
         </Link>
       </div>
     </div>

@@ -864,7 +864,7 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
       `UPDATE products
        SET name = $1, unit_base_id = $2, family_id = $3, img_url = $4,
            min_stock = $5, target_stock = $6, notes = $7, is_active = $8,
-           updated_at = now(), updated_by = $9
+           edited_at = now(), updated_at = now(), updated_by = $9
        WHERE id = $10`,
       [
         name,
@@ -959,7 +959,7 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
       `UPDATE products
        SET name = $1, unit_base_id = $2, family_id = $3, img_url = $4,
            min_stock = $5, target_stock = $6, notes = $7, is_active = $8,
-           updated_at = now(), updated_by = $9
+           edited_at = now(), updated_at = now(), updated_by = $9
        WHERE id = $10`,
       [
         name,
@@ -1008,7 +1008,7 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
 router.delete('/products/:id', requireAuth, requireAdmin, async (req, res, next) => {
   try {
     const { rows } = await pool.query(
-      `UPDATE products SET is_active = FALSE, updated_at = now(), updated_by = $1
+      `UPDATE products SET is_active = FALSE, edited_at = now(), updated_at = now(), updated_by = $1
        WHERE id = $2 AND is_active = TRUE
        RETURNING id, name`,
       [req.user.id, req.params.id],

@@ -161,7 +161,7 @@ export async function listGuides(client, { includeDrafts, type, categoryId, q })
      FROM guides g
      LEFT JOIN guide_categories c ON c.id = g.category_id
      WHERE ${where}
-     ORDER BY g.is_published ASC, g.title ASC`,
+     ORDER BY coalesce(c.sort_order, 999), g.is_published ASC, g.title ASC`,
     params,
   );
 
