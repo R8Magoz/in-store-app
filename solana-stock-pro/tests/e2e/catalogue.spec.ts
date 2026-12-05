@@ -118,6 +118,7 @@ test.describe('catalogue', () => {
 
   test('admin Ajustes screenshots', async ({ page }) => {
     await login(page, adminEmail, adminPassword);
+    await expect(page).toHaveURL(/\/$/);
     await page.goto('/admin/ajustes');
     await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
     await shot(page, 'ajustes', 1280);
