@@ -112,6 +112,29 @@ describe('purchase orders', () => {
     expect(stockAfter[0].quantity).toBe(14);
   });
 
+  it('rounds quantity to the stored precision before the total', async () => {
+    const admin = await loginAs('admin', 'admin-round-order@example.com');
+    const { productId, supplierId } = await seedCatalog();
+    await pool.query('UPDATE product_suppliers SET price = 100 WHERE product_id = $1', [productId]);
+    const created = await admin.post('/api/orders').send({
+      supplierId,
+      lines: [{ productId, quantity: 1.0006 }],
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.order.lines[0].quantity).toBe(1.001);
+    expect(created.body.order.lines[0].subtotal).toBe(100.1);
+    expect(created.body.order.total).toBe(100.1);
+
+    await pool.query('UPDATE product_suppliers SET price = 1 WHERE product_id = $1', [productId]);
+    const half = await admin.post('/api/orders').send({
+      supplierId,
+      lines: [{ productId, quantity: 1.005 }],
+    });
+    expect(half.status).toBe(201);
+    expect(half.body.order.lines[0].subtotal).toBe(1.01);
+    expect(half.body.order.total).toBe(1.01);
+  });
+
   it('cancel does not change stock', async () => {
     const admin = await loginAs('admin', 'admin-cancel-order@example.com');
     const { productId, supplierId } = await seedCatalog();

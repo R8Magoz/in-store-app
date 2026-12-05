@@ -22,12 +22,21 @@ export function stockLevel(quantity, minStock) {
   return 'ok';
 }
 
+/** Half-up rounding that does not collapse 1.005 to 1.00. */
+function roundHalfUp(n, places) {
+  const value = Number(n);
+  if (!Number.isFinite(value)) return NaN;
+  const shifted = Number(`${value}e${places}`);
+  const rounded = Math.round(shifted);
+  return Number(`${rounded}e-${places}`);
+}
+
 function round3(n) {
-  return Math.round(Number(n) * 1000) / 1000;
+  return roundHalfUp(n, 3);
 }
 
 function round2(n) {
-  return Math.round(Number(n) * 100) / 100;
+  return roundHalfUp(n, 2);
 }
 
 function mapLine(row) {
@@ -202,7 +211,11 @@ export async function createOrder(client, { supplierId, notes, lines, createdBy 
     if (!Number.isFinite(quantity) || quantity <= 0) {
       throw Object.assign(new Error('La cantidad del pedido debe ser mayor que 0'), { status: 400 });
     }
-    normalized.push({ productId, quantity });
+    const storedQty = round3(quantity);
+    if (!(storedQty > 0)) {
+      throw Object.assign(new Error('La cantidad del pedido debe ser mayor que 0'), { status: 400 });
+    }
+    normalized.push({ productId, quantity: storedQty });
   }
 
   const productIds = normalized.map((l) => l.productId);
@@ -224,8 +237,9 @@ export async function createOrder(client, { supplierId, notes, lines, createdBy 
         { status: 400 },
       );
     }
-    const price = Number(link.price) || 0;
-    total += line.quantity * price;
+    const price = round2(Number(link.price) || 0);
+    const subtotal = round2(line.quantity * price);
+    total = round2(total + subtotal);
     snapshots.push({
       productId: line.productId,
       quantity: line.quantity,
@@ -240,7 +254,7 @@ export async function createOrder(client, { supplierId, notes, lines, createdBy 
     `INSERT INTO purchase_orders (supplier_id, status, notes, total, created_by, updated_by)
      VALUES ($1, 'enviado', $2, $3, $4, $4)
      RETURNING id`,
-    [supplierId, notes ? String(notes).trim() || null : null, round2(total), createdBy],
+    [supplierId, notes ? String(notes).trim() || null : null, total, createdBy],
   );
   const orderId = orders[0].id;
 
