@@ -440,3 +440,81 @@ export const stockApi = {
       body: '{}',
     }),
 };
+
+export type OrderLevel = 'critico' | 'bajo' | 'ok';
+
+export type PlanLine = {
+  linkId: string;
+  productId: string;
+  productName: string;
+  imgUrl?: string | null;
+  unitAbrev?: string | null;
+  quantity: number;
+  minStock: number;
+  targetStock: number;
+  level: OrderLevel;
+  supplierSku?: string | null;
+  purchaseFormat?: string | null;
+  price: number;
+  conversionToBase: number;
+  purchaseMultiple: number;
+  shortfallBase: number;
+  suggestedQty: number;
+};
+
+export type PlanBlock = {
+  supplier: {
+    id: string;
+    name: string;
+    contactName?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    orderNotes?: string | null;
+  };
+  lines: PlanLine[];
+};
+
+export type PurchaseOrderLine = {
+  id: string;
+  productId: string;
+  productName: string;
+  supplierSku?: string | null;
+  purchaseFormat?: string | null;
+  quantity: number;
+  unitPrice: number;
+  conversionToBase: number;
+  subtotal: number;
+};
+
+export type PurchaseOrder = {
+  id: string;
+  supplierId: string;
+  supplierName: string;
+  supplierEmail?: string | null;
+  status: 'enviado' | 'recibido' | 'cancelado';
+  notes?: string | null;
+  total: number;
+  sentAt: string;
+  receivedAt?: string | null;
+  cancelledAt?: string | null;
+  lineCount: number;
+  lines?: PurchaseOrderLine[];
+};
+
+export const ordersApi = {
+  plan: () => api<{ blocks: PlanBlock[] }>('/api/orders/plan'),
+  list: () => api<{ orders: PurchaseOrder[] }>('/api/orders'),
+  get: (id: string) => api<{ order: PurchaseOrder }>(`/api/orders/${id}`),
+  create: (body: { supplierId: string; notes?: string; lines: { productId: string; quantity: number }[] }) =>
+    api<{ order: PurchaseOrder }>('/api/orders', { method: 'POST', body: JSON.stringify(body) }),
+  receive: (id: string) =>
+    api<{ order: PurchaseOrder; movements: StockMovement[] }>(`/api/orders/${id}/receive`, {
+      method: 'POST',
+      body: '{}',
+    }),
+  cancel: (id: string) =>
+    api<{ order: PurchaseOrder }>(`/api/orders/${id}/cancel`, {
+      method: 'POST',
+      body: '{}',
+    }),
+};
