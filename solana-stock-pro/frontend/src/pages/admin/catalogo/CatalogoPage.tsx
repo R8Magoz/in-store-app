@@ -297,6 +297,76 @@ type ProductDraft = {
   suppliers: ProductSupplierLink[];
 };
 
+/** Stay under the API JSON limit (200 KB) after the rest of the product body. */
+const IMAGE_DATA_URL_LIMIT = 100_000;
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const url = typeof reader.result === 'string' ? reader.result : '';
+      if (!url) reject(new Error('No se pudo leer la imagen'));
+      else resolve(url);
+    };
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function shrinkProductImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const canvas = document.createElement('canvas');
+      let maxEdge = 960;
+      let quality = 0.82;
+      const encode = () => {
+        const longest = Math.max(img.width, img.height, 1);
+        const scale = Math.min(1, maxEdge / longest);
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('No se pudo leer la imagen');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/jpeg', quality);
+      };
+      try {
+        let url = encode();
+        while (url.length > IMAGE_DATA_URL_LIMIT && (quality > 0.5 || maxEdge > 320)) {
+          if (quality > 0.5) quality = Math.round((quality - 0.12) * 100) / 100;
+          else maxEdge = Math.round(maxEdge * 0.75);
+          url = encode();
+        }
+        if (url.length > IMAGE_DATA_URL_LIMIT) {
+          reject(new Error('La imagen es demasiado grande. Elige una más pequeña.'));
+          return;
+        }
+        resolve(url);
+      } catch (e) {
+        reject(e instanceof Error ? e : new Error('No se pudo leer la imagen'));
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('No se pudo leer la imagen'));
+    };
+    img.src = objectUrl;
+  });
+}
+
+async function fitProductImage(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('El archivo no es una imagen');
+  }
+  if (file.size > 0 && file.size < 70_000) {
+    const url = await readFileAsDataUrl(file);
+    if (url.length <= IMAGE_DATA_URL_LIMIT) return url;
+  }
+  return shrinkProductImage(file);
+}
+
 function ProductDetail({
   productId,
   families,
@@ -535,13 +605,12 @@ function ProductDetail({
                 className="mt-2 block w-full text-xs text-text-muted"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
+                  e.target.value = '';
                   if (!file) return;
-                  const reader = new FileReader();
-                  reader.onload = () => {
-                    const url = typeof reader.result === 'string' ? reader.result : '';
-                    if (url) touch((d) => ({ ...d, imgUrl: url }));
-                  };
-                  reader.readAsDataURL(file);
+                  void fitProductImage(file).then(
+                    (url) => touch((d) => ({ ...d, imgUrl: url })),
+                    (err) => setErr(err instanceof Error ? err.message : 'No se pudo leer la imagen'),
+                  );
                 }}
               />
             )}
