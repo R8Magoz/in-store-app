@@ -16,6 +16,13 @@ function truthyQuery(v) {
   return v === '1' || v === 'true' || v === 'yes';
 }
 
+function parseFrequency(value, fallback) {
+  if (value === undefined || value === null || value === '') return fallback;
+  const v = String(value);
+  if (v !== 'daily' && v !== 'weekly') return null;
+  return v;
+}
+
 function parseNum(v, { allowNull = false } = {}) {
   if (v === undefined || v === null || v === '') return allowNull ? null : NaN;
   const n = Number(v);
@@ -82,6 +89,7 @@ function mapProduct(row, { includeAdminFields = false } = {}) {
     unitName: row.unit_name ?? undefined,
     unitAbrev: row.unit_abrev ?? undefined,
     imgUrl: row.img_url,
+    countFrequency: row.count_frequency === 'weekly' ? 'weekly' : 'daily',
     familyId: row.family_id,
     familyName: row.family_name ?? undefined,
     familyColorToken: row.family_color_token ?? undefined,
@@ -98,7 +106,7 @@ function mapProduct(row, { includeAdminFields = false } = {}) {
 async function loadProductRow(client, id) {
   const { rows } = await client.query(
     `SELECT p.id, p.name, p.unit_base_id, p.img_url, p.family_id, p.min_stock, p.target_stock,
-            p.notes, p.is_active,
+            p.notes, p.is_active, p.count_frequency,
             u.name AS unit_name, u.abrev AS unit_abrev,
             f.name AS family_name, f.color_token AS family_color_token
      FROM products p
@@ -708,7 +716,7 @@ router.get('/products', requireAuth, async (req, res, next) => {
 
     const params = [];
     let sql = `SELECT p.id, p.name, p.unit_base_id, p.img_url, p.family_id, p.min_stock,
-                      p.target_stock, p.notes, p.is_active,
+                      p.target_stock, p.notes, p.is_active, p.count_frequency,
                       u.name AS unit_name, u.abrev AS unit_abrev,
                       f.name AS family_name, f.color_token AS family_color_token
                FROM products p
@@ -766,6 +774,8 @@ router.post('/products', requireAuth, requireAdmin, async (req, res, next) => {
     const unitBaseId = req.body?.unitBaseId || null;
     const familyId = req.body?.familyId || null;
     const imgUrl = req.body?.imgUrl != null ? String(req.body.imgUrl).trim() || null : null;
+    const countFrequency = parseFrequency(req.body?.countFrequency, 'daily');
+    if (!countFrequency) return res.status(400).json({ error: 'La frecuencia de conteo no es válida' });
     const notes = req.body?.notes != null ? String(req.body.notes).trim() || null : null;
     const minStock = parseNum(req.body?.minStock ?? 0);
     const targetStock = parseNum(req.body?.targetStock ?? 0);
@@ -778,10 +788,10 @@ router.post('/products', requireAuth, requireAdmin, async (req, res, next) => {
     const { rows } = await client.query(
       `INSERT INTO products (
          name, unit_base_id, family_id, img_url, min_stock, target_stock, notes,
-         created_by, updated_by
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8)
+         count_frequency, created_by, updated_by
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
        RETURNING id`,
-      [name, unitBaseId, familyId, imgUrl, minStock, targetStock, notes, req.user.id],
+      [name, unitBaseId, familyId, imgUrl, minStock, targetStock, notes, countFrequency, req.user.id],
     );
     const id = rows[0].id;
 
@@ -850,6 +860,11 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
         : Number(existing.target_stock);
     const isActive =
       req.body?.isActive !== undefined ? Boolean(req.body.isActive) : existing.is_active;
+    const countFrequency = parseFrequency(req.body?.countFrequency, existing.count_frequency || 'daily');
+    if (!countFrequency) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'La frecuencia de conteo no es válida' });
+    }
 
     if (!(minStock >= 0)) {
       await client.query('ROLLBACK');
@@ -864,8 +879,9 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
       `UPDATE products
        SET name = $1, unit_base_id = $2, family_id = $3, img_url = $4,
            min_stock = $5, target_stock = $6, notes = $7, is_active = $8,
-           edited_at = now(), updated_at = now(), updated_by = $9
-       WHERE id = $10`,
+           count_frequency = $9,
+           edited_at = now(), updated_at = now(), updated_by = $10
+       WHERE id = $11`,
       [
         name,
         unitBaseId,
@@ -875,6 +891,7 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
         targetStock,
         notes,
         isActive,
+        countFrequency,
         req.user.id,
         req.params.id,
       ],
@@ -945,6 +962,11 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
         : Number(existing.target_stock);
     const isActive =
       req.body?.isActive !== undefined ? Boolean(req.body.isActive) : existing.is_active;
+    const countFrequency = parseFrequency(req.body?.countFrequency, existing.count_frequency || 'daily');
+    if (!countFrequency) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'La frecuencia de conteo no es válida' });
+    }
 
     if (!(minStock >= 0)) {
       await client.query('ROLLBACK');
@@ -959,8 +981,9 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
       `UPDATE products
        SET name = $1, unit_base_id = $2, family_id = $3, img_url = $4,
            min_stock = $5, target_stock = $6, notes = $7, is_active = $8,
-           edited_at = now(), updated_at = now(), updated_by = $9
-       WHERE id = $10`,
+           count_frequency = $9,
+           edited_at = now(), updated_at = now(), updated_by = $10
+       WHERE id = $11`,
       [
         name,
         unitBaseId,
@@ -970,6 +993,7 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
         targetStock,
         notes,
         isActive,
+        countFrequency,
         req.user.id,
         req.params.id,
       ],

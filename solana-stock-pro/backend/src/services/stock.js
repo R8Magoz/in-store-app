@@ -98,7 +98,9 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
                     p.unit_base_id AS "unitBaseId", u.name AS "unitName", u.abrev AS "unitAbrev",
                     p.min_stock::float8 AS "minStock", p.target_stock::float8 AS "targetStock",
                     p.img_url AS "imgUrl",
+                    p.count_frequency AS "countFrequency",
                     COALESCE(ps.quantity, 0)::float8 AS quantity,
+                    lastc.counted_qty AS "lastCountedQty",
                     ps.last_movement_at AS "lastMovementAt",
                     pref.purchase_format AS "preferredPurchaseFormat",
                     pref.supplier_id AS "preferredSupplierId",
@@ -114,6 +116,14 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
                WHERE ps2.product_id = p.id AND ps2.is_preferred = TRUE
                LIMIT 1
              ) pref ON TRUE
+             LEFT JOIN LATERAL (
+               SELECT cl.counted_qty::float8 AS counted_qty
+               FROM count_lines cl
+               JOIN count_sessions cs ON cs.id = cl.session_id
+               WHERE cl.product_id = p.id AND cs.status = 'cerrado' AND cl.reviewed = TRUE
+               ORDER BY cs.closed_at DESC NULLS LAST
+               LIMIT 1
+             ) lastc ON TRUE
              WHERE p.is_active = TRUE`;
   if (q) {
     params.push(`%${q}%`);
@@ -134,7 +144,9 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
 /**
  * Close an open count session: FOR UPDATE, compute diffs vs current stock, append conteo_ajuste.
  */
-export async function closeCountSession(sessionId, actorUserId) {
+export async function closeCountSession(sessionId, actorUserId, options = {}) {
+  const frequency = options.frequency === 'daily' || options.frequency === 'weekly' ? options.frequency : 'all';
+  const allowPartial = options.allowPartial === true;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -149,19 +161,27 @@ export async function closeCountSession(sessionId, actorUserId) {
       throw Object.assign(new Error('La sesión de conteo ya no está abierta'), { status: 409 });
     }
 
-    const { rows: pending } = await client.query(
-      `SELECT p.id
-       FROM products p
-       WHERE p.is_active = TRUE
-         AND NOT EXISTS (
-           SELECT 1 FROM count_lines cl
-           WHERE cl.session_id = $1 AND cl.product_id = p.id AND cl.reviewed = TRUE
-         )
-       LIMIT 1`,
-      [sessionId],
-    );
-    if (pending.length > 0) {
-      throw Object.assign(new Error('Faltan productos por revisar y confirmar'), { status: 400 });
+    if (!allowPartial) {
+      const params = [sessionId];
+      let freqSql = '';
+      if (frequency !== 'all') {
+        params.push(frequency);
+        freqSql = ` AND p.count_frequency = $${params.length}`;
+      }
+      const { rows: pending } = await client.query(
+        `SELECT p.id
+         FROM products p
+         WHERE p.is_active = TRUE${freqSql}
+           AND NOT EXISTS (
+             SELECT 1 FROM count_lines cl
+             WHERE cl.session_id = $1 AND cl.product_id = p.id AND cl.reviewed = TRUE
+           )
+         LIMIT 1`,
+        params,
+      );
+      if (pending.length > 0) {
+        throw Object.assign(new Error('Faltan productos por revisar y confirmar'), { status: 400 });
+      }
     }
 
     const { rows: lines } = await client.query(

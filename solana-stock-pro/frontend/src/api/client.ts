@@ -139,6 +139,7 @@ export type ProductHit = {
   familyName?: string | null;
   familyColorToken?: string | null;
   imgUrl?: string | null;
+  countFrequency?: 'daily' | 'weekly';
   minStock?: number;
   targetStock?: number;
   notes?: string | null;
@@ -348,7 +349,9 @@ export type StockProduct = {
   minStock: number;
   targetStock: number;
   imgUrl?: string | null;
+  countFrequency?: 'daily' | 'weekly';
   quantity: number;
+  lastCountedQty?: number | null;
   lastMovementAt?: string | null;
   status: StockStatus;
   preferredPurchaseFormat?: string | null;
@@ -442,10 +445,10 @@ export const stockApi = {
       method: 'PUT',
       body: JSON.stringify(body),
     }),
-  closeSession: (id: string) =>
+  closeSession: (id: string, body?: { frequency?: 'daily' | 'weekly' | 'all'; allowPartial?: boolean }) =>
     api<{ sessionId: string; movements: StockMovement[] }>(`/api/stock/counts/sessions/${id}/close`, {
       method: 'POST',
-      body: '{}',
+      body: JSON.stringify(body || {}),
     }),
   cancelSession: (id: string) =>
     api<{ session: CountSession }>(`/api/stock/counts/sessions/${id}/cancel`, {

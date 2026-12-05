@@ -303,9 +303,15 @@ router.put('/counts/sessions/:id/lines', requireAuth, async (req, res, next) => 
   }
 });
 
-router.post('/counts/sessions/:id/close', requireAuth, requireAdmin, async (req, res, next) => {
+router.post('/counts/sessions/:id/close', requireAuth, async (req, res, next) => {
   try {
-    const result = await closeCountSession(req.params.id, req.user.id);
+    const allowPartial = req.body?.allowPartial === true;
+    if (allowPartial && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Solo un administrador puede cerrar un conteo incompleto' });
+    }
+    const rawFrequency = req.body?.frequency;
+    const frequency = rawFrequency === 'daily' || rawFrequency === 'weekly' || rawFrequency === 'all' ? rawFrequency : 'all';
+    const result = await closeCountSession(req.params.id, req.user.id, { frequency, allowPartial });
     await writeAudit({
       actorUserId: req.user.id,
       action: ACTIONS.COUNT_SESSION_CLOSED,

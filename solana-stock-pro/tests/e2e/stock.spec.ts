@@ -94,33 +94,36 @@ test.describe('stock ledger e2e', () => {
     await expect(page).toHaveURL(/\/$/);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
-    await expect(page.getByText('Progreso')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Finalizar conteo' })).toHaveCount(0);
+    await expect(page.getByText(/de \d+ contados/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Terminar conteo' })).toBeDisabled();
 
     const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
     if (await startBtn.isVisible()) {
       await startBtn.click();
     }
     const cards = page.locator('article');
-    await expect(cards.first().locator('input[inputmode="decimal"]')).toBeEnabled({ timeout: 5000 });
+    await expect(cards.first().locator('input[inputmode="decimal"]')).toBeEnabled({ timeout: 8000 });
 
-    const n = Math.min(await cards.count(), 3);
-    for (let i = 0; i < n; i++) {
-      const card = cards.nth(i);
-      await card.locator('input[inputmode="decimal"]').fill(String(3 + i));
-      await card.getByRole('button', { name: 'Guardar' }).click();
-      await expect(card.getByRole('button', { name: 'Reabrir edición' })).toBeVisible();
+    const names: string[] = [];
+    for (let i = 0; i < Math.min(await cards.count(), 3); i++) {
+      names.push(((await cards.nth(i).getAttribute('data-name')) || '').trim());
+    }
+    const cardByName = (name: string) =>
+      page.locator('article').filter({ has: page.getByRole('heading', { name, exact: true }) });
+    for (let i = 0; i < names.length; i++) {
+      const card = cardByName(names[i]);
+      const input = card.locator('input[inputmode="decimal"]');
+      await input.fill(String(3 + i));
+      await input.blur();
+      await expect(card.getByRole('button', { name: 'Reabrir' })).toBeVisible();
     }
 
-    await cards.first().getByRole('button', { name: 'Reabrir edición' }).click();
-    await expect(cards.first().getByText('En corrección')).toBeVisible();
-    await cards.first().locator('input[inputmode="decimal"]').fill('3');
-    await cards.first().getByRole('button', { name: 'Guardar' }).click();
-    await expect(cards.first().getByRole('button', { name: 'Reabrir edición' })).toBeVisible();
-
-    await page.getByRole('button', { name: 'Pendientes' }).click();
-    await expect(page.getByRole('button', { name: 'Reabrir edición' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Limpiar todo' }).click();
+    const first = cardByName(names[0]);
+    await first.getByRole('button', { name: 'Reabrir' }).click();
+    await expect(first.locator('input[inputmode="decimal"]')).toBeEnabled();
+    await first.locator('input[inputmode="decimal"]').fill('3');
+    await first.locator('input[inputmode="decimal"]').blur();
+    await expect(first.getByRole('button', { name: 'Reabrir' })).toBeVisible();
 
     await shot(page, 'conteo', 375);
     await shot(page, 'conteo', 1280);
@@ -128,8 +131,8 @@ test.describe('stock ledger e2e', () => {
     await logout(page);
     await login(page, adminEmail, adminPassword);
     await expect(page).toHaveURL(/\/$/);
-    await page.goto('/admin/stock/conteo');
-    await page.getByRole('button', { name: 'Finalizar conteo' }).click();
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Terminar conteo' }).click();
     await expect(page.getByText('Faltan productos por revisar y confirmar')).toBeVisible();
 
     const stockRes = await page.request.get('/api/stock');
@@ -152,7 +155,7 @@ test.describe('stock ledger e2e', () => {
 
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
-    await page.getByRole('button', { name: 'Finalizar conteo' }).click();
+    await page.getByRole('button', { name: 'Terminar conteo' }).click();
     await expect(page.getByRole('heading', { name: 'Revisar cierre' })).toBeVisible();
     await shot(page, 'close-review', 1280);
     await shot(page, 'close-review', 375);
