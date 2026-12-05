@@ -1,6 +1,6 @@
 # SOLANA Stock Pro — Agent notes
 
-Spanish-language **stock + recetas/guías** app. Roles: `admin` | `user`.
+Spanish-language stock app. Roles: `admin` | `user`. Header modes: Tienda and Admin. No clock-in and no recipes.
 
 ## Stack
 

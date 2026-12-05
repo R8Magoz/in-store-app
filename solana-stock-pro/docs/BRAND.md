@@ -58,4 +58,4 @@ JetBrains Mono for all functional UI text (400/500/600/700). The hand-made Solan
 
 ## Shell
 
-Two destinations: Conteo and Historial. Ajustes is a gear at the top right. On a phone the two tabs sit in a fixed bottom bar, each target at least 48px, with an icon and a label. On a laptop the same two tabs sit in the left column. The active tab is filled in teja. Recipes are not part of the shop app.
+Two header modes: Tienda and Admin. The active mode is filled in teja. Tienda is the day’s count. Admin is the office: Inicio, Planificar pedido, Catálogo, Directorio, Stock, Log de conteos, Log de pedidos, Usuarios and Ajustes. On a phone those sections open from a menu under the header. On a laptop they sit in a left column. Cuenta and Salir stay in the header. There is no clock-in and no recipes.
