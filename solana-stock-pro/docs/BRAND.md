@@ -17,9 +17,11 @@ Logo colour #455371 — logo artwork only, never a UI token.
 
 ## Text and neutrals
 
-- Text: #1F1F1F (never #000 / #000000)
-- text-muted: #5C5A55
-- text-faint: #8C877E
+Same ink as the expense app (the reference the team already uses):
+
+- Text: #1A1420 (never #000 / #000000)
+- text-muted: #5C5668
+- text-faint: #6E6878
 - border: #D8D4CB
 - border-light: #E5E0D8
 - surface-warm: #EDEAE2
@@ -53,3 +55,7 @@ JetBrains Mono for all functional UI text (400/500/600/700). The hand-made Solan
 - Modal: radius 12px, max-width 420px
 - Toast: radius 11px
 - Motion: 150ms / 200ms, `cubic-bezier(0.22,1,0.36,1)`
+
+## Shell
+
+Same frame as the expense app. Desktop: 220px white sidebar, logo, uppercase tagline, vertical links. The active link is a teja tint with a 3px teja bar on the left. The account sits at the bottom and opens Salir. Phone: white header and a bottom bar with the same destinations.

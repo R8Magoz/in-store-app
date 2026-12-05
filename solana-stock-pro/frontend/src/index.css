@@ -13,12 +13,15 @@
   --color-harina: #f3f2ec;
   --color-sal: #ffffff;
 
-  --color-text: #1f1f1f;
-  --color-text-muted: #5c5a55;
-  --color-text-faint: #8c877e;
+  /* Ink matches the live expense app. */
+  --color-text: #1a1420;
+  --color-text-muted: #5c5668;
+  --color-text-faint: #6e6878;
   --color-border: #d8d4cb;
   --color-border-light: #e5e0d8;
+  --color-border-panel: #e5ddd2;
   --color-surface-warm: #edeae2;
+  --color-surface-track: #e8e6df;
 
   --color-approved-bg: #d1fae5;
   --color-approved-text: #065f46;
@@ -32,9 +35,14 @@
   --alpha-teja-07: rgba(188, 87, 93, 0.07);
   --alpha-teja-09: rgba(188, 87, 93, 0.09);
   --alpha-teja-20: rgba(188, 87, 93, 0.2);
+  --alpha-black-04: rgba(0, 0, 0, 0.04);
   --alpha-black-06: rgba(0, 0, 0, 0.06);
   --alpha-black-09: rgba(0, 0, 0, 0.09);
+  --alpha-black-12: rgba(0, 0, 0, 0.12);
+  --alpha-black-28: rgba(0, 0, 0, 0.28);
   --alpha-black-35: rgba(0, 0, 0, 0.35);
+  --alpha-ink-06: rgba(26, 20, 32, 0.06);
+  --alpha-danger-18: rgba(220, 38, 38, 0.18);
 
   --font-sans: 'JetBrains Mono', ui-monospace, monospace;
   --motion-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
@@ -319,6 +327,266 @@
 
   .logo-surface--oliva {
     background: var(--color-oliva);
+  }
+
+  .shell {
+    display: flex;
+    height: 100vh;
+    height: 100dvh;
+    background: var(--color-harina);
+    overflow: hidden;
+  }
+
+  .shell-sidebar {
+    width: 220px;
+    background: var(--color-sal);
+    border-right: 1px solid var(--color-border-panel);
+    display: flex;
+    flex-direction: column;
+    padding: 15px 10px;
+    flex-shrink: 0;
+    overflow-y: auto;
+  }
+
+  .shell-brand {
+    display: block;
+    padding: 2px 4px 12px;
+    border-bottom: 1px solid var(--color-border-panel);
+    margin-bottom: 9px;
+    text-decoration: none;
+  }
+
+  .sidebar-tagline {
+    font-size: 8px;
+    color: var(--color-text-muted);
+    font-weight: 500;
+    margin-top: 4px;
+    padding-left: 1px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .shell-nav {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .shell-nav-link {
+    padding: 6px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 10px;
+    font-weight: 500;
+    margin-bottom: 2px;
+    color: var(--color-text-muted);
+    border-left: 3px solid transparent;
+    text-decoration: none;
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition:
+      background 150ms ease,
+      color 150ms ease;
+  }
+
+  .shell-nav-link:hover {
+    background: var(--alpha-black-04);
+    color: var(--color-text);
+  }
+
+  .shell-nav-link--active {
+    background: var(--alpha-teja-07);
+    color: var(--color-teja);
+    border-left-color: var(--color-teja);
+  }
+
+  .shell-nav-link--active:hover {
+    background: var(--alpha-teja-07);
+    color: var(--color-teja);
+  }
+
+  .shell-user {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-border-panel);
+  }
+
+  .shell-account {
+    position: relative;
+  }
+
+  .sidebar-user-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-radius: 8px;
+    padding: 13px 10px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+    color: var(--color-text);
+  }
+
+  .sidebar-user-row--open {
+    background: var(--color-surface-track);
+  }
+
+  .sidebar-user-row__name {
+    flex: 1;
+    min-width: 0;
+    font-size: 10px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sidebar-user-row__chevron {
+    flex-shrink: 0;
+    display: inline-flex;
+    color: var(--color-text-muted);
+    transition: transform 150ms ease;
+  }
+
+  .sidebar-user-row__chevron--open {
+    transform: rotate(180deg);
+  }
+
+  .sidebar-user-menu {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    right: 0;
+    margin-bottom: 6px;
+    background: var(--color-sal);
+    border: 1px solid var(--color-border-panel);
+    border-radius: 10px;
+    z-index: 20;
+    box-shadow:
+      0 12px 32px var(--alpha-black-28),
+      0 2px 8px var(--alpha-black-12);
+    padding: 4px;
+  }
+
+  .sidebar-user-menu__item {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    padding: 10px 14px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color-text);
+    font-size: 10px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .sidebar-user-menu__item:hover {
+    background: var(--alpha-ink-06);
+  }
+
+  .sidebar-user-menu__item--destructive {
+    color: var(--color-danger);
+  }
+
+  .sidebar-user-menu__item--destructive:hover {
+    background: var(--alpha-danger-18);
+  }
+
+  .shell-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .shell-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 16px 24px;
+    min-width: 0;
+  }
+
+  .shell-mobile-header {
+    background: var(--color-sal);
+    border-bottom: 1px solid var(--color-border-panel);
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 30;
+  }
+
+  .shell-mobile-header .sidebar-user-row {
+    width: auto;
+    max-width: 160px;
+    padding: 4px 8px;
+  }
+
+  .shell-mobile-header .sidebar-user-menu {
+    top: 100%;
+    bottom: auto;
+    left: auto;
+    right: 0;
+    width: 180px;
+    margin-top: 6px;
+  }
+
+  .shell-bottom {
+    background: var(--color-sal);
+    border-top: 1px solid var(--color-border-panel);
+    display: flex;
+    flex-shrink: 0;
+    overflow-x: auto;
+    position: sticky;
+    bottom: 0;
+    z-index: 50;
+  }
+
+  .shell-bottom .shell-nav-link {
+    flex: 1 0 auto;
+    margin: 0;
+    border-left: none;
+    border-top: 2px solid transparent;
+    border-radius: 0;
+    padding: 8px 10px 6px;
+    text-align: center;
+    font-size: 11px;
+  }
+
+  .shell-bottom .shell-nav-link--active {
+    background: transparent;
+    font-weight: 700;
+    border-top-color: var(--color-teja);
+  }
+
+  @media (max-width: 767px) {
+    .dt-only {
+      display: none !important;
+    }
+
+    .shell-content {
+      padding: 14px 12px 16px;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .mob-only {
+      display: none !important;
+    }
   }
 
   .logo-surface img {

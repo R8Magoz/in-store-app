@@ -28,6 +28,7 @@ async function login(page: Page, email: string, password: string) {
 }
 
 async function logout(page: Page) {
+  await page.getByRole('button', { name: 'Cuenta' }).click();
   await page.getByRole('button', { name: 'Salir' }).click();
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
 }
