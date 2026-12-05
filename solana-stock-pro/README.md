@@ -4,7 +4,7 @@ Monorepo con **API Node/Express + PostgreSQL** (sesiones en BD, Argon2id, audito
 
 ## Alcance
 
-Stock + recetas/guías con vídeo; fichaje fuera de alcance.
+Stock (niveles, conteos, mermas y pedidos a proveedor) y recetas/guías con vídeo. El fichaje —entrada y salida de turno— queda fuera: esta app no registra horarios.
 
 ## Requisitos
 
@@ -149,6 +149,7 @@ El frontend muestra un banner ámbar fijo y `GET /api/auth/policy` responde `{ t
 - **Auditoría**: tabla `audit_logs` con acciones de login, usuarios, contraseñas y roles.
 - **Usuarios (API)**: `GET/POST/PATCH /api/users`, `POST /api/users/:id/reset-password` — solo `admin` (`requireAdmin`). El admin gestiona todas las cuentas. Invariante: siempre ≥1 admin activo; desactivar/degradar el último admin o a uno mismo → 409. Campos: `fullName`, `email`, `role`, `isActive`, contraseña inicial en alta o reset temporal.
 - **Frontend Admin**: rutas bajo `/admin` con layout compartido; **Usuarios** (`/admin/usuarios`) lista en tarjetas/filas SOLANA, modal de alta/edición, integración con la API anterior. El portal de usuario vive en `/tienda`.
+- **Pedidos**: `GET /api/orders/plan` arma el sugerido con stock del libro y el proveedor preferido. `POST /api/orders` guarda el pedido. `POST /api/orders/:id/receive` escribe movimientos `entrada`. Cancelar no toca el stock. Solo `admin`.
 
 ## Roles
 
