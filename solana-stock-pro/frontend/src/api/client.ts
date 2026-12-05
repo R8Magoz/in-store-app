@@ -352,6 +352,8 @@ export type StockProduct = {
   lastMovementAt?: string | null;
   status: StockStatus;
   preferredPurchaseFormat?: string | null;
+  preferredSupplierId?: string | null;
+  preferredSupplierName?: string | null;
 };
 
 export type StockMovement = {
@@ -390,6 +392,9 @@ export type CountLine = {
   diff?: number;
   note?: string | null;
   countedAt?: string;
+  reviewed?: boolean;
+  reviewedAt?: string | null;
+  reopenedAt?: string | null;
 };
 
 export const stockApi = {
@@ -429,7 +434,10 @@ export const stockApi = {
       method: 'POST',
       body: JSON.stringify({ notes: notes || null }),
     }),
-  saveLine: (sessionId: string, body: { productId: string; countedQty: number; note?: string }) =>
+  saveLine: (
+    sessionId: string,
+    body: { productId: string; countedQty: number; note?: string; reviewed?: boolean },
+  ) =>
     api<{ line: CountLine }>(`/api/stock/counts/sessions/${sessionId}/lines`, {
       method: 'PUT',
       body: JSON.stringify(body),

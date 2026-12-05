@@ -100,14 +100,17 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
                     p.img_url AS "imgUrl",
                     COALESCE(ps.quantity, 0)::float8 AS quantity,
                     ps.last_movement_at AS "lastMovementAt",
-                    pref.purchase_format AS "preferredPurchaseFormat"
+                    pref.purchase_format AS "preferredPurchaseFormat",
+                    pref.supplier_id AS "preferredSupplierId",
+                    pref.supplier_name AS "preferredSupplierName"
              FROM products p
              LEFT JOIN families f ON f.id = p.family_id
              LEFT JOIN units u ON u.id = p.unit_base_id
              LEFT JOIN product_stock ps ON ps.product_id = p.id
              LEFT JOIN LATERAL (
-               SELECT ps2.purchase_format
+               SELECT ps2.purchase_format, ps2.supplier_id, s.name AS supplier_name
                FROM product_suppliers ps2
+               JOIN suppliers s ON s.id = ps2.supplier_id
                WHERE ps2.product_id = p.id AND ps2.is_preferred = TRUE
                LIMIT 1
              ) pref ON TRUE
@@ -144,6 +147,21 @@ export async function closeCountSession(sessionId, actorUserId) {
     }
     if (sessions[0].status !== 'abierto') {
       throw Object.assign(new Error('La sesión de conteo ya no está abierta'), { status: 409 });
+    }
+
+    const { rows: pending } = await client.query(
+      `SELECT p.id
+       FROM products p
+       WHERE p.is_active = TRUE
+         AND NOT EXISTS (
+           SELECT 1 FROM count_lines cl
+           WHERE cl.session_id = $1 AND cl.product_id = p.id AND cl.reviewed = TRUE
+         )
+       LIMIT 1`,
+      [sessionId],
+    );
+    if (pending.length > 0) {
+      throw Object.assign(new Error('Faltan productos por revisar y confirmar'), { status: 400 });
     }
 
     const { rows: lines } = await client.query(
