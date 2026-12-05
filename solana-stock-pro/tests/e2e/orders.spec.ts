@@ -22,7 +22,7 @@ async function login(page: Page) {
   await page.locator('input[type="email"]').fill(adminEmail);
   await page.locator('input[type="password"]').fill(adminPassword);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page).toHaveURL(/\/admin\/?$/);
+  await expect(page).toHaveURL(/\/$/);
 }
 
 async function shot(page: Page, name: string, width: number) {
@@ -37,15 +37,15 @@ async function shot(page: Page, name: string, width: number) {
 
 test('admin plans a supplier order and receives it into stock', async ({ page }) => {
   await login(page);
-  await expect(page.getByRole('heading', { name: 'Inicio' })).toBeVisible();
-  await expect(page.getByText('Control de stock de la tienda')).toBeVisible();
-  const nav = page.getByRole('navigation', { name: 'Administración' });
+  await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
+  const nav = page.getByRole('navigation', { name: 'Principal' });
   await expect(nav.getByRole('link', { name: 'Fichar' })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: /horario/i })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Planificar pedido' })).toHaveCount(0);
   await shot(page, 'home', 1280);
   await shot(page, 'home', 375);
 
-  await nav.getByRole('link', { name: 'Planificar pedido', exact: true }).click();
+  await page.goto('/admin/planificar');
   await expect(page.getByRole('heading', { name: 'Planificar pedido' })).toBeVisible();
   const block = page.locator('section').filter({
     has: page.getByRole('heading', { name: 'Obrador local (Enrich, Ballbeni)' }),
@@ -69,7 +69,7 @@ test('admin plans a supplier order and receives it into stock', async ({ page })
   await expect(page.getByText('Recepción registrada')).toBeVisible();
   await expect(page.getByText('Recibido', { exact: true })).toBeVisible();
 
-  await nav.getByRole('link', { name: 'Stock' }).click();
+  await page.goto('/admin/stock');
   await page.getByPlaceholder('Buscar…').fill('Croissant (unidad)');
   await expect(page.getByRole('button', { name: /Croissant \(unidad\)/ })).toContainText(
     String(current + 1),

@@ -42,12 +42,9 @@ test.describe('catalogue', () => {
   test('admin creates product with 2 suppliers, swaps preferred, deactivates', async ({ page }) => {
     test.setTimeout(60_000);
     await login(page, adminEmail, adminPassword);
-    await expect(page).toHaveURL(/\/admin\/?$/);
+    await expect(page).toHaveURL(/\/$/);
 
-    await page
-      .getByRole('navigation', { name: 'Administración' })
-      .getByRole('link', { name: 'Catálogo' })
-      .click();
+    await page.goto('/admin/catalogo');
     await expect(page.getByRole('heading', { name: 'Catálogo' })).toBeVisible();
 
     await page.getByRole('tab', { name: 'Productos' }).click();
@@ -121,10 +118,8 @@ test.describe('catalogue', () => {
 
   test('admin Ajustes screenshots', async ({ page }) => {
     await login(page, adminEmail, adminPassword);
-    await page
-      .getByRole('navigation', { name: 'Administración' })
-      .getByRole('link', { name: 'Ajustes' })
-      .click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.goto('/admin/ajustes');
     await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
     await shot(page, 'ajustes', 1280);
     await shot(page, 'ajustes', 375);
@@ -135,8 +130,8 @@ test.describe('catalogue', () => {
 
   test('user portal products has no Editar or prices', async ({ page }) => {
     await login(page, userEmail, userPassword);
-    await expect(page).toHaveURL(/\/tienda\/?$/);
-    await page.getByRole('navigation', { name: 'Portal' }).getByRole('link', { name: 'Productos' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.goto('/tienda/productos');
     await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Editar' })).toHaveCount(0);
     await expect(page.getByText(/precio/i)).toHaveCount(0);

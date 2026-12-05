@@ -139,6 +139,7 @@ export type ProductHit = {
   familyName?: string | null;
   familyColorToken?: string | null;
   imgUrl?: string | null;
+  countFrequency?: 'daily' | 'weekly';
   minStock?: number;
   targetStock?: number;
   notes?: string | null;
@@ -189,6 +190,23 @@ export type AppSettings = {
   currency: string;
   defaultMinStock: number;
   allowedVideoHosts: string[];
+  notifyEmails?: string[];
+};
+
+export type AppNotification = {
+  id: string;
+  kind: 'low_stock' | 'count_closed';
+  title: string;
+  body: string;
+  readAt?: string | null;
+  createdAt: string;
+};
+
+export const notificationsApi = {
+  list: () => api<{ notifications: AppNotification[]; unread: number }>('/api/notifications'),
+  markRead: (id: string) =>
+    api<{ notification: AppNotification }>(`/api/notifications/${id}/read`, { method: 'POST', body: '{}' }),
+  markAllRead: () => api<{ ok: boolean }>('/api/notifications/read-all', { method: 'POST', body: '{}' }),
 };
 
 export class ApiError extends Error {
@@ -348,7 +366,9 @@ export type StockProduct = {
   minStock: number;
   targetStock: number;
   imgUrl?: string | null;
+  countFrequency?: 'daily' | 'weekly';
   quantity: number;
+  lastCountedQty?: number | null;
   lastMovementAt?: string | null;
   status: StockStatus;
   preferredPurchaseFormat?: string | null;
@@ -377,7 +397,9 @@ export type CountSession = {
   startedBy?: string | null;
   closedBy?: string | null;
   startedByName?: string | null;
+  closedByName?: string | null;
   lineCount?: number;
+  alertCount?: number;
 };
 
 export type CountLine = {
@@ -442,10 +464,10 @@ export const stockApi = {
       method: 'PUT',
       body: JSON.stringify(body),
     }),
-  closeSession: (id: string) =>
+  closeSession: (id: string, body?: { frequency?: 'daily' | 'weekly' | 'all'; allowPartial?: boolean }) =>
     api<{ sessionId: string; movements: StockMovement[] }>(`/api/stock/counts/sessions/${id}/close`, {
       method: 'POST',
-      body: '{}',
+      body: JSON.stringify(body || {}),
     }),
   cancelSession: (id: string) =>
     api<{ session: CountSession }>(`/api/stock/counts/sessions/${id}/cancel`, {

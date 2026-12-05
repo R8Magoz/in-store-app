@@ -3,6 +3,7 @@ import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireAdmin } from '../middleware/roles.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
+import { deliverPendingEmails } from '../services/notifications.js';
 import {
   cancelCountSession,
   closeCountSession,
@@ -64,6 +65,7 @@ router.post('/merma', requireAuth, async (req, res, next) => {
       req,
     });
     await client.query('COMMIT');
+    deliverPendingEmails().catch((err) => console.error('No se pudo avisar del stock', err));
     const stock = await getStock([productId]);
     res.status(201).json({ movement, quantity: stock[0]?.quantity ?? 0 });
   } catch (e) {
@@ -112,6 +114,7 @@ router.post('/movements', requireAuth, requireAdmin, async (req, res, next) => {
       req,
     });
     await client.query('COMMIT');
+    deliverPendingEmails().catch((err) => console.error('No se pudo avisar del stock', err));
     const stock = await getStock([productId]);
     res.status(201).json({ movement, quantity: stock[0]?.quantity ?? 0 });
   } catch (e) {
@@ -135,9 +138,15 @@ router.get('/counts/sessions', requireAuth, async (req, res, next) => {
     let sql = `SELECT cs.id, cs.status, cs.started_at AS "startedAt", cs.closed_at AS "closedAt",
                       cs.notes, cs.started_by AS "startedBy", cs.closed_by AS "closedBy",
                       u.full_name AS "startedByName",
-                      (SELECT COUNT(*)::int FROM count_lines cl WHERE cl.session_id = cs.id) AS "lineCount"
+                      closer.full_name AS "closedByName",
+                      (SELECT COUNT(*)::int FROM count_lines cl WHERE cl.session_id = cs.id AND cl.reviewed = TRUE) AS "lineCount",
+                      (SELECT COUNT(*)::int FROM count_lines cl
+                        WHERE cl.session_id = cs.id AND cl.reviewed = TRUE
+                          AND cl.expected_qty IS NOT NULL
+                          AND cl.counted_qty <> cl.expected_qty) AS "alertCount"
                FROM count_sessions cs
                LEFT JOIN users u ON u.id = cs.started_by
+               LEFT JOIN users closer ON closer.id = cs.closed_by
                WHERE 1=1`;
     if (status) {
       params.push(status);
@@ -303,9 +312,16 @@ router.put('/counts/sessions/:id/lines', requireAuth, async (req, res, next) => 
   }
 });
 
-router.post('/counts/sessions/:id/close', requireAuth, requireAdmin, async (req, res, next) => {
+router.post('/counts/sessions/:id/close', requireAuth, async (req, res, next) => {
   try {
-    const result = await closeCountSession(req.params.id, req.user.id);
+    const allowPartial = req.body?.allowPartial === true;
+    if (allowPartial && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Solo un administrador puede cerrar un conteo incompleto' });
+    }
+    const rawFrequency = req.body?.frequency;
+    const frequency = rawFrequency === 'daily' || rawFrequency === 'weekly' || rawFrequency === 'all' ? rawFrequency : 'all';
+    const result = await closeCountSession(req.params.id, req.user.id, { frequency, allowPartial });
+    deliverPendingEmails().catch((err) => console.error('No se pudo avisar del conteo', err));
     await writeAudit({
       actorUserId: req.user.id,
       action: ACTIONS.COUNT_SESSION_CLOSED,

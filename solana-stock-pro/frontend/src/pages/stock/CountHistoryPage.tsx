@@ -1,30 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { CountLine, CountSession } from '../../api/client';
 import { stockApi } from '../../api/client';
+import { AlertStrip } from '../../components/Alerts';
 
-function dayKey(iso?: string | null) {
-  if (!iso) return 'sin-fecha';
-  const d = new Date(iso);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+function fmtWhen(iso?: string | null) {
+  if (!iso) return 'Sin fecha';
+  return new Date(iso).toLocaleString('es-ES', { dateStyle: 'full', timeStyle: 'short' });
 }
 
-function dayLabel(key: string) {
-  if (key === 'sin-fecha') return 'Sin fecha';
-  return new Date(`${key}T12:00:00`).toLocaleDateString('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+function fmtNum(n: number) {
+  return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(n);
 }
 
 export default function CountHistoryPage() {
-  const [sessions, setSessions] = useState<CountSession[]>([]);
-  const [linesBySession, setLinesBySession] = useState<Record<string, CountLine[]>>({});
-  const [openDay, setOpenDay] = useState<string | null>(null);
+  const [sessions, setSessions] = useState<CountSession[] | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [lines, setLines] = useState<Record<string, CountLine[]>>({});
   const [err, setErr] = useState('');
 
   const load = useCallback(async () => {
@@ -33,6 +24,7 @@ export default function CountHistoryPage() {
       const { sessions: rows } = await stockApi.listSessions('cerrado');
       setSessions(rows);
     } catch (e) {
+      setSessions([]);
       setErr(e instanceof Error ? e.message : 'No se pudo cargar el historial');
     }
   }, []);
@@ -41,95 +33,87 @@ export default function CountHistoryPage() {
     load();
   }, [load]);
 
-  const groups = useMemo(() => {
-    const map = new Map<string, CountSession[]>();
-    for (const s of sessions) {
-      const key = dayKey(s.closedAt || s.startedAt);
-      if (!map.has(key)) map.set(key, []);
-      map.get(key)!.push(s);
-    }
-    return [...map.entries()];
-  }, [sessions]);
-
-  async function toggleDay(key: string, daySessions: CountSession[]) {
-    if (openDay === key) {
-      setOpenDay(null);
+  async function open(session: CountSession) {
+    if (openId === session.id) {
+      setOpenId(null);
       return;
     }
-    setOpenDay(key);
-    const missing = daySessions.filter((s) => !linesBySession[s.id]);
-    if (!missing.length) return;
+    setOpenId(session.id);
+    if (lines[session.id]) return;
     try {
-      const loaded = await Promise.all(missing.map((s) => stockApi.getSession(s.id)));
-      setLinesBySession((prev) => {
-        const next = { ...prev };
-        missing.forEach((s, i) => {
-          next[s.id] = loaded[i].lines;
-        });
-        return next;
-      });
+      const detail = await stockApi.getSession(session.id);
+      setLines((prev) => ({ ...prev, [session.id]: detail.lines }));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo cargar el día');
+      setErr(e instanceof Error ? e.message : 'No se pudo cargar el conteo');
     }
   }
 
-  return (
-    <div className="space-y-5 max-w-4xl">
-      <div>
-        <h1 className="text-2xl md:text-3xl text-text">Historial de conteos</h1>
-        <p className="text-sm text-text-muted mt-1">Pulsa cada día para ver el detalle.</p>
+  if (!sessions) {
+    return (
+      <div className="space-y-3" aria-busy="true" aria-label="Cargando historial">
+        <div className="h-10 w-40 rounded-lg bg-sal animate-pulse" />
+        <div className="h-20 rounded-xl bg-sal animate-pulse" />
+        <div className="h-20 rounded-xl bg-sal animate-pulse" />
       </div>
-      {err && <p className="text-sm text-rejected-text">{err}</p>}
-      {groups.length === 0 ? (
-        <p className="text-sm text-text-muted py-8">Aún no hay conteos cerrados.</p>
-      ) : (
-        <div className="space-y-2">
-          {groups.map(([key, daySessions]) => {
-            const open = openDay === key;
-            const lines = daySessions.flatMap((s) => linesBySession[s.id] || []);
-            return (
-              <section key={key} className="rounded-xl border border-border bg-sal overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => toggleDay(key, daySessions)}
-                  className="w-full text-left px-4 py-3 min-h-[52px] flex items-center justify-between gap-3"
-                  aria-expanded={open}
-                >
-                  <span className="font-semibold text-text capitalize">{dayLabel(key)}</span>
-                  <span className="text-xs text-text-muted">
-                    {daySessions.length} {daySessions.length === 1 ? 'sesión' : 'sesiones'}
-                  </span>
-                </button>
-                {open && (
-                  <div className="border-t border-border-light px-4 py-3">
-                    {lines.length === 0 ? (
-                      <p className="text-sm text-text-muted">Cargando líneas…</p>
-                    ) : (
-                      <ul className="divide-y divide-border-light">
-                        {lines.map((l) => (
-                          <li key={`${l.productId}-${l.countedAt}`} className="py-2 flex justify-between gap-3 text-sm">
-                            <span className="font-semibold text-text">{l.productName}</span>
-                            <span className="text-text-muted shrink-0">
-                              {l.expectedQty} → <span className="text-teja font-semibold">{l.countedQty}</span>
-                              {l.unitAbrev ? ` ${l.unitAbrev}` : ''}
-                              {l.countedAt
-                                ? ` · ${new Date(l.countedAt).toLocaleTimeString('es-ES', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })}`
-                                : ''}
+    );
+  }
+
+  return (
+    <div className="space-y-4 max-w-3xl">
+      <div>
+        <h1 className="text-2xl text-text">Historial</h1>
+        <AlertStrip />
+        <p className="text-base text-text-muted mt-1">Conteos terminados. Pulsa uno para ver las diferencias.</p>
+      </div>
+      {err && (
+        <p className="text-base text-rejected-text" role="alert">
+          {err}
+        </p>
+      )}
+      {sessions.length === 0 && !err && <p className="card text-base text-text-muted">Todavía no hay conteos cerrados.</p>}
+      <ul className="space-y-2">
+        {sessions.map((session) => {
+          const openRow = openId === session.id;
+          const detail = lines[session.id];
+          const diffs = (detail || []).filter((line) => Number(line.diff ?? 0) !== 0);
+          return (
+            <li key={session.id} className="card !p-0 overflow-hidden">
+              <button type="button" className="w-full min-h-12 px-4 py-3 text-left" onClick={() => open(session)}>
+                <p className="text-base font-semibold text-text capitalize">{fmtWhen(session.closedAt || session.startedAt)}</p>
+                <p className="text-sm text-text-muted mt-1">
+                  {session.closedByName || session.startedByName || 'Sin nombre'}
+                  {' · '}
+                  {session.lineCount ?? 0} productos
+                  {' · '}
+                  {session.alertCount ?? 0} alertas
+                </p>
+              </button>
+              {openRow && (
+                <div className="border-t border-border-light px-4 py-3">
+                  {!detail && <p className="text-base text-text-muted">Cargando diferencias…</p>}
+                  {detail && diffs.length === 0 && <p className="text-base text-text-muted">Sin diferencias.</p>}
+                  {diffs.length > 0 && (
+                    <ul className="space-y-2">
+                      {diffs.map((line) => {
+                        const diff = Number(line.diff ?? 0);
+                        return (
+                          <li key={line.productId} className="flex items-center justify-between gap-3">
+                            <span className="text-base text-text">{line.productName}</span>
+                            <span className="text-base font-semibold text-text">
+                              {fmtNum(Number(line.expectedQty ?? 0))} → {fmtNum(line.countedQty)} ({diff > 0 ? '+' : ''}
+                              {fmtNum(diff)})
                             </span>
                           </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-              </section>
-            );
-          })}
-        </div>
-      )}
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

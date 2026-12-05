@@ -216,6 +216,7 @@ describe('settings', () => {
     const getUser = await userAgent.get('/api/settings');
     expect(getUser.status).toBe(200);
     expect(getUser.body.settings.storeName).toBeTruthy();
+    expect(getUser.body.settings).not.toHaveProperty('notifyEmails');
 
     const patchUser = await userAgent.patch('/api/settings').send({ storeName: 'No' });
     expect(patchUser.status).toBe(403);
@@ -225,9 +226,20 @@ describe('settings', () => {
       storeName: 'Solana Test',
       currency: 'EUR',
       defaultMinStock: 2,
+      notifyEmails: ['sergio@solana.local'],
     });
     expect(patch.status).toBe(200);
     expect(patch.body.settings.storeName).toBe('Solana Test');
     expect(patch.body.settings.defaultMinStock).toBe(2);
+    expect(patch.body.settings.notifyEmails).toEqual(['sergio@solana.local']);
+
+    const getAdmin = await adminAgent.get('/api/settings');
+    expect(getAdmin.status).toBe(200);
+    expect(getAdmin.body.settings.notifyEmails).toEqual(['sergio@solana.local']);
+
+    const getUserAfter = await userAgent.get('/api/settings');
+    expect(getUserAfter.status).toBe(200);
+    expect(getUserAfter.body.settings).not.toHaveProperty('notifyEmails');
+    expect(JSON.stringify(getUserAfter.body)).not.toContain('sergio@solana.local');
   });
 });

@@ -416,7 +416,18 @@ export default function GuideDetailPage({ basePath }: Props) {
       {/* Videos principales */}
       <section className="space-y-3">
         <h2 className="text-xl text-text">Vídeos</h2>
-        {draft.videos.length === 0 && <p className="text-sm text-text-muted">Sin vídeos principales.</p>}
+        {draft.videos.length === 0 && !editing && (
+          <div className="relative w-full aspect-video rounded-xl border border-border bg-surface-warm flex flex-col items-center justify-center gap-2">
+            <span
+              className="w-12 h-12 rounded-full border-2 border-text inline-flex items-center justify-center text-lg text-text"
+              aria-hidden
+            >
+              ▶
+            </span>
+            <p className="text-base text-text">Vídeo próximamente</p>
+          </div>
+        )}
+        {draft.videos.length === 0 && editing && <p className="text-base text-text-muted">Sin vídeos principales.</p>}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {draft.videos.map((v) => (
             <div key={v.id} className="space-y-2">

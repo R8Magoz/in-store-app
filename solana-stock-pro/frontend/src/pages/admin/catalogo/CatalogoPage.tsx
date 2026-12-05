@@ -292,6 +292,7 @@ type ProductDraft = {
   minStock: number | null;
   targetStock: number | null;
   imgUrl: string;
+  countFrequency: 'daily' | 'weekly';
   notes: string;
   isActive: boolean;
   suppliers: ProductSupplierLink[];
@@ -445,6 +446,7 @@ function ProductDetail({
         minStock: draft.minStock ?? 0,
         targetStock: draft.targetStock ?? 0,
         imgUrl: draft.imgUrl.trim() || null,
+        countFrequency: draft.countFrequency,
         notes: draft.notes.trim() || null,
         isActive: draft.isActive,
         suppliers: draft.suppliers.map((s) => ({
@@ -565,6 +567,25 @@ function ProductDetail({
                 options={unitOptions}
                 emptyLabel="Sin unidad"
               />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wide text-text-muted mb-1">
+                Frecuencia de conteo
+              </label>
+              {editing ? (
+                <select
+                  className="inp"
+                  value={draft.countFrequency}
+                  onChange={(e) =>
+                    touch((d) => ({ ...d, countFrequency: e.target.value === 'weekly' ? 'weekly' : 'daily' }))
+                  }
+                >
+                  <option value="daily">Cada día</option>
+                  <option value="weekly">Cada semana</option>
+                </select>
+              ) : (
+                <p className="text-base text-text">{draft.countFrequency === 'weekly' ? 'Cada semana' : 'Cada día'}</p>
+              )}
             </div>
             <div>
               <label className="block text-xs font-bold uppercase tracking-wide text-text-muted mb-1">
@@ -892,6 +913,7 @@ function toDraft(p: Product): ProductDraft {
     minStock: p.minStock ?? 0,
     targetStock: p.targetStock ?? 0,
     imgUrl: p.imgUrl || '',
+    countFrequency: p.countFrequency === 'weekly' ? 'weekly' : 'daily',
     notes: p.notes || '',
     isActive: p.isActive !== false,
     suppliers: (p.suppliers || []).map((s) => ({ ...s })),

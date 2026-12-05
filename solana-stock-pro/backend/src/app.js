@@ -12,6 +12,7 @@ import videosRoutes from './routes/videos.js';
 import catalogueRoutes from './routes/catalogue.js';
 import settingsRoutes from './routes/settings.js';
 import stockRoutes from './routes/stock.js';
+import notificationRoutes from './routes/notifications.js';
 import ordersRoutes from './routes/orders.js';
 
 /**
@@ -81,6 +82,7 @@ export function createApp() {
   app.use('/api/videos', videosRoutes);
   app.use('/api/settings', settingsRoutes);
   app.use('/api/stock', stockRoutes);
+  app.use('/api/notifications', notificationRoutes);
   app.use('/api/orders', ordersRoutes);
   app.use('/api', catalogueRoutes);
 
