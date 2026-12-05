@@ -4,6 +4,7 @@ import type { CountLine, CountSession, StockProduct } from '../../api/client';
 import { stockApi } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { SolanaButton } from '../../components/SolanaButton';
+import { AlertStrip } from '../../components/Alerts';
 import { tokenSwatch } from '../admin/catalogo/colorTokens';
 
 type Props = { basePath?: string };
@@ -349,6 +350,7 @@ export default function ConteoPage({ basePath }: Props = {}) {
           </Link>
         ) : null}
         <h1 className="text-2xl text-text">Conteo del día</h1>
+        <AlertStrip />
         <p className="text-base text-text capitalize">{fechaOperativa(operatingDate)}</p>
       </div>
 

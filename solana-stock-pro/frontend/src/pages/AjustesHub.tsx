@@ -1,6 +1,6 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { authApi } from '../api/client';
+import { authApi, settingsApi } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { SolanaButton } from '../components/SolanaButton';
 
@@ -14,6 +14,16 @@ export default function AjustesHub() {
   const [err, setErr] = useState('');
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState(false);
+  const [emails, setEmails] = useState('');
+  const [mailMsg, setMailMsg] = useState('');
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    settingsApi
+      .get()
+      .then(({ settings }) => setEmails((settings.notifyEmails || []).join('\n')))
+      .catch(() => setMailMsg('No se pudieron cargar los correos de aviso'));
+  }, [isAdmin]);
   const minLength = policy.minLength;
 
   async function onSubmit(e: FormEvent) {
@@ -82,12 +92,38 @@ export default function AjustesHub() {
       )}
 
       {isAdmin && (
-        <section id="notificaciones" className="card">
+        <form
+          id="notificaciones"
+          className="card space-y-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setMailMsg('');
+            const notifyEmails = emails
+              .split(/[\n,]+/)
+              .map((email) => email.trim().toLowerCase())
+              .filter(Boolean);
+            try {
+              const { settings } = await settingsApi.patch({ notifyEmails });
+              setEmails((settings.notifyEmails || []).join('\n'));
+              setMailMsg('Correos de aviso guardados');
+            } catch (ex) {
+              setMailMsg(ex instanceof Error ? ex.message : 'No se pudieron guardar los correos');
+            }
+          }}
+        >
           <h2 className="text-lg font-semibold text-text">Notificaciones</h2>
-          <p className="text-base text-text-muted mt-1">
-            Las alertas de stock muy bajo y de conteo cerrado aparecen en la campana. El correo se configura aquí.
+          <p className="text-base text-text-muted">
+            Un correo por cada conteo cerrado y un resumen al día si algo queda sin stock o bajo la mitad del mínimo.
           </p>
-        </section>
+          <label className="lbl" htmlFor="correos-aviso">
+            Correos de aviso
+          </label>
+          <textarea id="correos-aviso" className="inp min-h-24" value={emails} onChange={(e) => setEmails(e.target.value)} />
+          {mailMsg && <p className="text-base text-text">{mailMsg}</p>}
+          <SolanaButton type="submit" className="!min-h-12">
+            Guardar correos
+          </SolanaButton>
+        </form>
       )}
 
       <form onSubmit={onSubmit} className="card space-y-4">

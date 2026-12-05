@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
+import { AlertBell } from './Alerts';
 import { SolanaLogo } from './SolanaLogo';
 
 type Tab = {
@@ -88,17 +89,20 @@ export function StoreLayout() {
           <div className="md:hidden">
             <SolanaLogo />
           </div>
+          <div className="ml-auto flex items-center">
+            <AlertBell />
           <NavLink
             to="/ajustes"
             aria-label="Ajustes"
             className={({ isActive }) =>
-              `ml-auto inline-flex items-center justify-center min-h-12 min-w-12 rounded-xl ${
+              `inline-flex items-center justify-center min-h-12 min-w-12 rounded-xl ${
                 isActive ? 'bg-teja text-sal' : 'text-text hover:bg-alpha-teja-7'
               }`
             }
           >
             <IconGear />
           </NavLink>
+          </div>
         </header>
         <main className="flex-1 overflow-y-auto pb-24 md:pb-8">
           <div className="mx-auto w-full max-w-6xl px-4 py-4 md:py-6">

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { CountLine, CountSession } from '../../api/client';
 import { stockApi } from '../../api/client';
+import { AlertStrip } from '../../components/Alerts';
 
 function fmtWhen(iso?: string | null) {
   if (!iso) return 'Sin fecha';
@@ -61,6 +62,7 @@ export default function CountHistoryPage() {
     <div className="space-y-4 max-w-3xl">
       <div>
         <h1 className="text-2xl text-text">Historial</h1>
+        <AlertStrip />
         <p className="text-base text-text-muted mt-1">Conteos terminados. Pulsa uno para ver las diferencias.</p>
       </div>
       {err && (

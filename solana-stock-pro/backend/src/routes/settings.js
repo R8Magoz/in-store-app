@@ -12,13 +12,14 @@ function mapSettings(row) {
     currency: row.currency,
     defaultMinStock: row.default_min_stock != null ? Number(row.default_min_stock) : 0,
     allowedVideoHosts: row.allowed_video_hosts || [],
+    notifyEmails: row.notify_emails || [],
   };
 }
 
 router.get('/', requireAuth, async (_req, res, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT store_name, currency, default_min_stock, allowed_video_hosts
+      `SELECT store_name, currency, default_min_stock, allowed_video_hosts, notify_emails
        FROM app_settings WHERE id = 1`,
     );
     if (!rows[0]) return res.status(404).json({ error: 'Ajustes no encontrados' });
@@ -31,7 +32,7 @@ router.get('/', requireAuth, async (_req, res, next) => {
 router.patch('/', requireAuth, requireAdmin, async (req, res, next) => {
   try {
     const { rows: existingRows } = await pool.query(
-      `SELECT store_name, currency, default_min_stock, allowed_video_hosts
+      `SELECT store_name, currency, default_min_stock, allowed_video_hosts, notify_emails
        FROM app_settings WHERE id = 1`,
     );
     if (!existingRows[0]) return res.status(404).json({ error: 'Ajustes no encontrados' });
@@ -61,6 +62,17 @@ router.patch('/', requireAuth, requireAdmin, async (req, res, next) => {
       }
     }
 
+    let notifyEmails = existing.notify_emails || [];
+    if (req.body?.notifyEmails !== undefined) {
+      if (!Array.isArray(req.body.notifyEmails)) {
+        return res.status(400).json({ error: 'Los correos de aviso deben ser una lista' });
+      }
+      notifyEmails = req.body.notifyEmails.map((email) => String(email || '').trim().toLowerCase()).filter(Boolean);
+      if (notifyEmails.some((email) => !email.includes('@'))) {
+        return res.status(400).json({ error: 'Hay un correo de aviso que no es válido' });
+      }
+    }
+
     let allowedVideoHosts = existing.allowed_video_hosts || [];
     if (req.body?.allowedVideoHosts !== undefined) {
       if (!Array.isArray(req.body.allowedVideoHosts)) {
@@ -80,11 +92,12 @@ router.patch('/', requireAuth, requireAdmin, async (req, res, next) => {
            currency = $2,
            default_min_stock = $3,
            allowed_video_hosts = $4,
+           notify_emails = $5,
            updated_at = now(),
-           updated_by = $5
+           updated_by = $6
        WHERE id = 1
-       RETURNING store_name, currency, default_min_stock, allowed_video_hosts`,
-      [storeName, currency, defaultMinStock, allowedVideoHosts, req.user.id],
+       RETURNING store_name, currency, default_min_stock, allowed_video_hosts, notify_emails`,
+      [storeName, currency, defaultMinStock, allowedVideoHosts, notifyEmails, req.user.id],
     );
 
     await writeAudit({

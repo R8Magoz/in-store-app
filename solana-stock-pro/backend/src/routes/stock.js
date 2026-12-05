@@ -3,6 +3,7 @@ import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireAdmin } from '../middleware/roles.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
+import { deliverPendingEmails } from '../services/notifications.js';
 import {
   cancelCountSession,
   closeCountSession,
@@ -64,6 +65,7 @@ router.post('/merma', requireAuth, async (req, res, next) => {
       req,
     });
     await client.query('COMMIT');
+    deliverPendingEmails().catch((err) => console.error('No se pudo avisar del stock', err));
     const stock = await getStock([productId]);
     res.status(201).json({ movement, quantity: stock[0]?.quantity ?? 0 });
   } catch (e) {
@@ -112,6 +114,7 @@ router.post('/movements', requireAuth, requireAdmin, async (req, res, next) => {
       req,
     });
     await client.query('COMMIT');
+    deliverPendingEmails().catch((err) => console.error('No se pudo avisar del stock', err));
     const stock = await getStock([productId]);
     res.status(201).json({ movement, quantity: stock[0]?.quantity ?? 0 });
   } catch (e) {
@@ -318,6 +321,7 @@ router.post('/counts/sessions/:id/close', requireAuth, async (req, res, next) =>
     const rawFrequency = req.body?.frequency;
     const frequency = rawFrequency === 'daily' || rawFrequency === 'weekly' || rawFrequency === 'all' ? rawFrequency : 'all';
     const result = await closeCountSession(req.params.id, req.user.id, { frequency, allowPartial });
+    deliverPendingEmails().catch((err) => console.error('No se pudo avisar del conteo', err));
     await writeAudit({
       actorUserId: req.user.id,
       action: ACTIONS.COUNT_SESSION_CLOSED,

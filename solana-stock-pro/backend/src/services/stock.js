@@ -1,4 +1,5 @@
 import { pool } from '../db.js';
+import { noteCountClosed, noteLowStock } from './notifications.js';
 
 const MOVEMENT_TYPES = new Set([
   'inicial',
@@ -75,6 +76,7 @@ export async function insertMovement(
                occurred_at AS "occurredAt", created_at AS "createdAt"`,
     [productId, qty, type, reason, refType, refId, occurredAt, createdBy],
   );
+  await noteLowStock(client, productId);
   return rows[0];
 }
 
@@ -220,6 +222,7 @@ export async function closeCountSession(sessionId, actorUserId, options = {}) {
        WHERE id = $2`,
       [actorUserId, sessionId],
     );
+    await noteCountClosed(client, sessionId, movements.length);
 
     await client.query('COMMIT');
     return { sessionId, movements };

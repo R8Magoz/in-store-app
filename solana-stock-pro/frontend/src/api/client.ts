@@ -190,6 +190,23 @@ export type AppSettings = {
   currency: string;
   defaultMinStock: number;
   allowedVideoHosts: string[];
+  notifyEmails?: string[];
+};
+
+export type AppNotification = {
+  id: string;
+  kind: 'low_stock' | 'count_closed';
+  title: string;
+  body: string;
+  readAt?: string | null;
+  createdAt: string;
+};
+
+export const notificationsApi = {
+  list: () => api<{ notifications: AppNotification[]; unread: number }>('/api/notifications'),
+  markRead: (id: string) =>
+    api<{ notification: AppNotification }>(`/api/notifications/${id}/read`, { method: 'POST', body: '{}' }),
+  markAllRead: () => api<{ ok: boolean }>('/api/notifications/read-all', { method: 'POST', body: '{}' }),
 };
 
 export class ApiError extends Error {
