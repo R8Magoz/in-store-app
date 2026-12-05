@@ -1,0 +1,2474 @@
+{
+  "source": "Ingeniería de menú v4",
+  "families": [
+    {
+      "name": "Despensa seca",
+      "colorToken": "harina",
+      "sortOrder": 0
+    },
+    {
+      "name": "Frescos",
+      "colorToken": "oliva",
+      "sortOrder": 1
+    },
+    {
+      "name": "Lácteos",
+      "colorToken": "sol",
+      "sortOrder": 2
+    },
+    {
+      "name": "Proteína",
+      "colorToken": "teja",
+      "sortOrder": 3
+    },
+    {
+      "name": "Conservas",
+      "colorToken": "azulejo",
+      "sortOrder": 4
+    },
+    {
+      "name": "Aceites y vinagre",
+      "colorToken": "oliva",
+      "sortOrder": 5
+    },
+    {
+      "name": "Bollería y pan",
+      "colorToken": "sol",
+      "sortOrder": 6
+    },
+    {
+      "name": "Empaque",
+      "colorToken": "azulejo",
+      "sortOrder": 7
+    },
+    {
+      "name": "Bebidas",
+      "colorToken": "azulejo",
+      "sortOrder": 8
+    }
+  ],
+  "suppliers": [
+    {
+      "name": "Almazara catalana / B-Grup",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Asentador Mercabarna",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Asentador Mercabarna / B-Grup",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "B-Grup (Vilanova)",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "B-Grup / GM Cash",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Conservera / distribuidor premium",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Distribuidor de envases",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Distribuidor panadería",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Distribuidor repostería",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "El Pastoret / distribuidor lácteo",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Frutos secos mayorista",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "GM Cash / B-Grup",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Harinera Vilafranquina",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Harinera Vilafranquina (Vilafranca, ~20 km)",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "IV gama / DOP Granada Mollar de Elche",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Libanofoods",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Libanofoods (Sant Joan Despí)",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Libanofoods (fabricante en Sant Joan Despí)",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Makro / B-Grup",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Mammafiore",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Mammafiore / La Dispensa BCN",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Mammafiore / Negrini",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Obrador local",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Obrador local (Enrich, Ballbeni)",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Panadería mayorista",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Productor DO Catalunya / Mercabarna",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Productor local / B-Grup",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Tacisa (Terrassa) / carnicería mayorista",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Zam Zam Lhifa (Tarragona) / Aljawda",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Zam Zam Lhifa / Aljawda",
+      "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    }
+  ],
+  "products": [
+    {
+      "name": "Harina de fuerza",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Saco 25 kg",
+      "packQty": 25.0,
+      "price": 28.0,
+      "supplier": "Harinera Vilafranquina (Vilafranca, ~20 km)"
+    },
+    {
+      "name": "Levadura fresca",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bloque 500 g",
+      "packQty": 0.5,
+      "price": 3.2,
+      "supplier": "Panadería mayorista"
+    },
+    {
+      "name": "Pan de masa madre",
+      "family": "Bollería y pan",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Barra 400 g",
+      "packQty": 0.4,
+      "price": 2.8,
+      "supplier": "Obrador local"
+    },
+    {
+      "name": "Garbanzo seco",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Saco 5 kg",
+      "packQty": 5.0,
+      "price": 13.5,
+      "supplier": "B-Grup (Vilanova)"
+    },
+    {
+      "name": "Almendras, nueces y avellanas",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Mix 5 kg",
+      "packQty": 5.0,
+      "price": 45.0,
+      "supplier": "Frutos secos mayorista"
+    },
+    {
+      "name": "Pistacho de Bronte D.O.P.",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bolsa 500 g",
+      "packQty": 0.5,
+      "price": 38.0,
+      "supplier": "Mammafiore / Negrini"
+    },
+    {
+      "name": "Burrata de leche de búfala",
+      "family": "Lácteos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Unidad 125 g",
+      "packQty": 0.125,
+      "price": 3.8,
+      "supplier": "Mammafiore / La Dispensa BCN"
+    },
+    {
+      "name": "Stracciatella",
+      "family": "Lácteos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bandeja 500 g",
+      "packQty": 0.5,
+      "price": 14.5,
+      "supplier": "Mammafiore"
+    },
+    {
+      "name": "Yogur griego",
+      "family": "Lácteos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Cubo 5 kg",
+      "packQty": 5.0,
+      "price": 18.0,
+      "supplier": "El Pastoret / distribuidor lácteo"
+    },
+    {
+      "name": "Mantequilla A.O.P.",
+      "family": "Lácteos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bloque 500 g",
+      "packQty": 0.5,
+      "price": 6.5,
+      "supplier": "Distribuidor repostería"
+    },
+    {
+      "name": "Pechuga de pollo",
+      "family": "Proteína",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Caja 5 kg",
+      "packQty": 5.0,
+      "price": 25.5,
+      "supplier": "Makro / B-Grup"
+    },
+    {
+      "name": "Ternera (corte magro)",
+      "family": "Proteína",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Caja 5 kg",
+      "packQty": 5.0,
+      "price": 65.0,
+      "supplier": "Tacisa (Terrassa) / carnicería mayorista"
+    },
+    {
+      "name": "Mortadella di Bologna I.G.P.",
+      "family": "Proteína",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Pieza 3 kg",
+      "packQty": 3.0,
+      "price": 45.0,
+      "supplier": "Mammafiore / Negrini"
+    },
+    {
+      "name": "Espinacas frescas",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Caja 3 kg",
+      "packQty": 3.0,
+      "price": 10.8,
+      "supplier": "Asentador Mercabarna / B-Grup"
+    },
+    {
+      "name": "Pepino",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Caja 5 kg",
+      "packQty": 5.0,
+      "price": 8.0,
+      "supplier": "Asentador Mercabarna / B-Grup"
+    },
+    {
+      "name": "Rúcula",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bolsa 500 g",
+      "packQty": 0.5,
+      "price": 4.5,
+      "supplier": "Asentador Mercabarna"
+    },
+    {
+      "name": "Cebolla morada",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Saco 5 kg",
+      "packQty": 5.0,
+      "price": 7.25,
+      "supplier": "Asentador Mercabarna / B-Grup"
+    },
+    {
+      "name": "Cebolla (blanca)",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Saco 10 kg",
+      "packQty": 10.0,
+      "price": 8.0,
+      "supplier": "Asentador Mercabarna"
+    },
+    {
+      "name": "Tomate (para asar / semi-secar)",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Caja 5 kg",
+      "packQty": 5.0,
+      "price": 11.0,
+      "supplier": "Asentador Mercabarna / B-Grup"
+    },
+    {
+      "name": "Tomàquet de penjar",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Ristra 2 kg",
+      "packQty": 2.0,
+      "price": 8.4,
+      "supplier": "Productor DO Catalunya / Mercabarna"
+    },
+    {
+      "name": "Berenjena",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Caja 5 kg",
+      "packQty": 5.0,
+      "price": 14.05,
+      "supplier": "Asentador Mercabarna / B-Grup"
+    },
+    {
+      "name": "Pimiento rojo",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Caja 5 kg",
+      "packQty": 5.0,
+      "price": 13.0,
+      "supplier": "Asentador Mercabarna / B-Grup"
+    },
+    {
+      "name": "Anchoas del Cantábrico",
+      "family": "Conservas",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Lata 500 g",
+      "packQty": 0.5,
+      "price": 28.0,
+      "supplier": "Conservera / distribuidor premium"
+    },
+    {
+      "name": "Boquerones en vinagre",
+      "family": "Conservas",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Tarro 1 kg",
+      "packQty": 1.0,
+      "price": 14.0,
+      "supplier": "Conservera / distribuidor premium"
+    },
+    {
+      "name": "Mejillones en escabeche",
+      "family": "Conservas",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Lata 500 g",
+      "packQty": 0.5,
+      "price": 12.0,
+      "supplier": "Conservera / distribuidor premium"
+    },
+    {
+      "name": "Escopinyes al natural",
+      "family": "Conservas",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Lata 500 g",
+      "packQty": 0.5,
+      "price": 16.0,
+      "supplier": "Conservera / distribuidor premium"
+    },
+    {
+      "name": "Aceituna negra",
+      "family": "Conservas",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Cubo 3 kg",
+      "packQty": 3.0,
+      "price": 12.0,
+      "supplier": "B-Grup / GM Cash"
+    },
+    {
+      "name": "Aceituna verde",
+      "family": "Conservas",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Cubo 5 kg",
+      "packQty": 5.0,
+      "price": 18.0,
+      "supplier": "B-Grup / GM Cash"
+    },
+    {
+      "name": "Boniato",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Saco 10 kg",
+      "packQty": 10.0,
+      "price": 9.0,
+      "supplier": "Asentador Mercabarna"
+    },
+    {
+      "name": "Patata",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Saco 25 kg",
+      "packQty": 25.0,
+      "price": 15.0,
+      "supplier": "Asentador Mercabarna"
+    },
+    {
+      "name": "Perejil fresco",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Manojo 100 g",
+      "packQty": 0.1,
+      "price": 0.8,
+      "supplier": "Asentador Mercabarna"
+    },
+    {
+      "name": "Cilantro fresco",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Manojo 100 g",
+      "packQty": 0.1,
+      "price": 0.9,
+      "supplier": "Asentador Mercabarna"
+    },
+    {
+      "name": "Menta fresca",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Manojo 100 g",
+      "packQty": 0.1,
+      "price": 1.0,
+      "supplier": "Asentador Mercabarna"
+    },
+    {
+      "name": "Guindilla verde fresca",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bolsa 500 g",
+      "packQty": 0.5,
+      "price": 4.5,
+      "supplier": "Asentador Mercabarna"
+    },
+    {
+      "name": "Guindilla roja seca / ñora",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bolsa 500 g",
+      "packQty": 0.5,
+      "price": 9.0,
+      "supplier": "Zam Zam Lhifa (Tarragona) / Aljawda"
+    },
+    {
+      "name": "Fresa deshidratada",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bolsa 500 g",
+      "packQty": 0.5,
+      "price": 14.0,
+      "supplier": "Distribuidor repostería"
+    },
+    {
+      "name": "Granada (arilo)",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bandeja 1 kg",
+      "packQty": 1.0,
+      "price": 11.0,
+      "supplier": "IV gama / DOP Granada Mollar de Elche"
+    },
+    {
+      "name": "Limón",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Caja 5 kg",
+      "packQty": 5.0,
+      "price": 7.15,
+      "supplier": "Asentador Mercabarna"
+    },
+    {
+      "name": "Miel",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Cubo 5 kg",
+      "packQty": 5.0,
+      "price": 32.0,
+      "supplier": "Productor local / B-Grup"
+    },
+    {
+      "name": "Sal",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Saco 10 kg",
+      "packQty": 10.0,
+      "price": 3.0,
+      "supplier": "GM Cash / B-Grup"
+    },
+    {
+      "name": "Azúcar",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Saco 10 kg",
+      "packQty": 10.0,
+      "price": 9.0,
+      "supplier": "GM Cash / B-Grup"
+    },
+    {
+      "name": "Azúcar moreno",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Saco 5 kg",
+      "packQty": 5.0,
+      "price": 8.5,
+      "supplier": "GM Cash / B-Grup"
+    },
+    {
+      "name": "Avena",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Saco 5 kg",
+      "packQty": 5.0,
+      "price": 9.0,
+      "supplier": "GM Cash / B-Grup"
+    },
+    {
+      "name": "Comino molido",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bolsa 500 g",
+      "packQty": 0.5,
+      "price": 8.0,
+      "supplier": "Zam Zam Lhifa / Aljawda"
+    },
+    {
+      "name": "Pimentón ahumado",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bolsa 500 g",
+      "packQty": 0.5,
+      "price": 7.0,
+      "supplier": "Zam Zam Lhifa / Aljawda"
+    },
+    {
+      "name": "Cilantro molido",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bolsa 500 g",
+      "packQty": 0.5,
+      "price": 7.5,
+      "supplier": "Zam Zam Lhifa / Aljawda"
+    },
+    {
+      "name": "Bicarbonato sódico",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bolsa 1 kg",
+      "packQty": 1.0,
+      "price": 3.5,
+      "supplier": "Distribuidor panadería"
+    },
+    {
+      "name": "Pimienta negra",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bolsa 500 g",
+      "packQty": 0.5,
+      "price": 14.0,
+      "supplier": "Zam Zam Lhifa / Aljawda"
+    },
+    {
+      "name": "Cardamomo molido",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bolsa 250 g",
+      "packQty": 0.25,
+      "price": 16.0,
+      "supplier": "Zam Zam Lhifa / Aljawda"
+    },
+    {
+      "name": "Za'atar",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bolsa 500 g",
+      "packQty": 0.5,
+      "price": 11.0,
+      "supplier": "Libanofoods (Sant Joan Despí)"
+    },
+    {
+      "name": "Canela en polvo",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bolsa 500 g",
+      "packQty": 0.5,
+      "price": 9.0,
+      "supplier": "Zam Zam Lhifa / Aljawda"
+    },
+    {
+      "name": "Especias suaves (mix pimentón/comino)",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Mix 500 g",
+      "packQty": 0.5,
+      "price": 7.5,
+      "supplier": "Zam Zam Lhifa / Aljawda"
+    },
+    {
+      "name": "Especias shawarma (mix)",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Mix 500 g",
+      "packQty": 0.5,
+      "price": 12.0,
+      "supplier": "Zam Zam Lhifa / Aljawda"
+    },
+    {
+      "name": "Sésamo tostado",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bolsa 1 kg",
+      "packQty": 1.0,
+      "price": 9.0,
+      "supplier": "Libanofoods"
+    },
+    {
+      "name": "Aceite de oliva virgen extra",
+      "family": "Aceites y vinagre",
+      "unit": "Litros",
+      "unitAbrev": "L",
+      "purchaseFormat": "Bidón 5 L",
+      "packQty": 5.0,
+      "price": 27.5,
+      "supplier": "Almazara catalana / B-Grup"
+    },
+    {
+      "name": "Aceite para freír",
+      "family": "Aceites y vinagre",
+      "unit": "Litros",
+      "unitAbrev": "L",
+      "purchaseFormat": "Bidón 15 L",
+      "packQty": 15.0,
+      "price": 35.0,
+      "supplier": "GM Cash / B-Grup"
+    },
+    {
+      "name": "Vinagre",
+      "family": "Aceites y vinagre",
+      "unit": "Litros",
+      "unitAbrev": "L",
+      "purchaseFormat": "Botella 5 L",
+      "packQty": 5.0,
+      "price": 7.5,
+      "supplier": "GM Cash / B-Grup"
+    },
+    {
+      "name": "Ajo",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Malla 3 kg",
+      "packQty": 3.0,
+      "price": 14.6,
+      "supplier": "Asentador Mercabarna"
+    },
+    {
+      "name": "Tahini (pasta pura)",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Cubo 3 kg",
+      "packQty": 3.0,
+      "price": 24.0,
+      "supplier": "Libanofoods (fabricante en Sant Joan Despí)"
+    },
+    {
+      "name": "Harina floja",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Saco 25 kg",
+      "packQty": 25.0,
+      "price": 25.0,
+      "supplier": "Harinera Vilafranquina"
+    },
+    {
+      "name": "Huevos",
+      "family": "Frescos",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": "Bandeja 30 unidades",
+      "packQty": 30.0,
+      "price": 4.8,
+      "supplier": "Productor local / B-Grup"
+    },
+    {
+      "name": "Chocolate negro 70%",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "purchaseFormat": "Bloque 5 kg",
+      "packQty": 5.0,
+      "price": 32.0,
+      "supplier": "Distribuidor repostería"
+    },
+    {
+      "name": "Croissant (unidad)",
+      "family": "Bollería y pan",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": "Unidad",
+      "packQty": 1.0,
+      "price": 0.7,
+      "supplier": "Obrador local (Enrich, Ballbeni)"
+    },
+    {
+      "name": "Pain au chocolat (unidad)",
+      "family": "Bollería y pan",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": "Unidad",
+      "packQty": 1.0,
+      "price": 0.8,
+      "supplier": "Obrador local (Enrich, Ballbeni)"
+    },
+    {
+      "name": "Packaging — pita / bocadillo",
+      "family": "Empaque",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": "Por unidad servida",
+      "packQty": 1.0,
+      "price": 0.22,
+      "supplier": "Distribuidor de envases"
+    },
+    {
+      "name": "Packaging — bowl / snack",
+      "family": "Empaque",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": "Por unidad servida",
+      "packQty": 1.0,
+      "price": 0.3,
+      "supplier": "Distribuidor de envases"
+    },
+    {
+      "name": "Packaging — bollería / postre",
+      "family": "Empaque",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": "Por unidad servida",
+      "packQty": 1.0,
+      "price": 0.1,
+      "supplier": "Distribuidor de envases"
+    },
+    {
+      "name": "fritz-kola original",
+      "family": "Bebidas",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": null,
+      "packQty": null,
+      "price": null,
+      "supplier": null
+    },
+    {
+      "name": "fritz-kola sin azúcar / superzero",
+      "family": "Bebidas",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": null,
+      "packQty": null,
+      "price": null,
+      "supplier": null
+    },
+    {
+      "name": "fritz-limo naranja",
+      "family": "Bebidas",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": null,
+      "packQty": null,
+      "price": null,
+      "supplier": null
+    },
+    {
+      "name": "Vichy Catalán con gas",
+      "family": "Bebidas",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": null,
+      "packQty": null,
+      "price": null,
+      "supplier": null
+    },
+    {
+      "name": "Sidra Solana",
+      "family": "Bebidas",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": null,
+      "packQty": null,
+      "price": null,
+      "supplier": null
+    },
+    {
+      "name": "Té in house: Moroccan Mint",
+      "family": "Bebidas",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": null,
+      "packQty": null,
+      "price": null,
+      "supplier": null
+    },
+    {
+      "name": "Té in house: Hibisco & cítrico/especias",
+      "family": "Bebidas",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": null,
+      "packQty": null,
+      "price": null,
+      "supplier": null
+    },
+    {
+      "name": "Vermut Negre d'Aixeta",
+      "family": "Bebidas",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": null,
+      "packQty": null,
+      "price": null,
+      "supplier": null
+    },
+    {
+      "name": "Vermut Blanc d'Aixeta",
+      "family": "Bebidas",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": null,
+      "packQty": null,
+      "price": null,
+      "supplier": null
+    },
+    {
+      "name": "Cervesa",
+      "family": "Bebidas",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": null,
+      "packQty": null,
+      "price": null,
+      "supplier": null
+    },
+    {
+      "name": "Espresso",
+      "family": "Bebidas",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": null,
+      "packQty": null,
+      "price": null,
+      "supplier": null
+    },
+    {
+      "name": "Cortado",
+      "family": "Bebidas",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": null,
+      "packQty": null,
+      "price": null,
+      "supplier": null
+    },
+    {
+      "name": "Café con leche",
+      "family": "Bebidas",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": null,
+      "packQty": null,
+      "price": null,
+      "supplier": null
+    },
+    {
+      "name": "Americano",
+      "family": "Bebidas",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": null,
+      "packQty": null,
+      "price": null,
+      "supplier": null
+    },
+    {
+      "name": "Descafeinado",
+      "family": "Bebidas",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "purchaseFormat": null,
+      "packQty": null,
+      "price": null,
+      "supplier": null
+    }
+  ],
+  "guides": [
+    {
+      "kind": "elaboracion",
+      "title": "Pan de Pita",
+      "slug": "pan-de-pita",
+      "category": "Elaboración",
+      "summary": "Cantidades del recetario v4 (Fase 2, 19/11/2026). El método es el de la hoja Recetas Base. El libro deja pendiente la receta de masa madre. Hasta tenerla, estas cantidades son las de la receta de levadura.",
+      "yieldQty": 810.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Harina de fuerza",
+          "qty": 500.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Sal",
+          "qty": 10.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Azúcar",
+          "qty": 5.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Levadura fresca",
+          "qty": 10.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Aceite de oliva virgen extra",
+          "qty": 15.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Autólisis: mezclar harina y agua, dejar reposar 20-30 min tapado. Esto desarrolla el gluten sin necesidad de amasar tanto después.",
+        "Añadir levadura, sal, azúcar y AOVE. Amasar 8-10 min hasta conseguir una masa lisa y elástica.",
+        "Primera fermentación: bola en bol aceitado, tapada, 1-2h a temperatura ambiente hasta doblar volumen.",
+        "Dividir en piezas de 90g, bolear y dejar reposar 20 min tapadas.",
+        "Estirar cada bola con rodillo hasta 4-5mm de grosor — ni menos de 3mm (se rompe) ni más de 6mm (no se infla). Evitar exceso de harina en la superficie de trabajo.",
+        "Segundo reposo de las piezas ya estiradas: 15-20 min tapadas con un paño.",
+        "Precalentar el horno a 250°C con una piedra de horno o bandeja metálica gruesa dentro, mínimo 30 min, para que la superficie esté realmente caliente.",
+        "Hornear directamente sobre la piedra/bandeja caliente, 2-3 min por tanda, sin abrir el horno — el pan debe inflarse como un globo por el vapor interno.",
+        "Retirar en cuanto tenga consistencia y antes de que tome color fuerte.",
+        "Envolver inmediatamente en un paño limpio para que no se seque — clave para mantener la flexibilidad de cara al pase. Se puede congelar hasta 3 meses."
+      ]
+    },
+    {
+      "kind": "elaboracion",
+      "title": "Hummus",
+      "slug": "hummus",
+      "category": "Elaboración",
+      "summary": "Cantidades del recetario v4 (Fase 2, 19/11/2026). El método es el de la hoja Recetas Base.",
+      "yieldQty": 1200.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Garbanzo seco",
+          "qty": 300.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Tahini (pasta pura)",
+          "qty": 250.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Ajo",
+          "qty": 12.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Limón",
+          "qty": 40.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Sal",
+          "qty": 8.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Aceite de oliva virgen extra",
+          "qty": 10.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Comino molido",
+          "qty": 1.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Bicarbonato sódico",
+          "qty": 10.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Remojar el garbanzo seco con 1 cucharadita de bicarbonato en abundante agua fría (cubrir 5cm por encima), mínimo 12h (ideal 12-24h).",
+        "Escurrir y enjuagar. Cocer con la segunda cucharadita de bicarbonato en agua fresca abundante, retirando la espuma, hasta que los garbanzos estén muy tiernos y se deshagan fácilmente (45-60 min). No tener miedo de pasarse de cocción — es la clave de la cremosidad.",
+        "Escurrir, reservando un poco del agua de cocción por si hace falta ajustar textura.",
+        "Triturar el ajo, el zumo de limón y la sal en el procesador; dejar reposar 10 min para que se suavice el punto picante del ajo crudo.",
+        "Colar la mezcla de ajo si se quiere una textura totalmente lisa. Añadir el tahini y triturar.",
+        "Con la máquina en marcha, añadir el agua helada poco a poco hasta conseguir una crema pálida y espesa — este paso emulsiona la mezcla y es lo que da la textura sedosa.",
+        "Añadir los garbanzos tibios y el comino; triturar 3-4 minutos hasta que quede extremadamente suave. Cuanto más se tritura, más sedoso queda.",
+        "Ajustar con más agua helada, limón o sal al gusto. Dejar reposar tapado 30 min antes de usar — espesa ligeramente al reposar.",
+        "Conservar en nevera hasta 3-4 días. Sacar 30 min antes de servir para que no esté frío y duro."
+      ]
+    },
+    {
+      "kind": "elaboracion",
+      "title": "Falafel",
+      "slug": "falafel",
+      "category": "Elaboración",
+      "summary": "Cantidades del recetario v4 (Fase 2, 19/11/2026). El método es el de la hoja Recetas Base.",
+      "yieldQty": 750.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Garbanzo seco",
+          "qty": 300.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Cebolla (blanca)",
+          "qty": 165.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Ajo",
+          "qty": 12.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Perejil fresco",
+          "qty": 35.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Cilantro fresco",
+          "qty": 20.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Comino molido",
+          "qty": 3.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Cilantro molido",
+          "qty": 3.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Sal",
+          "qty": 7.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Pimienta negra",
+          "qty": 1.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Bicarbonato sódico",
+          "qty": 1.5,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Aceite para freír",
+          "qty": 125.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Remojar el garbanzo seco en abundante agua fría (triple de su volumen), mínimo 12h, ideal 18-24h. Nunca usar garbanzo cocido o de bote — tiene demasiada humedad y la masa no ligará.",
+        "Escurrir a conciencia y secar bien con papel — el exceso de agua es la causa número uno de que el falafel se deshaga al freír.",
+        "Triturar en procesador junto con la cebolla, el ajo, el perejil y el cilantro hasta conseguir una textura de 'arena gruesa'. No triturar hasta puré — debe quedar con textura, es clave para que no quede pastoso.",
+        "Incorporar el comino, el cilantro molido, el bicarbonato, la sal y la pimienta; mezclar bien.",
+        "Dejar reposar la masa en frío mínimo 30 minutos (ideal más) — ayuda a que ligue sin necesitar harina añadida.",
+        "Formar bolitas o discos de unos 25-30g con las manos ligeramente húmedas.",
+        "Freír en aceite bien caliente (170-180°C) hasta dorar, 3-4 minutos, dando la vuelta a mitad de fritura.",
+        "Escurrir sobre papel absorbente antes de servir."
+      ]
+    },
+    {
+      "kind": "elaboracion",
+      "title": "Salsa de Yogur con Ajo",
+      "slug": "salsa-de-yogur-con-ajo",
+      "category": "Elaboración",
+      "summary": "Cantidades del recetario v4 (Fase 2, 19/11/2026). El método es el de la hoja Recetas Base.",
+      "yieldQty": 480.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Yogur griego",
+          "qty": 500.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Ajo",
+          "qty": 8.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Limón",
+          "qty": 10.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Sal",
+          "qty": 2.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Aceite de oliva virgen extra",
+          "qty": 5.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Rallar el ajo lo más fino posible (con microplano si es posible, no picado a cuchillo).",
+        "Mezclar con el yogur griego, el limón y la sal.",
+        "Dejar reposar 15 min en frío para que el punto picante del ajo crudo se suavice.",
+        "Ajustar sal y limón antes de usar. Terminar con un chorrito de AOVE."
+      ]
+    },
+    {
+      "kind": "elaboracion",
+      "title": "Tahini para Aliño",
+      "slug": "tahini-para-alino",
+      "category": "Elaboración",
+      "summary": "Cantidades del recetario v4 (Fase 2, 19/11/2026). El método es el de la hoja Recetas Base.",
+      "yieldQty": 375.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Tahini (pasta pura)",
+          "qty": 200.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Limón",
+          "qty": 50.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Ajo",
+          "qty": 4.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Sal",
+          "qty": 2.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Batir el tahini solo primero, sin líquido — se espesará y agarrará, es normal.",
+        "Incorporar el agua fría poco a poco, sin dejar de batir, hasta que la mezcla quede lisa y cremosa (pasa por una fase grumosa antes de alisarse).",
+        "Añadir el ajo rallado, el zumo de limón y la sal.",
+        "Ajustar la consistencia con más agua si hace falta — debe quedar fluida, tipo salsa para aliñar, no espesa como para untar.",
+        "Conservar en nevera; se espesa en frío, dejar atemperar antes de usar."
+      ]
+    },
+    {
+      "kind": "elaboracion",
+      "title": "Zhug",
+      "slug": "zhug",
+      "category": "Elaboración",
+      "summary": "Cantidades del recetario v4 (Fase 2, 19/11/2026). El método es el de la hoja Recetas Base.",
+      "yieldQty": 176.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Guindilla verde fresca",
+          "qty": 30.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Cilantro fresco",
+          "qty": 30.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Ajo",
+          "qty": 12.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Comino molido",
+          "qty": 1.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Cardamomo molido",
+          "qty": 1.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Aceite de oliva virgen extra",
+          "qty": 80.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Limón",
+          "qty": 25.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Sal",
+          "qty": 2.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Triturar la guindilla, el cilantro y el ajo hasta conseguir una pasta con textura (no completamente lisa).",
+        "Añadir el comino, el cardamomo, la sal y el limón.",
+        "Incorporar el AOVE poco a poco hasta conseguir consistencia de salsa espesa.",
+        "Conservar en nevera cubierta con una fina capa de aceite — dura varios días así."
+      ]
+    },
+    {
+      "kind": "elaboracion",
+      "title": "Harissa Solana",
+      "slug": "harissa-solana",
+      "category": "Elaboración",
+      "summary": "Cantidades del recetario v4 (Fase 2, 19/11/2026). El método es el de la hoja Recetas Base.",
+      "yieldQty": 275.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Guindilla roja seca / ñora",
+          "qty": 78.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Pimentón ahumado",
+          "qty": 13.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Comino molido",
+          "qty": 2.5,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Ajo",
+          "qty": 16.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Aceite de oliva virgen extra",
+          "qty": 130.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Limón",
+          "qty": 32.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Sal",
+          "qty": 4.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Rehidratar la guindilla/ñora en agua caliente 20 min hasta que ablande. Escurrir bien.",
+        "Tostar el comino en seco 30 segundos hasta que huela intenso — no dejar que se queme.",
+        "Triturar la guindilla rehidratada, el ajo, el comino tostado y el pimentón ahumado hasta obtener una pasta gruesa.",
+        "Incorporar el AOVE en hilo, triturando, hasta conseguir una salsa espesa pero untable.",
+        "Ajustar con limón y sal. Conservar cubierta con una fina capa de AOVE."
+      ]
+    },
+    {
+      "kind": "elaboracion",
+      "title": "Marinada Shawarma Solana",
+      "slug": "marinada-shawarma-solana",
+      "category": "Elaboración",
+      "summary": "Cantidades del recetario v4 (Fase 2, 19/11/2026). El método es el de la hoja Recetas Base.",
+      "yieldQty": 450.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Yogur griego",
+          "qty": 300.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Aceite de oliva virgen extra",
+          "qty": 60.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Limón",
+          "qty": 70.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Ajo",
+          "qty": 8.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Especias shawarma (mix)",
+          "qty": 20.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Sal",
+          "qty": 8.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Rallar el ajo lo más fino posible (microplano si es posible).",
+        "Mezclar el yogur griego con el AOVE, el zumo de limón y el ajo rallado hasta homogeneizar.",
+        "Incorporar la mezcla de especias shawarma y la sal, batiendo bien.",
+        "Cubrir la pechuga de pollo cortada en tiras con la marinada, asegurando que quede bien impregnada por todos los lados.",
+        "Marinar en frío mínimo 4h, ideal 12-24h.",
+        "Escurrir el exceso de marinada antes de cocinar — evita que el yogur se queme en la plancha.",
+        "Cocinar a la plancha o grill a fuego medio-alto, en tandas, hasta dorar por fuera y alcanzar 74°C en el centro. No en spit vertical."
+      ]
+    },
+    {
+      "kind": "elaboracion",
+      "title": "Ternera marinada en Harissa",
+      "slug": "ternera-marinada-en-harissa",
+      "category": "Elaboración",
+      "summary": "Cantidades del recetario v4 (Fase 2, 19/11/2026). El método es el de la hoja Recetas Base.",
+      "yieldQty": 1000.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Ternera (corte magro)",
+          "qty": 1000.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Harissa Solana",
+          "qty": 150.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Aceite de oliva virgen extra",
+          "qty": 20.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Sal",
+          "qty": 3.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Cortar la ternera en tiras finas de grosor uniforme (~1 cm), para un marinado y cocinado parejos.",
+        "Mezclar la Harissa Solana (150 g) con el AOVE (20 ml) en un bol amplio.",
+        "Incorporar las tiras de ternera, masajeando bien para que la marinada cubra toda la superficie.",
+        "Marinar en frío mínimo 2h, ideal toda la noche (12h).",
+        "Salar justo antes de cocinar, no antes — la sal temprana reseca la carne durante el marinado largo.",
+        "Escurrir el exceso de marinada antes de cocinar, igual que con el pollo — evita que se queme en la plancha.",
+        "Cocinar a la plancha o grill a fuego medio-alto, en tandas, hasta dorar por fuera y alcanzar 63°C en el centro (término medio) — no en spit vertical, mismo criterio que el pollo.",
+        "Dejar reposar 2-3 min antes de cortar/servir, para que los jugos se redistribuyan."
+      ]
+    },
+    {
+      "kind": "elaboracion",
+      "title": "Cuadrado de Chocolate y Tahini",
+      "slug": "cuadrado-de-chocolate-y-tahini",
+      "category": "Elaboración",
+      "summary": "Cantidades del recetario v4 (Fase 2, 19/11/2026). El método es el de la hoja Recetas Base.",
+      "yieldQty": 745.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Mantequilla A.O.P.",
+          "qty": 115.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Azúcar moreno",
+          "qty": 150.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Huevos",
+          "qty": 2.0,
+          "unit": "ud",
+          "notes": null
+        },
+        {
+          "name": "Tahini (pasta pura)",
+          "qty": 130.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Harina floja",
+          "qty": 150.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Bicarbonato sódico",
+          "qty": 2.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Sal",
+          "qty": 2.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Chocolate negro 70%",
+          "qty": 150.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Miel",
+          "qty": 20.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Precalentar el horno a 175°C. Forrar un molde cuadrado de 20x20cm con papel de horno.",
+        "Fundir la mantequilla en un cazo a fuego medio hasta que tome un color avellana y huela a frutos secos tostados (mantequilla noisette) — vigilar de cerca, se quema con facilidad en los últimos segundos.",
+        "Retirar del fuego e incorporar el azúcar moreno, removiendo hasta disolver. Dejar templar 5 minutos.",
+        "Batir los huevos uno a uno sobre la mezcla templada.",
+        "Incorporar 100 g de tahini y mezclar hasta homogeneizar.",
+        "Añadir la harina, el bicarbonato y la sal, mezclando lo justo para integrar — no batir en exceso, o el resultado queda duro.",
+        "Añadir el chocolate en trozos gruesos y mezclar con una espátula.",
+        "Verter la masa en el molde y alisar la superficie.",
+        "Mezclar los 30 g de tahini reservados con la miel (20 g) y repartir en hilos sobre la masa; pasar la punta de un cuchillo para crear un efecto marmolado.",
+        "Espolvorear con sal en escamas.",
+        "Hornear 25-28 minutos, hasta que los bordes estén dorados y el centro aún esté ligeramente húmedo al pinchar — debe quedar denso y fundente, no seco.",
+        "Dejar enfriar completamente en el molde antes de cortar en cuadrados — cortar en caliente lo desmorona."
+      ]
+    },
+    {
+      "kind": "elaboracion",
+      "title": "Olivada",
+      "slug": "olivada",
+      "category": "Elaboración",
+      "summary": "Cantidades del recetario v4 (Fase 2, 19/11/2026). El método es el de la hoja Recetas Base.",
+      "yieldQty": 240.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Aceituna negra",
+          "qty": 200.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Aceite de oliva virgen extra",
+          "qty": 50.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Ajo",
+          "qty": 4.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Triturar todos los ingredientes.",
+        "Envasar en un recipiente hermético, cubrir con una capa fina de aceite de oliva virgen extra y conservar en la nevera. Vida útil: 5 días cerrado, 48 h abierto."
+      ]
+    },
+    {
+      "kind": "montaje",
+      "title": "Base Espinaca",
+      "slug": "base-espinaca",
+      "category": "Bases",
+      "summary": "Rinde 1 pita. Aliño que se prepara al momento.",
+      "yieldQty": 69.5,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Espinacas frescas",
+          "qty": 15.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Pepino",
+          "qty": 25.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Cebolla morada encurtida",
+          "qty": 15.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Sésamo",
+          "qty": 3.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Limón",
+          "qty": 5.0,
+          "unit": "g",
+          "notes": "zumo"
+        },
+        {
+          "name": "Aceite de oliva virgen extra",
+          "qty": 6.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Ralladura de limón",
+          "qty": 0.5,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": []
+    },
+    {
+      "kind": "montaje",
+      "title": "Base Rúcula",
+      "slug": "base-rucula",
+      "category": "Bases",
+      "summary": "Rinde 1 pita. Aliño que se prepara al momento.",
+      "yieldQty": 21.5,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Rúcula",
+          "qty": 15.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Aceite de oliva virgen extra",
+          "qty": 6.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Ralladura de limón",
+          "qty": 0.5,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": []
+    },
+    {
+      "kind": "montaje",
+      "title": "Pollo al Zhug",
+      "slug": "pollo-al-zhug",
+      "category": "Pitas",
+      "summary": "Pollo marinado estilo shawarma, espinaca fresca, pepino aliñado con limón, AOVE y sésamo, cebolla morada encurtida, salsa de yogur con ajo, un toque de zhug (salsa picante de hierbas y especias) y remate de granada. Zhug extra aparte para quien quiera más picante. Alérgenos: Gluten, Leche, Sésamo, Sulfitos Ficha de montaje: Shawarma de Pollo",
+      "yieldQty": 287.5,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Pan de pita",
+          "qty": 70.0,
+          "unit": "g",
+          "notes": "90 g de masa, ≈70 g horneado"
+        },
+        {
+          "name": "Base Espinaca",
+          "qty": 69.5,
+          "unit": "g",
+          "notes": "aliñada"
+        },
+        {
+          "name": "Pollo marinado estilo shawarma",
+          "qty": 90.0,
+          "unit": "g",
+          "notes": "120 g en crudo, ≈90 g cocinado"
+        },
+        {
+          "name": "Salsa de yogur con ajo",
+          "qty": 40.0,
+          "unit": "g",
+          "notes": "20 g + 20 g"
+        },
+        {
+          "name": "Zhug",
+          "qty": 8.0,
+          "unit": "g",
+          "notes": "4 g + 4 g"
+        },
+        {
+          "name": "Granada",
+          "qty": 10.0,
+          "unit": "g",
+          "notes": "arilo"
+        }
+      ],
+      "steps": [
+        "Templar el pan de pita 15 segundos, sin que se seque.",
+        "Abrir el pan ovalado por el lateral largo, sin romperlo, formando un bolsillo.",
+        "Poner la mitad de la salsa de yogur con ajo (20 g) y la mitad del zhug (4 g) en la base y las paredes del pan.",
+        "Añadir la Base Espinaca aliñada (69 g), preparada al momento en un bowl.",
+        "Colocar el pollo recién hecho a la plancha (90 g). Se cocina al momento del pedido, hasta 74 °C en el centro, sin regenerar.",
+        "Añadir la otra mitad de la salsa de yogur (20 g) y del zhug (4 g).",
+        "Rematar con la granada (10 g). Fuera de temporada, tomate de penjar en dados.",
+        "Servir sin corte diagonal, con zhug extra aparte para quien quiera más picante."
+      ]
+    },
+    {
+      "kind": "montaje",
+      "title": "Ternera a la Harissa",
+      "slug": "ternera-a-la-harissa",
+      "category": "Pitas",
+      "summary": "Ternera marinada en harissa, espinaca fresca, cebolla morada encurtida, pimiento rojo asado, un hilo de Harissa Solana (pasta especiada de pimientos), yogur griego natural y perejil. Alérgenos: Gluten, Leche, Sulfitos Ficha de montaje: Ternera al Harissa",
+      "yieldQty": 247.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Pan de pita",
+          "qty": 70.0,
+          "unit": "g",
+          "notes": "90 g de masa, ≈70 g horneado"
+        },
+        {
+          "name": "Espinaca fresca",
+          "qty": 15.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Cebolla morada encurtida, fina y bien escurrida",
+          "qty": 10.0,
+          "unit": "g",
+          "notes": "5 g + 5 g"
+        },
+        {
+          "name": "Ternera marinada en Harissa",
+          "qty": 90.0,
+          "unit": "g",
+          "notes": "120 g en crudo, ≈90 g cocinada"
+        },
+        {
+          "name": "Pimiento rojo asado",
+          "qty": 25.0,
+          "unit": "g",
+          "notes": "tiras"
+        },
+        {
+          "name": "Harissa Solana",
+          "qty": 15.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Yogur griego natural, sin ajo",
+          "qty": 20.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Perejil fresco picado",
+          "qty": 2.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Granada (arilo) — retirada en v2",
+          "qty": 0.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Templar el pan de pita 15 segundos.",
+        "Abrir el pan ovalado por el lateral largo formando un bolsillo.",
+        "Poner la espinaca fresca (15 g) y la mitad de la cebolla encurtida (5 g), fina y bien escurrida.",
+        "Añadir la mitad de la Harissa Solana (7 g) y del yogur (10 g). Reparto en dos tiempos según el informe de cierre, aunque la ficha 16 pone toda la salsa al final.",
+        "Colocar la ternera recién hecha a la plancha (90 g), al momento del pedido, 2 a 3 minutos hasta 63 °C en el centro.",
+        "Repartir el pimiento rojo asado (25 g) y el resto de la cebolla (5 g).",
+        "Terminar con el resto de la harissa (8 g) y del yogur (10 g).",
+        "Espolvorear el perejil picado (2 g).",
+        "Espolvorear perejil fresco picado (3g).",
+        "Cerrar (sin granada, retirada en v2)."
+      ]
+    },
+    {
+      "kind": "montaje",
+      "title": "Falafel & Hummus",
+      "slug": "falafel-hummus",
+      "category": "Pitas",
+      "summary": "Falafel crujiente frito al momento, hummus cremoso, espinaca fresca, pepino, cebolla morada encurtida, tahini, salsa de yogur con ajo y remate de granada. Etiqueta: V Alérgenos: Gluten, Leche, Sésamo, Sulfitos",
+      "yieldQty": 324.5,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Pan de pita",
+          "qty": 70.0,
+          "unit": "g",
+          "notes": "90 g de masa, ≈70 g horneado"
+        },
+        {
+          "name": "Hummus",
+          "qty": 50.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Base Espinaca",
+          "qty": 69.5,
+          "unit": "g",
+          "notes": "aliñada"
+        },
+        {
+          "name": "Falafel",
+          "qty": 100.0,
+          "unit": "g",
+          "notes": "4 uds de 25 g, frito al momento"
+        },
+        {
+          "name": "Salsa tahini (15 g) y salsa de yogur con ajo (10 g)",
+          "qty": 25.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Granada",
+          "qty": 10.0,
+          "unit": "g",
+          "notes": "arilo"
+        }
+      ],
+      "steps": [
+        "Templar el pan de pita 15 segundos.",
+        "Abrir el pan ovalado por el lateral largo y untar el interior con el hummus (50 g).",
+        "Añadir la Base Espinaca aliñada (69 g).",
+        "Colocar el falafel recién frito (4 unidades de 25 g), a 180 °C durante 3 a 4 minutos. Nunca frito con antelación ni regenerado.",
+        "Añadir la salsa tahini (15 g) y la salsa de yogur con ajo (10 g). Con el yogur dentro, la pita es vegetariana, no vegana, y lleva leche.",
+        "Rematar con la granada (10 g) o con tomate de penjar fuera de temporada.",
+        "Freír en aceite limpio, sin compartirlo con productos con gluten como las pita chips."
+      ]
+    },
+    {
+      "kind": "montaje",
+      "title": "Escalivada",
+      "slug": "escalivada",
+      "category": "Pitas",
+      "summary": "Escalivada de berenjena y pimiento, olivada, espinaca fresca, cebolla morada encurtida, tomàquet de penjar, stracciatella, AOVE y sal en escamas. Etiqueta: V Alérgenos: Gluten, Leche, Sulfitos Ficha de montaje: Catalana de Escalivada",
+      "yieldQty": 286.25,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Pan de pita",
+          "qty": 70.0,
+          "unit": "g",
+          "notes": "90 g de masa, ≈70 g horneado"
+        },
+        {
+          "name": "Espinaca fresca",
+          "qty": 15.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Escalivada comprada y escurrida",
+          "qty": 75.0,
+          "unit": "g",
+          "notes": "45 g de berenjena + 30 g de pimiento"
+        },
+        {
+          "name": "Tomate de penjar en dados",
+          "qty": 40.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Olivada",
+          "qty": 20.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Stracciatella",
+          "qty": 50.0,
+          "unit": "g",
+          "notes": "25 g + 25 g"
+        },
+        {
+          "name": "Aceite de oliva virgen extra (6 g) y sal en escamas (una pizca)",
+          "qty": 6.25,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Cebolla morada encurtida",
+          "qty": 10.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Templar el pan de pita 15 segundos.",
+        "Abrir el pan ovalado por el lateral largo formando un bolsillo.",
+        "Untar la olivada (20 g), poner la espinaca fresca (15 g) y la mitad de la stracciatella (25 g).",
+        "Añadir la escalivada escurrida (45 g de berenjena y 30 g de pimiento) y la cebolla encurtida (10 g), a temperatura ambiente.",
+        "Repartir el tomate de penjar en dados (40 g).",
+        "Añadir el resto de la stracciatella (25 g) a cucharadas.",
+        "Terminar con el aceite de oliva virgen extra (6 g) y una pizca de sal en escamas.",
+        "Servir sin corte diagonal.",
+        "Servir sin corte diagonal: apertura superior retirando la tapa del pan, o simplemente abrir el pan."
+      ]
+    },
+    {
+      "kind": "montaje",
+      "title": "Mortadela & Burrata",
+      "slug": "mortadela-burrata",
+      "category": "Pitas",
+      "summary": "Mortadella di Bologna I.G.P., burrata, rúcula, pistacho de Bronte D.O.P. y tomate semi-seco. Alérgenos: Gluten, Leche, Frutos de cáscara, Sulfitos Ficha de montaje: Mortadela, Burrata & Pistacho",
+      "yieldQty": 238.5,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Pan de pita",
+          "qty": 70.0,
+          "unit": "g",
+          "notes": "90 g de masa, ≈70 g horneado"
+        },
+        {
+          "name": "Base Rúcula",
+          "qty": 21.5,
+          "unit": "g",
+          "notes": "aliñada, con ralladura de limón"
+        },
+        {
+          "name": "Mortadella di Bologna I.G.P.",
+          "qty": 50.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Burrata de leche de búfala",
+          "qty": 60.0,
+          "unit": "g",
+          "notes": "30 g + 30 g"
+        },
+        {
+          "name": "Tomate semiseco en tiras",
+          "qty": 25.0,
+          "unit": "g",
+          "notes": "15 g + 10 g"
+        },
+        {
+          "name": "Pistacho troceado",
+          "qty": 12.0,
+          "unit": "g",
+          "notes": "6 g + 6 g"
+        },
+        {
+          "name": "Granada (arilo) — retirada en v2",
+          "qty": 0.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Templar el pan de pita 15 segundos.",
+        "Abrir el pan ovalado por el lateral largo sin romperlo.",
+        "Añadir la Base Rúcula aliñada (21 g).",
+        "Poner parte del tomate semiseco en tiras (15 g).",
+        "Romper la mitad de la burrata (30 g) a mano y añadir la mitad del pistacho (6 g).",
+        "Colocar las lonchas de mortadela (50 g).",
+        "Romper el resto de la burrata (30 g) sobre la mortadela.",
+        "Terminar con el resto del tomate semiseco (10 g) y del pistacho (6 g)."
+      ]
+    },
+    {
+      "kind": "montaje",
+      "title": "Ensalada Solana",
+      "slug": "ensalada-solana",
+      "category": "Lleugers",
+      "summary": "Espinaca y rúcula, escalivada, cebolla morada encurtida, tomàquet de penjar, aceituna negra y stracciatella, aliñada con AOVE y limón, con remate de granada. Añade pollo, ternera o falafel para un bowl completo. Etiqueta: V (VG sin stracciatella) Alérgenos: Leche (si lleva stracciatella)",
+      "yieldQty": 200.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Rúcula + espinaca",
+          "qty": 40.0,
+          "unit": "g",
+          "notes": "20 g + 20 g"
+        },
+        {
+          "name": "Escalivada",
+          "qty": 40.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Tomate de penjar",
+          "qty": 40.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Aceituna negra",
+          "qty": 15.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Stracciatella",
+          "qty": 30.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Aceite de oliva virgen extra",
+          "qty": 10.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Limón",
+          "qty": 5.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Granada",
+          "qty": 15.0,
+          "unit": "g",
+          "notes": "arilo"
+        }
+      ],
+      "steps": [
+        "Disponer la rúcula como base en el plato.",
+        "Repartir la escalivada y el tomate de penjar en dados.",
+        "Añadir la aceituna negra.",
+        "Colocar la stracciatella a cucharadas.",
+        "Aliñar con AOVE y unas gotas de limón.",
+        "Rematar con granada.",
+        "Versión VG: retirar la stracciatella."
+      ]
+    },
+    {
+      "kind": "montaje",
+      "title": "Pa amb tomàquet",
+      "slug": "pa-amb-tomaquet",
+      "category": "Lleugers",
+      "summary": "Pan tostado con tomate de untar, ajo, AOVE y sal. Se puede añadir al momento: Mortadella di Bologna I.G.P., Burrata de leche de búfala, Escalivada, Tomate semi-seco o Cebolla morada encurtida. Etiqueta: VG (según añadidos) Alérgenos: Gluten (pan) — alérgenos adicionales según los añadidos elegidos (Leche, Frutos secos, Sulfitos)",
+      "yieldQty": 133.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Pan de masa madre",
+          "qty": 80.0,
+          "unit": "g",
+          "notes": "rebanada"
+        },
+        {
+          "name": "Tomate de untar",
+          "qty": 40.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Ajo",
+          "qty": 2.0,
+          "unit": "g",
+          "notes": "diente"
+        },
+        {
+          "name": "AOVE",
+          "qty": 10.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Sal",
+          "qty": 1.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Tostar la rebanada de pan de masa madre hasta dorar.",
+        "Frotar con el diente de ajo (2g) mientras el pan está caliente.",
+        "Untar generosamente con el tomate de untar (40g).",
+        "Terminar con un hilo de AOVE (10g) y la sal (1g).",
+        "Añadido opcional a elección del cliente, no incluido en el total base: Mortadella di Bologna I.G.P. o Burrata de leche de búfala (corte/porción al momento en el mostrador), o Escalivada, Tomate semi-seco o Cebolla morada encurtida (ya elaborados, se sirven con cuchara).",
+        "Servir en plato, con el añadido (si lo hay) visible sobre o al lado del pan."
+      ]
+    },
+    {
+      "kind": "montaje",
+      "title": "Hummus con pita chips",
+      "slug": "hummus-con-pita-chips",
+      "category": "Snacks",
+      "summary": "Hummus cremoso con pita chips horneadas, AOVE y za'atar. Etiqueta: VG Alérgenos: Gluten, Sésamo",
+      "yieldQty": 98.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Hummus",
+          "qty": 60.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Pita chips",
+          "qty": 30.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Aceite de oliva virgen extra",
+          "qty": 6.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Za'atar",
+          "qty": 2.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Extender el hummus en un cuenco poco hondo, creando un hueco en el centro con el dorso de una cuchara.",
+        "Rociar con AOVE en el hueco.",
+        "Espolvorear za'atar por encima.",
+        "Servir los pita chips aparte para mojar."
+      ]
+    },
+    {
+      "kind": "montaje",
+      "title": "Bocaditos de Falafel",
+      "slug": "bocaditos-de-falafel",
+      "category": "Snacks",
+      "summary": "Falafel en formato bocado, hierbas frescas y salsa a elegir. Etiqueta: V Alérgenos: Leche (salsa de yogur con ajo) · verificar fritura compartida Ficha de montaje: Falafel bites",
+      "yieldQty": 143.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Falafel",
+          "qty": 110.0,
+          "unit": "g",
+          "notes": "4-5 uds"
+        },
+        {
+          "name": "Hierbas frescas",
+          "qty": 3.0,
+          "unit": "g",
+          "notes": "mix"
+        },
+        {
+          "name": "Salsa a elegir",
+          "qty": 30.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Freír el falafel fresco (ver ficha de Falafel en Recetas Base) o recalentar en horno/airfryer 2-3 min si ya estaba frito y en espera.",
+        "Disponer en plato.",
+        "Espolvorear hierbas frescas picadas.",
+        "Servir con la salsa elegida por el cliente aparte"
+      ]
+    },
+    {
+      "kind": "montaje",
+      "title": "Patatas Doradas",
+      "slug": "patatas-doradas",
+      "category": "Snacks",
+      "summary": "Patatas doradas, sal, AOVE y salsa a elegir. Etiqueta: V · VG sólo con salsa vegana Alérgenos: Leche (salsa de yogur con ajo, salsa por defecto) Ficha de montaje: Patatas",
+      "yieldQty": 220.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Patata",
+          "qty": 180.0,
+          "unit": "g",
+          "notes": "en gajos"
+        },
+        {
+          "name": "Sal",
+          "qty": 2.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Aceite de oliva virgen extra",
+          "qty": 8.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Salsa a elegir",
+          "qty": 30.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Cortar la patata en gajos o bastones (preparación previa en batch).",
+        "Precocer en batch y freír en aceite a demanda (tiempo y temperatura a fijar en la Sesión 1).",
+        "Salar recién salida de la freidora.",
+        "Rociar con un hilo de AOVE.",
+        "Servir con la salsa elegida aparte."
+      ]
+    },
+    {
+      "kind": "montaje",
+      "title": "Boniato Crujiente",
+      "slug": "boniato-crujiente",
+      "category": "Snacks",
+      "summary": "Boniato crujiente, especias suaves y salsa a elegir. Etiqueta: V · VG sólo con salsa vegana Alérgenos: Leche (salsa de yogur con ajo, salsa por defecto) Ficha de montaje: Boniato",
+      "yieldQty": 214.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Boniato",
+          "qty": 180.0,
+          "unit": "g",
+          "notes": "en bastones"
+        },
+        {
+          "name": "Sal",
+          "qty": 2.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Especias suaves",
+          "qty": 2.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Salsa a elegir",
+          "qty": 30.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Cortar el boniato en bastones (preparación previa en batch).",
+        "Precocer en batch y freír en aceite a demanda (tiempo y temperatura a fijar en la Sesión 1).",
+        "Sazonar con sal y especias suaves recién salido.",
+        "Servir con la salsa elegida aparte."
+      ]
+    },
+    {
+      "kind": "montaje",
+      "title": "Olivas aliñadas",
+      "slug": "olivas-alinadas",
+      "category": "Snacks",
+      "summary": "Aceitunas verdes aliñadas con za'atar, AOVE y limón. Etiqueta: VG Alérgenos: Sulfitos",
+      "yieldQty": null,
+      "yieldUnit": null,
+      "ingredients": [],
+      "steps": []
+    },
+    {
+      "kind": "montaje",
+      "title": "Picoteo Solana (2 personas)",
+      "slug": "picoteo-solana-2-personas",
+      "category": "Snacks",
+      "summary": "Selección curada para compartir: anchoas del Cantábrico, boquerones en vinagre, mejillones en escabeche y escopinyes al natural, con pita chips para acompañar. Alérgenos: Pescado, Moluscos, Sulfitos, Gluten (por los pita chips)",
+      "yieldQty": 320.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Anchoas del Cantábrico",
+          "qty": 40.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Boquerones en vinagre",
+          "qty": 60.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Mejillones en escabeche",
+          "qty": 80.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Escopinyes al natural",
+          "qty": 80.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Pita chips",
+          "qty": 60.0,
+          "unit": "g",
+          "notes": null
+        }
+      ],
+      "steps": [
+        "Disponer cada conserva en su propio cuenco pequeño o directamente en la lata/tarro de origen, sin mezclar.",
+        "Colocar los pita chips en un cuenco aparte para picar.",
+        "Servir todo junto en una tabla o bandeja para compartir entre 2 personas.",
+        "Versión sin gluten: retirar los pita chips."
+      ]
+    },
+    {
+      "kind": "montaje",
+      "title": "Yogur Griego con Frutos Secos, Miel y Canela",
+      "slug": "yogur-griego-con-frutos-secos-miel-y-canela",
+      "category": "Dolc",
+      "summary": "Yogur griego natural, almendras, nueces y avellanas, miel, canela y avena, fresa deshidrada a trozos Etiqueta: V Alérgenos: Leche, Frutos secos, Gluten",
+      "yieldQty": 241.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Yogur griego natural",
+          "qty": 150.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Almendras, nueces y avellanas",
+          "qty": 40.0,
+          "unit": "g",
+          "notes": "troceadas"
+        },
+        {
+          "name": "Avena",
+          "qty": 20.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Miel",
+          "qty": 20.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Canela en polvo",
+          "qty": 1.0,
+          "unit": "g",
+          "notes": null
+        },
+        {
+          "name": "Fresa deshidratada",
+          "qty": 10.0,
+          "unit": "g",
+          "notes": "a trozos"
+        }
+      ],
+      "steps": [
+        "Tostar la avena y los frutos secos troceados juntos (horno o sartén) hasta dorar ligeramente — mejora sabor y textura frente a servirlos crudos.",
+        "Servir el yogur griego en un cuenco, alisando la superficie.",
+        "Espolvorear la mezcla de avena y frutos secos tostados.",
+        "Rociar con miel en hilo.",
+        "Espolvorear la canela.",
+        "Rematar con la fresa deshidratada a trozos.",
+        "Servir fresco de nevera."
+      ]
+    },
+    {
+      "kind": "montaje",
+      "title": "Cuadrado de Chocolate y Tahini (servicio)",
+      "slug": "cuadrado-de-chocolate-y-tahini-montaje",
+      "category": "Dolc",
+      "summary": "Cuadrado tierno de chocolate negro y tahini. Etiqueta: V Alérgenos: Gluten, Huevo, Leche, Soja, Sésamo",
+      "yieldQty": 55.0,
+      "yieldUnit": "g",
+      "ingredients": [
+        {
+          "name": "Cuadrado de Chocolate y Tahini",
+          "qty": 1,
+          "unit": "ud",
+          "notes": "Unidad ya horneada, unos 55 g. La elaboración está en la receta base."
+        }
+      ],
+      "steps": [
+        "Cortar la bandeja horneada (ver Bases) en 16 cuadrados iguales una vez fría por completo.",
+        "Conservar en recipiente hermético a temperatura ambiente hasta 4 días, o en nevera hasta 8 — atemperar antes de servir para recuperar la textura fundente.",
+        "Servir en plato o para llevar, sin necesidad de montaje adicional."
+      ]
+    },
+    {
+      "kind": "carta",
+      "title": "Croissant",
+      "slug": "croissant",
+      "category": "Dolc",
+      "summary": "Croissant clásico de mantequilla A.O.P., hojaldrado y dorado. Alérgenos: Gluten, Huevo, Leche",
+      "yieldQty": null,
+      "yieldUnit": null,
+      "ingredients": [],
+      "steps": []
+    },
+    {
+      "kind": "carta",
+      "title": "Pain au chocolat",
+      "slug": "pain-au-chocolat",
+      "category": "Dolc",
+      "summary": "Misma masa y proceso que el Croissant, con dos bastones de chocolate negro. Alérgenos: Gluten, Huevo, Leche, Soja",
+      "yieldQty": null,
+      "yieldUnit": null,
+      "ingredients": [],
+      "steps": []
+    }
+  ]
+}

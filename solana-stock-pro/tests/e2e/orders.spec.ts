@@ -48,30 +48,30 @@ test('admin plans a supplier order and receives it into stock', async ({ page })
   await nav.getByRole('link', { name: 'Planificar pedido' }).click();
   await expect(page.getByRole('heading', { name: 'Planificar pedido' })).toBeVisible();
   const block = page.locator('section').filter({
-    has: page.getByRole('heading', { name: 'Distribuciones Mediterráneo' }),
+    has: page.getByRole('heading', { name: 'Obrador local (Enrich, Ballbeni)' }),
   });
-  const harina = block.locator('li').filter({ hasText: 'Harina de Almendra Ecológica' });
-  await expect(harina).toBeVisible();
-  const actText = (await harina.locator('p', { hasText: 'Act ' }).textContent()) || '';
+  const line = block.locator('li').filter({ hasText: 'Croissant (unidad)' });
+  await expect(line).toBeVisible();
+  const actText = (await line.locator('p', { hasText: 'Act ' }).textContent()) || '';
   const current = Number((actText.match(/Act\s+([\d.,]+)/)?.[1] || '0').replace(/\./g, '').replace(',', '.'));
   await shot(page, 'plan', 1280);
   await shot(page, 'plan', 375);
 
-  await harina.getByLabel('Cantidad de Harina de Almendra Ecológica').fill('1');
+  await line.getByLabel('Cantidad de Croissant (unidad)').fill('1');
   await block.getByRole('button', { name: 'Pedido lanzado' }).click();
-  await expect(page.getByText('Pedido lanzado — Distribuciones Mediterráneo')).toBeVisible();
+  await expect(page.getByText('Pedido lanzado — Obrador local (Enrich, Ballbeni)')).toBeVisible();
 
   await page.getByRole('main').getByRole('link', { name: 'Historial de pedidos' }).click();
   await expect(page.getByRole('heading', { name: 'Historial de pedidos' })).toBeVisible();
-  await page.getByRole('button', { name: /Distribuciones Mediterráneo/ }).first().click();
+  await page.getByRole('button', { name: /Obrador local \(Enrich, Ballbeni\)/ }).first().click();
   await shot(page, 'detail', 1280);
   await page.getByRole('button', { name: 'Recibir en stock' }).click();
   await expect(page.getByText('Recepción registrada')).toBeVisible();
   await expect(page.getByText('Recibido', { exact: true })).toBeVisible();
 
   await nav.getByRole('link', { name: 'Stock' }).click();
-  await page.getByPlaceholder('Buscar…').fill('Harina de Almendra');
-  await expect(page.getByRole('button', { name: /Harina de Almendra Ecológica/ })).toContainText(
+  await page.getByPlaceholder('Buscar…').fill('Croissant (unidad)');
+  await expect(page.getByRole('button', { name: /Croissant \(unidad\)/ })).toContainText(
     String(current + 1),
   );
 });
