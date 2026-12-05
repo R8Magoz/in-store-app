@@ -17,7 +17,7 @@ Logo colour #455371 — logo artwork only, never a UI token.
 
 ## Text and neutrals
 
-Stock app ink (the shell layout is shared; the ink is not the expense app):
+Stock app ink:
 
 - Text: #1F1F1F (never #000 / #000000)
 - text-muted: #5C5A55
@@ -58,4 +58,4 @@ JetBrains Mono for all functional UI text (400/500/600/700). The hand-made Solan
 
 ## Shell
 
-Same frame as the expense app. Desktop: 220px white sidebar, logo, uppercase tagline, vertical links. The active link is a teja tint with a 3px teja bar on the left. The account sits at the bottom and opens Salir. Phone: white header and a bottom bar with the same destinations.
+Tablet frame. A sticky header holds the logo, the signed-in name, and Salir. Destinations are wrapping chips, at least 44px tall, with the active chip filled in teja. The page scrolls under that header at full content width. There is no side column and no bottom bar.

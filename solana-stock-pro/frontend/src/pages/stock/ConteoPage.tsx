@@ -291,7 +291,7 @@ export default function ConteoPage({ basePath }: Props) {
   const showClosedBanner = !session && closed?.status === 'cerrado' && closed.closedAt;
 
   return (
-    <div className="space-y-4 pb-24 md:pb-8">
+    <div className="space-y-4 pb-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-2">
         <div>
           <Link to={basePath} className="text-sm font-semibold text-teja hover:underline">
