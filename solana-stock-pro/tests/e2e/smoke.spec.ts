@@ -41,21 +41,23 @@ async function login(page: Page, email: string, password: string) {
 }
 
 test.describe('smoke', () => {
-  test('admin reaches /admin and opens Usuarios', async ({ page }) => {
+  test('admin lands on Conteo and Usuarios stays reachable', async ({ page }) => {
     const consoleGuard = attachConsoleGuards(page);
     await login(page, adminEmail, adminPassword);
-    await expect(page).toHaveURL(/\/admin\/?$/);
-    await page.getByRole('navigation', { name: 'Administración' }).getByRole('link', { name: 'Usuarios' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Fichar' })).toHaveCount(0);
+    await page.goto('/admin/usuarios');
     await expect(page).toHaveURL(/\/admin\/usuarios\/?$/);
     await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();
     consoleGuard.assertClean();
   });
 
-  test('user lands on /tienda', async ({ page }) => {
+  test('user lands on Conteo', async ({ page }) => {
     const consoleGuard = attachConsoleGuards(page);
     await login(page, userEmail, userPassword);
-    await expect(page).toHaveURL(/\/tienda\/?$/);
-    await expect(page.getByRole('heading', { name: 'Conteo y operaciones' })).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
     consoleGuard.assertClean();
   });
 });

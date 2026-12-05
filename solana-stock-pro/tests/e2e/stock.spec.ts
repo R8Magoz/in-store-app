@@ -28,6 +28,7 @@ async function login(page: Page, email: string, password: string) {
 }
 
 async function logout(page: Page) {
+  await page.getByRole('link', { name: 'Ajustes' }).click();
   await page.getByRole('button', { name: 'Salir' }).click();
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
 }
@@ -47,7 +48,7 @@ test.describe('stock ledger e2e', () => {
     test.setTimeout(90_000);
     // Ensure some inicial stock via admin API session
     await login(page, adminEmail, adminPassword);
-    await expect(page).toHaveURL(/\/admin\/?$/);
+    await expect(page).toHaveURL(/\/$/);
 
     const openRes = await page.request.get('/api/stock/counts/sessions/open');
     const openBody = await openRes.json();
@@ -90,8 +91,8 @@ test.describe('stock ledger e2e', () => {
     // Logout admin → user counts
     await logout(page);
     await login(page, userEmail, userPassword);
-    await expect(page).toHaveURL(/\/tienda\/?$/);
-    await page.goto('/tienda/stock/conteo');
+    await expect(page).toHaveURL(/\/$/);
+    await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
     await expect(page.getByText('Progreso')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Finalizar conteo' })).toHaveCount(0);
@@ -126,7 +127,7 @@ test.describe('stock ledger e2e', () => {
 
     await logout(page);
     await login(page, adminEmail, adminPassword);
-    await expect(page).toHaveURL(/\/admin\/?$/);
+    await expect(page).toHaveURL(/\/$/);
     await page.goto('/admin/stock/conteo');
     await page.getByRole('button', { name: 'Finalizar conteo' }).click();
     await expect(page.getByText('Faltan productos por revisar y confirmar')).toBeVisible();

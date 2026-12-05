@@ -1,13 +1,9 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import ChangePasswordPage from './pages/ChangePasswordPage';
 import LoginPage from './pages/LoginPage';
-import TiendaPortalPage from './pages/TiendaPortalPage';
-import UserLayout from './pages/UserLayout';
-import AdminHome from './pages/admin/AdminHome';
-import AdminLayout from './pages/admin/AdminLayout';
 import PlanificarPage from './pages/admin/PlanificarPage';
 import PedidosPage from './pages/admin/PedidosPage';
 import UsuariosPage from './pages/admin/UsuariosPage';
@@ -23,6 +19,8 @@ import MermaPage from './pages/stock/MermaPage';
 import ConteoPage from './pages/stock/ConteoPage';
 import CountHistoryPage from './pages/stock/CountHistoryPage';
 import { ColdStartGate } from './components/ColdStartGate';
+import { StoreLayout } from './components/StoreLayout';
+import AjustesHub from './pages/AjustesHub';
 import './index.css';
 
 function Shell() {
@@ -70,8 +68,12 @@ function HomeRedirect() {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
   if (user.passwordResetRequired) return <Navigate to="/cambiar-clave" replace />;
-  if (user.role === 'user') return <Navigate to="/tienda" replace />;
-  return <Navigate to="/admin" replace />;
+  return <Navigate to="/" replace />;
+}
+
+function GuideLegacyRedirect() {
+  const { idOrSlug } = useParams();
+  return <Navigate to={`/recetas/${idOrSlug || ''}`} replace />;
 }
 
 function LoginGate() {
@@ -123,45 +125,45 @@ const router = createBrowserRouter([
           {
             element: <RequirePasswordOk />,
             children: [
-              { path: '/', element: <HomeRedirect /> },
               {
-                path: '/admin',
-                element: <RequireAdmin />,
+                path: '/',
+                element: <StoreLayout />,
                 children: [
+                  { index: true, element: <ConteoPage /> },
+                  { path: 'historial', element: <CountHistoryPage /> },
+                  { path: 'recetas', element: <GuidesListPage basePath="/recetas" /> },
+                  { path: 'recetas/:idOrSlug', element: <GuideDetailPage basePath="/recetas" /> },
+                  { path: 'ajustes', element: <AjustesHub /> },
                   {
-                    element: <AdminLayout />,
+                    path: 'admin',
+                    element: <RequireAdmin />,
                     children: [
-                      { index: true, element: <AdminHome /> },
-                      { path: 'guias', element: <GuidesListPage basePath="/admin/guias" /> },
-                      { path: 'guias/:idOrSlug', element: <GuideDetailPage basePath="/admin/guias" /> },
+                      { index: true, element: <Navigate to="/" replace /> },
+                      { path: 'guias', element: <Navigate to="/recetas" replace /> },
+                      { path: 'guias/:idOrSlug', element: <GuideLegacyRedirect /> },
                       { path: 'planificar', element: <PlanificarPage /> },
                       { path: 'catalogo', element: <CatalogoPage /> },
                       { path: 'directorio', element: <DirectorioPage /> },
                       { path: 'ajustes', element: <AjustesPage /> },
                       { path: 'stock', element: <StockPage basePath="/admin/stock" /> },
                       { path: 'stock/merma', element: <MermaPage basePath="/admin/stock" /> },
-                      { path: 'stock/conteo', element: <ConteoPage basePath="/admin/stock" /> },
-                      { path: 'log-conteos', element: <CountHistoryPage /> },
+                      { path: 'stock/conteo', element: <Navigate to="/" replace /> },
+                      { path: 'log-conteos', element: <Navigate to="/historial" replace /> },
                       { path: 'log-pedidos', element: <PedidosPage /> },
                       { path: 'usuarios', element: <UsuariosPage /> },
                     ],
                   },
-                ],
-              },
-              {
-                path: '/tienda',
-                element: <RequireUser />,
-                children: [
                   {
-                    element: <UserLayout />,
+                    path: 'tienda',
+                    element: <RequireUser />,
                     children: [
-                      { index: true, element: <TiendaPortalPage /> },
+                      { index: true, element: <Navigate to="/" replace /> },
                       { path: 'productos', element: <ProductosPage /> },
                       { path: 'stock', element: <StockPage basePath="/tienda/stock" /> },
                       { path: 'stock/merma', element: <MermaPage basePath="/tienda/stock" /> },
-                      { path: 'stock/conteo', element: <ConteoPage basePath="/tienda/stock" /> },
-                      { path: 'guias', element: <GuidesListPage basePath="/tienda/guias" /> },
-                      { path: 'guias/:idOrSlug', element: <GuideDetailPage basePath="/tienda/guias" /> },
+                      { path: 'stock/conteo', element: <Navigate to="/" replace /> },
+                      { path: 'guias', element: <Navigate to="/recetas" replace /> },
+                      { path: 'guias/:idOrSlug', element: <GuideLegacyRedirect /> },
                     ],
                   },
                 ],

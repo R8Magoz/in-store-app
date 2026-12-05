@@ -58,4 +58,4 @@ JetBrains Mono for all functional UI text (400/500/600/700). The hand-made Solan
 
 ## Shell
 
-Tablet frame. A sticky header holds the logo, the signed-in name, and Salir. Destinations are wrapping chips, at least 44px tall, with the active chip filled in teja. The page scrolls under that header at full content width. There is no side column and no bottom bar.
+Three destinations: Conteo, Historial and Recetas. Ajustes is a gear at the top right. On a phone the three tabs sit in a fixed bottom bar, each target at least 48px, with an icon and a label. On a laptop the same three tabs sit in the left column. The active tab is filled in teja.

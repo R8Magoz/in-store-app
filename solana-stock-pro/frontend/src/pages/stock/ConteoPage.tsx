@@ -6,7 +6,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { SolanaButton } from '../../components/SolanaButton';
 import { StockBar } from '../../components/StockBar';
 
-type Props = { basePath: string };
+type Props = { basePath?: string };
 
 type LineMeta = {
   countedQty: number;
@@ -35,7 +35,7 @@ function fechaOperativa(iso: string) {
   });
 }
 
-export default function ConteoPage({ basePath }: Props) {
+export default function ConteoPage({ basePath }: Props = {}) {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const [session, setSession] = useState<CountSession | null>(null);
@@ -294,9 +294,11 @@ export default function ConteoPage({ basePath }: Props) {
     <div className="space-y-4 pb-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-2">
         <div>
-          <Link to={basePath} className="text-sm font-semibold text-teja hover:underline">
-            ← Stock
-          </Link>
+          {basePath ? (
+            <Link to={basePath} className="text-sm font-semibold text-teja hover:underline">
+              ← Stock
+            </Link>
+          ) : null}
           <h1 className="text-2xl md:text-3xl text-text mt-1">Conteo del día</h1>
           <p className="text-xs md:text-sm text-text-muted">
             Confirma cada producto con Guardar aunque el stock no cambie.
