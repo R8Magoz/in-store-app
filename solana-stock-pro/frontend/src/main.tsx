@@ -4,6 +4,7 @@ import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-rou
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import ChangePasswordPage from './pages/ChangePasswordPage';
 import LoginPage from './pages/LoginPage';
+import AdminHome from './pages/admin/AdminHome';
 import PlanificarPage from './pages/admin/PlanificarPage';
 import PedidosPage from './pages/admin/PedidosPage';
 import UsuariosPage from './pages/admin/UsuariosPage';
@@ -123,7 +124,7 @@ const router = createBrowserRouter([
                 element: <StoreLayout />,
                 children: [
                   { index: true, element: <ConteoPage /> },
-                  { path: 'historial', element: <CountHistoryPage /> },
+                  { path: 'historial', element: <Navigate to="/admin/log-conteos" replace /> },
                   { path: 'recetas', element: <Navigate to="/" replace /> },
                   { path: 'recetas/:idOrSlug', element: <Navigate to="/" replace /> },
                   { path: 'ajustes', element: <AjustesHub /> },
@@ -131,7 +132,7 @@ const router = createBrowserRouter([
                     path: 'admin',
                     element: <RequireAdmin />,
                     children: [
-                      { index: true, element: <Navigate to="/" replace /> },
+                      { index: true, element: <AdminHome /> },
                       { path: 'guias', element: <Navigate to="/" replace /> },
                       { path: 'guias/:idOrSlug', element: <Navigate to="/" replace /> },
                       { path: 'planificar', element: <PlanificarPage /> },
@@ -141,7 +142,7 @@ const router = createBrowserRouter([
                       { path: 'stock', element: <StockPage basePath="/admin/stock" /> },
                       { path: 'stock/merma', element: <MermaPage basePath="/admin/stock" /> },
                       { path: 'stock/conteo', element: <Navigate to="/" replace /> },
-                      { path: 'log-conteos', element: <Navigate to="/historial" replace /> },
+                      { path: 'log-conteos', element: <CountHistoryPage /> },
                       { path: 'log-pedidos', element: <PedidosPage /> },
                       { path: 'usuarios', element: <UsuariosPage /> },
                     ],
