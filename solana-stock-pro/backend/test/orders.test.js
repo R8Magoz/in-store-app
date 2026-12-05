@@ -110,6 +110,20 @@ describe('purchase orders', () => {
     expect(again.status).toBe(409);
     const stockAfter = await getStock([productId]);
     expect(stockAfter[0].quantity).toBe(14);
+
+    const reopened = await admin.post(`/api/orders/${created.body.order.id}/reopen`).send({});
+    expect(reopened.status).toBe(200);
+    expect(reopened.body.order.status).toBe('enviado');
+    expect(reopened.body.movements).toHaveLength(1);
+    expect(reopened.body.movements[0].quantity).toBe(-10);
+    expect(reopened.body.movements[0].type).toBe('entrada');
+    const stockReopened = await getStock([productId]);
+    expect(stockReopened[0].quantity).toBe(4);
+    const movements = await pool.query(
+      `SELECT COUNT(*)::int AS n FROM stock_movements WHERE ref_id = $1`,
+      [created.body.order.id],
+    );
+    expect(movements.rows[0].n).toBe(2);
   });
 
   it('rounds quantity to the stored precision before the total', async () => {

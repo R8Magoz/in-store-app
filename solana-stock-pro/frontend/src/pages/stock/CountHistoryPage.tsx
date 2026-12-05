@@ -1,12 +1,30 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CountLine, CountSession } from '../../api/client';
 import { stockApi } from '../../api/client';
-import { SolanaButton } from '../../components/SolanaButton';
+
+function dayKey(iso?: string | null) {
+  if (!iso) return 'sin-fecha';
+  const d = new Date(iso);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function dayLabel(key: string) {
+  if (key === 'sin-fecha') return 'Sin fecha';
+  return new Date(`${key}T12:00:00`).toLocaleDateString('es-ES', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
 
 export default function CountHistoryPage() {
   const [sessions, setSessions] = useState<CountSession[]>([]);
-  const [selected, setSelected] = useState<CountSession | null>(null);
-  const [lines, setLines] = useState<CountLine[]>([]);
+  const [linesBySession, setLinesBySession] = useState<Record<string, CountLine[]>>({});
+  const [openDay, setOpenDay] = useState<string | null>(null);
   const [err, setErr] = useState('');
 
   const load = useCallback(async () => {
@@ -23,90 +41,94 @@ export default function CountHistoryPage() {
     load();
   }, [load]);
 
-  async function openSession(s: CountSession) {
-    setSelected(s);
+  const groups = useMemo(() => {
+    const map = new Map<string, CountSession[]>();
+    for (const s of sessions) {
+      const key = dayKey(s.closedAt || s.startedAt);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(s);
+    }
+    return [...map.entries()];
+  }, [sessions]);
+
+  async function toggleDay(key: string, daySessions: CountSession[]) {
+    if (openDay === key) {
+      setOpenDay(null);
+      return;
+    }
+    setOpenDay(key);
+    const missing = daySessions.filter((s) => !linesBySession[s.id]);
+    if (!missing.length) return;
     try {
-      const { lines: l } = await stockApi.getSession(s.id);
-      setLines(l);
+      const loaded = await Promise.all(missing.map((s) => stockApi.getSession(s.id)));
+      setLinesBySession((prev) => {
+        const next = { ...prev };
+        missing.forEach((s, i) => {
+          next[s.id] = loaded[i].lines;
+        });
+        return next;
+      });
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo cargar la sesión');
+      setErr(e instanceof Error ? e.message : 'No se pudo cargar el día');
     }
   }
 
-  if (selected) {
-    return (
-      <div className="space-y-4">
-        <SolanaButton type="button" variant="secondary" onClick={() => setSelected(null)}>
-          ← Volver
-        </SolanaButton>
-        <div>
-          <h1 className="text-xl md:text-2xl text-text">Conteo cerrado</h1>
-          <p className="text-sm text-text-muted mt-1">
-            {selected.closedAt
-              ? new Date(selected.closedAt).toLocaleString('es-ES')
-              : '—'}
-          </p>
-        </div>
-        <div className="overflow-x-auto border border-border rounded-xl bg-sal">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs uppercase text-text-muted border-b border-border-light">
-                <th className="px-3 py-2">Producto</th>
-                <th className="px-3 py-2">Esp.</th>
-                <th className="px-3 py-2">Cont.</th>
-                <th className="px-3 py-2">Diff</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((l) => (
-                <tr key={l.productId} className="border-b border-border-light">
-                  <td className="px-3 py-2 font-semibold">{l.productName}</td>
-                  <td className="px-3 py-2">{l.expectedQty}</td>
-                  <td className="px-3 py-2">{l.countedQty}</td>
-                  <td className="px-3 py-2">
-                    {(l.diff ?? 0) > 0 ? '+' : ''}
-                    {l.diff ?? 0}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 max-w-4xl">
       <div>
         <h1 className="text-2xl md:text-3xl text-text">Historial de conteos</h1>
-        <p className="text-sm text-text-muted mt-1">Sesiones cerradas y sus diferencias.</p>
+        <p className="text-sm text-text-muted mt-1">Pulsa cada día para ver el detalle.</p>
       </div>
       {err && <p className="text-sm text-rejected-text">{err}</p>}
-      {sessions.length === 0 ? (
+      {groups.length === 0 ? (
         <p className="text-sm text-text-muted py-8">Aún no hay conteos cerrados.</p>
       ) : (
-        <ul className="divide-y divide-border-light border border-border rounded-xl bg-sal overflow-hidden">
-          {sessions.map((s) => (
-            <li key={s.id}>
-              <button
-                type="button"
-                onClick={() => openSession(s)}
-                className="w-full text-left px-4 py-3 hover:bg-alpha-teja-4 min-h-[52px]"
-              >
-                <span className="block font-semibold text-text">
-                  {s.closedAt
-                    ? new Date(s.closedAt).toLocaleString('es-ES')
-                    : 'Sesión'}
-                </span>
-                <span className="block text-xs text-text-muted">
-                  {s.lineCount ?? 0} líneas
-                  {s.startedByName ? ` · ${s.startedByName}` : ''}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-2">
+          {groups.map(([key, daySessions]) => {
+            const open = openDay === key;
+            const lines = daySessions.flatMap((s) => linesBySession[s.id] || []);
+            return (
+              <section key={key} className="rounded-xl border border-border bg-sal overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleDay(key, daySessions)}
+                  className="w-full text-left px-4 py-3 min-h-[52px] flex items-center justify-between gap-3"
+                  aria-expanded={open}
+                >
+                  <span className="font-semibold text-text capitalize">{dayLabel(key)}</span>
+                  <span className="text-xs text-text-muted">
+                    {daySessions.length} {daySessions.length === 1 ? 'sesión' : 'sesiones'}
+                  </span>
+                </button>
+                {open && (
+                  <div className="border-t border-border-light px-4 py-3">
+                    {lines.length === 0 ? (
+                      <p className="text-sm text-text-muted">Cargando líneas…</p>
+                    ) : (
+                      <ul className="divide-y divide-border-light">
+                        {lines.map((l) => (
+                          <li key={`${l.productId}-${l.countedAt}`} className="py-2 flex justify-between gap-3 text-sm">
+                            <span className="font-semibold text-text">{l.productName}</span>
+                            <span className="text-text-muted shrink-0">
+                              {l.expectedQty} → <span className="text-teja font-semibold">{l.countedQty}</span>
+                              {l.unitAbrev ? ` ${l.unitAbrev}` : ''}
+                              {l.countedAt
+                                ? ` · ${new Date(l.countedAt).toLocaleTimeString('es-ES', {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}`
+                                : ''}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
       )}
     </div>
   );
