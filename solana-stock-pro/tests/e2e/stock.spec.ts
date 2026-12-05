@@ -44,10 +44,17 @@ async function shot(page: Page, name: string, width: number) {
 }
 
 test.describe('stock ledger e2e', () => {
-  test('user counts 3 products; admin closes; stock reflects diffs', async ({ page, request }) => {
+  test('user counts 3 products; admin closes; stock reflects diffs', async ({ page }) => {
+    test.setTimeout(90_000);
     // Ensure some inicial stock via admin API session
     await login(page, adminEmail, adminPassword);
     await expect(page).toHaveURL(/\/admin\/?$/);
+
+    const openRes = await page.request.get('/api/stock/counts/sessions/open');
+    const openBody = await openRes.json();
+    if (openBody.session?.id) {
+      await page.request.post(`/api/stock/counts/sessions/${openBody.session.id}/cancel`);
+    }
 
     await page.goto('/admin/stock');
     await expect(page.getByRole('heading', { name: 'Stock' })).toBeVisible();
@@ -86,21 +93,35 @@ test.describe('stock ledger e2e', () => {
     await login(page, userEmail, userPassword);
     await expect(page).toHaveURL(/\/tienda\/?$/);
     await page.goto('/tienda/stock/conteo');
-    await expect(page.getByRole('heading', { name: 'Conteo' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
+    await expect(page.getByText('Progreso')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Finalizar conteo' })).toHaveCount(0);
 
-    // Cancel any open session conflict: if start fails, continue existing
     const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
     if (await startBtn.isVisible()) {
       await startBtn.click();
     }
-    await expect(page.locator('input[inputmode="decimal"]').first()).toBeEnabled({ timeout: 5000 });
+    const cards = page.locator('article');
+    await expect(cards.first().locator('input[inputmode="decimal"]')).toBeEnabled({ timeout: 5000 });
 
-    const inputs = page.locator('input[inputmode="decimal"]');
-    const n = Math.min(await inputs.count(), 3);
+    const n = Math.min(await cards.count(), 3);
     for (let i = 0; i < n; i++) {
-      await inputs.nth(i).fill(String(3 + i));
+      const card = cards.nth(i);
+      await card.locator('input[inputmode="decimal"]').fill(String(3 + i));
+      await card.getByRole('button', { name: 'Guardar' }).click();
+      await expect(card.getByRole('button', { name: 'Reabrir edición' })).toBeVisible();
     }
-    await page.waitForTimeout(600);
+
+    await cards.first().getByRole('button', { name: 'Reabrir edición' }).click();
+    await expect(cards.first().getByText('En corrección')).toBeVisible();
+    await cards.first().locator('input[inputmode="decimal"]').fill('3');
+    await cards.first().getByRole('button', { name: 'Guardar' }).click();
+    await expect(cards.first().getByRole('button', { name: 'Reabrir edición' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Pendientes' }).click();
+    await expect(page.getByRole('button', { name: 'Reabrir edición' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Limpiar todo' }).click();
+
     await shot(page, 'conteo', 375);
     await shot(page, 'conteo', 1280);
 
@@ -108,12 +129,36 @@ test.describe('stock ledger e2e', () => {
     await login(page, adminEmail, adminPassword);
     await expect(page).toHaveURL(/\/admin\/?$/);
     await page.goto('/admin/stock/conteo');
-    await page.getByRole('button', { name: 'Cerrar conteo' }).click();
+    await page.getByRole('button', { name: 'Finalizar conteo' }).click();
+    await expect(page.getByText('Faltan productos por revisar y confirmar')).toBeVisible();
+
+    const stockRes = await page.request.get('/api/stock');
+    const stockBody = await stockRes.json();
+    const sessionRes = await page.request.get('/api/stock/counts/sessions/open');
+    const sessionId = (await sessionRes.json()).session.id as string;
+    const detailRes = await page.request.get(`/api/stock/counts/sessions/${sessionId}`);
+    const reviewed = new Set(
+      ((await detailRes.json()).lines as { productId: string; reviewed?: boolean }[])
+        .filter((l) => l.reviewed)
+        .map((l) => l.productId),
+    );
+    for (const product of stockBody.products as { id: string; quantity: number }[]) {
+      if (reviewed.has(product.id)) continue;
+      const saved = await page.request.put(`/api/stock/counts/sessions/${sessionId}/lines`, {
+        data: { productId: product.id, countedQty: product.quantity, reviewed: true },
+      });
+      expect(saved.ok()).toBeTruthy();
+    }
+
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
+    await page.getByRole('button', { name: 'Finalizar conteo' }).click();
     await expect(page.getByRole('heading', { name: 'Revisar cierre' })).toBeVisible();
     await shot(page, 'close-review', 1280);
     await shot(page, 'close-review', 375);
     await page.getByRole('button', { name: 'Confirmar cierre' }).click();
-    await expect(page.getByRole('heading', { name: 'Conteo' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
+    await expect(page.getByText('Sesión cerrada')).toBeVisible();
 
     await page.goto('/admin/stock');
     await expect(page.locator('ul li button').first()).toBeVisible();

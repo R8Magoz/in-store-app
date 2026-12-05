@@ -23,6 +23,25 @@ async function loginAs(role, email) {
   return agent;
 }
 
+async function confirmRemaining(agent, sessionId, skipIds) {
+  const { rows } = await pool.query(
+    `SELECT p.id, COALESCE(ps.quantity, 0)::float8 AS qty
+     FROM products p
+     LEFT JOIN product_stock ps ON ps.product_id = p.id
+     WHERE p.is_active = TRUE
+       AND NOT (p.id = ANY($1::uuid[]))`,
+    [skipIds],
+  );
+  for (const row of rows) {
+    const res = await agent.put(`/api/stock/counts/sessions/${sessionId}/lines`).send({
+      productId: row.id,
+      countedQty: Number(row.qty),
+      reviewed: true,
+    });
+    expect(res.status).toBe(200);
+  }
+}
+
 async function seedProduct(name = 'Producto stock') {
   const unit = await pool.query(
     `INSERT INTO units (name, abrev) VALUES ('Kilogramos-${name}', 'kg') RETURNING id`,
@@ -94,6 +113,8 @@ describe('stock ledger', () => {
       countedQty: 7,
     });
     expect(line.status).toBe(200);
+    expect(line.body.line.reviewed).toBe(true);
+    await confirmRemaining(admin, sessionId, [productId]);
 
     // Movement between counting and closing must be respected
     const mid = await pool.connect();
@@ -144,6 +165,7 @@ describe('stock ledger', () => {
       productId,
       countedQty: 4,
     });
+    await confirmRemaining(admin, sessionId, [productId]);
 
     const { rows: users } = await pool.query(`SELECT id FROM users WHERE email = 'admin-race@example.com'`);
     const actorId = users[0].id;
@@ -157,6 +179,31 @@ describe('stock ledger', () => {
     expect(fulfilled).toHaveLength(1);
     expect(rejected).toHaveLength(1);
     expect(rejected[0].reason.status).toBe(409);
+  });
+
+  it('close is blocked until every active product is reviewed', async () => {
+    const admin = await loginAs('admin', 'admin-pending@example.com');
+    const counted = await seedProduct('Reviewed');
+    await seedProduct('Still pending');
+    const start = await admin.post('/api/stock/counts/sessions').send({});
+    expect(start.status).toBe(201);
+    const sessionId = start.body.session.id;
+    await admin.put(`/api/stock/counts/sessions/${sessionId}/lines`).send({
+      productId: counted,
+      countedQty: 1,
+    });
+    const close = await admin.post(`/api/stock/counts/sessions/${sessionId}/close`).send({});
+    expect(close.status).toBe(400);
+    expect(close.body.error).toBe('Faltan productos por revisar y confirmar');
+    await admin.put(`/api/stock/counts/sessions/${sessionId}/lines`).send({
+      productId: counted,
+      countedQty: 1,
+      reviewed: false,
+    });
+    const reopened = await admin.get(`/api/stock/counts/sessions/${sessionId}`);
+    const line = reopened.body.lines.find((l) => l.productId === counted);
+    expect(line.reviewed).toBe(false);
+    expect(line.reopenedAt).toBeTruthy();
   });
 
   it('user cannot POST /api/stock/movements', async () => {

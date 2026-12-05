@@ -178,7 +178,10 @@ router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
               p.family_id AS "familyId", f.name AS "familyName",
               u.abrev AS "unitAbrev",
               cl.counted_qty::float8 AS "countedQty",
-              cl.note, cl.counted_at AS "countedAt"
+              cl.note, cl.counted_at AS "countedAt",
+              cl.reviewed,
+              cl.reviewed_at AS "reviewedAt",
+              cl.reopened_at AS "reopenedAt"
        FROM count_lines cl
        JOIN products p ON p.id = cl.product_id
        LEFT JOIN families f ON f.id = p.family_id
@@ -244,6 +247,7 @@ router.put('/counts/sessions/:id/lines', requireAuth, async (req, res, next) => 
     const productId = req.body?.productId;
     const rawQty = req.body?.countedQty;
     const note = req.body?.note != null ? String(req.body.note).trim() || null : null;
+    const reviewed = req.body?.reviewed === false ? false : true;
     if (!productId) return res.status(400).json({ error: 'El producto es obligatorio' });
 
     let countedQty = Number(
@@ -254,16 +258,23 @@ router.put('/counts/sessions/:id/lines', requireAuth, async (req, res, next) => 
     }
 
     const { rows } = await pool.query(
-      `INSERT INTO count_lines (session_id, product_id, counted_qty, counted_by, note, counted_at)
-       VALUES ($1, $2, $3, $4, $5, now())
+      `INSERT INTO count_lines (
+         session_id, product_id, counted_qty, counted_by, note, counted_at,
+         reviewed, reviewed_at, reopened_at
+       )
+       VALUES ($1, $2, $3, $4, $5, now(), $6, CASE WHEN $6 THEN now() ELSE NULL END, CASE WHEN $6 THEN NULL ELSE now() END)
        ON CONFLICT (session_id, product_id) DO UPDATE SET
          counted_qty = EXCLUDED.counted_qty,
          counted_by = EXCLUDED.counted_by,
-         note = EXCLUDED.note,
-         counted_at = now()
+         note = COALESCE(EXCLUDED.note, count_lines.note),
+         counted_at = now(),
+         reviewed = EXCLUDED.reviewed,
+         reviewed_at = CASE WHEN EXCLUDED.reviewed THEN now() ELSE count_lines.reviewed_at END,
+         reopened_at = CASE WHEN EXCLUDED.reviewed THEN NULL ELSE now() END
        RETURNING id, product_id AS "productId", counted_qty::float8 AS "countedQty",
-                 note, counted_at AS "countedAt"`,
-      [req.params.id, productId, countedQty, req.user.id, note],
+                 note, counted_at AS "countedAt", reviewed,
+                 reviewed_at AS "reviewedAt", reopened_at AS "reopenedAt"`,
+      [req.params.id, productId, countedQty, req.user.id, note, reviewed],
     );
 
     res.json({ line: rows[0] });
