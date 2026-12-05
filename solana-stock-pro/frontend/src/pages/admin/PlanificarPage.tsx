@@ -291,6 +291,10 @@ function PlanRow({
           <p className="text-[10px] uppercase font-semibold text-text-muted">Sugerido</p>
           <p className="text-base font-semibold text-text">{fmtQty(line.suggestedQty)}</p>
         </div>
+        <div className="text-center min-w-[4.25rem]">
+          <p className="text-[10px] uppercase font-semibold text-text-muted">Compra</p>
+          <p className="text-sm text-text">{fmtMoney(line.price)}</p>
+        </div>
         <div className="flex items-center rounded-lg border border-border bg-sal overflow-hidden">
           <button
             type="button"
