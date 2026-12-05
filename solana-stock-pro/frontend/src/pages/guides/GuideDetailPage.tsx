@@ -180,7 +180,6 @@ export default function GuideDetailPage({ basePath }: Props) {
         yieldQty: draft.yieldQty,
         yieldUnitId: draft.yieldUnitId || null,
         categoryId: draft.categoryId || null,
-        isPublished: draft.isPublished,
         ingredients: draft.ingredients.map((i, idx) => ({
           productId: i.productId || null,
           freeTextName: i.freeTextName || null,
@@ -210,6 +209,22 @@ export default function GuideDetailPage({ basePath }: Props) {
       } else {
         setErr(e instanceof Error ? e.message : 'Error al guardar');
       }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function setPublished(publish: boolean) {
+    if (!draft) return;
+    setSaving(true);
+    setErr('');
+    try {
+      const { guide: saved } = await guidesApi.setPublished(draft.id, publish);
+      setGuide(saved);
+      setDraft(cloneGuide(saved));
+      setToast(publish ? 'Publicada. La tienda ya puede verla.' : 'En borrador. La tienda ya no la ve.');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'No se pudo cambiar la publicación');
     } finally {
       setSaving(false);
     }
@@ -271,9 +286,20 @@ export default function GuideDetailPage({ basePath }: Props) {
           ← Volver al listado
         </Link>
         {isAdmin && !editing && (
-          <SolanaButton variant="secondary" onClick={startEdit} className="!gap-1.5">
-            <span aria-hidden>✎</span> Editar
-          </SolanaButton>
+          <div className="flex flex-wrap gap-2">
+            {!draft.isPublished ? (
+              <SolanaButton onClick={() => setPublished(true)} disabled={saving}>
+                Publicar
+              </SolanaButton>
+            ) : (
+              <SolanaButton variant="secondary" onClick={() => setPublished(false)} disabled={saving}>
+                Pasar a borrador
+              </SolanaButton>
+            )}
+            <SolanaButton variant="secondary" onClick={startEdit} className="!gap-1.5">
+              <span aria-hidden>✎</span> Editar
+            </SolanaButton>
+          </div>
         )}
       </div>
 
@@ -285,13 +311,15 @@ export default function GuideDetailPage({ basePath }: Props) {
       {err && <p className="text-sm toast toast--error rounded-lg px-3 py-2">{err}</p>}
 
       <div className="card !p-0 overflow-hidden">
-        <div className="aspect-[21/9] bg-alpha-teja-7">
-          {draft.coverImageUrl ? (
-            <img src={draft.coverImageUrl} alt="" className="w-full h-full object-cover" />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-text-muted text-sm">Sin portada</div>
-          )}
-        </div>
+        {(draft.coverImageUrl || editing) && (
+          <div className="aspect-[21/9] bg-alpha-teja-7">
+            {draft.coverImageUrl ? (
+              <img src={draft.coverImageUrl} alt="" className="w-full h-full object-cover" />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-text-muted text-sm">Sin portada</div>
+            )}
+          </div>
+        )}
         <div className="p-4 sm:p-6 space-y-4">
           <div className="flex flex-wrap gap-2 items-center">
             <EditableSelect
@@ -304,21 +332,10 @@ export default function GuideDetailPage({ basePath }: Props) {
               ]}
               className="!w-auto text-[11px] font-bold uppercase"
             />
-            {editing ? (
-              <label className="inline-flex items-center gap-2 text-sm font-semibold text-text">
-                <input
-                  type="checkbox"
-                  checked={draft.isPublished}
-                  onChange={(e) => touch((d) => ({ ...d, isPublished: e.target.checked }))}
-                />
-                Publicado
-              </label>
-            ) : (
-              !draft.isPublished && (
-                <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
-                  Borrador
-                </span>
-              )
+            {!draft.isPublished && (
+              <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
+                Borrador · la tienda no la ve
+              </span>
             )}
           </div>
 
@@ -372,7 +389,7 @@ export default function GuideDetailPage({ basePath }: Props) {
             </div>
             {draft.type === 'receta' && (
               <div>
-                <span className="text-[11px] font-bold uppercase text-text-muted block">Ración base</span>
+                <span className="text-[11px] font-bold uppercase text-text-muted block">Lote</span>
                 <div className="flex items-center gap-2">
                   <EditableNumber
                     editing={editing}
@@ -443,15 +460,15 @@ export default function GuideDetailPage({ basePath }: Props) {
         <section className="space-y-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <h2 className="text-xl text-text">Ingredientes</h2>
-            {!editing && yieldBase && (
+            {!editing && draft.ingredients.length > 0 && (
               <label className="text-sm text-text flex items-center gap-2">
-                Porciones
+                Lotes
                 <input
                   type="number"
-                  min={1}
-                  step={1}
+                  min={0.25}
+                  step="any"
                   value={portions}
-                  onChange={(e) => setPortions(Math.max(1, Number(e.target.value) || 1))}
+                  onChange={(e) => setPortions(Math.max(0.25, Number(e.target.value) || 1))}
                   className="w-20 rounded-lg border-2 border-border px-2 py-1.5 min-h-[40px]"
                 />
               </label>
@@ -510,6 +527,18 @@ export default function GuideDetailPage({ basePath }: Props) {
                         </option>
                       ))}
                     </select>
+                    <input
+                      value={ing.notes || ''}
+                      onChange={(e) =>
+                        touch((d) => {
+                          const ingredients = [...d.ingredients];
+                          ingredients[idx] = { ...ingredients[idx], notes: e.target.value };
+                          return { ...d, ingredients };
+                        })
+                      }
+                      placeholder="Nota"
+                      className="w-full sm:w-40 rounded-lg border border-border px-2 py-1.5 text-sm min-h-[40px]"
+                    />
                     <SolanaButton
                       variant="ghost"
                       className="!min-h-[40px] !text-xs"
@@ -570,8 +599,12 @@ export default function GuideDetailPage({ basePath }: Props) {
       {/* Steps */}
       <section className="space-y-3">
         <h2 className="text-xl text-text">Pasos</h2>
+        {steps.length === 0 && !editing && (
+          <p className="text-sm text-text-muted">Sin pasos. La ficha es de ingredientes o de servicio.</p>
+        )}
 
         {/* Mobile: one step */}
+        {steps.length > 0 && (
         <div className="md:hidden space-y-3">
           {steps[mobileStep] && (
             <StepCard
@@ -618,6 +651,7 @@ export default function GuideDetailPage({ basePath }: Props) {
             </SolanaButton>
           </div>
         </div>
+        )}
 
         {/* Desktop: full list */}
         <div className="hidden md:block space-y-4">

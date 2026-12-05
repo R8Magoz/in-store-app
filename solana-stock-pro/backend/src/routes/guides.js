@@ -116,8 +116,8 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
     const { rows } = await client.query(
       `INSERT INTO guides (
          type, title, slug, category_id, summary, cover_image_url,
-         prep_minutes, yield_qty, yield_unit_id, is_published, version, created_by, updated_by
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, FALSE, 1, $10, $10)
+         prep_minutes, yield_qty, yield_unit_id, is_published, version, edited_at, created_by, updated_by
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, FALSE, 1, now(), $10, $10)
        RETURNING id`,
       [
         type,
@@ -180,13 +180,15 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
     if (!title) return res.status(400).json({ error: 'El título es obligatorio' });
 
     const ingredients = Array.isArray(body.ingredients) ? body.ingredients : [];
-    const steps = Array.isArray(body.steps) ? body.steps : [];
+    const steps = (Array.isArray(body.steps) ? body.steps : [])
+      .map((st) => ({ ...st, instruction: String(st?.instruction || '').trim() }))
+      .filter((st) => st.instruction);
     const videoIds = Array.isArray(body.videoIds) ? body.videoIds : [];
 
     const ingErr = validateIngredients(type, ingredients);
     if (ingErr) return res.status(400).json({ error: ingErr });
-    if (steps.length === 0) {
-      return res.status(400).json({ error: 'La guía necesita al menos un paso' });
+    if (type === 'procedimiento' && steps.length === 0) {
+      return res.status(400).json({ error: 'El procedimiento necesita al menos un paso' });
     }
 
     await client.query('BEGIN');
@@ -209,14 +211,14 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
 
     const desiredSlug = body.slug ? slugify(body.slug) : slugify(title);
     const slug = await ensureUniqueSlug(client, desiredSlug, id);
-    const nextVersion = current.is_published ? Number(current.version) + 1 : Number(current.version);
-    const isPublished = Boolean(body.isPublished);
+    const isPublished = current.is_published;
+    const nextVersion = isPublished ? Number(current.version) + 1 : Number(current.version);
 
     await client.query(
       `UPDATE guides SET
          type = $1, title = $2, slug = $3, category_id = $4, summary = $5,
          cover_image_url = $6, prep_minutes = $7, yield_qty = $8, yield_unit_id = $9,
-         is_published = $10, version = $11, updated_at = now(), updated_by = $12
+         is_published = $10, version = $11, edited_at = now(), updated_at = now(), updated_by = $12
        WHERE id = $13`,
       [
         type,
@@ -325,7 +327,7 @@ router.post('/:id/publish', requireAuth, requireAdmin, async (req, res, next) =>
   try {
     const publish = req.body?.publish !== false;
     const { rows } = await pool.query(
-      `UPDATE guides SET is_published = $1, updated_at = now(), updated_by = $2
+      `UPDATE guides SET is_published = $1, edited_at = now(), updated_at = now(), updated_by = $2
        WHERE id = $3 AND is_active = TRUE
        RETURNING id, is_published AS "isPublished", version`,
       [publish, req.user.id, req.params.id],

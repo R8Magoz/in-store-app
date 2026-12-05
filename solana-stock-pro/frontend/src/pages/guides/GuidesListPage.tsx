@@ -16,6 +16,7 @@ export default function GuidesListPage({ basePath }: Props) {
   const [q, setQ] = useState('');
   const [type, setType] = useState('');
   const [categoryId, setCategoryId] = useState('');
+  const [status, setStatus] = useState<'all' | 'draft' | 'published'>('all');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -42,10 +43,25 @@ export default function GuidesListPage({ basePath }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type, categoryId]);
 
-  const filteredHint = useMemo(() => {
-    if (!isAdmin) return 'Solo guías publicadas';
-    return 'Incluye borradores';
-  }, [isAdmin]);
+  const pending = useMemo(() => guides.filter((g) => !g.isPublished).length, [guides]);
+  const visible = useMemo(() => {
+    if (!isAdmin || status === 'all') return guides;
+    if (status === 'draft') return guides.filter((g) => !g.isPublished);
+    return guides.filter((g) => g.isPublished);
+  }, [guides, isAdmin, status]);
+  const groups = useMemo(() => {
+    const order: string[] = [];
+    const byName = new Map<string, GuideListItem[]>();
+    for (const guide of visible) {
+      const name = guide.category?.name || 'Sin categoría';
+      if (!byName.has(name)) {
+        byName.set(name, []);
+        order.push(name);
+      }
+      byName.get(name)!.push(guide);
+    }
+    return order.map((name) => ({ name, guides: byName.get(name)! }));
+  }, [visible]);
 
   async function onSearch(e: FormEvent) {
     e.preventDefault();
@@ -74,7 +90,13 @@ export default function GuidesListPage({ basePath }: Props) {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl text-text">Recetas y guías</h1>
-          <p className="text-sm text-text-muted mt-1">{filteredHint}</p>
+          <p className="text-sm text-text-muted mt-1">
+            {isAdmin
+              ? pending
+                ? `${pending} por revisar. Publicar las deja ver en tienda.`
+                : 'Todas publicadas. La tienda ve las mismas.'
+              : 'Recetas publicadas para el servicio.'}
+          </p>
         </div>
         {isAdmin && (
           <SolanaButton className="w-full sm:w-auto shrink-0" onClick={createGuide} disabled={busy}>
@@ -116,43 +138,65 @@ export default function GuidesListPage({ basePath }: Props) {
         </SolanaButton>
       </form>
 
+      {isAdmin && (
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              ['all', 'Todas'],
+              ['draft', 'Por revisar'],
+              ['published', 'Publicadas'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setStatus(id)}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold border ${
+                status === id ? 'bg-teja text-white border-transparent' : 'bg-sal text-text border-border'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {err && <p className="text-sm toast toast--error rounded-lg px-3 py-2">{err}</p>}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {guides.map((g) => (
-          <Link
-            key={g.id}
-            to={`${basePath}/${g.slug || g.id}`}
-            className="card !p-0 overflow-hidden hover:shadow-card transition-shadow flex flex-col"
-          >
-            <div className="aspect-[16/10] bg-alpha-teja-7 overflow-hidden">
-              {g.coverImageUrl ? (
-                <img src={g.coverImageUrl} alt="" className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-text-muted text-sm">Sin portada</div>
-              )}
-            </div>
-            <div className="p-4 space-y-2 flex-1">
-              <div className="flex flex-wrap gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-alpha-teja-7 text-text border border-border/60">
-                  {g.type === 'receta' ? 'Receta' : 'Procedimiento'}
-                </span>
-                {isAdmin && !g.isPublished && (
-                  <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
-                    Borrador
-                  </span>
-                )}
-              </div>
-              <h2 className="text-lg text-text leading-snug">{g.title}</h2>
-              <p className="text-sm text-text-muted line-clamp-2">{g.summary || 'Sin resumen'}</p>
-              {g.category && <p className="text-xs text-azulejo font-semibold">{g.category.name}</p>}
-            </div>
-          </Link>
+      <div className="space-y-6">
+        {groups.map((group) => (
+          <section key={group.name} className="space-y-2">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-azulejo">{group.name}</h2>
+            <ul className="card !p-0 divide-y divide-border-light overflow-hidden">
+              {group.guides.map((g) => (
+                <li key={g.id}>
+                  <Link
+                    to={`${basePath}/${g.slug || g.id}`}
+                    className="flex items-start justify-between gap-3 px-4 py-3 hover:bg-alpha-teja-4"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-base text-text">{g.title}</span>
+                      <span className="block text-sm text-text-muted line-clamp-1 mt-0.5">
+                        {g.summary || 'Sin resumen'}
+                      </span>
+                    </span>
+                    {isAdmin && !g.isPublished && (
+                      <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
+                        Borrador
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
       </div>
 
-      {guides.length === 0 && !err && (
-        <p className="text-center text-sm text-text-muted py-10">No hay guías con estos filtros.</p>
+      {visible.length === 0 && !err && (
+        <p className="text-center text-sm text-text-muted py-10">
+          {isAdmin ? 'No hay guías con estos filtros.' : 'Todavía no hay recetas publicadas.'}
+        </p>
       )}
     </div>
   );

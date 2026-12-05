@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { CountSession, StockProduct } from '../../api/client';
-import { stockApi } from '../../api/client';
+import type { CountSession, GuideListItem, StockProduct } from '../../api/client';
+import { guidesApi, stockApi } from '../../api/client';
 
 export default function AdminHome() {
   const [products, setProducts] = useState<StockProduct[]>([]);
+  const [guides, setGuides] = useState<GuideListItem[]>([]);
   const [lastCount, setLastCount] = useState<CountSession | null>(null);
   const [err, setErr] = useState('');
 
@@ -12,12 +13,14 @@ export default function AdminHome() {
     let cancelled = false;
     (async () => {
       try {
-        const [{ products: rows }, { sessions }] = await Promise.all([
+        const [{ products: rows }, { sessions }, { guides: recipeRows }] = await Promise.all([
           stockApi.list(),
           stockApi.listSessions('cerrado'),
+          guidesApi.list(),
         ]);
         if (cancelled) return;
         setProducts(rows);
+        setGuides(recipeRows);
         setLastCount(sessions[0] ?? null);
       } catch (e) {
         if (!cancelled) setErr(e instanceof Error ? e.message : 'No se pudo cargar el resumen');
@@ -32,6 +35,7 @@ export default function AdminHome() {
   const isCritical = (p: StockProduct) => p.minStock > 0 && p.quantity <= p.minStock * 0.5;
   const critico = products.filter(isCritical).length;
   const bajo = products.filter((p) => p.status === 'bajo_minimo' && !isCritical(p)).length;
+  const porRevisar = guides.filter((g) => !g.isPublished).length;
 
   return (
     <div className="space-y-5">
@@ -82,6 +86,12 @@ export default function AdminHome() {
         <Link to="/admin/catalogo" className="card">
           <span className="block font-semibold text-text">Catálogo</span>
           <span className="block text-xs text-text-muted mt-0.5">Productos, mínimos y proveedores</span>
+        </Link>
+        <Link to="/admin/guias" className="card">
+          <span className="block font-semibold text-text">Recetas</span>
+          <span className="block text-xs text-text-muted mt-0.5">
+            {porRevisar ? `${porRevisar} por revisar antes de publicar` : 'Editar y publicar para la tienda'}
+          </span>
         </Link>
       </div>
     </div>

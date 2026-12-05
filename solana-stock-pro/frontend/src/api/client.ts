@@ -229,6 +229,11 @@ export const guidesApi = {
     api<{ guide: Guide }>('/api/guides', { method: 'POST', body: JSON.stringify(body) }),
   save: (id: string, body: Record<string, unknown>) =>
     apiWithStatus<{ guide: Guide }>(`/api/guides/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  setPublished: (id: string, publish: boolean) =>
+    api<{ guide: Guide }>(`/api/guides/${id}/publish`, {
+      method: 'POST',
+      body: JSON.stringify({ publish }),
+    }),
   categories: () => api<{ categories: GuideCategory[] }>('/api/guides/categories'),
 };
 
