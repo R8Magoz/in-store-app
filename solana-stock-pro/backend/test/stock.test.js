@@ -206,6 +206,47 @@ describe('stock ledger', () => {
     expect(line.reopenedAt).toBeTruthy();
   });
 
+  it('a line edit waits while the session row is locked for close', async () => {
+    await pool.query(
+      `UPDATE count_sessions SET status = 'cancelado', closed_at = now() WHERE status = 'abierto'`,
+    );
+    const admin = await loginAs('admin', 'admin-lock@example.com');
+    const productId = await seedProduct('Session lock');
+    const start = await admin.post('/api/stock/counts/sessions').send({});
+    expect(start.status).toBe(201);
+    const sessionId = start.body.session.id;
+    await admin.put(`/api/stock/counts/sessions/${sessionId}/lines`).send({
+      productId,
+      countedQty: 1,
+    });
+
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query(`SELECT id FROM count_sessions WHERE id = $1 FOR UPDATE`, [sessionId]);
+
+      const pending = admin.put(`/api/stock/counts/sessions/${sessionId}/lines`).send({
+        productId,
+        countedQty: 2,
+        reviewed: false,
+      });
+      const duringLock = await Promise.race([
+        pending.then((res) => ({ done: true, res })),
+        new Promise((resolve) => setTimeout(() => resolve({ done: false }), 400)),
+      ]);
+      expect(duringLock.done).toBe(false);
+
+      await holder.query('ROLLBACK');
+      const saved = await pending;
+      expect(saved.status).toBe(200);
+      expect(saved.body.line.reviewed).toBe(false);
+      expect(saved.body.line.countedQty).toBe(2);
+    } finally {
+      await holder.query('ROLLBACK').catch(() => {});
+      holder.release();
+    }
+  });
+
   it('user cannot POST /api/stock/movements', async () => {
     const user = await loginAs('user', 'user-stock@example.com');
     const productId = await seedProduct('User deny');
