@@ -17,11 +17,11 @@ Logo colour #455371 — logo artwork only, never a UI token.
 
 ## Text and neutrals
 
-Same ink as the expense app (the reference the team already uses):
+Stock app ink (the shell layout is shared; the ink is not the expense app):
 
-- Text: #1A1420 (never #000 / #000000)
-- text-muted: #5C5668
-- text-faint: #6E6878
+- Text: #1F1F1F (never #000 / #000000)
+- text-muted: #5C5A55
+- text-faint: #8C877E
 - border: #D8D4CB
 - border-light: #E5E0D8
 - surface-warm: #EDEAE2

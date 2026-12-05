@@ -13,10 +13,10 @@
   --color-harina: #f3f2ec;
   --color-sal: #ffffff;
 
-  /* Ink matches the live expense app. */
-  --color-text: #1a1420;
-  --color-text-muted: #5c5668;
-  --color-text-faint: #6e6878;
+  /* Stock app ink. The shell layout stays; these are not the expense-app inks. */
+  --color-text: #1f1f1f;
+  --color-text-muted: #5c5a55;
+  --color-text-faint: #8c877e;
   --color-border: #d8d4cb;
   --color-border-light: #e5e0d8;
   --color-border-panel: #e5ddd2;
