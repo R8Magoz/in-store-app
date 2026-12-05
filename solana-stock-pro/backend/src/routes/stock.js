@@ -237,8 +237,9 @@ router.post('/counts/sessions', requireAuth, async (req, res, next) => {
 });
 
 router.put('/counts/sessions/:id/lines', requireAuth, async (req, res, next) => {
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
     // Same row lock as close, so a reopen cannot land between the review check and the adjustments.
     const { rows: sessions } = await client.query(
@@ -294,11 +295,11 @@ router.put('/counts/sessions/:id/lines', requireAuth, async (req, res, next) => 
     await client.query('COMMIT');
     res.json({ line: rows[0] });
   } catch (e) {
-    await client.query('ROLLBACK');
+    if (client) await client.query('ROLLBACK').catch(() => {});
     if (e.code === '23503') return res.status(400).json({ error: 'Producto no válido' });
     next(e);
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
