@@ -267,12 +267,17 @@ function ProductsList({
               <span className="block font-semibold text-text truncate">{p.name}</span>
               <span className="block text-xs text-text-muted">
                 {[p.familyName, p.unitAbrev].filter(Boolean).join(' · ') || 'Sin familia'}
+                {p.minStock != null || p.targetStock != null
+                  ? ` · mín ${p.minStock ?? 0} / obj ${p.targetStock ?? 0}`
+                  : ''}
                 {!p.isActive ? ' · Inactivo' : ''}
               </span>
             </span>
             {p.imgUrl ? (
               <img src={p.imgUrl} alt="" className="w-10 h-10 rounded object-cover shrink-0" />
-            ) : null}
+            ) : (
+              <span className="w-10 h-10 rounded bg-surface-warm border border-border shrink-0" aria-hidden />
+            )}
           </button>
         </li>
       ))}
@@ -522,6 +527,24 @@ function ProductDetail({
               onChange={(v) => touch((d) => ({ ...d, imgUrl: v }))}
               placeholder="https://…"
             />
+            {editing && (
+              <input
+                type="file"
+                accept="image/*"
+                aria-label="Elegir imagen"
+                className="mt-2 block w-full text-xs text-text-muted"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    const url = typeof reader.result === 'string' ? reader.result : '';
+                    if (url) touch((d) => ({ ...d, imgUrl: url }));
+                  };
+                  reader.readAsDataURL(file);
+                }}
+              />
+            )}
           </div>
           <div>
             <label className="block text-xs font-bold uppercase tracking-wide text-text-muted mb-1">
@@ -599,6 +622,7 @@ function ProductDetail({
                   <th className="px-3 py-2">Formato</th>
                   <th className="px-3 py-2">Conv.</th>
                   <th className="px-3 py-2">Precio</th>
+                  <th className="px-3 py-2">Múlt.</th>
                   <th className="px-3 py-2">SKU</th>
                   {editing && <th className="px-3 py-2" />}
                 </tr>
@@ -715,6 +739,29 @@ function ProductDetail({
                         />
                       ) : (
                         link.price ?? '—'
+                      )}
+                    </td>
+                    <td className="px-3 py-2">
+                      {editing ? (
+                        <input
+                          type="number"
+                          step="0.001"
+                          min="0.001"
+                          className="inp !py-1 w-20"
+                          value={link.purchaseMultiple ?? 1}
+                          onChange={(e) =>
+                            touch((d) => ({
+                              ...d,
+                              suppliers: d.suppliers.map((s, i) =>
+                                i === idx
+                                  ? { ...s, purchaseMultiple: Number(e.target.value) || 1 }
+                                  : s,
+                              ),
+                            }))
+                          }
+                        />
+                      ) : (
+                        link.purchaseMultiple ?? 1
                       )}
                     </td>
                     <td className="px-3 py-2">
