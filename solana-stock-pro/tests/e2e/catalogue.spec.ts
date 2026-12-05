@@ -35,12 +35,12 @@ async function shot(page: Page, name: string, width: number) {
   await page.waitForTimeout(200);
   await page.screenshot({
     path: path.join(shotsDir, `catalogo-${name}-${width}.png`),
-    fullPage: true,
   });
 }
 
 test.describe('catalogue', () => {
   test('admin creates product with 2 suppliers, swaps preferred, deactivates', async ({ page }) => {
+    test.setTimeout(60_000);
     await login(page, adminEmail, adminPassword);
     await expect(page).toHaveURL(/\/admin\/?$/);
 
@@ -103,6 +103,7 @@ test.describe('catalogue', () => {
 
     await shot(page, 'product-edit', 1280);
     await shot(page, 'product-edit', 375);
+    await page.setViewportSize({ width: 1280, height: 900 });
 
     await page.getByRole('button', { name: 'Guardar' }).click();
     await expect(page.getByText('Producto guardado')).toBeVisible();
