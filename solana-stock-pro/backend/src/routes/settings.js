@@ -1,29 +1,34 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
-import { requireAdmin } from '../middleware/roles.js';
+import { ROLES, requireAdmin } from '../middleware/roles.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 
 const router = Router();
 
-function mapSettings(row) {
-  return {
+function mapSettings(row, { includeNotifyEmails = false } = {}) {
+  const settings = {
     storeName: row.store_name,
     currency: row.currency,
     defaultMinStock: row.default_min_stock != null ? Number(row.default_min_stock) : 0,
     allowedVideoHosts: row.allowed_video_hosts || [],
-    notifyEmails: row.notify_emails || [],
   };
+  if (includeNotifyEmails) {
+    settings.notifyEmails = row.notify_emails || [];
+  }
+  return settings;
 }
 
-router.get('/', requireAuth, async (_req, res, next) => {
+router.get('/', requireAuth, async (req, res, next) => {
   try {
     const { rows } = await pool.query(
       `SELECT store_name, currency, default_min_stock, allowed_video_hosts, notify_emails
        FROM app_settings WHERE id = 1`,
     );
     if (!rows[0]) return res.status(404).json({ error: 'Ajustes no encontrados' });
-    res.json({ settings: mapSettings(rows[0]) });
+    res.json({
+      settings: mapSettings(rows[0], { includeNotifyEmails: req.user.role === ROLES.ADMIN }),
+    });
   } catch (e) {
     next(e);
   }
@@ -109,7 +114,7 @@ router.patch('/', requireAuth, requireAdmin, async (req, res, next) => {
       req,
     });
 
-    res.json({ settings: mapSettings(rows[0]) });
+    res.json({ settings: mapSettings(rows[0], { includeNotifyEmails: true }) });
   } catch (e) {
     next(e);
   }
