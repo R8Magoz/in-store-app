@@ -1,3 +1,4 @@
+/** Staging (Cloudflare Pages) leaves this empty so requests stay same-origin `/api` via the Pages Function. Do not set VITE_API_BASE in staging. */
 const base = import.meta.env.VITE_API_BASE ?? '';
 
 export type User = {

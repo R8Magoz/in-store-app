@@ -1,0 +1,40 @@
+# FREE TIER ONLY. DB expires 30 days after creation (14-day grace).
+# Web sleeps after 15 min idle. Never set a paid plan here.
+
+databases:
+  - name: solana-stock-db
+    plan: free
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: solana-stock-api
+    runtime: node
+    plan: free
+    rootDir: solana-stock-pro/backend
+    buildCommand: npm ci
+    startCommand: npm run migrate && npm run seed && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: solana-stock-db
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: PROXY_SHARED_SECRET
+        generateValue: true
+      - key: NODE_ENV
+        value: staging
+      - key: AUTH_TEST_MODE
+        value: "true"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: INITIAL_ADMIN_EMAIL
+        value: r8magoz@gmail.com
+      - key: INITIAL_ADMIN_PASSWORD
+        value: "0000"
+      - key: CORS_ORIGIN
+        value: https://solana-stock.pages.dev

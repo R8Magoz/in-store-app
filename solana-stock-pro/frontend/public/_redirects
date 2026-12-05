@@ -1,0 +1,3 @@
+# SPA fallback. Cloudflare Pages Functions handle /api/* first, so this
+# must not intercept API proxy routes.
+/*    /index.html   200

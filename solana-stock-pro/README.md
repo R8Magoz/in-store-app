@@ -41,11 +41,65 @@ npm run dev
 
 Abre `http://localhost:5173`. El proxy de Vite reenvía `/api` a `http://localhost:4000`, así la cookie de sesión es **same-site** con el origen del front en desarrollo.
 
-## Producción (resumen)
+## Despliegue de prueba (gratis)
 
-- Sirve el frontend build detrás del mismo dominio que la API, o configura `CORS_ORIGIN` y `VITE_API_BASE` apuntando al origen público de la API.
+Staging gratuito en las cuentas de Marc: **frontend en Cloudflare Pages**, **API + Postgres en Render Free**. No uses planes de pago en `render.yaml` (comentario FREE TIER ONLY).
+
+**Límites:** la web de Render se duerme tras ~15 min de inactividad (arranque en frío hasta ~1 min). La base **free caduca a los 30 días** (+14 de gracia). Contraseñas **`0000`**: solo datos inventados / modo prueba (`AUTH_TEST_MODE=true`).
+
+### 1) Render Blueprint (API + DB)
+
+1. Abre [Render Dashboard](https://dashboard.render.com/) → **New** → **Blueprint**.
+2. Conecta el repo `R8Magoz/test1` (o `in-store-app`) y selecciona la rama con el `render.yaml` en la **raíz del repo**.
+3. Apply. Se crean `solana-stock-db` (Postgres 16, free) y `solana-stock-api` (Node free, `rootDir` = `solana-stock-pro/backend`).
+4. Espera el primer deploy (`migrate && seed && start`). Health: `https://<servicio>.onrender.com/api/health` → `{ ok, db, testMode }`.
+5. En el servicio web → **Environment**, copia el valor generado de **`PROXY_SHARED_SECRET`** (lo necesitas en Pages). Anota también la URL pública del servicio = `API_ORIGIN`.
+
+Variables ya definidas en el Blueprint (no hace falta inventarlas):
+
+| Key | Origen |
+|-----|--------|
+| `DATABASE_URL` | fromDatabase connectionString |
+| `SESSION_SECRET` | generateValue |
+| `PROXY_SHARED_SECRET` | generateValue → **copiar a Pages** |
+| `NODE_ENV` | `staging` |
+| `AUTH_TEST_MODE` | `true` |
+| `COOKIE_SECURE` / `TRUST_PROXY` | `true` |
+| `INITIAL_ADMIN_EMAIL` | `r8magoz@gmail.com` |
+| `INITIAL_ADMIN_PASSWORD` | `0000` |
+| `CORS_ORIGIN` | `https://solana-stock.pages.dev` |
+
+### 2) Cloudflare Pages (frontend + proxy `/api`)
+
+1. [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages** → **Create** → **Pages** → conectar el mismo repo.
+2. Ajustes de build:
+   - **Root directory:** `solana-stock-pro/frontend`
+   - **Build command:** `npm ci && npm run build`
+   - **Build output directory:** `dist`
+   - **Functions** viven en `functions/` (proxy `api/[[path]].ts`); no configures `VITE_API_BASE`.
+3. **Custom domain / project name** para que la URL sea `https://solana-stock.pages.dev` (o actualiza `CORS_ORIGIN` en Render si usas otro hostname).
+4. **Settings → Environment variables** (Production):
+
+| Variable | Valor |
+|----------|--------|
+| `API_ORIGIN` | `https://<solana-stock-api>.onrender.com` (sin `/api` final) |
+| `PROXY_SHARED_SECRET` | el mismo valor que en Render |
+
+5. Redeploy Pages. Abre `https://solana-stock.pages.dev`: si el API está dormido verás *Despertando el servidor…*; luego login con `r8magoz@gmail.com` / `0000`.
+
+### 3) Caducidad de la DB (30 días) — recrear
+
+1. En Render: borra el database `solana-stock-db` (y, si hace falta, el servicio web).
+2. Vuelve a sincronizar el **Blueprint** (o New Blueprint otra vez) → se crea DB + servicio nuevos.
+3. El `startCommand` vuelve a ejecutar `migrate && seed` → datos de prueba y admin `0000`.
+4. Actualiza `API_ORIGIN` en Pages si la URL del servicio cambió; el `PROXY_SHARED_SECRET` regenerado hay que copiarlo de nuevo.
+
+### Producción (resumen)
+
+- Sirve el frontend build detrás del mismo dominio que la API, o configura `CORS_ORIGIN` y (solo si no hay proxy same-origin) `VITE_API_BASE`.
 - `COOKIE_SECURE=true` y HTTPS obligatorio.
 - `TRUST_PROXY=true` si hay reverse proxy.
+- **Staging:** deja `VITE_API_BASE` vacío; el Pages Function hace de proxy.
 
 ## Variables de entorno
 
@@ -61,7 +115,9 @@ Abre `http://localhost:5173`. El proxy de Vite reenvía `/api` a `http://localho
 | `INITIAL_ADMIN_EMAIL` | backend | Email sembrado (default `r8magoz@gmail.com`) |
 | `INITIAL_ADMIN_PASSWORD` | backend | Contraseña temporal del seed (≥10; en modo prueba se ignora a favor de `0000`) |
 | `AUTH_TEST_MODE` | backend | `true` habilita modo prueba (prohibido con `NODE_ENV=production`) |
-| `VITE_API_BASE` | frontend | URL base de la API si no usas proxy (ej. prod) |
+| `PROXY_SHARED_SECRET` | backend + Pages | Secreto compartido del proxy `/api` (mismo valor en ambos) |
+| `API_ORIGIN` | Pages Function | Origen del API Render, sin path (`https://….onrender.com`) |
+| `VITE_API_BASE` | frontend | Solo si no hay proxy same-origin; **vacío en staging Pages** |
 
 `INITIAL_SUPER_ADMIN_EMAIL` / `INITIAL_SUPER_ADMIN_PASSWORD` siguen admitidos como alias deprecados (aviso en consola).
 
