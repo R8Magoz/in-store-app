@@ -167,7 +167,7 @@ export async function closeCountSession(sessionId, actorUserId) {
     const { rows: lines } = await client.query(
       `SELECT cl.product_id, cl.counted_qty::float8 AS counted_qty
        FROM count_lines cl
-       WHERE cl.session_id = $1`,
+       WHERE cl.session_id = $1 AND cl.reviewed = TRUE`,
       [sessionId],
     );
 

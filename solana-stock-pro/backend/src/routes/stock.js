@@ -237,13 +237,20 @@ router.post('/counts/sessions', requireAuth, async (req, res, next) => {
 });
 
 router.put('/counts/sessions/:id/lines', requireAuth, async (req, res, next) => {
+  const client = await pool.connect();
   try {
-    const { rows: sessions } = await pool.query(
-      `SELECT id, status FROM count_sessions WHERE id = $1`,
+    await client.query('BEGIN');
+    // Same row lock as close, so a reopen cannot land between the review check and the adjustments.
+    const { rows: sessions } = await client.query(
+      `SELECT id, status FROM count_sessions WHERE id = $1 FOR UPDATE`,
       [req.params.id],
     );
-    if (!sessions[0]) return res.status(404).json({ error: 'Sesión de conteo no encontrada' });
+    if (!sessions[0]) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Sesión de conteo no encontrada' });
+    }
     if (sessions[0].status !== 'abierto') {
+      await client.query('ROLLBACK');
       return res.status(409).json({ error: 'La sesión de conteo no está abierta' });
     }
 
@@ -251,16 +258,20 @@ router.put('/counts/sessions/:id/lines', requireAuth, async (req, res, next) => 
     const rawQty = req.body?.countedQty;
     const note = req.body?.note != null ? String(req.body.note).trim() || null : null;
     const reviewed = req.body?.reviewed === false ? false : true;
-    if (!productId) return res.status(400).json({ error: 'El producto es obligatorio' });
+    if (!productId) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'El producto es obligatorio' });
+    }
 
     let countedQty = Number(
       typeof rawQty === 'string' ? String(rawQty).replace(',', '.') : rawQty,
     );
     if (!Number.isFinite(countedQty) || countedQty < 0) {
+      await client.query('ROLLBACK');
       return res.status(400).json({ error: 'La cantidad contada no es válida' });
     }
 
-    const { rows } = await pool.query(
+    const { rows } = await client.query(
       `INSERT INTO count_lines (
          session_id, product_id, counted_qty, counted_by, note, counted_at,
          reviewed, reviewed_at, reopened_at
@@ -280,10 +291,14 @@ router.put('/counts/sessions/:id/lines', requireAuth, async (req, res, next) => 
       [req.params.id, productId, countedQty, req.user.id, note, reviewed],
     );
 
+    await client.query('COMMIT');
     res.json({ line: rows[0] });
   } catch (e) {
+    await client.query('ROLLBACK');
     if (e.code === '23503') return res.status(400).json({ error: 'Producto no válido' });
     next(e);
+  } finally {
+    client.release();
   }
 });
 
