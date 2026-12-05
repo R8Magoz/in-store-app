@@ -175,6 +175,10 @@ export async function closeCountSession(sessionId, actorUserId) {
     for (const line of lines) {
       const stockRows = await getStock([line.product_id], client);
       const current = Number(stockRows[0]?.quantity ?? 0);
+      await client.query(
+        `UPDATE count_lines SET expected_qty = $1 WHERE session_id = $2 AND product_id = $3`,
+        [current, sessionId, line.product_id],
+      );
       const counted = Number(line.counted_qty);
       const diff = counted - current;
       if (diff === 0) continue;

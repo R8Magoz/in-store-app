@@ -10,6 +10,7 @@ import {
   getOrder,
   listOrders,
   receiveOrder,
+  reopenOrder,
 } from '../services/orders.js';
 
 const router = Router();
@@ -83,6 +84,24 @@ router.post('/:id/receive', async (req, res, next) => {
     await writeAudit({
       actorUserId: req.user.id,
       action: ACTIONS.ORDER_RECEIVED,
+      entityType: 'purchase_order',
+      entityId: req.params.id,
+      metadata: { movementCount: result.movements.length },
+      req,
+    });
+    res.json(result);
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    next(e);
+  }
+});
+
+router.post('/:id/reopen', async (req, res, next) => {
+  try {
+    const result = await reopenOrder(req.params.id, req.user.id);
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.ORDER_REOPENED,
       entityType: 'purchase_order',
       entityId: req.params.id,
       metadata: { movementCount: result.movements.length },

@@ -525,6 +525,11 @@ export const ordersApi = {
       method: 'POST',
       body: '{}',
     }),
+  reopen: (id: string) =>
+    api<{ order: PurchaseOrder; movements: StockMovement[] }>(`/api/orders/${id}/reopen`, {
+      method: 'POST',
+      body: '{}',
+    }),
   cancel: (id: string) =>
     api<{ order: PurchaseOrder }>(`/api/orders/${id}/cancel`, {
       method: 'POST',

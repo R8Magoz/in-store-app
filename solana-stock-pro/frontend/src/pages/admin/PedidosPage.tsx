@@ -12,6 +12,33 @@ function fmtQty(n: number) {
   return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(n);
 }
 
+function dayKey(iso: string) {
+  const d = new Date(iso);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function dayLabel(key: string) {
+  return new Date(`${key}T12:00:00`).toLocaleDateString('es-ES', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+function groupByDay(orders: PurchaseOrder[]) {
+  const map = new Map<string, PurchaseOrder[]>();
+  for (const order of orders) {
+    const key = dayKey(order.sentAt);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key)!.push(order);
+  }
+  return [...map.entries()];
+}
+
 function statusBadge(status: PurchaseOrder['status']) {
   if (status === 'recibido') return { label: 'Recibido', className: 'badge badge--approved' };
   if (status === 'cancelado') return { label: 'Cancelado', className: 'badge badge--rejected' };
@@ -62,6 +89,23 @@ export default function PedidosPage() {
       await load();
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'No se pudo recibir el pedido');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reopen() {
+    if (!selected || selected.status !== 'recibido') return;
+    setBusy(true);
+    setErr('');
+    setMsg('');
+    try {
+      const { order } = await ordersApi.reopen(selected.id);
+      setSelected(order);
+      setMsg('Pedido reabierto. La recepción se compensó en el libro de stock.');
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'No se pudo reabrir el pedido');
     } finally {
       setBusy(false);
     }
@@ -145,16 +189,21 @@ export default function PedidosPage() {
           </div>
         )}
         {selected.status === 'recibido' && (
-          <p className="text-sm text-text-muted">
-            Recibido{' '}
-            {selected.receivedAt
-              ? new Date(selected.receivedAt).toLocaleString('es-ES', {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                })
-              : ''}
-            . La entrada quedó en el libro de stock.
-          </p>
+          <div className="space-y-2">
+            <p className="text-sm text-text-muted">
+              Recibido{' '}
+              {selected.receivedAt
+                ? new Date(selected.receivedAt).toLocaleString('es-ES', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })
+                : ''}
+              . La entrada quedó en el libro de stock.
+            </p>
+            <SolanaButton variant="secondary" disabled={busy} onClick={() => reopen()}>
+              Reabrir pedido
+            </SolanaButton>
+          </div>
         )}
       </div>
     );
@@ -177,35 +226,42 @@ export default function PedidosPage() {
           <p className="text-sm text-text">Todavía no hay pedidos.</p>
         </div>
       )}
-      <ul className="space-y-2">
-        {orders.map((order) => {
-          const badge = statusBadge(order.status);
-          return (
-            <li key={order.id}>
-              <button
-                type="button"
-                onClick={() => openOrder(order)}
-                className="w-full text-left card flex flex-wrap items-center justify-between gap-2"
-              >
-                <span>
-                  <span className="block font-semibold text-text">{order.supplierName}</span>
-                  <span className="block text-xs text-text-muted mt-0.5">
-                    {new Date(order.sentAt).toLocaleString('es-ES', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    })}{' '}
-                    · {order.lineCount} líneas
-                  </span>
-                </span>
-                <span className="flex items-center gap-2">
-                  <span className="text-sm text-text">{fmtMoney(order.total)}</span>
-                  <span className={badge.className}>{badge.label}</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="space-y-4">
+        {groupByDay(orders).map(([key, dayOrders]) => (
+          <section key={key} className="space-y-2">
+            <h2 className="text-xs font-bold uppercase tracking-wide text-text-muted capitalize">{dayLabel(key)}</h2>
+            <ul className="space-y-2">
+              {dayOrders.map((order) => {
+                const badge = statusBadge(order.status);
+                return (
+                  <li key={order.id}>
+                    <button
+                      type="button"
+                      onClick={() => openOrder(order)}
+                      className="w-full text-left card flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <span>
+                        <span className="block font-semibold text-text">{order.supplierName}</span>
+                        <span className="block text-xs text-text-muted mt-0.5">
+                          {new Date(order.sentAt).toLocaleString('es-ES', {
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                          })}{' '}
+                          · {order.lineCount} líneas
+                        </span>
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <span className="text-sm text-text">{fmtMoney(order.total)}</span>
+                        <span className={badge.className}>{badge.label}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

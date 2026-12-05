@@ -341,6 +341,70 @@ export async function receiveOrder(orderId, actorUserId) {
   }
 }
 
+/**
+ * Reopen a received order by appending the opposite entrada for each line.
+ * The original reception rows stay. Status returns to enviado.
+ */
+export async function reopenOrder(orderId, actorUserId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT id, status FROM purchase_orders WHERE id = $1 FOR UPDATE`,
+      [orderId],
+    );
+    if (!rows[0]) {
+      throw Object.assign(new Error('Pedido no encontrado'), { status: 404 });
+    }
+    if (rows[0].status !== 'recibido') {
+      throw Object.assign(new Error('Solo se puede reabrir un pedido recibido'), { status: 409 });
+    }
+
+    const { rows: lines } = await client.query(
+      `SELECT product_id, quantity::float8 AS quantity, conversion_to_base::float8 AS conversion_to_base
+       FROM purchase_order_lines WHERE order_id = $1`,
+      [orderId],
+    );
+
+    const movements = [];
+    for (const line of lines) {
+      const baseQty = round3(line.quantity * line.conversion_to_base);
+      if (!(baseQty > 0)) {
+        throw Object.assign(new Error('La cantidad en unidad base no es válida'), { status: 400 });
+      }
+      const movement = await insertMovement(client, {
+        productId: line.product_id,
+        quantity: -baseQty,
+        type: 'entrada',
+        reason: 'Reapertura de pedido',
+        refType: 'purchase_order',
+        refId: orderId,
+        createdBy: actorUserId,
+      });
+      movements.push(movement);
+    }
+
+    await client.query(
+      `UPDATE purchase_orders
+       SET status = 'enviado', received_at = NULL, updated_at = now(), updated_by = $1
+       WHERE id = $2`,
+      [actorUserId, orderId],
+    );
+    await client.query('COMMIT');
+    const order = await loadOrder(pool, orderId);
+    return { order, movements };
+  } catch (e) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      /* already aborted */
+    }
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
 export async function cancelOrder(orderId, actorUserId) {
   const client = await pool.connect();
   try {

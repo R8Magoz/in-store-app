@@ -181,7 +181,8 @@ router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
               cl.note, cl.counted_at AS "countedAt",
               cl.reviewed,
               cl.reviewed_at AS "reviewedAt",
-              cl.reopened_at AS "reopenedAt"
+              cl.reopened_at AS "reopenedAt",
+              cl.expected_qty::float8 AS "expectedQtyStored"
        FROM count_lines cl
        JOIN products p ON p.id = cl.product_id
        LEFT JOIN families f ON f.id = p.family_id
@@ -194,9 +195,11 @@ router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
     const stockRows = await getStock(lines.map((l) => l.productId));
     const stockById = Object.fromEntries(stockRows.map((s) => [s.productId, s.quantity]));
     const enriched = lines.map((l) => {
-      const expectedQty = Number(stockById[l.productId] ?? 0);
+      const live = Number(stockById[l.productId] ?? 0);
+      const expectedQty = l.expectedQtyStored != null ? Number(l.expectedQtyStored) : live;
+      const { expectedQtyStored: _stored, ...rest } = l;
       return {
-        ...l,
+        ...rest,
         expectedQty,
         diff: Number(l.countedQty) - expectedQty,
       };
