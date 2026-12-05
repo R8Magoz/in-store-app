@@ -6,7 +6,7 @@ export default function TiendaPortalPage() {
       <div>
         <h1 className="text-2xl md:text-3xl text-text">Conteo y operaciones</h1>
         <p className="text-sm text-text-muted mt-1 leading-relaxed">
-          Consulta stock, registra mermas y continúa el conteo abierto desde el móvil.
+          Consulta stock, registra mermas y continúa el conteo abierto.
         </p>
       </div>
       <div className="grid gap-3">
