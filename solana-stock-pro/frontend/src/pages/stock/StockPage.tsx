@@ -5,6 +5,7 @@ import { catalogueApi, stockApi } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { SolanaButton } from '../../components/SolanaButton';
 import { tokenSwatch } from '../admin/catalogo/colorTokens';
+import { StockBar } from '../../components/StockBar';
 import { statusBadge } from './stockStatus';
 
 type Props = { basePath: string };
@@ -16,6 +17,7 @@ export default function StockPage({ basePath }: Props) {
   const [families, setFamilies] = useState<Family[]>([]);
   const [q, setQ] = useState('');
   const [familyId, setFamilyId] = useState('');
+  const [status, setStatus] = useState('');
   const [err, setErr] = useState('');
   const [selected, setSelected] = useState<StockProduct | null>(null);
   const [movements, setMovements] = useState<StockMovement[]>([]);
@@ -181,8 +183,9 @@ export default function StockPage({ basePath }: Props) {
           placeholder="Buscar…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
+          aria-label="Buscar producto"
         />
-        <select className="inp" value={familyId} onChange={(e) => setFamilyId(e.target.value)}>
+        <select className="inp md:hidden" value={familyId} onChange={(e) => setFamilyId(e.target.value)} aria-label="Elegir familia">
           <option value="">Todas las familias</option>
           {families.map((f) => (
             <option key={f.id} value={f.id}>
@@ -191,34 +194,84 @@ export default function StockPage({ basePath }: Props) {
           ))}
         </select>
       </div>
+      <div className="hidden md:flex flex-wrap gap-1.5" aria-label="Familia">
+        <button
+          type="button"
+          onClick={() => setFamilyId('')}
+          className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-bold border ${
+            familyId === '' ? 'bg-azulejo text-sal border-azulejo' : 'bg-sal text-text-muted border-border'
+          }`}
+        >
+          Todas
+        </button>
+        {families.map((f) => (
+          <button
+            type="button"
+            key={f.id}
+            onClick={() => setFamilyId((prev) => (prev === f.id ? '' : f.id))}
+            className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-bold border ${
+              familyId === f.id ? 'bg-azulejo text-sal border-azulejo' : 'bg-sal text-text-muted border-border'
+            }`}
+          >
+            {f.name}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-1.5" aria-label="Estado">
+        {(
+          [
+            ['', 'Todos'],
+            ['sin_stock', 'Sin stock'],
+            ['bajo_minimo', 'Bajo mínimo'],
+            ['ok', 'OK'],
+            ['sobre_objetivo', 'Sobre objetivo'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => setStatus(id)}
+            className={`min-h-[34px] px-3 rounded-lg text-xs font-bold border ${
+              status === id ? 'bg-text text-sal border-text' : 'bg-sal text-text border-border'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
       {err && <p className="text-sm text-rejected-text">{err}</p>}
 
       <ul className="divide-y divide-border-light border border-border rounded-xl bg-sal overflow-hidden">
-        {products.map((p) => {
+        {products
+          .filter((p) => !status || p.status === status)
+          .map((p) => {
           const badge = statusBadge(p.status);
           return (
             <li key={p.id}>
               <button
                 type="button"
                 onClick={() => openProduct(p)}
-                className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-alpha-teja-4 min-h-[56px]"
+                className="w-full flex flex-col gap-2 px-4 py-3 text-left hover:bg-alpha-teja-4 min-h-[56px]"
               >
-                <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${tokenSwatch(p.familyColorToken)}`} />
-                <span className="flex-1 min-w-0">
-                  <span className="block font-semibold text-text truncate">{p.name}</span>
-                  <span className="block text-xs text-text-muted">
-                    {p.familyName || 'Sin familia'} · mín {p.minStock}
+                <span className="flex items-center gap-3 w-full">
+                  <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${tokenSwatch(p.familyColorToken)}`} />
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-semibold text-text truncate">{p.name}</span>
+                    <span className="block text-xs text-text-muted">
+                      {p.familyName || 'Sin familia'} · mín {p.minStock} · obj {p.targetStock}
+                    </span>
+                  </span>
+                  <span className="text-right shrink-0">
+                    <span className="block font-bold text-text">
+                      {p.quantity} {p.unitAbrev || ''}
+                    </span>
+                    <span className={`inline-block text-[10px] font-bold px-1.5 py-0.5 rounded ${badge.className}`}>
+                      {badge.label}
+                    </span>
                   </span>
                 </span>
-                <span className="text-right shrink-0">
-                  <span className="block font-bold text-text">
-                    {p.quantity} {p.unitAbrev || ''}
-                  </span>
-                  <span className={`inline-block text-[10px] font-bold px-1.5 py-0.5 rounded ${badge.className}`}>
-                    {badge.label}
-                  </span>
-                </span>
+                <StockBar actual={p.quantity} minimo={p.minStock} objetivo={p.targetStock} unidad={p.unitAbrev || ''} />
               </button>
             </li>
           );
