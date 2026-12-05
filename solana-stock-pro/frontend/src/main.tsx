@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, useParams } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import ChangePasswordPage from './pages/ChangePasswordPage';
 import LoginPage from './pages/LoginPage';
@@ -10,8 +10,6 @@ import UsuariosPage from './pages/admin/UsuariosPage';
 import CatalogoPage from './pages/admin/catalogo/CatalogoPage';
 import DirectorioPage from './pages/admin/DirectorioPage';
 import AjustesPage from './pages/admin/AjustesPage';
-import GuidesListPage from './pages/guides/GuidesListPage';
-import GuideDetailPage from './pages/guides/GuideDetailPage';
 import BrandKitPage from './pages/dev/BrandKitPage';
 import ProductosPage from './pages/tienda/ProductosPage';
 import StockPage from './pages/stock/StockPage';
@@ -71,11 +69,6 @@ function HomeRedirect() {
   return <Navigate to="/" replace />;
 }
 
-function GuideLegacyRedirect() {
-  const { idOrSlug } = useParams();
-  return <Navigate to={`/recetas/${idOrSlug || ''}`} replace />;
-}
-
 function LoginGate() {
   const { user, loading } = useAuth();
   if (loading) {
@@ -131,16 +124,16 @@ const router = createBrowserRouter([
                 children: [
                   { index: true, element: <ConteoPage /> },
                   { path: 'historial', element: <CountHistoryPage /> },
-                  { path: 'recetas', element: <GuidesListPage basePath="/recetas" /> },
-                  { path: 'recetas/:idOrSlug', element: <GuideDetailPage basePath="/recetas" /> },
+                  { path: 'recetas', element: <Navigate to="/" replace /> },
+                  { path: 'recetas/:idOrSlug', element: <Navigate to="/" replace /> },
                   { path: 'ajustes', element: <AjustesHub /> },
                   {
                     path: 'admin',
                     element: <RequireAdmin />,
                     children: [
                       { index: true, element: <Navigate to="/" replace /> },
-                      { path: 'guias', element: <Navigate to="/recetas" replace /> },
-                      { path: 'guias/:idOrSlug', element: <GuideLegacyRedirect /> },
+                      { path: 'guias', element: <Navigate to="/" replace /> },
+                      { path: 'guias/:idOrSlug', element: <Navigate to="/" replace /> },
                       { path: 'planificar', element: <PlanificarPage /> },
                       { path: 'catalogo', element: <CatalogoPage /> },
                       { path: 'directorio', element: <DirectorioPage /> },
@@ -162,8 +155,8 @@ const router = createBrowserRouter([
                       { path: 'stock', element: <StockPage basePath="/tienda/stock" /> },
                       { path: 'stock/merma', element: <MermaPage basePath="/tienda/stock" /> },
                       { path: 'stock/conteo', element: <Navigate to="/" replace /> },
-                      { path: 'guias', element: <Navigate to="/recetas" replace /> },
-                      { path: 'guias/:idOrSlug', element: <GuideLegacyRedirect /> },
+                      { path: 'guias', element: <Navigate to="/" replace /> },
+                      { path: 'guias/:idOrSlug', element: <Navigate to="/" replace /> },
                     ],
                   },
                 ],
