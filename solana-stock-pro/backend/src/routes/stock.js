@@ -135,9 +135,15 @@ router.get('/counts/sessions', requireAuth, async (req, res, next) => {
     let sql = `SELECT cs.id, cs.status, cs.started_at AS "startedAt", cs.closed_at AS "closedAt",
                       cs.notes, cs.started_by AS "startedBy", cs.closed_by AS "closedBy",
                       u.full_name AS "startedByName",
-                      (SELECT COUNT(*)::int FROM count_lines cl WHERE cl.session_id = cs.id) AS "lineCount"
+                      closer.full_name AS "closedByName",
+                      (SELECT COUNT(*)::int FROM count_lines cl WHERE cl.session_id = cs.id AND cl.reviewed = TRUE) AS "lineCount",
+                      (SELECT COUNT(*)::int FROM count_lines cl
+                        WHERE cl.session_id = cs.id AND cl.reviewed = TRUE
+                          AND cl.expected_qty IS NOT NULL
+                          AND cl.counted_qty <> cl.expected_qty) AS "alertCount"
                FROM count_sessions cs
                LEFT JOIN users u ON u.id = cs.started_by
+               LEFT JOIN users closer ON closer.id = cs.closed_by
                WHERE 1=1`;
     if (status) {
       params.push(status);

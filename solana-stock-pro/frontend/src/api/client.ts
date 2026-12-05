@@ -380,7 +380,9 @@ export type CountSession = {
   startedBy?: string | null;
   closedBy?: string | null;
   startedByName?: string | null;
+  closedByName?: string | null;
   lineCount?: number;
+  alertCount?: number;
 };
 
 export type CountLine = {
