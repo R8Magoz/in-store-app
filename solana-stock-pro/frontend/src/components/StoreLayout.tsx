@@ -30,14 +30,6 @@ function IconHistory() {
   );
 }
 
-function IconRecipes() {
-  return (
-    <svg viewBox="0 0 24 24" className="w-6 h-6" aria-hidden="true">
-      <path d="M7 4.5h10a1 1 0 0 1 1 1V20l-6-3-6 3V5.5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 function IconGear() {
   return (
     <svg viewBox="0 0 24 24" className="w-6 h-6" aria-hidden="true">
@@ -56,7 +48,6 @@ function IconGear() {
 const tabs: Tab[] = [
   { to: '/', label: 'Conteo', end: true, icon: IconCount },
   { to: '/historial', label: 'Historial', icon: IconHistory },
-  { to: '/recetas', label: 'Recetas', icon: IconRecipes },
 ];
 
 function tabClass(isActive: boolean, stacked: boolean) {
@@ -112,7 +103,7 @@ export function StoreLayout() {
       </div>
 
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-3 border-t border-border bg-sal"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-2 border-t border-border bg-sal"
         aria-label="Principal"
       >
         {tabs.map((tab) => (

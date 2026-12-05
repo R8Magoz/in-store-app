@@ -46,7 +46,12 @@ test.describe('smoke', () => {
     await login(page, adminEmail, adminPassword);
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Fichar' })).toHaveCount(0);
+    const nav = page.getByRole('navigation', { name: 'Principal' });
+    await expect(nav.getByRole('link', { name: 'Fichar' })).toHaveCount(0);
+    await expect(nav.getByRole('link', { name: 'Recetas' })).toHaveCount(0);
+    await page.goto('/recetas');
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
     await page.goto('/admin/usuarios');
     await expect(page).toHaveURL(/\/admin\/usuarios\/?$/);
     await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();
