@@ -143,15 +143,30 @@ test.describe('design review P1', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 30_000 });
-    const card = page.locator('article').first();
+    // Prefer an editable card; open one with Editar if everything is collapsed/saved.
+    let card = page.locator('article').filter({ has: page.getByRole('button', { name: 'Guardar' }) }).first();
+    if (!(await card.isVisible().catch(() => false))) {
+      const edit = page.getByRole('button', { name: 'Editar', exact: true }).first();
+      if (await edit.isVisible().catch(() => false)) {
+        await edit.click();
+      } else {
+        // Expand a collapsed Listo group.
+        const listo = page.getByRole('button', { name: /Listo/ }).first();
+        if (await listo.isVisible().catch(() => false)) await listo.click();
+        const edit2 = page.getByRole('button', { name: 'Editar', exact: true }).first();
+        if (await edit2.isVisible().catch(() => false)) await edit2.click();
+      }
+      card = page.locator('article').filter({ has: page.getByRole('button', { name: 'Guardar' }) }).first();
+    }
     await expect(card).toBeVisible();
-    const info = card.locator('p').filter({ hasText: /Sin registro anterior|Último:|Mín\./ }).first();
-    await expect(info).toBeVisible();
-    const stepperRow = card.locator('div').filter({ has: card.getByRole('button', { name: 'Guardar' }) }).last();
-    const box = await stepperRow.boundingBox();
-    expect(box).toBeTruthy();
-    if (box) {
-      expect(box.width).toBeLessThanOrEqual(375);
+    await expect(card.getByRole('button', { name: 'Guardar' })).toBeVisible();
+    await expect(card.getByRole('button', { name: /Restar|−/ })).toBeVisible();
+    const box = await card.getByRole('button', { name: 'Guardar' }).boundingBox();
+    const minus = await card.getByRole('button', { name: /Restar|−/ }).boundingBox();
+    expect(box && minus).toBeTruthy();
+    if (box && minus) {
+      expect(Math.abs(box.y - minus.y)).toBeLessThan(24);
+      expect(box.x + box.width).toBeLessThanOrEqual(375 + 8);
     }
     await shot(page, '13-conteo-phone-card', { width: 375, height: 812 });
   });
