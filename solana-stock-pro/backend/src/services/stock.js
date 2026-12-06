@@ -267,8 +267,36 @@ export async function closeCountSession(sessionId, actorUserId, options = {}) {
     );
     await noteCountClosed(client, sessionId, movements.length);
 
+    let submittedSession = null;
+    if (options.submit) {
+      const employeeId = options.submit.employeeId;
+      const employeeName = options.submit.employeeName;
+      const { rows } = await client.query(
+        `UPDATE count_sessions
+         SET counted_by_employee_id = $1,
+             counted_by_name = $2,
+             submitted_at = now(),
+             email_due_at = now() + interval '15 minutes',
+             email_sent_at = NULL,
+             email_sent_revision = NULL,
+             revision = revision + 1
+         WHERE id = $3
+         RETURNING id, status, revision, submitted_at AS "submittedAt",
+                   email_due_at AS "emailDueAt", counted_by_name AS "countedByName",
+                   counted_by_employee_id AS "countedByEmployeeId"`,
+        [employeeId, employeeName, sessionId],
+      );
+      await client.query(
+        `UPDATE count_lines
+         SET submitted_qty = counted_qty
+         WHERE session_id = $1 AND reviewed = TRUE`,
+        [sessionId],
+      );
+      submittedSession = rows[0];
+    }
+
     await client.query('COMMIT');
-    return { sessionId, movements };
+    return { sessionId, movements, session: submittedSession };
   } catch (e) {
     await client.query('ROLLBACK');
     throw e;
@@ -334,30 +362,13 @@ export async function submitCountSession(sessionId, actorUserId, { employeeId })
   const firstSubmit = !session.submitted_at;
 
   if (firstSubmit) {
-    const result = await closeCountSession(sessionId, actorUserId, { dueToday: true });
-    const { rows } = await pool.query(
-      `UPDATE count_sessions
-       SET counted_by_employee_id = $1,
-           counted_by_name = $2,
-           submitted_at = now(),
-           email_due_at = now() + interval '15 minutes',
-           email_sent_at = NULL,
-           email_sent_revision = NULL,
-           revision = revision + 1
-       WHERE id = $3
-       RETURNING id, status, revision, submitted_at AS "submittedAt",
-                 email_due_at AS "emailDueAt", counted_by_name AS "countedByName",
-                 counted_by_employee_id AS "countedByEmployeeId"`,
-      [employeeId, employee.name, sessionId],
-    );
-    await pool.query(
-      `UPDATE count_lines
-       SET submitted_qty = counted_qty
-       WHERE session_id = $1 AND reviewed = TRUE`,
-      [sessionId],
-    );
+    // Closure + name snapshot + submitted_qty baseline are one transaction.
+    const result = await closeCountSession(sessionId, actorUserId, {
+      dueToday: true,
+      submit: { employeeId, employeeName: employee.name },
+    });
     return {
-      session: rows[0],
+      session: result.session,
       movements: result.movements,
       corrections: [],
       firstSubmit: true,

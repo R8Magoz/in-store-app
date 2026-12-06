@@ -353,7 +353,7 @@ router.post('/counts/sessions/:id/submit', requireAuth, async (req, res, next) =
   try {
     const employeeId = req.body?.employeeId ? String(req.body.employeeId) : null;
     const result = await submitCountSession(req.params.id, actorUserId(req), { employeeId });
-    deliverPendingEmails().catch((err) => console.error('No se pudo avisar del conteo', err));
+    // Do not email immediately — email_due_at is now()+15m; WP5 cron honors it.
     await writeAudit({
       actorUserId: actorUserId(req),
       action: ACTIONS.COUNT_SESSION_CLOSED,

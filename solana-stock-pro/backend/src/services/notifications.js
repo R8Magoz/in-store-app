@@ -75,9 +75,12 @@ export async function deliverPendingEmails() {
   if (to.length === 0 || !process.env.RESEND_API_KEY || !process.env.MAIL_FROM) return;
 
   const { rows: counts } = await pool.query(
-    `SELECT id, body FROM notifications
-     WHERE kind = 'count_closed' AND emailed_at IS NULL
-     ORDER BY created_at ASC`,
+    `SELECT n.id, n.body
+     FROM notifications n
+     LEFT JOIN count_sessions cs ON cs.id = n.session_id
+     WHERE n.kind = 'count_closed' AND n.emailed_at IS NULL
+       AND (cs.email_due_at IS NULL OR cs.email_due_at <= now())
+     ORDER BY n.created_at ASC`,
   );
   for (const row of counts) {
     const ok = await sendMail({ to, subject: 'Conteo cerrado', text: row.body });
