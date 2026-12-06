@@ -3,6 +3,7 @@ import argon2 from 'argon2';
 import { config } from '../config.js';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
+import { clearElevation, ELEVATION_IDLE_MS, touchElevation } from '../middleware/elevation.js';
 import { loginRateLimiter } from '../middleware/rateLimit.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 
@@ -132,17 +133,124 @@ router.post('/logout', requireAuth, async (req, res, next) => {
   }
 });
 
-router.get('/me', requireAuth, async (req, res) => {
-  res.json({
-    user: {
-      id: req.user.id,
-      email: req.user.email,
-      fullName: req.user.fullName ?? '',
-      role: req.user.role,
-      passwordResetRequired: req.user.passwordResetRequired,
-      lastLoginAt: req.user.lastLoginAt,
-    },
-  });
+async function elevatedPayload(req) {
+  if (!req.elevated || !req.session.elevatedAdminId) return null;
+  const { rows } = await pool.query(
+    `SELECT id, email, full_name AS "fullName", role, is_active AS "isActive"
+     FROM users WHERE id = $1`,
+    [req.session.elevatedAdminId],
+  );
+  const admin = rows[0];
+  if (!admin || !admin.isActive || admin.role !== 'admin') {
+    clearElevation(req.session);
+    return null;
+  }
+  touchElevation(req.session);
+  return {
+    id: admin.id,
+    email: admin.email,
+    fullName: admin.fullName || '',
+    idleMs: ELEVATION_IDLE_MS,
+  };
+}
+
+router.get('/me', requireAuth, async (req, res, next) => {
+  try {
+    const elevated = await elevatedPayload(req);
+    res.json({
+      user: {
+        id: req.user.id,
+        email: req.user.email,
+        fullName: req.user.fullName ?? '',
+        role: req.user.role,
+        passwordResetRequired: req.user.passwordResetRequired,
+        lastLoginAt: req.user.lastLoginAt,
+        elevated,
+      },
+    });
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Modo encargado: keep the Tienda userId; grant short admin elevation. */
+router.post('/elevate', requireAuth, loginRateLimiter, async (req, res, next) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    const password = req.body?.password;
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email y contraseña son obligatorios' });
+    }
+
+    const { rows } = await pool.query(
+      `SELECT id, email, full_name, password_hash, role, is_active
+       FROM users WHERE lower(trim(email)) = $1`,
+      [email],
+    );
+    const row = rows[0];
+    if (!row || !row.is_active || row.role !== 'admin') {
+      return res.status(401).json({ error: 'Credenciales de encargado incorrectas' });
+    }
+    const ok = await argon2.verify(row.password_hash, password);
+    if (!ok) {
+      return res.status(401).json({ error: 'Credenciales de encargado incorrectas' });
+    }
+
+    req.session.elevatedAdminId = row.id;
+    touchElevation(req.session);
+    await new Promise((resolve, reject) => {
+      req.session.save((err) => (err ? reject(err) : resolve()));
+    });
+
+    await writeAudit({
+      actorUserId: req.user.id,
+      action: ACTIONS.LOGIN,
+      entityId: row.id,
+      metadata: { success: true, mode: 'elevate', elevatedAdminId: row.id },
+      req,
+    });
+
+    res.json({
+      user: {
+        id: req.user.id,
+        email: req.user.email,
+        fullName: req.user.fullName ?? '',
+        role: req.user.role,
+        passwordResetRequired: req.user.passwordResetRequired,
+        lastLoginAt: req.user.lastLoginAt,
+        elevated: {
+          id: row.id,
+          email: row.email,
+          fullName: row.full_name || '',
+          idleMs: ELEVATION_IDLE_MS,
+        },
+      },
+    });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.post('/deelevate', requireAuth, async (req, res, next) => {
+  try {
+    clearElevation(req.session);
+    await new Promise((resolve, reject) => {
+      req.session.save((err) => (err ? reject(err) : resolve()));
+    });
+    res.json({
+      user: {
+        id: req.user.id,
+        email: req.user.email,
+        fullName: req.user.fullName ?? '',
+        role: req.user.role,
+        passwordResetRequired: req.user.passwordResetRequired,
+        lastLoginAt: req.user.lastLoginAt,
+        elevated: null,
+      },
+    });
+  } catch (e) {
+    next(e);
+  }
 });
 
 router.post('/change-password', requireAuth, async (req, res, next) => {

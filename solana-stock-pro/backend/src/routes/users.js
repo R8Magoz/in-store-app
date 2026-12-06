@@ -3,7 +3,14 @@ import argon2 from 'argon2';
 import { config } from '../config.js';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
-import { ROLES, requireAdmin, canAssignRole, canManageTargetRole, isValidRole } from '../middleware/roles.js';
+import {
+  ROLES,
+  requireAdmin,
+  canAssignRole,
+  canManageTargetRole,
+  effectiveRole,
+  isValidRole,
+} from '../middleware/roles.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 
 const router = Router();
@@ -82,7 +89,7 @@ router.post('/', async (req, res, next) => {
         error: `La contraseña temporal debe tener al menos ${minLen} caracteres`,
       });
     }
-    if (!isValidRole(role) || !canAssignRole(req.user.role, role)) {
+    if (!isValidRole(role) || !canAssignRole(effectiveRole(req), role)) {
       return res.status(403).json({ error: 'No puedes asignar ese rol' });
     }
 
@@ -131,7 +138,7 @@ router.patch('/:id', async (req, res, next) => {
       return res.status(404).json({ error: 'Usuario no encontrado' });
     }
 
-    if (!canManageTargetRole(req.user.role, target.role)) {
+    if (!canManageTargetRole(effectiveRole(req), target.role)) {
       return res.status(403).json({ error: 'No puedes modificar este usuario' });
     }
 
@@ -191,7 +198,7 @@ router.patch('/:id', async (req, res, next) => {
     }
 
     if (newRole !== undefined) {
-      if (!isValidRole(newRole) || !canAssignRole(req.user.role, newRole)) {
+      if (!isValidRole(newRole) || !canAssignRole(effectiveRole(req), newRole)) {
         return res.status(403).json({ error: 'No puedes asignar ese rol' });
       }
       sets.push(`role = $${p++}`);
@@ -303,7 +310,7 @@ router.post('/:id/reset-password', async (req, res, next) => {
       return res.status(404).json({ error: 'Usuario no encontrado' });
     }
 
-    if (!canManageTargetRole(req.user.role, target.role)) {
+    if (!canManageTargetRole(effectiveRole(req), target.role)) {
       return res.status(403).json({ error: 'No puedes restablecer la contraseña de este usuario' });
     }
 

@@ -1,3 +1,5 @@
+import { elevationActive, touchElevation } from './elevation.js';
+
 const ROLES = {
   ADMIN: 'admin',
   USER: 'user',
@@ -20,9 +22,30 @@ export function requireRoles(...allowedRoles) {
   };
 }
 
-/** Gestión de usuarios y panel admin: solo rol admin */
+/** Admin role, or Modo encargado elevation on the Tienda session. */
 export function requireAdmin(req, res, next) {
-  return requireRoles(ROLES.ADMIN)(req, res, next);
+  if (!req.user) {
+    return res.status(401).json({ error: 'No autenticado' });
+  }
+  if (req.user.role === ROLES.ADMIN) {
+    return next();
+  }
+  if (elevationActive(req.session)) {
+    touchElevation(req.session);
+    return next();
+  }
+  return res.status(403).json({ error: 'No autorizado' });
+}
+
+/** Role used for authorization: elevation acts as admin without changing the Tienda userId. */
+export function effectiveRole(req) {
+  if (!req?.user) return null;
+  if (req.user.role === ROLES.ADMIN) return ROLES.ADMIN;
+  if (elevationActive(req.session)) {
+    touchElevation(req.session);
+    return ROLES.ADMIN;
+  }
+  return req.user.role;
 }
 
 export function isValidRole(role) {

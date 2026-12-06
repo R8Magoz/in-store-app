@@ -1,9 +1,46 @@
 #!/usr/bin/env node
 /**
  * Contrast check for Solana Stock text token pairs.
+ * Reads colour values from :root in frontend/src/index.css (no duplicated hex).
  * Fails npm run check when a required pair is below WCAG AA
- * (4.5:1 for text, 3:1 for large text / UI graphics).
+ * (4.5:1 for text, 3:1 for large text / UI graphics), or when a named token is missing.
  */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const rootDir = path.dirname(fileURLToPath(import.meta.url));
+const cssPath = path.join(rootDir, '../frontend/src/index.css');
+const css = fs.readFileSync(cssPath, 'utf8');
+
+const rootBlockMatch = css.match(/:root\s*\{([\s\S]*?)\n\}/);
+if (!rootBlockMatch) {
+  console.error('FAIL  could not find :root block in frontend/src/index.css');
+  process.exit(1);
+}
+const rootBlock = rootBlockMatch[1];
+
+/** @type {Map<string, string>} */
+const cssVars = new Map();
+for (const match of rootBlock.matchAll(/--([a-z0-9-]+)\s*:\s*([^;]+);/gi)) {
+  cssVars.set(match[1], match[2].trim());
+}
+
+/**
+ * @param {string} tokenName CSS custom property without leading --
+ * @returns {string} normalised #rrggbb
+ */
+function token(tokenName) {
+  const raw = cssVars.get(tokenName);
+  if (!raw) {
+    throw new Error(`missing CSS token --${tokenName}`);
+  }
+  const hex = raw.trim();
+  if (!/^#([0-9a-fA-F]{6})$/.test(hex)) {
+    throw new Error(`token --${tokenName} is not a 6-digit hex colour: ${raw}`);
+  }
+  return `#${hex.slice(1).toLowerCase()}`;
+}
 
 function lin(c) {
   const x = c / 255;
@@ -23,42 +60,40 @@ function ratio(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const tokens = {
-  oliva: '#A6B57E',
-  azulejo: '#6974B7',
-  teja: '#BC575D',
-  link: '#9A474C',
-  harina: '#F3F2EC',
-  sal: '#FFFFFF',
-  text: '#1F1F1F',
-  muted: '#5C5A55',
-  faint: '#706C65',
-  approvedText: '#065F46',
-  approvedBg: '#D1FAE5',
-  rejectedText: '#991B1B',
-  rejectedBg: '#FEE2E2',
-  pendingText: '#92400E',
-  pendingBg: '#FEF3C7',
-};
-
-/** @type {{ name: string, fg: string, bg: string, min: number, role: 'text' | 'forbid-text' }[]} */
-const pairs = [
-  { name: 'ink on harina', fg: tokens.text, bg: tokens.harina, min: 4.5, role: 'text' },
-  { name: 'muted on harina', fg: tokens.muted, bg: tokens.harina, min: 4.5, role: 'text' },
-  { name: 'faint on harina', fg: tokens.faint, bg: tokens.harina, min: 4.5, role: 'text' },
-  { name: 'faint on white', fg: tokens.faint, bg: tokens.sal, min: 4.5, role: 'text' },
-  { name: 'link on harina', fg: tokens.link, bg: tokens.harina, min: 4.5, role: 'text' },
-  { name: 'link on white', fg: tokens.link, bg: tokens.sal, min: 4.5, role: 'text' },
-  { name: 'approved text on bg', fg: tokens.approvedText, bg: tokens.approvedBg, min: 4.5, role: 'text' },
-  { name: 'rejected text on bg', fg: tokens.rejectedText, bg: tokens.rejectedBg, min: 4.5, role: 'text' },
-  { name: 'pending text on bg', fg: tokens.pendingText, bg: tokens.pendingBg, min: 4.5, role: 'text' },
-  // Brand fills must not be used alone as body text on these grounds.
-  { name: 'teja on harina (forbid text)', fg: tokens.teja, bg: tokens.harina, min: 4.5, role: 'forbid-text' },
-  { name: 'oliva on white (forbid text)', fg: tokens.oliva, bg: tokens.sal, min: 4.5, role: 'forbid-text' },
+/** Pair defs name CSS tokens (without --) used as fg/bg. */
+const pairDefs = [
+  { name: 'ink on harina', fg: 'color-text', bg: 'color-harina', min: 4.5, role: 'text' },
+  { name: 'muted on harina', fg: 'color-text-muted', bg: 'color-harina', min: 4.5, role: 'text' },
+  { name: 'faint on harina', fg: 'color-text-faint', bg: 'color-harina', min: 4.5, role: 'text' },
+  { name: 'faint on white', fg: 'color-text-faint', bg: 'color-sal', min: 4.5, role: 'text' },
+  { name: 'link on harina', fg: 'color-link', bg: 'color-harina', min: 4.5, role: 'text' },
+  { name: 'link on white', fg: 'color-link', bg: 'color-sal', min: 4.5, role: 'text' },
+  { name: 'approved text on bg', fg: 'color-approved-text', bg: 'color-approved-bg', min: 4.5, role: 'text' },
+  { name: 'rejected text on bg', fg: 'color-rejected-text', bg: 'color-rejected-bg', min: 4.5, role: 'text' },
+  { name: 'pending text on bg', fg: 'color-pending-text', bg: 'color-pending-bg', min: 4.5, role: 'text' },
+  { name: 'teja on harina (forbid text)', fg: 'color-teja', bg: 'color-harina', min: 4.5, role: 'forbid-text' },
+  { name: 'oliva on white (forbid text)', fg: 'color-oliva', bg: 'color-sal', min: 4.5, role: 'forbid-text' },
 ];
 
 let failed = false;
 const lines = [];
+
+/** @type {{ name: string, fg: string, bg: string, min: number, role: string }[]} */
+const pairs = [];
+for (const def of pairDefs) {
+  try {
+    pairs.push({
+      name: def.name,
+      fg: token(def.fg),
+      bg: token(def.bg),
+      min: def.min,
+      role: def.role,
+    });
+  } catch (err) {
+    failed = true;
+    lines.push(`FAIL  ${def.name}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
 
 for (const pair of pairs) {
   const r = ratio(pair.fg, pair.bg);
@@ -79,13 +114,18 @@ for (const pair of pairs) {
   }
 }
 
-// Fixture that must fail: intentionally bad pair to prove the script can fail.
-const fixtureBad = ratio('#BC575D', '#F3F2EC');
-if (fixtureBad >= 4.5) {
+// Fixture that must fail: intentionally bad brand fill as text (reads tokens, no hard-coded hex).
+try {
+  const fixtureBad = ratio(token('color-teja'), token('color-harina'));
+  if (fixtureBad >= 4.5) {
+    failed = true;
+    lines.push(`FAIL  fixture teja/harina unexpectedly passes (${fixtureBad.toFixed(2)})`);
+  } else {
+    lines.push(`OK    fixture teja/harina fails as expected (${fixtureBad.toFixed(2)}:1)`);
+  }
+} catch (err) {
   failed = true;
-  lines.push(`FAIL  fixture teja/harina unexpectedly passes (${fixtureBad.toFixed(2)})`);
-} else {
-  lines.push(`OK    fixture teja/harina fails as expected (${fixtureBad.toFixed(2)}:1)`);
+  lines.push(`FAIL  fixture teja/harina: ${err instanceof Error ? err.message : String(err)}`);
 }
 
 console.log(lines.join('\n'));

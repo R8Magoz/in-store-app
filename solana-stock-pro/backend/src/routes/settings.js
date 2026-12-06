@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
-import { ROLES, requireAdmin } from '../middleware/roles.js';
+import { ROLES, effectiveRole, requireAdmin } from '../middleware/roles.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 
 const router = Router();
@@ -27,7 +27,7 @@ router.get('/', requireAuth, async (req, res, next) => {
     );
     if (!rows[0]) return res.status(404).json({ error: 'Ajustes no encontrados' });
     res.json({
-      settings: mapSettings(rows[0], { includeNotifyEmails: req.user.role === ROLES.ADMIN }),
+      settings: mapSettings(rows[0], { includeNotifyEmails: effectiveRole(req) === ROLES.ADMIN }),
     });
   } catch (e) {
     next(e);

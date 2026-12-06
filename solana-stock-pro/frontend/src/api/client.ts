@@ -1,6 +1,13 @@
 /** Staging (Cloudflare Pages) leaves this empty so requests stay same-origin `/api` via the Pages Function. Do not set VITE_API_BASE in staging. */
 const base = import.meta.env.VITE_API_BASE ?? '';
 
+export type ElevatedAdmin = {
+  id: string;
+  email: string;
+  fullName?: string;
+  idleMs: number;
+};
+
 export type User = {
   id: string;
   email: string;
@@ -8,6 +15,8 @@ export type User = {
   role: 'admin' | 'user';
   passwordResetRequired: boolean;
   lastLoginAt?: string | null;
+  /** Modo encargado on the Tienda session; null when not elevated. */
+  elevated?: ElevatedAdmin | null;
 };
 
 export type UserRow = User & {
@@ -52,6 +61,9 @@ export const authApi = {
   logout: () => api<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
   changePassword: (body: { currentPassword: string; newPassword: string }) =>
     api<{ user: User }>('/api/auth/change-password', { method: 'POST', body: JSON.stringify(body) }),
+  elevate: (body: { email: string; password: string }) =>
+    api<{ user: User }>('/api/auth/elevate', { method: 'POST', body: JSON.stringify(body) }),
+  deelevate: () => api<{ user: User }>('/api/auth/deelevate', { method: 'POST' }),
 };
 
 export const usersApi = {

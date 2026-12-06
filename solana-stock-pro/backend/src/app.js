@@ -49,13 +49,15 @@ export function createApp() {
       name: 'solana.sid',
       secret: config.sessionSecret,
       resave: false,
+      rolling: true,
       saveUninitialized: false,
       cookie: {
         httpOnly: true,
         secure: config.cookieSecure,
         sameSite: 'lax',
         // No Domain attribute — host-only cookie for the Pages origin via proxy.
-        maxAge: 7 * 24 * 60 * 60 * 1000,
+        // Tienda tablet stays signed in (90 days, rolling). Modo encargado is separate and short.
+        maxAge: 90 * 24 * 60 * 60 * 1000,
       },
     }),
   );

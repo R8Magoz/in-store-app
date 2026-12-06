@@ -1,12 +1,12 @@
 # SOLANA Stock Pro — Agent notes
 
-Spanish-language stock app. Roles: `admin` | `user`. Header modes: Tienda and Admin. No clock-in and no recipes.
+Spanish-language stock app. Roles: `admin` | `user`. Shop chrome: **Conteo | Historial | Recetas** + gear **Ajustes**. Office work via Ajustes / **Modo encargado**. No clock-in.
 
 ## Stack
 
 - **Backend**: Node (ESM) + Express + PostgreSQL + Argon2id sessions
 - **Frontend**: Vite + React + TypeScript + Tailwind (SOLANA tokens)
-- **Auth**: cookie session (`solana.sid`); admin manages users; user portal at `/tienda`
+- **Auth**: cookie session `solana.sid` — **90 days**, `rolling: true`. Tienda tablet stays signed in. Modo encargado stores `elevatedAdminId`/`elevatedAt` on the same session (10 min idle). `requireAdmin` accepts role admin or active elevation.
 
 ## Commands (from `solana-stock-pro/`)
 
@@ -35,4 +35,5 @@ solana-stock-pro/
 - **`docs/prototype/` is a read-only functional spec — never edit or import from it.**
 - Product code lives in `frontend/` + `backend/` only.
 - Spanish UI and API error messages; no scope creep; atomic commits.
-- Stock quantities (when implemented) come from the movements ledger, never a stored stock column.
+- Stock quantities come from the movements ledger, never a stored stock column.
+- One work package = one branch `cursor/<wp>-b749` = one PR. Never commit product code to `main`.
