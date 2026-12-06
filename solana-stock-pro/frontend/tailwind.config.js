@@ -13,6 +13,7 @@ export default {
           DEFAULT: 'var(--color-teja)',
           hover: 'var(--color-teja-hover)',
         },
+        link: 'var(--color-link)',
         sol: 'var(--color-sol)',
         harina: 'var(--color-harina)',
         sal: 'var(--color-sal)',
@@ -47,7 +48,33 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        sans: [
+          'ui-sans-serif',
+          'system-ui',
+          '-apple-system',
+          'Segoe UI',
+          'Roboto',
+          'Helvetica Neue',
+          'Arial',
+          'sans-serif',
+        ],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+      },
+      fontSize: {
+        body: ['var(--text-body)', { lineHeight: '1.5' }],
+        secondary: ['var(--text-secondary)', { lineHeight: '1.4' }],
+        caption: ['var(--text-caption)', { lineHeight: '1.4' }],
+      },
+      borderRadius: {
+        control: 'var(--radius-control)',
+        card: 'var(--radius-card)',
+        dialog: 'var(--radius-dialog)',
+      },
+      minHeight: {
+        target: 'var(--target-min)',
+      },
+      minWidth: {
+        target: 'var(--target-min)',
       },
       boxShadow: {
         card: '0 1px 4px var(--alpha-black-06)',

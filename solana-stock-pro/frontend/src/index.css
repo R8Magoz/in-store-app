@@ -2,6 +2,38 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/jetbrains-mono-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/jetbrains-mono-500.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/jetbrains-mono-600.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/jetbrains-mono-700.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   /* Brand palette — docs/BRAND.md */
   --color-oliva: #a6b57e;
@@ -9,14 +41,15 @@
   --color-azulejo-hover: #5662a3;
   --color-teja: #bc575d;
   --color-teja-hover: #a34a50;
+  --color-link: #9a474c; /* darker teja for text links; fills stay --color-teja */
   --color-sol: #ffe380;
   --color-harina: #f3f2ec;
   --color-sal: #ffffff;
 
-  /* Stock app ink. The shell layout stays; these are not the expense-app inks. */
   --color-text: #1f1f1f;
   --color-text-muted: #5c5a55;
-  --color-text-faint: #8c877e;
+  /* Was #8C877E (3.57:1 on white). #706C65 clears 4.5:1 on white and harina. */
+  --color-text-faint: #706c65;
   --color-border: #d8d4cb;
   --color-border-light: #e5e0d8;
   --color-border-panel: #e5ddd2;
@@ -44,7 +77,29 @@
   --alpha-ink-06: rgba(26, 20, 32, 0.06);
   --alpha-danger-18: rgba(220, 38, 38, 0.18);
 
-  --font-sans: 'JetBrains Mono', ui-monospace, monospace;
+  --font-body: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-sans: var(--font-body);
+
+  --text-body: 16px;
+  --text-secondary: 14px;
+  --text-caption: 12px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+
+  --radius-control: 7px;
+  --radius-card: 11px;
+  --radius-dialog: 12px;
+  --target-min: 44px;
+  --elevation-card: 0 1px 4px var(--alpha-black-06);
+
   --motion-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
   --motion-duration-micro: 150ms;
   --motion-duration-standard: 200ms;
@@ -59,8 +114,8 @@
     margin: 0;
     background: var(--color-harina);
     color: var(--color-text);
-    font-family: var(--font-sans);
-    font-size: 16px;
+    font-family: var(--font-body);
+    font-size: var(--text-body);
     -webkit-font-smoothing: antialiased;
   }
 
@@ -68,14 +123,31 @@
     outline: 2px solid var(--color-teja);
     outline-offset: 2px;
   }
+
+  .font-mono,
+  .tabular-nums,
+  input[inputmode='decimal'],
+  input[inputmode='numeric'] {
+    font-family: var(--font-mono);
+  }
+
+  a.text-link,
+  .text-link {
+    color: var(--color-link);
+  }
+
+  a.text-link:hover,
+  .text-link:hover {
+    text-decoration: underline;
+  }
 }
 
 @layer components {
   .card {
     background: var(--color-sal);
-    border-radius: 11px;
+    border-radius: var(--radius-card);
     padding: 14px;
-    box-shadow: 0 1px 4px var(--alpha-black-06);
+    box-shadow: var(--elevation-card);
     transition: box-shadow var(--motion-duration-micro) var(--motion-ease-standard);
   }
 
@@ -88,11 +160,12 @@
     display: block;
     background: var(--color-harina);
     border: 1.5px solid var(--color-border);
-    border-radius: 7px;
-    padding: 8px 11px;
-    font-size: 16px;
+    border-radius: var(--radius-control);
+    padding: var(--space-2) 11px;
+    font-size: var(--text-body);
     color: var(--color-text);
     font-family: inherit;
+    min-height: var(--target-min);
     outline: none;
     transition:
       border-color var(--motion-duration-micro) var(--motion-ease-standard),
@@ -105,24 +178,25 @@
   }
 
   .inp--invalid {
-    border-color: var(--color-danger) !important;
+    border-color: var(--color-danger);
     box-shadow: 0 0 0 1px var(--color-danger);
   }
 
   .lbl {
     display: block;
-    font-size: 12px;
+    font-size: var(--text-caption);
     font-weight: 600;
     color: var(--color-text-muted);
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    margin-bottom: 4px;
+    margin-bottom: var(--space-1);
   }
 
   .btn-primary,
   .btn-secondary,
   .btn-accent,
   .btn-danger,
+  .btn-ghost,
   .btn-sm {
     display: inline-flex;
     align-items: center;
@@ -130,6 +204,7 @@
     gap: 0.5rem;
     font-family: inherit;
     cursor: pointer;
+    min-height: var(--target-min);
     transition:
       opacity var(--motion-duration-micro) var(--motion-ease-standard),
       transform var(--motion-duration-micro) var(--motion-ease-standard),
@@ -141,6 +216,7 @@
   .btn-secondary:disabled,
   .btn-accent:disabled,
   .btn-danger:disabled,
+  .btn-ghost:disabled,
   .btn-sm:disabled {
     opacity: 0.5;
     cursor: default;
@@ -151,6 +227,7 @@
   .btn-secondary:active,
   .btn-accent:active,
   .btn-danger:active,
+  .btn-ghost:active,
   .btn-sm:active {
     transform: scale(0.97);
   }
@@ -160,8 +237,8 @@
     color: var(--color-sal);
     border: none;
     padding: 9px 18px;
-    border-radius: 7px;
-    font-size: 14px;
+    border-radius: var(--radius-control);
+    font-size: var(--text-secondary);
     font-weight: 600;
   }
 
@@ -174,12 +251,26 @@
     color: var(--color-teja);
     border: 1.5px solid var(--color-teja);
     padding: 8px 18px;
-    border-radius: 7px;
-    font-size: 12px;
+    border-radius: var(--radius-control);
+    font-size: var(--text-secondary);
     font-weight: 500;
   }
 
   .btn-secondary:hover {
+    background: var(--alpha-teja-07);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--color-text);
+    border: 1.5px solid transparent;
+    padding: 8px 18px;
+    border-radius: var(--radius-control);
+    font-size: var(--text-secondary);
+    font-weight: 500;
+  }
+
+  .btn-ghost:hover {
     background: var(--alpha-teja-07);
   }
 
@@ -188,8 +279,8 @@
     color: var(--color-sal);
     border: none;
     padding: 9px 18px;
-    border-radius: 7px;
-    font-size: 14px;
+    border-radius: var(--radius-control);
+    font-size: var(--text-secondary);
     font-weight: 600;
   }
 
@@ -202,8 +293,8 @@
     color: var(--color-rejected-text);
     border: 1.5px solid var(--color-rejected-bg);
     padding: 8px 18px;
-    border-radius: 7px;
-    font-size: 14px;
+    border-radius: var(--radius-control);
+    font-size: var(--text-secondary);
     font-weight: 600;
   }
 
@@ -217,7 +308,7 @@
     border: none;
     padding: 6px 12px;
     border-radius: 6px;
-    font-size: 12px;
+    font-size: var(--text-caption);
     font-weight: 600;
     white-space: nowrap;
   }
@@ -234,25 +325,25 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 16px;
+    padding: var(--space-4);
   }
 
   .modal-panel {
     width: min(92vw, 420px);
     background: var(--color-sal);
-    border-radius: 12px;
-    padding: 16px 16px 14px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    border-radius: var(--radius-dialog);
+    padding: var(--space-4) var(--space-4) 14px;
+    box-shadow: 0 10px 30px var(--alpha-black-28);
   }
 
   .toast {
     pointer-events: auto;
     padding: 10px 14px;
-    border-radius: 11px;
-    font-size: 12px;
+    border-radius: var(--radius-card);
+    font-size: var(--text-secondary);
     font-weight: 500;
-    font-family: var(--font-sans);
-    box-shadow: 0 1px 4px var(--alpha-black-06);
+    font-family: var(--font-body);
+    box-shadow: var(--elevation-card);
     background: var(--color-sal);
     color: var(--color-text);
     border: 1px solid var(--alpha-black-06);
@@ -282,9 +373,9 @@
   .badge {
     display: inline-flex;
     align-items: center;
-    padding: 2px 8px;
+    padding: 2px var(--space-2);
     border-radius: 6px;
-    font-size: 11px;
+    font-size: var(--text-caption);
     font-weight: 600;
     line-height: 1.4;
   }
@@ -309,7 +400,7 @@
   }
 
   .row-hover:hover {
-    background: var(--alpha-teja-04) !important;
+    background: var(--alpha-teja-04);
   }
 
   .logo-surface {
@@ -318,7 +409,7 @@
     justify-content: center;
     background: var(--color-sal);
     border-radius: 10px;
-    padding: 8px 12px;
+    padding: var(--space-2) var(--space-3);
     box-sizing: border-box;
   }
 
@@ -339,26 +430,14 @@
     object-fit: contain;
   }
 
-  @media (max-width: 767px) {
-    .btn-primary,
-    .btn-secondary,
-    .btn-accent,
-    .btn-danger {
-      min-height: 44px;
-    }
-
-    .inp {
-      font-size: 16px;
-      min-height: 44px;
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
-      animation-duration: 0.01ms !important;
-      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms;
+      animation-iteration-count: 1;
+      transition-duration: 0.01ms;
+      scroll-behavior: auto;
     }
   }
 }
