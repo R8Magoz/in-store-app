@@ -12,6 +12,7 @@ import {
   parseCountOrder,
   parseCountWeekday,
 } from '../services/productFields.js';
+import { assertAllowedEntityName } from '../services/reservedTestNames.js';
 
 const router = Router();
 const PHOTO_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
@@ -858,6 +859,8 @@ router.post('/products', requireAuth, requireAdmin, async (req, res, next) => {
   try {
     const name = String(req.body?.name || '').trim();
     if (!name) return res.status(400).json({ error: 'El nombre del producto es obligatorio' });
+    const reserved = assertAllowedEntityName(name);
+    if (!reserved.ok) return res.status(reserved.status).json({ error: reserved.error });
 
     const unitBaseId = req.body?.unitBaseId || null;
     const familyId = req.body?.familyId || null;
@@ -940,6 +943,11 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
     if (!name) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'El nombre del producto es obligatorio' });
+    }
+    const reservedPut = assertAllowedEntityName(name);
+    if (!reservedPut.ok) {
+      await client.query('ROLLBACK');
+      return res.status(reservedPut.status).json({ error: reservedPut.error });
     }
     const unitBaseId =
       req.body?.unitBaseId !== undefined ? req.body.unitBaseId || null : existing.unit_base_id;
@@ -1057,6 +1065,11 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
     if (!name) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'El nombre del producto es obligatorio' });
+    }
+    const reservedPatch = assertAllowedEntityName(name);
+    if (!reservedPatch.ok) {
+      await client.query('ROLLBACK');
+      return res.status(reservedPatch.status).json({ error: reservedPatch.error });
     }
     const unitBaseId =
       req.body?.unitBaseId !== undefined ? req.body.unitBaseId || null : existing.unit_base_id;

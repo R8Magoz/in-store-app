@@ -4,32 +4,23 @@ import type { CountCorrection, CountLine, CountSession } from '../../api/client'
 import { stockApi } from '../../api/client';
 import { canAccessAdmin } from '../../auth/access';
 import { useAuth } from '../../auth/AuthContext';
-import { AlertStrip } from '../../components/Alerts';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-
-function fmtWhen(iso?: string | null) {
-  if (!iso) return 'Sin fecha';
-  return new Date(iso).toLocaleString('es-ES', {
-    timeZone: 'Europe/Madrid',
-    dateStyle: 'full',
-    timeStyle: 'short',
-  });
-}
+import { fechaOperativa, madridDayKey } from '../../lib/fechaOperativa';
 
 function fmtNum(n: number) {
   return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(n);
 }
 
-function sameLocalDay(iso?: string | null, at = new Date()) {
+function sameLocalDay(iso?: string | null) {
   if (!iso) return false;
-  const fmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Madrid',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  return fmt.format(new Date(iso)) === fmt.format(at);
+  return madridDayKey(iso) === madridDayKey();
+}
+
+function signedDiff(diff: number, unit: string) {
+  const sign = diff > 0 ? '+' : diff < 0 ? '−' : '';
+  const abs = Math.abs(diff);
+  return `${sign}${fmtNum(abs)}${unit ? ` ${unit}` : ''}`;
 }
 
 type Detail = { lines: CountLine[]; corrections: CountCorrection[] };
@@ -43,6 +34,7 @@ export default function CountHistoryPage() {
   const [details, setDetails] = useState<Record<string, Detail>>({});
   const [err, setErr] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [unchangedOpen, setUnchangedOpen] = useState<Record<string, boolean>>({});
 
   const load = useCallback(async () => {
     setErr('');
@@ -95,24 +87,24 @@ export default function CountHistoryPage() {
       <div className="space-y-3" aria-busy="true" aria-label="Cargando historial">
         <div className="h-10 w-40 rounded-lg bg-sal animate-pulse" />
         <div className="h-20 rounded-xl bg-sal animate-pulse" />
-        <div className="h-20 rounded-xl bg-sal animate-pulse" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-4 max-w-3xl">
+    <div className="space-y-4 max-w-4xl">
       <div>
         <h1 className="text-2xl text-text">Historial</h1>
-        <AlertStrip />
         <p className="text-base text-text-muted mt-1">Conteos terminados. Pulsa uno para ver el detalle.</p>
       </div>
-      {err && (
+      {err ? (
         <p className="text-base text-rejected-text" role="alert">
           {err}
         </p>
-      )}
-      {sessions.length === 0 && !err && <p className="card text-base text-text-muted">Todavía no hay conteos cerrados.</p>}
+      ) : null}
+      {sessions.length === 0 && !err ? (
+        <p className="card text-base text-text-muted">Todavía no hay conteos cerrados.</p>
+      ) : null}
       <ul className="space-y-2">
         {sessions.map((session) => {
           const openRow = openId === session.id;
@@ -120,14 +112,26 @@ export default function CountHistoryPage() {
           const below = session.belowMinCount ?? 0;
           const corrected = (session.revision ?? 0) > 1 || (session.correctionCount ?? 0) > 0;
           const canCorregir = isAdmin || sameLocalDay(session.closedAt || session.submittedAt);
+          const whenIso = session.submittedAt || session.closedAt || session.startedAt;
+
+          const belowLines =
+            detail?.lines.filter(
+              (l) => Number(l.minStock ?? 0) > 0 && Number(l.countedQty) < Number(l.minStock),
+            ) || [];
+          const changedLines = detail?.lines.filter((l) => Number(l.diff ?? 0) !== 0) || [];
+          const unchangedLines = detail?.lines.filter((l) => Number(l.diff ?? 0) === 0) || [];
+
           return (
             <li key={session.id} className="card !p-0 overflow-hidden" data-session-id={session.id}>
-              <button type="button" className="w-full min-h-12 px-4 py-3 text-left" onClick={() => void open(session)}>
+              <button
+                type="button"
+                className="w-full min-h-12 px-4 py-3 text-left"
+                aria-expanded={openRow}
+                onClick={() => void open(session)}
+              >
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-base font-semibold text-text capitalize">
-                    {fmtWhen(session.submittedAt || session.closedAt || session.startedAt)}
-                  </p>
-                  {corrected ? <Badge tone="pending">corregido</Badge> : null}
+                  <p className="text-base font-semibold text-text">{fechaOperativa(whenIso)}</p>
+                  {corrected ? <Badge tone="pending">Corregido</Badge> : null}
                 </div>
                 <p className="text-sm text-text-muted mt-1">
                   {session.countedByName || 'Sin nombre'}
@@ -137,72 +141,167 @@ export default function CountHistoryPage() {
                   {below} bajo mínimo
                 </p>
               </button>
-              {openRow && (
-                <div className="border-t border-border-light px-4 py-3 space-y-4">
-                  {!detail && <p className="text-base text-text-muted">Cargando detalle…</p>}
-                  {detail && (
-                    <>
-                      <section className="space-y-2" aria-label="Líneas del conteo">
-                        <h2 className="text-sm font-bold text-text">Contado</h2>
-                        {detail.lines.length === 0 ? (
-                          <p className="text-base text-text-muted">Sin líneas.</p>
-                        ) : (
-                          <ul className="space-y-2">
-                            {detail.lines.map((line) => {
-                              const diff = Number(line.diff ?? 0);
-                              const unit = line.unitAbrev || '';
-                              const sign = diff > 0 ? '+' : '';
-                              return (
-                                <li key={line.productId} className="flex flex-wrap items-baseline justify-between gap-2">
-                                  <span className="text-base text-text">{line.productName}</span>
-                                  <span className="text-base font-semibold text-text font-mono">
-                                    {fmtNum(line.countedQty)} {unit}
-                                    {diff !== 0 ? (
-                                      <span className="text-sm font-semibold text-text-muted ml-2">
-                                        ({sign}
-                                        {fmtNum(diff)} {unit})
-                                      </span>
-                                    ) : null}
-                                  </span>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </section>
 
-                      {detail.corrections.length > 0 ? (
-                        <section className="space-y-2" aria-label="Correcciones">
-                          <h2 className="text-sm font-bold text-text">Correcciones</h2>
-                          <ul className="space-y-2">
-                            {detail.corrections.map((c) => (
-                              <li key={c.id} className="text-base text-text">
-                                <span className="font-semibold">{c.productName}</span>
-                                {': '}
-                                {fmtNum(c.oldQty)} → {fmtNum(c.newQty)} {c.unitAbrev || ''}
-                                {c.employeeName ? (
-                                  <span className="text-sm text-text-muted"> · {c.employeeName}</span>
-                                ) : null}
-                              </li>
-                            ))}
-                          </ul>
-                        </section>
-                      ) : null}
-
-                      {canCorregir ? (
-                        <Button
-                          variant="secondary"
-                          loading={busyId === session.id}
-                          disabled={busyId === session.id}
-                          onClick={() => void corregir(session)}
+              {openRow && detail ? (
+                <div className="border-t border-border-light px-4 py-3 space-y-5">
+                  {/* 1. Bajo mínimo */}
+                  <section className="space-y-2" aria-label="Bajo mínimo">
+                    <h2 className="text-base font-bold text-text">Bajo mínimo</h2>
+                    {belowLines.length === 0 ? (
+                      <p className="text-base text-text-muted">Ninguno.</p>
+                    ) : (
+                      <ul className="space-y-2">
+                        <li
+                          className="hidden min-[1024px]:grid min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] min-[1024px]:gap-3 text-sm text-text-muted"
+                          aria-hidden="true"
                         >
-                          Corregir
-                        </Button>
-                      ) : null}
-                    </>
-                  )}
+                          <span>Producto</span>
+                          <span>Registrado</span>
+                          <span>Mínimo</span>
+                          <span>Diferencia</span>
+                        </li>
+                        {belowLines.map((line) => {
+                          const unit = line.unitAbrev || '';
+                          const shortfall = Number(line.countedQty) - Number(line.minStock ?? 0);
+                          return (
+                            <li
+                              key={line.productId}
+                              className="grid grid-cols-1 gap-1 min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] min-[1024px]:gap-3 min-[1024px]:items-baseline"
+                            >
+                              <span className="text-base font-bold text-text">{line.productName}</span>
+                              <span className="text-base text-text">
+                                <span className="text-sm text-text-muted min-[1024px]:sr-only">Registrado: </span>
+                                <span className="font-mono font-semibold">{fmtNum(line.countedQty)}</span>
+                                {unit ? ` ${unit}` : ''}
+                              </span>
+                              <span className="text-base text-text">
+                                <span className="text-sm text-text-muted min-[1024px]:sr-only">Mínimo: </span>
+                                <span className="font-mono font-semibold">{fmtNum(Number(line.minStock ?? 0))}</span>
+                                {unit ? ` ${unit}` : ''}
+                              </span>
+                              <span className="text-base font-mono font-semibold text-text">
+                                {signedDiff(shortfall, unit)}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+
+                  {/* 2. Correcciones */}
+                  <section className="space-y-2" aria-label="Correcciones">
+                    <h2 className="text-base font-bold text-text">Correcciones</h2>
+                    {(detail.corrections || []).length === 0 ? (
+                      <p className="text-base text-text-muted">Ninguna.</p>
+                    ) : (
+                      <ul className="space-y-2">
+                        {detail.corrections.map((c) => (
+                          <li key={c.id} className="text-base text-text">
+                            <span className="font-semibold">{c.productName}</span>
+                            {': '}
+                            <span className="font-mono">
+                              {fmtNum(c.oldQty)} → {fmtNum(c.newQty)}
+                            </span>
+                            {c.unitAbrev ? ` ${c.unitAbrev}` : ''}
+                            {c.employeeName ? (
+                              <span className="text-sm text-text-muted"> · {c.employeeName}</span>
+                            ) : null}
+                            {c.createdAt ? (
+                              <span className="text-sm text-text-muted"> · {fechaOperativa(c.createdAt)}</span>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+
+                  {/* 3. Cambios desde el conteo anterior */}
+                  <section className="space-y-2" aria-label="Cambios desde el conteo anterior">
+                    <h2 className="text-base font-bold text-text">Cambios desde el conteo anterior</h2>
+                    {changedLines.length === 0 ? (
+                      <p className="text-base text-text-muted">Ninguno.</p>
+                    ) : (
+                      <ul className="space-y-2">
+                        <li
+                          className="hidden min-[1024px]:grid min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] min-[1024px]:gap-3 text-sm text-text-muted"
+                          aria-hidden="true"
+                        >
+                          <span>Producto</span>
+                          <span>Anterior</span>
+                          <span>Actual</span>
+                          <span>Diferencia</span>
+                        </li>
+                        {changedLines.map((line) => {
+                          const prev = Number(line.expectedQty ?? 0);
+                          const cur = Number(line.countedQty);
+                          const diff = Number(line.diff ?? cur - prev);
+                          const unit = line.unitAbrev || '';
+                          return (
+                            <li
+                              key={line.productId}
+                              className="grid grid-cols-1 gap-1 min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] min-[1024px]:gap-3 min-[1024px]:items-baseline"
+                            >
+                              <span className="text-base font-semibold text-text">{line.productName}</span>
+                              <span className="text-base font-mono text-text">
+                                <span className="text-sm text-text-muted min-[1024px]:sr-only">Anterior: </span>
+                                {fmtNum(prev)}
+                                {unit ? ` ${unit}` : ''}
+                              </span>
+                              <span className="text-base font-mono text-text">
+                                <span className="text-sm text-text-muted min-[1024px]:sr-only">Actual: </span>
+                                {fmtNum(cur)}
+                                {unit ? ` ${unit}` : ''}
+                              </span>
+                              <span className="text-base font-mono font-semibold text-text">
+                                {signedDiff(diff, unit)}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+
+                  {/* 4. Sin cambios */}
+                  <section className="space-y-2" aria-label="Sin cambios">
+                    <button
+                      type="button"
+                      className="text-base font-bold text-text min-h-[var(--target-min)]"
+                      aria-expanded={unchangedOpen[session.id] === true}
+                      onClick={() =>
+                        setUnchangedOpen((prev) => ({ ...prev, [session.id]: !prev[session.id] }))
+                      }
+                    >
+                      Sin cambios ({unchangedLines.length} productos)
+                      {unchangedOpen[session.id] ? ' ▾' : ' ▸'}
+                    </button>
+                    {unchangedOpen[session.id] ? (
+                      <ul className="space-y-1">
+                        {unchangedLines.map((line) => (
+                          <li key={line.productId} className="text-base text-text-muted">
+                            {line.productName}: {fmtNum(line.countedQty)}
+                            {line.unitAbrev ? ` ${line.unitAbrev}` : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </section>
+
+                  {canCorregir ? (
+                    <Button
+                      variant="secondary"
+                      loading={busyId === session.id}
+                      disabled={busyId === session.id}
+                      onClick={() => void corregir(session)}
+                    >
+                      Corregir
+                    </Button>
+                  ) : null}
                 </div>
-              )}
+              ) : openRow ? (
+                <div className="border-t border-border-light px-4 py-3 text-base text-text-muted">Cargando detalle…</div>
+              ) : null}
             </li>
           );
         })}

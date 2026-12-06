@@ -2,7 +2,9 @@
 
 Spanish-language stock app. Roles: `admin` | `user`. Shop chrome: sticky header with logo + segmented **Conteo | Historial** + gear **Ajustes** (no bottom tab bar, no notification bell, no Tienda “Salir”). Office work lives under **Ajustes** / **Modo encargado** with one shared layout (header + sidebar). Ajustes menu: Productos, Unidades, Empleados, Proveedores, Usuarios, Resumen de pedido, Exportar a Excel, Cerrar sesión de la tablet. **Hidden from nav** (routes redirect to `/ajustes`; keep tables/APIs): Pedidos, Stock, Merma, Notificaciones, Ajustes de tienda, Catálogo tabs. **Recetas** removed from nav/routes (`/recetas*` → `/`); guides data kept. Email recipients = active admins with `receives_alerts` (not `notify_emails`). Weekly full summary = Sunday Europe/Madrid. No clock-in.
 
-**Tests never use the shared app DB.** Backend Vitest and Playwright E2E use `DATABASE_URL_TEST` / `TEST_DATABASE_URL` (`solana_stock_test`). Playwright’s webServer forces that URL; the suite refuses a non-localhost API unless `E2E_ALLOW_REMOTE=1`. Cloudflare Pages preview talks to the Render staging API via the Pages Function (`API_ORIGIN`) — not the test DB. Soft-clean scratch rows with `node scripts/cleanup-test-data.mjs` (dry-run; `--apply` to write).
+**Tests never use the shared app DB.** Backend Vitest and Playwright E2E use `DATABASE_URL_TEST` / `TEST_DATABASE_URL` (`solana_stock_test`). Playwright’s webServer forces that URL; the suite refuses a non-localhost API unless `E2E_ALLOW_REMOTE=1`. Cloudflare Pages preview talks to the Render staging API via the Pages Function (`API_ORIGIN`) — not the test DB. Soft-clean scratch rows with `node scripts/cleanup-test-data.mjs` (dry-run; `--apply` to write) — products, employees, their count sessions (cancel), and scratch users.
+
+**Reserved E2E names:** when `NODE_ENV=production` or `DATABASE_URL` points at Render (`*.render.com` / `dpg-*`), creating/updating employees or products whose name starts with `E2E` returns `400 Nombre reservado para pruebas`. Local/CI test DBs remain allowed.
 
 ## Stack
 

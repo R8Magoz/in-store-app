@@ -4,6 +4,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { actorUserId } from '../middleware/elevation.js';
 import { effectiveRole, requireAdmin, ROLES } from '../middleware/roles.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
+import { assertAllowedEntityName } from '../services/reservedTestNames.js';
 
 const router = Router();
 
@@ -43,6 +44,8 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
     if (!name) {
       return res.status(400).json({ error: 'El nombre es obligatorio' });
     }
+    const reserved = assertAllowedEntityName(name);
+    if (!reserved.ok) return res.status(reserved.status).json({ error: reserved.error });
     const { rows } = await pool.query(
       `INSERT INTO employees (name, created_by, updated_by)
        VALUES ($1, $2, $2)
@@ -82,6 +85,8 @@ router.patch('/:id', requireAuth, requireAdmin, async (req, res, next) => {
     if (req.body?.name !== undefined) {
       const name = String(req.body.name || '').trim();
       if (!name) return res.status(400).json({ error: 'El nombre no puede estar vacío' });
+      const reserved = assertAllowedEntityName(name);
+      if (!reserved.ok) return res.status(reserved.status).json({ error: reserved.error });
       sets.push(`name = $${p++}`);
       vals.push(name);
     }

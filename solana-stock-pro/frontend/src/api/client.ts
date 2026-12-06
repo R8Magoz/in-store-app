@@ -465,7 +465,6 @@ export type CountSession = {
   startedByName?: string | null;
   closedByName?: string | null;
   lineCount?: number;
-  alertCount?: number;
   belowMinCount?: number;
   correctionCount?: number;
   submittedAt?: string | null;
@@ -579,12 +578,12 @@ export const stockApi = {
 };
 
 export const exportsApi = {
-  countsXlsx: async () => {
+  countsXlsx: async (body: { desde: string; hasta: string }) => {
     const res = await fetch(`${base}/api/exports/counts.xlsx`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: '{}',
+      body: JSON.stringify(body),
     });
     if (!res.ok) {
       let message = res.statusText;
