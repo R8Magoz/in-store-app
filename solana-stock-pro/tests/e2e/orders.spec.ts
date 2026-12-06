@@ -51,8 +51,10 @@ test('admin plans a supplier order and receives it into stock', async ({ page })
   });
   const line = block.locator('li').filter({ hasText: 'Croissant (unidad)' });
   await expect(line).toBeVisible();
-  const actText = (await line.locator('p', { hasText: 'Act ' }).textContent()) || '';
-  const current = Number((actText.match(/Act\s+([\d.,]+)/)?.[1] || '0').replace(/\./g, '').replace(',', '.'));
+  const regText = (await line.locator('p', { hasText: 'Registrado' }).textContent()) || '';
+  const current = Number(
+    (regText.match(/Registrado\s+([\d.,]+)/)?.[1] || '0').replace(/\./g, '').replace(',', '.'),
+  );
   await shot(page, 'plan', 1280);
   await shot(page, 'plan', 375);
 
