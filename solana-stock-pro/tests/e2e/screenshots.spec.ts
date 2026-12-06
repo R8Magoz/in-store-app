@@ -1,0 +1,548 @@
+/**
+ * Design-review screenshot suite. Excluded from `npm run test:e2e`.
+ * Run: `npm run screenshots`
+ */
+import { expect, test, type Page, type Locator } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { resolveTestDatabaseUrl } from './test-db.mjs';
+import { seedScreenshotData } from './screenshots-seed.mjs';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const reviewDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Amsterdam',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+}).format(new Date());
+const outDir = path.join(root, 'screenshots', `review-${reviewDate}`);
+const indexPath = path.join(outDir, 'INDEX.md');
+
+const VIEWPORTS = [
+  { id: 'phone', width: 375, height: 812 },
+  { id: 'tablet-p', width: 768, height: 1024 },
+  { id: 'tablet-l', width: 1024, height: 768 },
+  { id: 'laptop', width: 1280, height: 800 },
+] as const;
+
+const adminEmail = (
+  process.env.INITIAL_ADMIN_EMAIL ||
+  process.env.E2E_ADMIN_EMAIL ||
+  'admin@solana.local'
+).trim();
+const adminPassword =
+  process.env.E2E_ADMIN_PASSWORD ||
+  process.env.INITIAL_ADMIN_PASSWORD ||
+  'AdminTemp01';
+const userEmail = (process.env.E2E_USER_EMAIL || 'user@solana.local').trim();
+const userPassword = process.env.E2E_USER_PASSWORD || 'UserTemp01ab';
+
+const indexLines: string[] = [
+  `# Design review screenshots — ${reviewDate}`,
+  '',
+  'Viewports: phone 375×812, tablet-p 768×1024, tablet-l 1024×768, laptop 1280×800.',
+  'Full-page unless noted. Isolated `solana_stock_test` DB; menu-v4 product names; no visible E2E… labels.',
+  '',
+  '| File | State |',
+  '| --- | --- |',
+];
+const gaps: string[] = [];
+
+async function login(page: Page, email: string, password: string) {
+  await page.goto('/login');
+  await page.locator('input[type="email"]').fill(email);
+  await page.locator('input[type="password"]').fill(password);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 20_000 });
+}
+
+async function logoutViaUi(page: Page) {
+  await page.goto('/ajustes');
+  const menu = page.getByRole('button', { name: 'Elegir sección de Ajustes' });
+  if (await menu.isVisible().catch(() => false)) await menu.click();
+  await page.getByRole('button', { name: 'Cerrar sesión de la tablet' }).first().click();
+  const dialog = page.getByRole('dialog');
+  if (await dialog.isVisible().catch(() => false)) {
+    await dialog.getByRole('button', { name: 'Cerrar sesión' }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible({ timeout: 15_000 });
+}
+
+async function shot(
+  page: Page,
+  screen: string,
+  state: string,
+  opts: { fullPage?: boolean; clip?: Locator; note?: string } = {},
+) {
+  for (const vp of VIEWPORTS) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await page.waitForTimeout(120);
+    const file = `${screen}--${state}--${vp.id}.png`;
+    const dest = path.join(outDir, file);
+    if (opts.clip) {
+      await opts.clip.screenshot({ path: dest });
+    } else {
+      await page.screenshot({ path: dest, fullPage: opts.fullPage !== false });
+    }
+    indexLines.push(`| \`${file}\` | ${opts.note || `${screen} / ${state}`} |`);
+  }
+}
+
+async function ensureOpenSession(page: Page) {
+  const openRes = await page.request.get('/api/stock/counts/sessions/open');
+  const openBody = await openRes.json();
+  if (!openBody.session?.id) {
+    const started = await page.request.post('/api/stock/counts/sessions', { data: {} });
+    expect(started.ok()).toBeTruthy();
+  }
+}
+
+async function fillAllDueViaApi(page: Page, overrides: Record<string, number> = {}) {
+  await ensureOpenSession(page);
+  const open = await (await page.request.get('/api/stock/counts/sessions/open')).json();
+  const sessionId = open.session.id as string;
+  const stock = await (await page.request.get('/api/stock')).json();
+  const weekday = new Date().toLocaleString('en-US', { timeZone: 'Europe/Madrid', weekday: 'short' });
+  const map: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  const dow = map[weekday] ?? 0;
+  for (const p of stock.products as {
+    id: string;
+    name: string;
+    quantity: number;
+    countFrequency?: string;
+    countWeekday?: number | null;
+  }[]) {
+    const due = p.countFrequency !== 'weekly' || Number(p.countWeekday) === dow;
+    if (!due) continue;
+    const qty = overrides[p.name] ?? Math.max(0, Number(p.quantity) || 0);
+    const res = await page.request.put(`/api/stock/counts/sessions/${sessionId}/lines`, {
+      data: { productId: p.id, countedQty: qty, reviewed: true },
+    });
+    expect(res.ok()).toBeTruthy();
+  }
+  return sessionId;
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test('design review screenshot set', async ({ page, context }) => {
+  test.setTimeout(900_000);
+  fs.mkdirSync(outDir, { recursive: true });
+
+  const seedNotes = await seedScreenshotData(resolveTestDatabaseUrl());
+  const seedInfo = [...seedNotes.notes];
+
+  // ── 01 Login ────────────────────────────────────────────────────────────
+  await page.goto('/login');
+  await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
+  await shot(page, '01-login', 'empty', { note: 'Login empty form' });
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  // HTML5 required may block; force invalid submit via wrong creds instead
+  await page.locator('input[type="email"]').fill('nobody@solana.local');
+  await page.locator('input[type="password"]').fill('wrong-password');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('alert')).toBeVisible({ timeout: 10_000 });
+  await shot(page, '01-login', 'validation-error', { note: 'Login validation / auth error' });
+
+  // ── 02 Conteo ───────────────────────────────────────────────────────────
+  await login(page, userEmail, userPassword);
+  await ensureOpenSession(page);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 20_000 });
+  const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
+  if (await startBtn.isVisible().catch(() => false)) await startBtn.click();
+  await expect(page.locator('article[data-name]').first()).toBeVisible({ timeout: 20_000 });
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, '02-conteo', 'top-empty', { note: 'Conteo top; sticky strip; empty/pending cards' });
+
+  await page.evaluate(() => window.scrollBy(0, 520));
+  await shot(page, '02-conteo', 'mid-scroll-sticky', { note: 'Conteo mid-scroll with sticky progress strip' });
+
+  // Pending with Último + bar (Harina has prior closed count)
+  const harina = page.locator('article[data-name="Harina de fuerza"]');
+  if (await harina.count()) {
+    await harina.scrollIntoViewIfNeeded();
+    await shot(page, '02-conteo', 'pending-ultimo-bar', {
+      note: 'Pending card showing Último + StockBar',
+      fullPage: false,
+    });
+  } else {
+    gaps.push('02-conteo pending-ultimo-bar: Harina de fuerza card not found');
+  }
+
+  // Product without prior count → Sin registro anterior (Aceite para freír excluded from seed history)
+  const aceiteFreir = page.locator('article[data-name="Aceite para freír"]');
+  if (await aceiteFreir.count()) {
+    await aceiteFreir.scrollIntoViewIfNeeded();
+    await expect(aceiteFreir.getByText('Sin registro anterior')).toBeVisible({ timeout: 5_000 });
+    await shot(page, '02-conteo', 'pending-sin-registro', {
+      note: 'Pending card with Sin registro anterior (Aceite para freír)',
+      fullPage: false,
+    });
+  } else {
+    gaps.push('02-conteo pending-sin-registro: Aceite para freír card not found');
+  }
+
+  // Invalid input error
+  const targetCard = page.locator('article[data-name="Azúcar"]').first();
+  await targetCard.scrollIntoViewIfNeeded();
+  await targetCard.locator('input[inputmode="decimal"]').fill('-3');
+  await targetCard.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(targetCard.getByText('Introduce un número positivo')).toBeVisible({ timeout: 5_000 });
+  await shot(page, '02-conteo', 'invalid-input', {
+    note: 'Field invalid input error on Guardar',
+    fullPage: false,
+  });
+  await targetCard.locator('input[inputmode="decimal"]').fill('4');
+  await targetCard.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(targetCard.getByText('Guardado')).toBeVisible({ timeout: 8_000 });
+  await shot(page, '02-conteo', 'saved-card', { note: 'Saved product card', fullPage: false });
+
+  // Offline banner with 2 pending
+  await page.context().setOffline(true);
+  const offlineTargets = ['Sal', 'Garbanzo seco'];
+  for (const name of offlineTargets) {
+    const card = page.locator(`article[data-name="${name}"]`);
+    if (!(await card.count())) continue;
+    await card.scrollIntoViewIfNeeded();
+    await card.locator('input[inputmode="decimal"]').fill('5');
+    await card.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await expect(card.getByText('Pendiente de enviar')).toBeVisible({ timeout: 5_000 });
+  }
+  await expect(page.getByRole('status')).toContainText(/Sin conexión: 2/);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, '02-conteo', 'offline-banner-2-pending', {
+    note: 'Offline banner with 2 pending saves',
+  });
+  await page.context().setOffline(false);
+  await page.waitForTimeout(800);
+
+  // Unsaved-changes dialog: type without save, navigate away
+  const dirty = page.locator('article[data-name="Pan de masa madre"]');
+  if (await dirty.count()) {
+    await dirty.scrollIntoViewIfNeeded();
+    await dirty.locator('input[inputmode="decimal"]').fill('9');
+    await page.getByRole('link', { name: 'Historial' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 8_000 });
+    await shot(page, '02-conteo', 'unsaved-changes-dialog', {
+      note: 'Unsaved-changes leave dialog',
+      fullPage: false,
+    });
+    await page.getByRole('dialog').getByRole('button', { name: 'Seguir contando' }).click();
+  } else {
+    gaps.push('02-conteo unsaved-changes-dialog: Pan de masa madre missing');
+  }
+
+  // All saved → button enabled
+  await fillAllDueViaApi(page, {
+    Huevos: 2,
+    'Harina de fuerza': 4,
+    'Levadura fresca': 2,
+  });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Revisar y enviar' })).toBeEnabled({ timeout: 15_000 });
+  await shot(page, '02-conteo', 'all-saved', { note: 'All due products saved; Revisar y enviar enabled' });
+
+  // ── 03 Revisar y enviar ─────────────────────────────────────────────────
+  // Prepare open session with an unusual Harina value vs last count (~8).
+  const openNow = await (await page.request.get('/api/stock/counts/sessions/open')).json();
+  if (openNow.session?.id) {
+    await page.request.post(`/api/stock/counts/sessions/${openNow.session.id}/cancel`);
+  }
+  await ensureOpenSession(page);
+  await fillAllDueViaApi(page, { 'Harina de fuerza': 1, 'Aceite de oliva virgen extra': 1, Huevos: 0 });
+
+  await page.goto('/conteo/revisar');
+  await expect(page.getByRole('heading', { name: 'Revisar y enviar' })).toBeVisible({ timeout: 15_000 });
+  await shot(page, '03-revisar-enviar', 'name-empty-disabled', {
+    note: 'Revisar: employee dropdown empty, Enviar disabled',
+  });
+  await page.locator('#conteo-empleado').selectOption({ label: 'Ana García' });
+  await shot(page, '03-revisar-enviar', 'name-chosen', { note: 'Revisar: employee chosen' });
+  if (await page.getByRole('heading', { name: 'Revisa este valor' }).isVisible().catch(() => false)) {
+    await shot(page, '03-revisar-enviar', 'unusual-value', { note: 'Revisar with unusual-value warning' });
+  } else {
+    gaps.push('03-revisar-enviar unusual-value: warning section not shown');
+    await shot(page, '03-revisar-enviar', 'unusual-value', { note: 'Revisar page (unusual warning not triggered)' });
+  }
+
+  // ── 04 Enviado ──────────────────────────────────────────────────────────
+  await page.getByRole('button', { name: 'Enviar' }).click();
+  await expect(page.getByRole('heading', { name: 'Conteo enviado' })).toBeVisible({ timeout: 20_000 });
+  await shot(page, '04-conteo-enviado', 'confirmation', { note: 'Conteo enviado confirmation' });
+
+  // ── 05 Historial ────────────────────────────────────────────────────────
+  await page.goto('/historial');
+  await expect(page.getByRole('heading', { name: 'Historial' })).toBeVisible();
+  await shot(page, '05-historial', 'list', { note: 'Historial collapsed list' });
+  const correctedCard = page
+    .locator('li[data-session-id]')
+    .filter({ has: page.getByText('Corregido') })
+    .first();
+  const detailCard = (await correctedCard.count())
+    ? correctedCard
+    : page.locator('li[data-session-id]').first();
+  if (await detailCard.count()) {
+    await detailCard.getByRole('button').first().click();
+    await expect(detailCard.getByRole('heading', { name: 'Correcciones' })).toBeVisible({
+      timeout: 10_000,
+    });
+    await shot(page, '05-historial', 'detail-corrections', {
+      note: 'Historial expanded detail with Correcciones',
+    });
+  } else {
+    gaps.push('05-historial detail: no sessions in list');
+  }
+
+  // Empty historial: cancel all cerrado
+  {
+    const pg = await import('pg');
+    const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
+    await pool.query(`UPDATE count_sessions SET status = 'cancelado' WHERE status = 'cerrado'`);
+    await pool.end();
+  }
+  await page.reload();
+  await expect(page.getByText(/Todavía no hay conteos|no hay conteos/i)).toBeVisible({ timeout: 10_000 });
+  await shot(page, '05-historial', 'empty', { note: 'Historial empty state' });
+  await seedScreenshotData(resolveTestDatabaseUrl());
+
+  // ── 06 Modo encargado ───────────────────────────────────────────────────
+  await logoutViaUi(page);
+  await login(page, userEmail, userPassword);
+  await page.goto('/ajustes');
+  await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible({ timeout: 15_000 });
+  await page.locator('#encargado-email').fill(adminEmail);
+  await page.locator('#encargado-clave').fill('definitely-wrong-password');
+  await page.getByRole('button', { name: 'Entrar como encargado' }).click();
+  await expect(page.getByRole('alert')).toBeVisible({ timeout: 10_000 });
+  await shot(page, '06-modo-encargado', 'wrong-password', {
+    note: 'Modo encargado wrong-password error',
+  });
+
+  // Elevate for admin ajustes screens
+  await page.locator('#encargado-clave').fill(adminPassword);
+  await page.getByRole('button', { name: 'Entrar como encargado' }).click();
+  await expect(page).toHaveURL(/\/ajustes\/productos/, { timeout: 15_000 });
+
+  // ── 07 Productos ────────────────────────────────────────────────────────
+  await shot(page, '07-ajustes-productos', 'list-activos', { note: 'Productos Activos list' });
+  await page.getByRole('button', { name: 'Inactivos', exact: true }).click();
+  await shot(page, '07-ajustes-productos', 'list-inactivos', { note: 'Productos Inactivos' });
+  await page.getByRole('button', { name: 'Activos', exact: true }).click();
+
+  await page.locator('#productos-buscar').fill('zzzz-no-existe');
+  await page.waitForTimeout(300);
+  await shot(page, '07-ajustes-productos', 'search-empty', { note: 'Productos search with no results' });
+  await page.locator('#productos-buscar').fill('');
+
+  const firstProduct = page.locator('[data-product-name]').first();
+  if (await firstProduct.count()) {
+    await firstProduct.locator('button').nth(1).click();
+    await expect(page.locator('#producto-nombre')).toBeVisible({ timeout: 8_000 });
+    await shot(page, '07-ajustes-productos', 'editing-form', { note: 'Editing product form' });
+  }
+
+  // New product with photo preview (mock Cloudinary upload)
+  await page.route('**/api/products/photo', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ imgUrl: '/logo.png', publicId: 'screenshot-mock' }),
+    });
+  });
+  await page.getByRole('button', { name: 'Nuevo producto' }).click();
+  await page.locator('#producto-nombre').fill('Aceitunas arbequinas');
+  const fileInput = page.locator('input[type="file"]');
+  await fileInput.setInputFiles(path.join(root, 'frontend/public/logo.png'));
+  await expect(page.getByText('Foto subida')).toBeVisible({ timeout: 8_000 });
+  await expect(page.locator('img[src="/logo.png"]')).toBeVisible();
+  await shot(page, '07-ajustes-productos', 'new-with-photo', { note: 'New product form with photo preview' });
+  await page.unroute('**/api/products/photo');
+
+  // Unit-change warning: open product with movements (AUTH_TEST_MODE hint)
+  await page.goto('/ajustes/productos');
+  await expect(page.locator('[data-product-name]').first()).toBeVisible({ timeout: 15_000 });
+  const harinaRow = page.locator('[data-product-name="Harina de fuerza"]');
+  await expect(harinaRow).toBeVisible({ timeout: 10_000 });
+  await harinaRow.locator('button').nth(1).click();
+  await expect(page.locator('#producto-unidad')).toBeVisible({ timeout: 8_000 });
+  await page.locator('#producto-unidad').scrollIntoViewIfNeeded();
+  // Change unit while unlocked in testMode to surface the stronger warning, else show movements hint.
+  const unitSelect = page.locator('#producto-unidad');
+  const opts = await unitSelect.locator('option').allTextContents();
+  const current = await unitSelect.inputValue();
+  const other = await unitSelect.locator('option').nth(1).getAttribute('value');
+  if (other && other !== current) {
+    await unitSelect.selectOption(other);
+  } else if (opts.length > 2) {
+    await unitSelect.selectOption({ index: 2 });
+  }
+  await expect(
+    page.getByText(/unidad antigua|unidad correcta|no se puede cambiar|movimientos/i),
+  ).toBeVisible({ timeout: 5_000 });
+  await shot(page, '07-ajustes-productos', 'unit-change-warning', {
+    note: 'Unit-change warning on product with movements',
+  });
+
+  // Drag in progress
+  await page.goto('/ajustes/productos');
+  await expect(page.locator('[data-dnd-handle]').first()).toBeVisible({ timeout: 15_000 });
+  const handle = page.locator('[data-dnd-handle]').first();
+  const box = await handle.boundingBox();
+  if (box) {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 90, { steps: 12 });
+    await shot(page, '07-ajustes-productos', 'drag-in-progress', {
+      note: 'Drag reorder in progress',
+      fullPage: false,
+    });
+    await page.mouse.up();
+  } else {
+    gaps.push('07-ajustes-productos drag-in-progress: handle had no bounding box');
+  }
+
+  // ── 08 Unidades ─────────────────────────────────────────────────────────
+  await page.goto('/ajustes/unidades');
+  await expect(page.getByRole('heading', { name: 'Unidades', exact: true })).toBeVisible({
+    timeout: 10_000,
+  });
+  await shot(page, '08-ajustes-unidades', 'list', { note: 'Ajustes Unidades' });
+
+  // ── 09 Empleados ────────────────────────────────────────────────────────
+  await page.goto('/ajustes/empleados');
+  await expect(page.getByRole('heading', { name: 'Empleados', exact: true })).toBeVisible();
+  await shot(page, '09-ajustes-empleados', 'list', { note: 'Empleados list' });
+  await page.locator('#empleado-nombre').fill('Clara Ruiz');
+  await shot(page, '09-ajustes-empleados', 'add', { note: 'Empleados add form (name filled, before Añadir)' });
+  gaps.push(
+    '09-ajustes-empleados deactivate-dialog: UI has no confirmation Dialog — Desactivar toggles immediately. Captured list + Desactivar controls instead.',
+  );
+  await shot(page, '09-ajustes-empleados', 'deactivate-dialog', {
+    note: 'Empleados list showing Desactivar (no confirm dialog in product)',
+  });
+
+  // ── 10 Proveedores ──────────────────────────────────────────────────────
+  await page.goto('/ajustes/proveedores');
+  await expect(page.getByRole('heading', { name: 'Directorio', exact: true })).toBeVisible({
+    timeout: 10_000,
+  });
+  await shot(page, '10-ajustes-proveedores', 'list', { note: 'Proveedores / Directorio list' });
+
+  // ── 11 Usuarios (needs real admin session — Editar is hidden for elevated tablet) ─
+  await logoutViaUi(page);
+  await login(page, adminEmail, adminPassword);
+  await page.goto('/ajustes/usuarios');
+  await expect(page.getByRole('heading', { name: 'Usuarios', exact: true })).toBeVisible({
+    timeout: 10_000,
+  });
+  await expect(page.getByRole('button', { name: 'Editar' }).first()).toBeVisible({ timeout: 15_000 });
+  await shot(page, '11-ajustes-usuarios', 'list', { note: 'Usuarios list (admin session)' });
+  await page.getByRole('button', { name: 'Editar' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Editar usuario' })).toBeVisible({ timeout: 8_000 });
+  await shot(page, '11-ajustes-usuarios', 'edit-dialog', { note: 'Usuarios edit dialog/form' });
+
+  // ── 12 Resumen ──────────────────────────────────────────────────────────
+  await page.goto('/ajustes/resumen');
+  await expect(page.getByRole('heading', { name: 'Resumen de pedido' })).toBeVisible({ timeout: 15_000 });
+  await shot(page, '12-ajustes-resumen-pedido', 'list', { note: 'Resumen de pedido' });
+
+  // ── 13 Exportar ─────────────────────────────────────────────────────────
+  await page.goto('/ajustes/exportar');
+  await expect(page.getByRole('heading', { name: 'Exportar a Excel', exact: true })).toBeVisible();
+  await shot(page, '13-ajustes-exportar', 'default', { note: 'Exportar default date range' });
+  await Promise.all([
+    page.waitForEvent('download').catch(() => null),
+    page.getByRole('button', { name: 'Descargar Excel' }).click(),
+  ]);
+  await expect(page.getByText('Excel descargado')).toBeVisible({ timeout: 15_000 }).catch(() => null);
+  await shot(page, '13-ajustes-exportar', 'after-download', { note: 'Exportar after successful download toast' });
+  await page.locator('#export-desde').fill('2026-12-10');
+  await page.locator('#export-hasta').fill('2026-12-01');
+  await page.getByRole('button', { name: 'Descargar Excel' }).click();
+  await expect(page.getByText(/Desde debe|anterior|inválid/i)).toBeVisible({ timeout: 8_000 });
+  await shot(page, '13-ajustes-exportar', 'invalid-range', { note: 'Exportar invalid range ErrorState' });
+
+  // ── 14 Cerrar sesión dialog ─────────────────────────────────────────────
+  await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('button', { name: 'Cerrar sesión de la tablet' }).click().catch(async () => {
+    const menu = page.getByRole('button', { name: 'Elegir sección de Ajustes' });
+    if (await menu.isVisible()) await menu.click();
+    await page.getByRole('button', { name: 'Cerrar sesión de la tablet' }).first().click();
+  });
+  await expect(page.getByRole('dialog')).toBeVisible({ timeout: 8_000 });
+  await shot(page, '14-cerrar-sesion-tablet', 'confirm-dialog', {
+    note: 'Cerrar sesión de la tablet confirmation Dialog',
+    fullPage: false,
+  });
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
+
+  // ── 15 Errores ──────────────────────────────────────────────────────────
+  // API down → Exportar ErrorState
+  await page.route('**/api/exports/**', (route) => route.abort('failed'));
+  await page.locator('#export-desde').fill('2026-11-07');
+  await page.locator('#export-hasta').fill('2026-12-06');
+  await page.getByRole('button', { name: 'Descargar Excel' }).click();
+  await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible({ timeout: 8_000 });
+  await shot(page, '15-errores', 'api-down-errorstate', {
+    note: 'ErrorState with Reintentar (export API aborted)',
+  });
+  await page.unroute('**/api/exports/**');
+
+  // Loading skeleton on Conteo — hold /api/stock until after the shot
+  let releaseStock: (() => void) | null = null;
+  const stockGate = new Promise<void>((resolve) => {
+    releaseStock = resolve;
+  });
+  await page.route('**/api/stock', async (route) => {
+    await stockGate;
+    await route.continue().catch(() => undefined);
+  });
+  await page.goto('/');
+  await expect(page.getByLabel('Cargando conteo')).toBeVisible({ timeout: 8_000 });
+  await shot(page, '15-errores', 'conteo-loading-skeleton', {
+    note: 'Conteo loading skeleton (held /api/stock)',
+    fullPage: false,
+  });
+  releaseStock?.();
+  await page.unroute('**/api/stock');
+  await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 20_000 });
+
+  // Cold-start screen — delay health past ColdStartGate’s 3s threshold
+  await page.route('**/api/health', async (route) => {
+    await new Promise((r) => setTimeout(r, 3500));
+    await route
+      .fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: false }),
+      })
+      .catch(() => undefined);
+  });
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('Despertando el servidor…')).toBeVisible({ timeout: 10_000 });
+  await shot(page, '15-errores', 'cold-start', {
+    note: 'ColdStartGate “Despertando el servidor…”',
+    fullPage: false,
+  });
+  await page.unroute('**/api/health');
+
+  // Write INDEX + zip
+  indexLines.push('', '## Seed', '');
+  for (const n of seedInfo) indexLines.push(`- ${n}`);
+  indexLines.push('', '## Gaps / not captured', '');
+  if (!gaps.length) indexLines.push('- None.');
+  else for (const g of gaps) indexLines.push(`- ${g}`);
+  const zipName = `screenshots-review-${reviewDate}.zip`;
+  const zipPath = path.join(root, zipName);
+  indexLines.push('', '## Zip', '', `\`${zipPath}\``, '');
+  fs.writeFileSync(indexPath, indexLines.join('\n') + '\n', 'utf8');
+
+  const { execFileSync } = await import('node:child_process');
+  if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
+  execFileSync('zip', ['-r', zipPath, path.basename(outDir)], {
+    cwd: path.dirname(outDir),
+    stdio: 'inherit',
+  });
+});
