@@ -12,6 +12,21 @@ export function fechaOperativa(iso: string, at = new Date(iso)) {
   }).format(at);
 }
 
+/** Clock time in Europe/Madrid, 24h (e.g. "23:24"). */
+export function horaOperativa(iso: string, at = new Date(iso)) {
+  return new Intl.DateTimeFormat('es-ES', {
+    timeZone: 'Europe/Madrid',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(at);
+}
+
+/** Date + time for Historial list cards. */
+export function fechaOperativaConHora(iso: string, at = new Date(iso)) {
+  return `${fechaOperativa(iso, at)} · ${horaOperativa(iso, at)}`;
+}
+
 /** Calendar day key YYYY-MM-DD in Europe/Madrid. */
 export function madridDayKey(iso?: string | null, now = new Date()) {
   const fmt = new Intl.DateTimeFormat('en-CA', {
@@ -32,4 +47,26 @@ export function defaultExportRange(now = new Date()) {
   start.setUTCDate(start.getUTCDate() - 29);
   const desde = start.toISOString().slice(0, 10);
   return { desde, hasta };
+}
+
+/** Short readable day from YYYY-MM-DD (e.g. "7 nov 2026"). */
+export function formatExportDay(ymd: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '').trim());
+  if (!m) return ymd;
+  const at = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0));
+  return new Intl.DateTimeFormat('es-ES', {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+    .format(at)
+    .replace(/\./g, '')
+    .toLowerCase();
+}
+
+/** "7 nov 2026 – 6 dic 2026" for the Exportar summary line. */
+export function formatExportRangeSummary(desde: string, hasta: string) {
+  if (!desde || !hasta) return '';
+  return `${formatExportDay(desde)} – ${formatExportDay(hasta)}`;
 }

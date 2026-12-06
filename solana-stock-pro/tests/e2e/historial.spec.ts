@@ -127,6 +127,7 @@ test.describe('WP4 Historial + Excel', () => {
     await expect(card.getByText(employeeName)).toBeVisible();
     await expect(card.getByText(/bajo mínimo/i)).toBeVisible();
     await expect(card.getByText('Corregido')).toBeVisible();
+    await expect(card.getByText(/·\s*\d{2}:\d{2}/)).toBeVisible();
     await expect(card.getByText('Alertas')).toHaveCount(0);
     // Collapsed by default
     await expect(card.getByRole('heading', { name: 'Bajo mínimo' })).toHaveCount(0);
@@ -134,17 +135,24 @@ test.describe('WP4 Historial + Excel', () => {
 
     await card.getByRole('button').first().click();
     await expect(card.getByRole('heading', { name: 'Bajo mínimo' })).toBeVisible();
+    await expect(card.getByText('Faltan', { exact: true }).first()).toBeVisible();
     await expect(card.getByRole('heading', { name: 'Correcciones' })).toBeVisible();
     await expect(card.getByRole('heading', { name: 'Cambios desde el conteo anterior' })).toBeVisible();
     await expect(card.getByRole('button', { name: /Sin cambios/ })).toBeVisible();
     await expect(card.getByText(productName).first()).toBeVisible();
-    await expect(card.getByRole('heading', { name: 'Correcciones' })).toBeVisible();
-    await expect(card.locator('[aria-label="Correcciones"]').getByText(/4\s*→\s*8/)).toBeVisible();
+    const corrections = card.locator('[aria-label="Correcciones"]');
+    await expect(corrections.getByText('Antes', { exact: true }).first()).toBeVisible();
+    await expect(corrections.getByText('Después', { exact: true }).first()).toBeVisible();
+    await expect(corrections.getByText('Quién', { exact: true }).first()).toBeVisible();
+    await expect(corrections.locator('.font-mono').filter({ hasText: '4' }).first()).toBeVisible();
+    await expect(corrections.locator('.font-mono').filter({ hasText: '8' }).first()).toBeVisible();
     await shot(page, 'detail', { width: 1280, height: 800 });
     await shot(page, 'detail', { width: 375, height: 812 });
 
     await page.goto('/ajustes/exportar');
     await expect(page.getByRole('heading', { name: 'Exportar a Excel' })).toBeVisible();
+    await expect(page.getByText(/Europe\/Madrid/)).toHaveCount(0);
+    await expect(page.getByTestId('export-range-summary')).toBeVisible();
     await expect(page.locator('#export-desde')).toBeVisible();
     await expect(page.locator('#export-hasta')).toBeVisible();
     const [download] = await Promise.all([

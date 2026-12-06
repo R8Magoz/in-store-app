@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { authApi } from '../api/client';
 import { canAccessAdmin } from '../auth/access';
 import { useAuth } from '../auth/AuthContext';
+import { Dialog } from './Dialog';
 
 export const AJUSTES_NAV = [
   { to: '/ajustes/productos', label: 'Productos' },
@@ -45,6 +46,8 @@ export function AjustesLayout() {
     remainingFromElevation(user?.elevated?.elevatedAt, user?.elevated?.idleMs),
   );
   const [menuOpen, setMenuOpen] = useState(false);
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [logoutBusy, setLogoutBusy] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -83,10 +86,21 @@ export function AjustesLayout() {
     nav('/', { replace: true });
   }
 
-  async function logout() {
-    await authApi.logout();
-    await refresh();
-    nav('/login', { replace: true });
+  function requestLogout() {
+    setMenuOpen(false);
+    setLogoutOpen(true);
+  }
+
+  async function confirmLogout() {
+    setLogoutBusy(true);
+    try {
+      await authApi.logout();
+      await refresh();
+      setLogoutOpen(false);
+      nav('/login', { replace: true });
+    } finally {
+      setLogoutBusy(false);
+    }
   }
 
   return (
@@ -118,7 +132,7 @@ export function AjustesLayout() {
 
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 md:flex-row md:gap-6 md:py-6">
         {officeAccess ? (
-          <aside className="w-full shrink-0 md:w-56" aria-label="Menú de Ajustes">
+          <aside className="w-full shrink-0 md:w-56 md:flex md:flex-col" aria-label="Menú de Ajustes">
             <div className="relative md:hidden">
               <button
                 ref={menuButtonRef}
@@ -153,11 +167,11 @@ export function AjustesLayout() {
                       </NavLink>
                     </li>
                   ))}
-                  <li role="option">
+                  <li role="option" className="mt-1 border-t border-border-light pt-1">
                     <button
                       type="button"
-                      className="flex min-h-[var(--target-min)] w-full items-center px-3 text-left text-sm font-semibold text-text"
-                      onClick={() => void logout()}
+                      className="btn-danger flex min-h-[var(--target-min)] w-full items-center justify-start px-3 text-left text-sm font-semibold"
+                      onClick={requestLogout}
                     >
                       Cerrar sesión de la tablet
                     </button>
@@ -166,19 +180,21 @@ export function AjustesLayout() {
               ) : null}
             </div>
 
-            <nav className="hidden flex-col gap-1 md:flex" aria-label="Ajustes">
+            <nav className="hidden flex-1 flex-col gap-1 md:flex" aria-label="Ajustes">
               {AJUSTES_NAV.map((item) => (
                 <NavLink key={item.to} to={item.to} className={({ isActive }) => navClass(isActive)}>
                   {item.label}
                 </NavLink>
               ))}
-              <button
-                type="button"
-                className={`${navClass(false)} w-full text-left`}
-                onClick={() => void logout()}
-              >
-                Cerrar sesión de la tablet
-              </button>
+              <div className="mt-auto pt-4 border-t border-border-light">
+                <button
+                  type="button"
+                  className="btn-danger w-full justify-start text-left"
+                  onClick={requestLogout}
+                >
+                  Cerrar sesión de la tablet
+                </button>
+              </div>
             </nav>
           </aside>
         ) : null}
@@ -187,6 +203,24 @@ export function AjustesLayout() {
           <Outlet />
         </main>
       </div>
+
+      <Dialog
+        open={logoutOpen}
+        title="¿Cerrar la sesión de la tablet?"
+        onClose={() => (!logoutBusy ? setLogoutOpen(false) : undefined)}
+        destructive
+        secondaryAction={{
+          label: 'Cancelar',
+          onClick: () => setLogoutOpen(false),
+        }}
+        primaryAction={{
+          label: 'Cerrar sesión',
+          loading: logoutBusy,
+          onClick: () => void confirmLogout(),
+        }}
+      >
+        <p>Habrá que volver a entrar con la cuenta Tienda.</p>
+      </Dialog>
     </div>
   );
 }

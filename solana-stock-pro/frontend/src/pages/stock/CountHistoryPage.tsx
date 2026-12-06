@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { CountCorrection, CountLine, CountSession } from '../../api/client';
 import { stockApi } from '../../api/client';
@@ -6,7 +6,7 @@ import { canAccessAdmin } from '../../auth/access';
 import { useAuth } from '../../auth/AuthContext';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { fechaOperativa, madridDayKey } from '../../lib/fechaOperativa';
+import { fechaOperativaConHora, horaOperativa, madridDayKey } from '../../lib/fechaOperativa';
 
 function fmtNum(n: number) {
   return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(n);
@@ -21,6 +21,28 @@ function signedDiff(diff: number, unit: string) {
   const sign = diff > 0 ? '+' : diff < 0 ? '−' : '';
   const abs = Math.abs(diff);
   return `${sign}${fmtNum(abs)}${unit ? ` ${unit}` : ''}`;
+}
+
+function qtyText(n: number, unit = '') {
+  return `${fmtNum(n)}${unit ? ` ${unit}` : ''}`;
+}
+
+/** Quantity in mono/tabular; optional body-font label (visible on phone, sr-only on desktop). */
+function QtyCell({
+  label,
+  children,
+  emphasize,
+}: {
+  label?: string;
+  children: ReactNode;
+  emphasize?: boolean;
+}) {
+  return (
+    <span className="text-base text-text">
+      {label ? <span className="text-sm text-text-muted font-sans min-[1024px]:sr-only">{label}: </span> : null}
+      <span className={`font-mono tabular-nums ${emphasize ? 'font-semibold' : ''}`.trim()}>{children}</span>
+    </span>
+  );
 }
 
 type Detail = { lines: CountLine[]; corrections: CountCorrection[] };
@@ -130,7 +152,7 @@ export default function CountHistoryPage() {
                 onClick={() => void open(session)}
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-base font-semibold text-text">{fechaOperativa(whenIso)}</p>
+                  <p className="text-base font-semibold text-text">{fechaOperativaConHora(whenIso)}</p>
                   {corrected ? <Badge tone="pending">Corregido</Badge> : null}
                 </div>
                 <p className="text-sm text-text-muted mt-1">
@@ -151,37 +173,30 @@ export default function CountHistoryPage() {
                       <p className="text-base text-text-muted">Ninguno.</p>
                     ) : (
                       <ul className="space-y-2">
-                        <li
-                          className="hidden min-[1024px]:grid min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] min-[1024px]:gap-3 text-sm text-text-muted"
-                          aria-hidden="true"
-                        >
+                        <li className="hidden min-[1024px]:grid min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] min-[1024px]:gap-3 text-sm text-text-muted">
                           <span>Producto</span>
                           <span>Registrado</span>
                           <span>Mínimo</span>
-                          <span>Diferencia</span>
+                          <span>Faltan</span>
                         </li>
                         {belowLines.map((line) => {
                           const unit = line.unitAbrev || '';
-                          const shortfall = Number(line.countedQty) - Number(line.minStock ?? 0);
+                          const faltan = Math.max(0, Number(line.minStock ?? 0) - Number(line.countedQty));
                           return (
                             <li
                               key={line.productId}
                               className="grid grid-cols-1 gap-1 min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] min-[1024px]:gap-3 min-[1024px]:items-baseline"
                             >
                               <span className="text-base font-bold text-text">{line.productName}</span>
-                              <span className="text-base text-text">
-                                <span className="text-sm text-text-muted min-[1024px]:sr-only">Registrado: </span>
-                                <span className="font-mono font-semibold">{fmtNum(line.countedQty)}</span>
-                                {unit ? ` ${unit}` : ''}
-                              </span>
-                              <span className="text-base text-text">
-                                <span className="text-sm text-text-muted min-[1024px]:sr-only">Mínimo: </span>
-                                <span className="font-mono font-semibold">{fmtNum(Number(line.minStock ?? 0))}</span>
-                                {unit ? ` ${unit}` : ''}
-                              </span>
-                              <span className="text-base font-mono font-semibold text-text">
-                                {signedDiff(shortfall, unit)}
-                              </span>
+                              <QtyCell label="Registrado" emphasize>
+                                {qtyText(line.countedQty, unit)}
+                              </QtyCell>
+                              <QtyCell label="Mínimo" emphasize>
+                                {qtyText(Number(line.minStock ?? 0), unit)}
+                              </QtyCell>
+                              <QtyCell label="Faltan" emphasize>
+                                {qtyText(faltan, unit)}
+                              </QtyCell>
                             </li>
                           );
                         })}
@@ -196,22 +211,34 @@ export default function CountHistoryPage() {
                       <p className="text-base text-text-muted">Ninguna.</p>
                     ) : (
                       <ul className="space-y-2">
-                        {detail.corrections.map((c) => (
-                          <li key={c.id} className="text-base text-text">
-                            <span className="font-semibold">{c.productName}</span>
-                            {': '}
-                            <span className="font-mono">
-                              {fmtNum(c.oldQty)} → {fmtNum(c.newQty)}
-                            </span>
-                            {c.unitAbrev ? ` ${c.unitAbrev}` : ''}
-                            {c.employeeName ? (
-                              <span className="text-sm text-text-muted"> · {c.employeeName}</span>
-                            ) : null}
-                            {c.createdAt ? (
-                              <span className="text-sm text-text-muted"> · {fechaOperativa(c.createdAt)}</span>
-                            ) : null}
-                          </li>
-                        ))}
+                        <li className="hidden min-[1024px]:grid min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))] min-[1024px]:gap-3 text-sm text-text-muted">
+                          <span>Producto</span>
+                          <span>Antes</span>
+                          <span>Después</span>
+                          <span>Quién</span>
+                          <span>Hora</span>
+                        </li>
+                        {detail.corrections.map((c) => {
+                          const unit = c.unitAbrev || '';
+                          return (
+                            <li
+                              key={c.id}
+                              className="grid grid-cols-1 gap-1 min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))] min-[1024px]:gap-3 min-[1024px]:items-baseline"
+                            >
+                              <span className="text-base font-semibold text-text">{c.productName}</span>
+                              <QtyCell label="Antes">{qtyText(c.oldQty, unit)}</QtyCell>
+                              <QtyCell label="Después">{qtyText(c.newQty, unit)}</QtyCell>
+                              <span className="text-base text-text">
+                                <span className="text-sm text-text-muted font-sans min-[1024px]:sr-only">Quién: </span>
+                                {c.employeeName || '—'}
+                              </span>
+                              <span className="text-base text-text font-mono tabular-nums">
+                                <span className="text-sm text-text-muted font-sans min-[1024px]:sr-only">Hora: </span>
+                                {c.createdAt ? horaOperativa(c.createdAt) : '—'}
+                              </span>
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
                   </section>
@@ -223,10 +250,7 @@ export default function CountHistoryPage() {
                       <p className="text-base text-text-muted">Ninguno.</p>
                     ) : (
                       <ul className="space-y-2">
-                        <li
-                          className="hidden min-[1024px]:grid min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] min-[1024px]:gap-3 text-sm text-text-muted"
-                          aria-hidden="true"
-                        >
+                        <li className="hidden min-[1024px]:grid min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] min-[1024px]:gap-3 text-sm text-text-muted">
                           <span>Producto</span>
                           <span>Anterior</span>
                           <span>Actual</span>
@@ -243,19 +267,11 @@ export default function CountHistoryPage() {
                               className="grid grid-cols-1 gap-1 min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] min-[1024px]:gap-3 min-[1024px]:items-baseline"
                             >
                               <span className="text-base font-semibold text-text">{line.productName}</span>
-                              <span className="text-base font-mono text-text">
-                                <span className="text-sm text-text-muted min-[1024px]:sr-only">Anterior: </span>
-                                {fmtNum(prev)}
-                                {unit ? ` ${unit}` : ''}
-                              </span>
-                              <span className="text-base font-mono text-text">
-                                <span className="text-sm text-text-muted min-[1024px]:sr-only">Actual: </span>
-                                {fmtNum(cur)}
-                                {unit ? ` ${unit}` : ''}
-                              </span>
-                              <span className="text-base font-mono font-semibold text-text">
+                              <QtyCell label="Anterior">{qtyText(prev, unit)}</QtyCell>
+                              <QtyCell label="Actual">{qtyText(cur, unit)}</QtyCell>
+                              <QtyCell label="Diferencia" emphasize>
                                 {signedDiff(diff, unit)}
-                              </span>
+                              </QtyCell>
                             </li>
                           );
                         })}
@@ -280,8 +296,10 @@ export default function CountHistoryPage() {
                       <ul className="space-y-1">
                         {unchangedLines.map((line) => (
                           <li key={line.productId} className="text-base text-text-muted">
-                            {line.productName}: {fmtNum(line.countedQty)}
-                            {line.unitAbrev ? ` ${line.unitAbrev}` : ''}
+                            {line.productName}:{' '}
+                            <span className="font-mono tabular-nums">
+                              {qtyText(line.countedQty, line.unitAbrev || '')}
+                            </span>
                           </li>
                         ))}
                       </ul>
