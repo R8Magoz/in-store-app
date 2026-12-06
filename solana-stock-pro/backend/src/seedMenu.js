@@ -47,7 +47,6 @@ const ALIASES = {
   'anchoas del cantabrico': 'Anchoas del Cantábrico',
   'boquerones en vinagre': 'Boquerones en vinagre',
   'mejillones en escabeche': 'Mejillones en escabeche',
-  'escopinyes al natural': 'Escopinyes al natural',
   'aceituna negra': 'Aceituna negra',
   'aceitunas negras sin hueso': 'Aceituna negra',
   pepino: 'Pepino',
@@ -245,6 +244,12 @@ async function seedCatalogue(actorId) {
      WHERE lower(trim(name)) = ANY($1::text[])`,
     [PROTO_PRODUCTS.map((n) => n.toLowerCase()), actorId],
   );
+  // Escopinyes removed from menu-v4; keep row soft-inactive so seed never reactivates it.
+  await pool.query(
+    `UPDATE products SET is_active = FALSE, updated_at = now(), updated_by = $1
+     WHERE lower(trim(name)) = lower('Escopinyes al natural')`,
+    [actorId],
+  );
   await pool.query(
     `UPDATE suppliers SET is_active = FALSE, updated_at = now(), updated_by = $2
      WHERE lower(trim(name)) = ANY($1::text[])`,
@@ -375,6 +380,12 @@ async function seedGuides(actorId, productIds, unitIds) {
     `UPDATE guides SET is_active = FALSE, is_published = FALSE, updated_at = now(), updated_by = $2
      WHERE slug = $1`,
     [PROTO_GUIDE, actorId],
+  );
+  // Keep Picoteo rows but never re-activate on seed (removed from menu-v4.json).
+  await pool.query(
+    `UPDATE guides SET is_active = FALSE, is_published = FALSE, updated_at = now(), updated_by = $1
+     WHERE slug = 'picoteo-solana-2-personas'`,
+    [actorId],
   );
   console.log('Recetas v4:', menu.guides.length);
 }

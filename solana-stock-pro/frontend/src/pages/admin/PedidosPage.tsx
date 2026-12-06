@@ -216,7 +216,7 @@ export default function PedidosPage() {
           <h1 className="text-2xl md:text-3xl text-text">Historial de pedidos</h1>
           <p className="text-sm text-text-muted mt-1">Pedidos lanzados a proveedores. Recibir suma la entrada al stock.</p>
         </div>
-        <Link to="/admin/planificar" className="text-sm font-semibold text-teja hover:underline underline-offset-2">
+        <Link to="/ajustes/resumen" className="text-sm font-semibold text-teja hover:underline underline-offset-2">
           Planificar pedido
         </Link>
       </div>

@@ -1,7 +1,7 @@
 /**
  * NumberStepper — minus, numeric input, plus, optional unit suffix inside the field.
  * Props: id, label (visually associated), value, onChange(string), onStep?(delta),
- * unit?, disabled?, error?, min? (default 0). Targets use --target-min.
+ * unit?, disabled?, error?, compact?, className?. Targets use --target-min.
  */
 import type { ChangeEvent } from 'react';
 
@@ -16,6 +16,9 @@ type Props = {
   error?: string;
   stepLabelMinus?: string;
   stepLabelPlus?: string;
+  /** Hide visible label (keeps sr association) and tighten layout. */
+  compact?: boolean;
+  className?: string;
 };
 
 export function NumberStepper({
@@ -29,14 +32,16 @@ export function NumberStepper({
   error,
   stepLabelMinus,
   stepLabelPlus,
+  compact = false,
+  className = '',
 }: Props) {
   function handleInput(e: ChangeEvent<HTMLInputElement>) {
     onChange(e.target.value);
   }
 
   return (
-    <div className="space-y-1">
-      <label className="lbl" htmlFor={id}>
+    <div className={`space-y-1 ${compact ? 'max-w-[220px]' : ''} ${className}`.trim()}>
+      <label className={compact ? 'sr-only' : 'lbl'} htmlFor={id}>
         {label}
       </label>
       <div className="flex items-center gap-2">
@@ -59,6 +64,7 @@ export function NumberStepper({
             onChange={handleInput}
             aria-invalid={Boolean(error) || undefined}
             aria-describedby={error ? `${id}-error` : undefined}
+            placeholder="—"
           />
           {unit ? (
             <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-sm text-text-muted">

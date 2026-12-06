@@ -4,27 +4,21 @@ import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-rou
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import ChangePasswordPage from './pages/ChangePasswordPage';
 import LoginPage from './pages/LoginPage';
-import AdminHome from './pages/admin/AdminHome';
 import PlanificarPage from './pages/admin/PlanificarPage';
-import PedidosPage from './pages/admin/PedidosPage';
 import UsuariosPage from './pages/admin/UsuariosPage';
-import CatalogoPage from './pages/admin/catalogo/CatalogoPage';
 import DirectorioPage from './pages/admin/DirectorioPage';
-import AjustesPage from './pages/admin/AjustesPage';
 import BrandKitPage from './pages/dev/BrandKitPage';
-import ProductosPage from './pages/tienda/ProductosPage';
-import StockPage from './pages/stock/StockPage';
-import MermaPage from './pages/stock/MermaPage';
 import ConteoPage from './pages/stock/ConteoPage';
 import ConteoRevisarPage from './pages/stock/ConteoRevisarPage';
 import CountHistoryPage from './pages/stock/CountHistoryPage';
-import GuidesListPage from './pages/guides/GuidesListPage';
-import GuideDetailPage from './pages/guides/GuideDetailPage';
 import { ColdStartGate } from './components/ColdStartGate';
 import { StoreLayout } from './components/StoreLayout';
+import { AjustesLayout } from './components/AjustesLayout';
 import AjustesHub from './pages/AjustesHub';
 import ProductosAjustesPage from './pages/ajustes/ProductosPage';
+import UnidadesPage from './pages/ajustes/UnidadesPage';
 import EmpleadosPage from './pages/ajustes/EmpleadosPage';
+import ExportarPage from './pages/ajustes/ExportarPage';
 import { canAccessAdmin } from './auth/access';
 import './index.css';
 
@@ -60,12 +54,6 @@ function RequirePasswordOk() {
 function RequireAdmin() {
   const { user } = useAuth();
   if (!canAccessAdmin(user)) return <Navigate to="/ajustes" replace />;
-  return <Outlet />;
-}
-
-function RequireUser() {
-  const { user } = useAuth();
-  if (user?.role === 'admin') return <Navigate to="/admin" replace />;
   return <Outlet />;
 }
 
@@ -132,53 +120,52 @@ const router = createBrowserRouter([
                   { index: true, element: <ConteoPage /> },
                   { path: 'conteo/revisar', element: <ConteoRevisarPage /> },
                   { path: 'historial', element: <CountHistoryPage /> },
-                  { path: 'recetas', element: <GuidesListPage basePath="/recetas" /> },
-                  { path: 'recetas/:idOrSlug', element: <GuideDetailPage basePath="/recetas" /> },
-                  { path: 'ajustes', element: <AjustesHub /> },
+                  { path: 'recetas', element: <Navigate to="/" replace /> },
+                  { path: 'recetas/*', element: <Navigate to="/" replace /> },
+                ],
+              },
+              {
+                path: '/ajustes',
+                element: <AjustesLayout />,
+                children: [
+                  { index: true, element: <AjustesHub /> },
                   {
-                    path: 'ajustes/productos',
-                    element: <RequireAdmin />,
-                    children: [{ index: true, element: <ProductosAjustesPage /> }],
-                  },
-                  {
-                    path: 'ajustes/empleados',
-                    element: <RequireAdmin />,
-                    children: [{ index: true, element: <EmpleadosPage /> }],
-                  },
-                  {
-                    path: 'admin',
                     element: <RequireAdmin />,
                     children: [
-                      { index: true, element: <AdminHome /> },
-                      { path: 'guias', element: <Navigate to="/" replace /> },
-                      { path: 'guias/:idOrSlug', element: <Navigate to="/" replace /> },
-                      { path: 'planificar', element: <PlanificarPage /> },
-                      { path: 'catalogo', element: <CatalogoPage /> },
-                      { path: 'directorio', element: <DirectorioPage /> },
-                      { path: 'ajustes', element: <AjustesPage /> },
-                      { path: 'stock', element: <StockPage basePath="/admin/stock" /> },
-                      { path: 'stock/merma', element: <MermaPage basePath="/admin/stock" /> },
-                      { path: 'stock/conteo', element: <Navigate to="/" replace /> },
-                      { path: 'log-conteos', element: <CountHistoryPage /> },
-                      { path: 'log-pedidos', element: <PedidosPage /> },
+                      { path: 'productos', element: <ProductosAjustesPage /> },
+                      { path: 'unidades', element: <UnidadesPage /> },
+                      { path: 'empleados', element: <EmpleadosPage /> },
                       { path: 'usuarios', element: <UsuariosPage /> },
-                    ],
-                  },
-                  {
-                    path: 'tienda',
-                    element: <RequireUser />,
-                    children: [
-                      { index: true, element: <Navigate to="/" replace /> },
-                      { path: 'productos', element: <ProductosPage /> },
-                      { path: 'stock', element: <StockPage basePath="/tienda/stock" /> },
-                      { path: 'stock/merma', element: <MermaPage basePath="/tienda/stock" /> },
-                      { path: 'stock/conteo', element: <Navigate to="/" replace /> },
-                      { path: 'guias', element: <Navigate to="/" replace /> },
-                      { path: 'guias/:idOrSlug', element: <Navigate to="/" replace /> },
+                      { path: 'proveedores', element: <DirectorioPage /> },
+                      { path: 'resumen', element: <PlanificarPage /> },
+                      { path: 'exportar', element: <ExportarPage /> },
+                      // Hidden surfaces → hub (APIs/tables kept).
+                      { path: 'notificaciones', element: <Navigate to="/ajustes" replace /> },
+                      { path: 'merma', element: <Navigate to="/ajustes" replace /> },
+                      { path: 'pedidos', element: <Navigate to="/ajustes" replace /> },
+                      { path: 'stock', element: <Navigate to="/ajustes" replace /> },
+                      { path: 'stock/*', element: <Navigate to="/ajustes" replace /> },
+                      { path: 'catalogo', element: <Navigate to="/ajustes/productos" replace /> },
+                      { path: 'tienda', element: <Navigate to="/ajustes" replace /> },
                     ],
                   },
                 ],
               },
+              // Legacy Oficina routes → Ajustes.
+              { path: '/admin', element: <Navigate to="/ajustes" replace /> },
+              { path: '/admin/usuarios', element: <Navigate to="/ajustes/usuarios" replace /> },
+              { path: '/admin/planificar', element: <Navigate to="/ajustes/resumen" replace /> },
+              { path: '/admin/directorio', element: <Navigate to="/ajustes/proveedores" replace /> },
+              { path: '/admin/ajustes', element: <Navigate to="/ajustes" replace /> },
+              { path: '/admin/catalogo', element: <Navigate to="/ajustes/productos" replace /> },
+              { path: '/admin/stock', element: <Navigate to="/ajustes" replace /> },
+              { path: '/admin/stock/*', element: <Navigate to="/ajustes" replace /> },
+              { path: '/admin/log-conteos', element: <Navigate to="/historial" replace /> },
+              { path: '/admin/log-pedidos', element: <Navigate to="/ajustes" replace /> },
+              { path: '/admin/guias', element: <Navigate to="/" replace /> },
+              { path: '/admin/guias/:idOrSlug', element: <Navigate to="/" replace /> },
+              { path: '/tienda', element: <Navigate to="/" replace /> },
+              { path: '/tienda/*', element: <Navigate to="/" replace /> },
             ],
           },
         ],

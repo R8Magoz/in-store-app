@@ -32,13 +32,28 @@ async function shot(page: Page, name: string, size: { width: number; height: num
   await page.waitForTimeout(200);
   await page.screenshot({
     path: path.join(shotsDir, `conteo-${name}-${size.width}x${size.height}.png`),
-    fullPage: true,
+    fullPage: false,
   });
 }
 
+const viewports = [
+  { width: 375, height: 812 },
+  { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
+  { width: 1280, height: 800 },
+] as const;
+
 test.describe('WP3 Conteo', () => {
-  test('+5 −1 Guardar = 4 with min marker; unsaved dialog; submit name', async ({ page }) => {
-    test.setTimeout(120_000);
+  test('StockBar: último 10, mín 6 → OK', async () => {
+    const { stockBarStatusLabel } = await import('../../frontend/src/components/stockBarStatus.ts');
+    expect(stockBarStatusLabel(10, 6)).toBe('OK');
+    expect(stockBarStatusLabel(5, 6)).toBe('Bajo mínimo');
+  });
+
+  test('+5 −1 Guardar = 4 with min marker; progress strip; unsaved dialog; submit name', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
 
     await login(page, adminEmail, adminPassword);
 
@@ -56,7 +71,6 @@ test.describe('WP3 Conteo', () => {
       });
       unitId = (await createdUnit.json()).unit.id;
     } else {
-      // Prefer an "ud" unit when present
       const list = (await units.json()).units as { id: string; abrev?: string }[];
       unitId = list.find((u) => (u.abrev || '').toLowerCase() === 'ud')?.id || unitId;
     }
@@ -83,20 +97,28 @@ test.describe('WP3 Conteo', () => {
     });
     expect(emp.ok()).toBeTruthy();
 
-    // Keep only this product due today for a fast full submit later
     await page.request.patch(`/api/products/${productId}`, { data: { isActive: true } });
 
-    await page.getByRole('banner').getByRole('button', { name: 'Salir' }).click();
+    await page.context().clearCookies();
     await login(page, userEmail, userPassword);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
+    await expect(page.getByText(/Escopinyes/i)).toHaveCount(0);
 
     const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
     if (await startBtn.isVisible()) await startBtn.click();
 
-    const card = page.locator('article').filter({ has: page.getByRole('heading', { name: productName }) });
+    for (const vp of viewports) {
+      await shot(page, 'top', vp);
+    }
+
+    const card = page.locator(`article[data-name="${productName}"]`);
     await expect(card).toBeVisible({ timeout: 15_000 });
     await card.scrollIntoViewIfNeeded();
+
+    for (const vp of viewports) {
+      await shot(page, 'pending-card', vp);
+    }
 
     const plus = card.getByRole('button', { name: /Sumar/i });
     const minus = card.getByRole('button', { name: /Restar/i });
@@ -110,16 +132,30 @@ test.describe('WP3 Conteo', () => {
     await card.getByRole('button', { name: 'Guardar', exact: true }).click();
     await saved;
 
+    await expect(card.getByText(/Guardado/)).toBeVisible();
     await expect(card.getByText(/Registrado:\s*4/)).toBeVisible();
-    await expect(card.getByText('Mín.')).toBeVisible();
+    await expect(card.locator('span', { hasText: 'Mín.' })).toBeVisible();
     await expect(card.getByText(/Bajo mínimo|OK/)).toBeVisible();
 
-    await shot(page, 'guardado', { width: 375, height: 812 });
-    await shot(page, 'guardado', { width: 768, height: 1024 });
-    await shot(page, 'guardado', { width: 1024, height: 768 });
-    await shot(page, 'guardado', { width: 1280, height: 900 });
+    for (const vp of viewports) {
+      await shot(page, 'saved-card', vp);
+    }
 
-    // Unsaved leave dialog
+    // Progress strip stays visible after scrolling to the last product
+    const articles = page.locator('article[data-product-id]');
+    const count = await articles.count();
+    if (count > 0) {
+      await articles.nth(count - 1).scrollIntoViewIfNeeded();
+    }
+    await expect(page.getByRole('progressbar', { name: 'Progreso del conteo' })).toBeVisible();
+    await expect(page.getByText(/de \d+ contados/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Siguiente pendiente' })).toBeVisible();
+
+    for (const vp of viewports) {
+      await shot(page, 'mid-scroll', vp);
+    }
+
+    // Unsaved leave dialog — Editar clears the field; + starts from 0
     await card.getByRole('button', { name: 'Editar', exact: true }).click();
     await plus.click();
     await page.getByRole('link', { name: 'Historial' }).click();
@@ -147,8 +183,7 @@ test.describe('WP3 Conteo', () => {
       countFrequency?: string;
       countWeekday?: number | null;
     }[]) {
-      const due =
-        product.countFrequency !== 'weekly' || Number(product.countWeekday) === dow;
+      const due = product.countFrequency !== 'weekly' || Number(product.countWeekday) === dow;
       if (!due || reviewed.has(product.id)) continue;
       const savedLine = await page.request.put(`/api/stock/counts/sessions/${sessionId}/lines`, {
         data: { productId: product.id, countedQty: product.quantity, reviewed: true },
@@ -161,5 +196,22 @@ test.describe('WP3 Conteo', () => {
     await page.locator('#conteo-empleado').selectOption({ index: 1 });
     await page.getByRole('button', { name: 'Enviar' }).click();
     await expect(page.getByRole('heading', { name: 'Conteo enviado' })).toBeVisible();
+  });
+
+  test('Ajustes → Usuarios stays in Ajustes layout', async ({ page }) => {
+    await login(page, adminEmail, adminPassword);
+    await page.goto('/ajustes');
+    await expect(page).toHaveURL(/\/ajustes\/productos\/?$/);
+    await expect(page.getByText(/^Ajustes ·/)).toBeVisible();
+    await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('link', { name: 'Usuarios' }).click();
+    await expect(page).toHaveURL(/\/ajustes\/usuarios\/?$/);
+    await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Oficina' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '← Volver al conteo' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Ajustes' })).toBeVisible();
+
+    for (const vp of viewports) {
+      await shot(page, 'ajustes-usuarios', vp);
+    }
   });
 });

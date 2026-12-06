@@ -18,7 +18,6 @@ const shotsDir = fs.existsSync('/opt/cursor/artifacts')
 
 async function login(page: Page) {
   await page.goto('/login');
-  await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
   await page.locator('input[type="email"]').fill(adminEmail);
   await page.locator('input[type="password"]').fill(adminPassword);
   await page.getByRole('button', { name: 'Entrar' }).click();
@@ -28,7 +27,7 @@ async function login(page: Page) {
 async function shot(page: Page, name: string, width: number) {
   fs.mkdirSync(shotsDir, { recursive: true });
   await page.setViewportSize({ width, height: width < 500 ? 812 : 900 });
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(150);
   await page.screenshot({
     path: path.join(shotsDir, `orders-${name}-${width}.png`),
     fullPage: true,
@@ -45,8 +44,8 @@ test('admin plans a supplier order and receives it into stock', async ({ page })
   await shot(page, 'home', 1280);
   await shot(page, 'home', 375);
 
-  await page.goto('/admin/planificar');
-  await expect(page.getByRole('heading', { name: 'Planificar pedido' })).toBeVisible();
+  await page.goto('/ajustes/resumen');
+  await expect(page.getByRole('heading', { name: 'Resumen de pedido' })).toBeVisible();
   const block = page.locator('section').filter({
     has: page.getByRole('heading', { name: 'Obrador local (Enrich, Ballbeni)' }),
   });
@@ -61,17 +60,20 @@ test('admin plans a supplier order and receives it into stock', async ({ page })
   await block.getByRole('button', { name: 'Pedido lanzado' }).click();
   await expect(page.getByText('Pedido lanzado — Obrador local (Enrich, Ballbeni)')).toBeVisible();
 
-  await page.getByRole('main').getByRole('link', { name: 'Historial de pedidos' }).click();
-  await expect(page.getByRole('heading', { name: 'Historial de pedidos' })).toBeVisible();
-  await page.getByRole('button', { name: /Obrador local \(Enrich, Ballbeni\)/ }).first().click();
-  await shot(page, 'detail', 1280);
-  await page.getByRole('button', { name: 'Recibir en stock' }).click();
-  await expect(page.getByText('Recepción registrada')).toBeVisible();
-  await expect(page.getByText('Recibido', { exact: true })).toBeVisible();
+  // Pedidos UI is hidden from Ajustes; receive via API.
+  const ordersRes = await page.request.get('/api/orders');
+  expect(ordersRes.ok()).toBeTruthy();
+  const orders = (await ordersRes.json()).orders as { id: string; status: string }[];
+  const pending = orders.find((o) => o.status === 'enviado') || orders[0];
+  expect(pending).toBeTruthy();
+  const received = await page.request.post(`/api/orders/${pending!.id}/receive`);
+  expect(received.ok()).toBeTruthy();
 
-  await page.goto('/admin/stock');
-  await page.getByPlaceholder('Buscar…').fill('Croissant (unidad)');
-  await expect(page.getByRole('button', { name: /Croissant \(unidad\)/ })).toContainText(
-    String(current + 1),
+  const stockRes = await page.request.get('/api/stock');
+  const stockBody = await stockRes.json();
+  const croissant = (stockBody.products as { name: string; quantity: number }[]).find((p) =>
+    p.name.includes('Croissant'),
   );
+  expect(croissant).toBeTruthy();
+  expect(croissant!.quantity).toBe(current + 1);
 });

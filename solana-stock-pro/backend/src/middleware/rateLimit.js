@@ -27,4 +27,6 @@ export const loginRateLimiter = rateLimit({
   // Custom keyGenerator — do not also parse X-Forwarded-For for the key.
   validate: { xForwardedForHeader: false },
   message: { error: 'Demasiados intentos de inicio de sesión. Espera unos minutos.' },
+  // Local AUTH_TEST_MODE / Vitest: Playwright logs in many times per suite.
+  skip: () => config.authTestMode || process.env.NODE_ENV === 'test',
 });

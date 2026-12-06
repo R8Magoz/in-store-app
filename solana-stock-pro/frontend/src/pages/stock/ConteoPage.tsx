@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useNavigate } from 'react-router-dom';
 import type { CountSession, StockProduct } from '../../api/client';
@@ -8,8 +9,8 @@ import { AlertStrip } from '../../components/Alerts';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { NumberStepper } from '../../components/NumberStepper';
+import { ProductThumb } from '../../components/ProductThumb';
 import { StockBar } from '../../components/StockBar';
-import { tokenSwatch } from '../admin/catalogo/colorTokens';
 import { dequeueSave, enqueueSave, listQueued } from './conteoOfflineQueue';
 import { fmtQty, parseQty, productsDueToday } from './conteoScope';
 
@@ -20,25 +21,56 @@ type LineMeta = {
 
 type RowState = 'empty' | 'dirty' | 'pending' | 'saved' | 'error';
 
-function fechaOperativa(iso: string) {
-  return new Date(iso).toLocaleDateString('es-ES', {
+/** Operative date label in Europe/Madrid, lowercase Spanish style. */
+export function fechaOperativa(iso: string, at = new Date(iso)) {
+  return new Intl.DateTimeFormat('es-ES', {
     timeZone: 'Europe/Madrid',
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-  });
+  }).format(at);
 }
 
-function sameLocalDay(iso?: string | null) {
-  if (!iso) return false;
+function madridDayKey(iso?: string | null, now = new Date()) {
   const fmt = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Madrid',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
   });
-  return fmt.format(new Date(iso)) === fmt.format(new Date());
+  if (!iso) return fmt.format(now);
+  return fmt.format(new Date(iso));
+}
+
+function sameLocalDay(iso?: string | null) {
+  if (!iso) return false;
+  return madridDayKey(iso) === madridDayKey();
+}
+
+/** Yesterday’s Madrid calendar date (YYYY-MM-DD), from today’s Madrid key. */
+function madridYesterdayKey(now = new Date()) {
+  const today = madridDayKey(undefined, now);
+  const [y, m, d] = today.split('-').map(Number);
+  const prev = new Date(Date.UTC(y, m - 1, d, 12, 0, 0) - 24 * 60 * 60 * 1000);
+  const py = prev.getUTCFullYear();
+  const pm = String(prev.getUTCMonth() + 1).padStart(2, '0');
+  const pd = String(prev.getUTCDate()).padStart(2, '0');
+  return `${py}-${pm}-${pd}`;
+}
+
+function relativeLastLabel(iso?: string | null) {
+  if (!iso) return null;
+  const last = madridDayKey(iso);
+  const today = madridDayKey();
+  const yesterday = madridYesterdayKey();
+  if (last === today) return 'hoy';
+  if (last === yesterday) return 'ayer';
+  return new Intl.DateTimeFormat('es-ES', {
+    timeZone: 'Europe/Madrid',
+    day: 'numeric',
+    month: 'short',
+  }).format(new Date(iso));
 }
 
 function stepOf(product: StockProduct) {
@@ -64,6 +96,7 @@ export default function ConteoPage() {
   const [offlineCount, setOfflineCount] = useState(0);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [userExpanded, setUserExpanded] = useState<Record<string, boolean>>({});
   const loadGen = useRef(0);
   const syncing = useRef(false);
 
@@ -180,6 +213,7 @@ export default function ConteoPage() {
   const reviewedCount = due.filter((p) => lines[p.id]?.reviewed || pendingIds[p.id]).length;
   const savedCount = due.filter((p) => lines[p.id]?.reviewed).length;
   const total = due.length;
+  const remaining = Math.max(0, total - savedCount);
   const allSaved = total > 0 && savedCount === total;
   const pct = total > 0 ? Math.round((savedCount / total) * 100) : 0;
   const operatingDate = session?.startedAt || closed?.closedAt || new Date().toISOString();
@@ -218,6 +252,22 @@ export default function ConteoPage() {
     }
     return [...map.values()];
   }, [due]);
+
+  // Auto-collapse groups that are fully saved; keep user expansions.
+  useEffect(() => {
+    setCollapsed((prev) => {
+      const next = { ...prev };
+      for (const group of groups) {
+        const pending = group.products.filter((p) => !lines[p.id]?.reviewed).length;
+        if (pending === 0 && group.products.length > 0 && !userExpanded[group.id]) {
+          next[group.id] = true;
+        } else if (pending > 0 && !userExpanded[group.id]) {
+          next[group.id] = false;
+        }
+      }
+      return next;
+    });
+  }, [groups, lines, userExpanded]);
 
   function rowState(productId: string): RowState {
     if (pendingIds[productId]) return 'pending';
@@ -285,12 +335,8 @@ export default function ConteoPage() {
 
   function onStep(product: StockProduct, direction: 1 | -1) {
     const raw = drafts[product.id];
-    const base =
-      raw != null && raw.trim() !== ''
-        ? parseQty(raw) ?? 0
-        : lines[product.id]?.reviewed
-          ? lines[product.id].countedQty
-          : 0;
+    // Never seed from last registered value — empty field starts at 0 for stepping.
+    const base = raw != null && raw.trim() !== '' ? parseQty(raw) ?? 0 : 0;
     const next = Math.max(0, Math.round((base + direction * stepOf(product)) * 1000) / 1000);
     setDrafts((prev) => ({ ...prev, [product.id]: String(next) }));
     setErrors((prev) => {
@@ -307,6 +353,17 @@ export default function ConteoPage() {
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
+  function metaLine(product: StockProduct) {
+    const unit = product.unitAbrev || 'ud';
+    const parts = [unit];
+    if (product.lastCountedQty != null) {
+      const when = relativeLastLabel(product.lastCountedAt);
+      parts.push(`Último: ${fmtQty(product.lastCountedQty)} ${unit}${when ? ` (${when})` : ''}`);
+    }
+    parts.push(`Mín. ${fmtQty(product.minStock)}`);
+    return parts.join(' · ');
+  }
+
   if (loading && products.length === 0) {
     return (
       <div className="space-y-3" aria-busy="true" aria-label="Cargando conteo">
@@ -319,11 +376,11 @@ export default function ConteoPage() {
   const showClosedBanner = !session && closed?.status === 'cerrado' && closed.closedAt;
 
   return (
-    <div className="space-y-4 pb-28 md:pb-24">
+    <div className="space-y-4 pb-28">
       <div>
         <h1 className="text-2xl text-text">Conteo del día</h1>
         <AlertStrip />
-        <p className="text-base text-text capitalize">{fechaOperativa(operatingDate)}</p>
+        <p className="text-base text-text">{fechaOperativa(operatingDate)}</p>
       </div>
 
       {offlineCount > 0 ? (
@@ -332,65 +389,68 @@ export default function ConteoPage() {
         </p>
       ) : null}
 
-      <div className="rounded-xl border border-border bg-sal px-3 py-3 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-base text-text">
-            <span className="font-bold">{savedCount}</span> de {total} contados
-            {reviewedCount > savedCount ? (
-              <span className="text-sm text-pending-text"> · {reviewedCount - savedCount} pendientes de enviar</span>
-            ) : null}
-          </p>
-          <button
-            type="button"
-            className="min-h-[var(--target-min)] px-3 rounded-xl border border-border text-sm font-semibold text-text"
-            onClick={goNextPending}
-            disabled={allSaved || total === 0}
-          >
-            Ir al siguiente pendiente
-          </button>
-        </div>
-        <div
-          className="h-2 w-full rounded-full bg-harina border border-border overflow-hidden"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={total}
-          aria-valuenow={savedCount}
-          aria-label="Progreso del conteo"
-        >
-          <div className="h-full bg-azulejo" style={{ width: `${pct}%` }} />
-        </div>
-        {showClosedBanner && (
-          <div className="rounded-lg border border-border bg-approved-bg px-3 py-2 text-approved-text space-y-2">
-            <p className="font-bold">Sesión enviada</p>
-            <p className="text-sm">
-              {closed.countedByName ? `Por ${closed.countedByName}. ` : null}
-              Finalizada el{' '}
-              {new Date(closed.closedAt as string).toLocaleString('es-ES', {
-                timeZone: 'Europe/Madrid',
-                dateStyle: 'medium',
-                timeStyle: 'short',
-              })}
+      <div className="sticky top-[var(--store-header-offset,4.25rem)] z-30 -mx-4 px-4 py-2.5 bg-sal border-b border-border">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-base text-text">
+              <span className="font-bold">{savedCount}</span> de {total} contados
+              {reviewedCount > savedCount ? (
+                <span className="text-sm text-pending-text"> · {reviewedCount - savedCount} pendientes de enviar</span>
+              ) : null}
             </p>
-            {(isAdmin || sameLocalDay(closed.closedAt)) && (
-              <Button
-                variant="secondary"
-                onClick={async () => {
-                  setErr('');
-                  try {
-                    await stockApi.reopenSession(closed.id);
-                    setLoading(true);
-                    await load();
-                  } catch (e) {
-                    setErr(e instanceof Error ? e.message : 'No se pudo reabrir');
-                  }
-                }}
-              >
-                Corregir conteo
-              </Button>
-            )}
+            <button
+              type="button"
+              className="min-h-[var(--target-min)] px-3 rounded-xl border border-border text-sm font-semibold text-text"
+              onClick={goNextPending}
+              disabled={allSaved || total === 0}
+            >
+              Siguiente pendiente
+            </button>
           </div>
-        )}
+          <div
+            className="h-2 w-full rounded-full bg-harina border border-border overflow-hidden"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-valuenow={savedCount}
+            aria-label="Progreso del conteo"
+          >
+            <div className="h-full bg-azulejo" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
       </div>
+
+      {showClosedBanner && (
+        <div className="rounded-lg border border-border bg-approved-bg px-3 py-2 text-approved-text space-y-2">
+          <p className="font-bold">Sesión enviada</p>
+          <p className="text-sm">
+            {closed.countedByName ? `Por ${closed.countedByName}. ` : null}
+            Finalizada el{' '}
+            {new Date(closed.closedAt as string).toLocaleString('es-ES', {
+              timeZone: 'Europe/Madrid',
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            })}
+          </p>
+          {(isAdmin || sameLocalDay(closed.closedAt)) && (
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                setErr('');
+                try {
+                  await stockApi.reopenSession(closed.id);
+                  setLoading(true);
+                  await load();
+                } catch (e) {
+                  setErr(e instanceof Error ? e.message : 'No se pudo reabrir');
+                }
+              }}
+            >
+              Corregir conteo
+            </Button>
+          )}
+        </div>
+      )}
 
       {err && (
         <p className="text-base text-rejected-text" role="alert">
@@ -426,7 +486,11 @@ export default function ConteoPage() {
               type="button"
               className="w-full min-h-[var(--target-min)] flex items-center justify-between gap-3 text-left"
               aria-expanded={!closedGroup}
-              onClick={() => setCollapsed((prev) => ({ ...prev, [group.id]: !closedGroup }))}
+              onClick={() => {
+                const willExpand = closedGroup;
+                setUserExpanded((prev) => ({ ...prev, [group.id]: willExpand }));
+                setCollapsed((prev) => ({ ...prev, [group.id]: !closedGroup }));
+              }}
             >
               <span className="text-lg font-semibold text-text">{group.name}</span>
               <span className="text-sm text-text-muted">{pending === 0 ? 'Listo' : `${pending} pendientes`}</span>
@@ -443,48 +507,30 @@ export default function ConteoPage() {
                     key={product.id}
                     data-product-id={product.id}
                     data-name={product.name}
-                    className="card space-y-3"
+                    className="card"
                   >
-                    <div className="flex gap-3">
-                      <button
-                        type="button"
-                        className="shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-teja"
-                        onClick={() => setPhotoProduct(product)}
-                        aria-label={`Ver foto de ${product.name}`}
-                      >
-                        {product.imgUrl ? (
-                          <img src={product.imgUrl} alt="" className="w-16 h-16 rounded-lg object-cover" />
-                        ) : (
-                          <span
-                            className={`w-16 h-16 rounded-lg inline-flex items-center justify-center text-xl font-bold ${tokenSwatch(product.familyColorToken)} ${
-                              product.familyColorToken === 'sol' || product.familyColorToken === 'harina'
-                                ? 'text-text'
-                                : 'text-sal'
-                            }`}
-                          >
-                            {product.name.slice(0, 1).toUpperCase()}
-                          </span>
-                        )}
-                      </button>
-                      <div className="min-w-0 flex-1">
-                        <h2 className="text-base font-semibold text-text">{product.name}</h2>
-                        <p className="text-sm text-text-muted">{unit}</p>
-                        {isAdmin && !product.imgUrl ? (
-                          <p className="text-sm text-text-faint">Sin foto</p>
-                        ) : null}
-                      </div>
-                    </div>
-
                     {state === 'saved' && registered != null ? (
-                      <div className="space-y-2">
-                        <p className="text-base text-text">
-                          Registrado: {fmtQty(registered)} {unit} · Mínimo: {fmtQty(product.minStock)}
-                        </p>
-                        <StockBar actual={registered} minimo={product.minStock} unidad={unit} />
-                        <Button
-                          variant="secondary"
+                      <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <Check className="shrink-0 text-approved-text" size={20} strokeWidth={2.25} aria-hidden="true" />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                              <h2 className="text-base font-semibold text-text">{product.name}</h2>
+                              <span className="text-sm font-semibold text-approved-text">Guardado</span>
+                            </div>
+                            <p className="text-sm text-text-muted">
+                              Registrado: {fmtQty(registered)} {unit} · Mín. {fmtQty(product.minStock)}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="w-full min-[900px]:w-44 min-[900px]:shrink-0">
+                          <StockBar actual={registered} minimo={product.minStock} unidad={unit} />
+                        </div>
+                        <button
+                          type="button"
+                          className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link underline-offset-2 hover:underline"
                           onClick={() => {
-                            setDrafts((prev) => ({ ...prev, [product.id]: String(registered) }));
+                            setDrafts((prev) => ({ ...prev, [product.id]: '' }));
                             setLines((prev) => ({
                               ...prev,
                               [product.id]: { countedQty: registered, reviewed: false },
@@ -492,29 +538,63 @@ export default function ConteoPage() {
                           }}
                         >
                           Editar
-                        </Button>
+                        </button>
                       </div>
                     ) : (
-                      <div className="space-y-2">
-                        <NumberStepper
-                          id={`conteo-${product.id}`}
-                          label="Cantidad"
-                          value={draft}
-                          unit={unit}
-                          disabled={!session || savingId === product.id}
-                          error={errors[product.id]}
-                          onChange={(v) => {
-                            setDrafts((prev) => ({ ...prev, [product.id]: v }));
-                            setErrors((prev) => {
-                              const next = { ...prev };
-                              delete next[product.id];
-                              return next;
-                            });
-                          }}
-                          onStep={(d) => onStep(product, d)}
-                        />
-                        <div className="flex flex-wrap items-center gap-2">
+                      (() => {
+                        const typed = draft.trim() !== '' ? parseQty(draft) : null;
+                        const barActual =
+                          typed != null ? typed : product.lastCountedQty != null ? Number(product.lastCountedQty) : 0;
+                        return (
+                      <div className="flex flex-col gap-2 min-[600px]:gap-3">
+                        <div className="flex gap-3 min-w-0 items-start">
+                          <button
+                            type="button"
+                            className="shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-teja relative"
+                            onClick={() => setPhotoProduct(product)}
+                            aria-label={`Ver foto de ${product.name}`}
+                          >
+                            <ProductThumb
+                              name={product.name}
+                              imgUrl={product.imgUrl}
+                              colorToken={product.familyColorToken}
+                            />
+                            {isAdmin && !product.imgUrl ? (
+                              <span className="absolute -bottom-1 -right-1 rounded bg-sal border border-border px-1 text-[10px] font-bold text-text-faint">
+                                Sin foto
+                              </span>
+                            ) : null}
+                          </button>
+                          <div className="min-w-0 flex-1">
+                            <h2 className="text-base font-semibold text-text">{product.name}</h2>
+                            <p className="text-sm text-text-muted">{metaLine(product)}</p>
+                          </div>
+                        </div>
+                        <div className="max-w-xs">
+                          <StockBar actual={barActual} minimo={product.minStock} unidad={unit} />
+                        </div>
+                        <div className="flex flex-nowrap items-end gap-2 min-[600px]:flex-wrap">
+                          <NumberStepper
+                            id={`conteo-${product.id}`}
+                            label="Cantidad"
+                            value={draft}
+                            unit={unit}
+                            compact
+                            className="min-w-0 flex-1 max-w-[11rem] min-[600px]:max-w-[220px] min-[600px]:flex-none"
+                            disabled={!session || savingId === product.id}
+                            error={errors[product.id]}
+                            onChange={(v) => {
+                              setDrafts((prev) => ({ ...prev, [product.id]: v }));
+                              setErrors((prev) => {
+                                const next = { ...prev };
+                                delete next[product.id];
+                                return next;
+                              });
+                            }}
+                            onStep={(d) => onStep(product, d)}
+                          />
                           <Button
+                            className="shrink-0"
                             onClick={() => void guardar(product)}
                             disabled={!session || savingId === product.id}
                             loading={savingId === product.id}
@@ -522,7 +602,9 @@ export default function ConteoPage() {
                             Guardar
                           </Button>
                           {state === 'pending' ? (
-                            <span className="text-sm font-semibold text-pending-text">Pendiente de enviar</span>
+                            <span className="text-sm font-semibold text-pending-text basis-full min-[600px]:basis-auto">
+                              Pendiente de enviar
+                            </span>
                           ) : null}
                           {state === 'error' ? (
                             <Button variant="secondary" onClick={() => void guardar(product)}>
@@ -531,6 +613,8 @@ export default function ConteoPage() {
                           ) : null}
                         </div>
                       </div>
+                        );
+                      })()
                     )}
                   </article>
                 );
@@ -539,14 +623,18 @@ export default function ConteoPage() {
         );
       })}
 
-      <div className="fixed inset-x-0 bottom-[calc(var(--target-min)+1.25rem)] z-20 px-4 pointer-events-none md:bottom-4">
-        <div className="mx-auto max-w-6xl pointer-events-auto pb-2">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-sal">
+        <div className="mx-auto max-w-6xl px-4 py-3">
           <Button
-            className="w-full"
+            className={`w-full ${session && total > 0 && !allSaved ? 'btn-conteo-faltan' : ''}`}
             disabled={!session || !allSaved || total === 0}
             onClick={() => nav('/conteo/revisar')}
           >
-            Revisar y enviar
+            {!session || total === 0
+              ? 'Revisar y enviar'
+              : allSaved
+                ? 'Revisar y enviar'
+                : `Faltan ${remaining} productos`}
           </Button>
         </div>
       </div>

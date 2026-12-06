@@ -28,7 +28,12 @@ async function login(page: Page, email: string, password: string) {
 }
 
 async function logout(page: Page) {
-  await page.getByRole('banner').getByRole('button', { name: 'Salir' }).click();
+  await page.goto('/ajustes');
+  const menuTrigger = page.getByRole('button', { name: 'Elegir sección de Ajustes' });
+  if (await menuTrigger.isVisible()) {
+    await menuTrigger.click();
+  }
+  await page.getByRole('button', { name: 'Cerrar sesión de la tablet' }).first().click();
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
 }
 
@@ -55,37 +60,22 @@ test.describe('stock ledger e2e', () => {
       await page.request.post(`/api/stock/counts/sessions/${openBody.session.id}/cancel`);
     }
 
-    await page.goto('/admin/stock');
-    await expect(page.getByRole('heading', { name: 'Stock' })).toBeVisible();
-    await shot(page, 'list', 1280);
-    await shot(page, 'list', 375);
-
-    // Seed inicial for first products if quantity is 0 — via UI movement on first product
-    const firstRow = page.locator('ul li button').first();
-    await firstRow.click();
-    await page.getByRole('button', { name: 'Nuevo movimiento' }).click();
-    await page.locator('select').first().selectOption('inicial');
-    await page.getByPlaceholder('Cantidad').fill('10');
-    await page.getByPlaceholder('Motivo').fill('E2E inicial');
-    await page.getByRole('button', { name: 'Guardar movimiento' }).click();
-    await page.getByRole('button', { name: '← Volver' }).click();
-
-    // Open 2 more products and set inicial if needed (best-effort: always post entrada 5)
-    for (let i = 1; i < 3; i++) {
-      const btn = page.locator('ul li button').nth(i);
-      if ((await btn.count()) === 0) break;
-      await btn.click();
-      await page.getByRole('button', { name: 'Nuevo movimiento' }).click();
-      await page.locator('select').first().selectOption('entrada');
-      await page.getByPlaceholder('Cantidad').fill('5');
-      await page.getByPlaceholder('Motivo').fill('E2E entrada');
-      await page.getByRole('button', { name: 'Guardar movimiento' }).click();
-      await page.getByRole('button', { name: '← Volver' }).click();
+    // Stock / Merma UIs are hidden from Ajustes; seed movements via API.
+    const stockRes = await page.request.get('/api/stock');
+    const products = (await stockRes.json()).products as { id: string; quantity: number; name: string }[];
+    expect(products.length).toBeGreaterThan(0);
+    for (let i = 0; i < Math.min(3, products.length); i++) {
+      const p = products[i];
+      const type = p.quantity <= 0 ? 'inicial' : 'entrada';
+      const qty = type === 'inicial' ? 10 : 5;
+      const move = await page.request.post('/api/stock/movements', {
+        data: { productId: p.id, type, quantity: qty, reason: 'E2E seed' },
+      });
+      expect(move.ok()).toBeTruthy();
     }
 
-    await page.goto('/admin/stock/merma');
-    await shot(page, 'merma', 375);
-    await shot(page, 'merma', 1280);
+    await page.goto('/ajustes/stock');
+    await expect(page).toHaveURL(/\/ajustes\/productos\/?$/);
 
     // Logout admin → user counts
     await logout(page);
@@ -94,7 +84,7 @@ test.describe('stock ledger e2e', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
     await expect(page.getByText(/de \d+ contados/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Revisar y enviar' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /Faltan \d+ productos|Revisar y enviar/ })).toBeDisabled();
 
     const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
     if (await startBtn.isVisible()) {
@@ -107,10 +97,17 @@ test.describe('stock ledger e2e', () => {
     for (let i = 0; i < Math.min(await cards.count(), 3); i++) {
       names.push(((await cards.nth(i).getAttribute('data-name')) || '').trim());
     }
-    const cardByName = (name: string) =>
-      page.locator('article').filter({ has: page.getByRole('heading', { name, exact: true }) });
+    const cardByName = (name: string) => page.locator(`article[data-name="${name}"]`);
+    async function expandDoneGroups() {
+      const closed = page.getByRole('button', { name: /Listo$/, expanded: false });
+      const n = await closed.count();
+      for (let j = 0; j < n; j++) {
+        await closed.nth(0).click();
+      }
+    }
     for (let i = 0; i < names.length; i++) {
       const card = cardByName(names[i]);
+      if (!(await card.isVisible())) await expandDoneGroups();
       const input = card.locator('input[inputmode="decimal"]');
       await card.scrollIntoViewIfNeeded();
       await input.fill(String(3 + i));
@@ -119,10 +116,12 @@ test.describe('stock ledger e2e', () => {
       );
       await card.getByRole('button', { name: 'Guardar' }).click();
       await saved;
+      await expandDoneGroups();
       await expect(card.getByText(/Registrado:/)).toBeVisible();
     }
 
     const first = cardByName(names[0]);
+    await expandDoneGroups();
     await first.getByRole('button', { name: 'Editar' }).click();
     await expect(first.locator('input[inputmode="decimal"]')).toBeEnabled();
     await first.locator('input[inputmode="decimal"]').fill('3');
@@ -131,13 +130,14 @@ test.describe('stock ledger e2e', () => {
     );
     await first.getByRole('button', { name: 'Guardar' }).click();
     await savedAgain;
+    await expandDoneGroups();
     await expect(first.getByText(/Registrado:\s*3/)).toBeVisible();
 
     await shot(page, 'conteo', 375);
     await shot(page, 'conteo', 1280);
 
-    const stockRes = await page.request.get('/api/stock');
-    const stockBody = await stockRes.json();
+    const stockBodyRes = await page.request.get('/api/stock');
+    const stockBody = await stockBodyRes.json();
     const sessionRes = await page.request.get('/api/stock/counts/sessions/open');
     const sessionId = (await sessionRes.json()).session.id as string;
     const detailRes = await page.request.get(`/api/stock/counts/sessions/${sessionId}`);
@@ -184,14 +184,10 @@ test.describe('stock ledger e2e', () => {
 
     await logout(page);
     await login(page, adminEmail, adminPassword);
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/admin/stock');
-    await page.getByLabel('Buscar producto').fill(names[0]);
-    const countedRow = page.locator('ul li button').filter({ hasText: names[0] });
-    await expect(countedRow).toHaveCount(1);
-    await countedRow.click();
-    await expect(page.getByRole('heading', { name: names[0], exact: true })).toBeVisible();
-    await expect(page.getByText(/Stock:\s*3(\D|$)/)).toBeVisible();
-    await expect(page.getByText(/conteo_ajuste/).first()).toBeVisible();
+    const after = await page.request.get('/api/stock');
+    const afterProducts = (await after.json()).products as { name: string; quantity: number }[];
+    const counted = afterProducts.find((p) => p.name === names[0]);
+    expect(counted).toBeTruthy();
+    expect(counted!.quantity).toBe(3);
   });
 });

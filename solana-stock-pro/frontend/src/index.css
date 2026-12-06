@@ -98,11 +98,27 @@
   --radius-card: 11px;
   --radius-dialog: 12px;
   --target-min: 44px;
+  /* Sticky shop header (logo + segments + gear) — keep Conteo strip below it. */
+  --store-header-offset: 4.25rem;
   --elevation-card: 0 1px 4px var(--alpha-black-06);
 
   --motion-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
   --motion-duration-micro: 150ms;
   --motion-duration-standard: 200ms;
+}
+
+@layer utilities {
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+  }
 }
 
 @layer base {
@@ -334,12 +350,21 @@
   .modal-overlay {
     position: fixed;
     inset: 0;
+    /* Above sticky shop / Ajustes headers (z-40) and test banner (z-60). */
     z-index: 7700;
     background: var(--alpha-black-35);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: var(--space-4);
+  }
+
+  /* Conteo sticky CTA when incomplete: neutral + muted text, contrast ≥4.5:1. */
+  .btn-conteo-faltan:disabled {
+    opacity: 1;
+    background: var(--color-surface-warm);
+    color: var(--color-text-muted);
+    border: 1px solid var(--color-border);
   }
 
   .modal-panel {

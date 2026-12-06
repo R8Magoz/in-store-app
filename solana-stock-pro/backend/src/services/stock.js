@@ -103,6 +103,7 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
                     p.count_order AS "countOrder",
                     COALESCE(ps.quantity, 0)::float8 AS quantity,
                     lastc.counted_qty AS "lastCountedQty",
+                    lastc.closed_at AS "lastCountedAt",
                     ps.last_movement_at AS "lastMovementAt",
                     pref.purchase_format AS "preferredPurchaseFormat",
                     pref.supplier_id AS "preferredSupplierId",
@@ -119,7 +120,7 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
                LIMIT 1
              ) pref ON TRUE
              LEFT JOIN LATERAL (
-               SELECT cl.counted_qty::float8 AS counted_qty
+               SELECT cl.counted_qty::float8 AS counted_qty, cs.closed_at
                FROM count_lines cl
                JOIN count_sessions cs ON cs.id = cl.session_id
                WHERE cl.product_id = p.id AND cs.status = 'cerrado' AND cl.reviewed = TRUE

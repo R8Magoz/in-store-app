@@ -1,6 +1,6 @@
 /**
- * Test-only: ensure seeded admin can reach /admin and a shop user exists for /tienda.
- * Run after migrate + seed. Uses DATABASE_URL from env or backend/.env.
+ * Test-only: ensure admin + shop user exist on the isolated E2E database.
+ * Uses DATABASE_URL (Playwright sets this to DATABASE_URL_TEST / TEST_DATABASE_URL).
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

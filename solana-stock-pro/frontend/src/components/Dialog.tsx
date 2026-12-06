@@ -4,6 +4,7 @@
  * destructive? (styles primary as danger). Replaces window.confirm in later WPs.
  */
 import { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { Button } from './Button';
 
@@ -87,7 +88,7 @@ export function Dialog({
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
       className="modal-overlay"
       role="presentation"
@@ -123,7 +124,8 @@ export function Dialog({
           ) : null}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
