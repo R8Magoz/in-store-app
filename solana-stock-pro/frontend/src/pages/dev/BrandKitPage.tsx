@@ -113,7 +113,7 @@ export default function BrandKitPage() {
             <Button variant="secondary">Secundario</Button>
             <Button variant="ghost">Ghost</Button>
             <Button variant="danger">Peligro</Button>
-            <Button loading>Guardando</Button>
+            <Button loading>Guardar</Button>
             <Button disabled>Desactivado</Button>
             <Button type="button" variant="secondary" onClick={() => setDialogOpen(true)}>
               Abrir diálogo
@@ -149,6 +149,12 @@ export default function BrandKitPage() {
           secondaryAction={{ label: 'Seguir editando', onClick: () => setDialogOpen(false) }}
           primaryAction={{ label: 'Descartar cambios', onClick: () => setDialogOpen(false) }}
         >
+          <Field
+            id="dialog-motivo"
+            label="Motivo"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
           <p>Hay cambios sin guardar.</p>
         </Dialog>
 

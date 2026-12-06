@@ -1,15 +1,18 @@
 /**
  * Button — shared action control.
  * Props: variant primary|secondary|ghost|danger (accent|sm kept for SolanaButton callers),
- * loading, disabled, and native button attrs. Min height uses --target-min.
+ * loading, loadingLabel?, disabled, and native button attrs. Min height uses --target-min.
+ * While loading, keeps the button label (or loadingLabel) and shows a spinner with aria-busy.
  */
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'accent' | 'sm';
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
   loading?: boolean;
+  /** Replaces children while loading; defaults to keeping children. */
+  loadingLabel?: ReactNode;
 };
 
 const variantClass: Record<ButtonVariant, string> = {
@@ -24,6 +27,7 @@ const variantClass: Record<ButtonVariant, string> = {
 export function Button({
   variant = 'primary',
   loading = false,
+  loadingLabel,
   disabled,
   className = '',
   children,
@@ -39,7 +43,14 @@ export function Button({
       aria-busy={loading || undefined}
       {...rest}
     >
-      {loading ? 'Guardando…' : children}
+      {loading ? (
+        <>
+          <span className="btn-spinner" aria-hidden="true" />
+          <span>{loadingLabel ?? children}</span>
+        </>
+      ) : (
+        children
+      )}
     </button>
   );
 }

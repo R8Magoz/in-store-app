@@ -184,12 +184,26 @@
 
   .lbl {
     display: block;
-    font-size: var(--text-caption);
+    font-size: var(--text-secondary);
     font-weight: 600;
-    color: var(--color-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    color: var(--color-text);
     margin-bottom: var(--space-1);
+  }
+
+  .btn-spinner {
+    width: 1em;
+    height: 1em;
+    flex-shrink: 0;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 9999px;
+    animation: btn-spin 0.6s linear infinite;
+  }
+
+  @keyframes btn-spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   .btn-primary,

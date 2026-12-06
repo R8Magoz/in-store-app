@@ -98,6 +98,14 @@ Branch: `cursor/tienda-foundations-b749`
 
 Contrast script fails a bad fixture and passes token pairs. `npm run check` green. Components export the listed states.
 
+### Follow-ups when rebuilding each page (do not do in WP0)
+
+Apply in the WP that rebuilds the page (WP2 Productos/Empleados, WP3 Conteo, WP4 Historial, WP6 Recetas, etc.):
+
+- Remove the remaining `!important` overrides (`StoreLayout`, `AjustesHub`, `UserLayout`, `AdminLayout`, `DirectorioPage`, `PlanificarPage`). No button below 14px.
+- `NumberStepper`: built-in stepping with optional `step` (default 1) and `min` (default 0). `onStep` is no longer required. Fix the doc comment.
+- `Toast` with tone `error`: `role="alert"`.
+
 ---
 
 ## WP1 — Navigation, roles, Modo encargado, responsive
