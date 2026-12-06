@@ -34,8 +34,9 @@ async function logout(page: Page) {
     await menuTrigger.click();
   }
   await page.getByRole('button', { name: 'Cerrar sesión de la tablet' }).first().click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
 }
 
