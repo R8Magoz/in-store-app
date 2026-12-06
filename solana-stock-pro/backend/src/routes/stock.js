@@ -149,7 +149,13 @@ router.get('/counts/sessions', requireAuth, async (req, res, next) => {
                       (SELECT COUNT(*)::int FROM count_lines cl
                         WHERE cl.session_id = cs.id AND cl.reviewed = TRUE
                           AND cl.expected_qty IS NOT NULL
-                          AND cl.counted_qty <> cl.expected_qty) AS "alertCount"
+                          AND cl.counted_qty <> cl.expected_qty) AS "alertCount",
+                      (SELECT COUNT(*)::int FROM count_lines cl
+                         JOIN products p ON p.id = cl.product_id
+                        WHERE cl.session_id = cs.id AND cl.reviewed = TRUE
+                          AND p.min_stock > 0 AND cl.counted_qty < p.min_stock) AS "belowMinCount",
+                      (SELECT COUNT(*)::int FROM count_corrections cc
+                        WHERE cc.session_id = cs.id) AS "correctionCount"
                FROM count_sessions cs
                LEFT JOIN users u ON u.id = cs.started_by
                LEFT JOIN users closer ON closer.id = cs.closed_by
@@ -198,6 +204,7 @@ router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
       `SELECT cl.id, cl.product_id AS "productId", p.name AS "productName",
               p.family_id AS "familyId", f.name AS "familyName",
               u.abrev AS "unitAbrev",
+              p.min_stock::float8 AS "minStock",
               cl.counted_qty::float8 AS "countedQty",
               cl.note, cl.counted_at AS "countedAt",
               cl.reviewed,
@@ -210,6 +217,20 @@ router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
        LEFT JOIN units u ON u.id = p.unit_base_id
        WHERE cl.session_id = $1
        ORDER BY f.sort_order ASC NULLS LAST, p.name ASC`,
+      [req.params.id],
+    );
+
+    const { rows: corrections } = await pool.query(
+      `SELECT cc.id, cc.product_id AS "productId", p.name AS "productName",
+              u.abrev AS "unitAbrev",
+              cc.old_qty::float8 AS "oldQty", cc.new_qty::float8 AS "newQty",
+              cc.employee_name AS "employeeName",
+              cc.created_at AS "createdAt"
+       FROM count_corrections cc
+       JOIN products p ON p.id = cc.product_id
+       LEFT JOIN units u ON u.id = p.unit_base_id
+       WHERE cc.session_id = $1
+       ORDER BY cc.created_at ASC`,
       [req.params.id],
     );
 
@@ -226,7 +247,7 @@ router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
       };
     });
 
-    res.json({ session: sessions[0], lines: enriched });
+    res.json({ session: sessions[0], lines: enriched, corrections });
   } catch (e) {
     next(e);
   }

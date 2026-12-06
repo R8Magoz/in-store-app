@@ -466,6 +466,8 @@ export type CountSession = {
   closedByName?: string | null;
   lineCount?: number;
   alertCount?: number;
+  belowMinCount?: number;
+  correctionCount?: number;
   submittedAt?: string | null;
   emailDueAt?: string | null;
   revision?: number;
@@ -480,6 +482,7 @@ export type CountLine = {
   familyId?: string | null;
   familyName?: string | null;
   unitAbrev?: string | null;
+  minStock?: number;
   countedQty: number;
   expectedQty?: number;
   diff?: number;
@@ -488,6 +491,17 @@ export type CountLine = {
   reviewed?: boolean;
   reviewedAt?: string | null;
   reopenedAt?: string | null;
+};
+
+export type CountCorrection = {
+  id: string;
+  productId: string;
+  productName?: string;
+  unitAbrev?: string | null;
+  oldQty: number;
+  newQty: number;
+  employeeName?: string | null;
+  createdAt?: string;
 };
 
 export const stockApi = {
@@ -521,7 +535,9 @@ export const stockApi = {
       `/api/stock/counts/sessions${qs({ status })}`,
     ),
   getSession: (id: string) =>
-    api<{ session: CountSession; lines: CountLine[] }>(`/api/stock/counts/sessions/${id}`),
+    api<{ session: CountSession; lines: CountLine[]; corrections?: CountCorrection[] }>(
+      `/api/stock/counts/sessions/${id}`,
+    ),
   startSession: (notes?: string) =>
     api<{ session: CountSession }>('/api/stock/counts/sessions', {
       method: 'POST',
@@ -560,6 +576,32 @@ export const stockApi = {
       method: 'POST',
       body: '{}',
     }),
+};
+
+export const exportsApi = {
+  countsXlsx: async () => {
+    const res = await fetch(`${base}/api/exports/counts.xlsx`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!res.ok) {
+      let message = res.statusText;
+      try {
+        const data = (await res.json()) as { error?: string };
+        if (data.error) message = data.error;
+      } catch {
+        // binary error body
+      }
+      throw new Error(message || 'No se pudo exportar');
+    }
+    const disposition = res.headers.get('Content-Disposition') || '';
+    const match = /filename="?([^"]+)"?/i.exec(disposition);
+    const filename = match?.[1] || 'solana-conteos.xlsx';
+    const blob = await res.blob();
+    return { blob, filename };
+  },
 };
 
 export type OrderLevel = 'critico' | 'bajo' | 'ok';

@@ -290,6 +290,8 @@ Playwright core + offline green. Lighthouse Conteo ≥ 95.
 
 Branch: `cursor/tienda-historial-b749`
 
+**Status: in review** (PR open; wait for approval before merge).
+
 - List: date, who, product count, below-minimum count, “corregido” when corrections / `revision > 1`.
 - Detail: counted, difference vs previous count (“+12 cajas”), correction trail. Admin “Corregir”.
 - `exceljs`: `POST /api/exports/counts.xlsx` with sheets Conteos, Correcciones, Productos. Frozen header, widths, real dates.

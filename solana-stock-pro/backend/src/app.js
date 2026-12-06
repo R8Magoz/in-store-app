@@ -15,6 +15,7 @@ import settingsRoutes from './routes/settings.js';
 import stockRoutes from './routes/stock.js';
 import notificationRoutes from './routes/notifications.js';
 import ordersRoutes from './routes/orders.js';
+import exportsRoutes from './routes/exports.js';
 
 /**
  * Build the Express app (no listen). Used by index.js and tests.
@@ -88,6 +89,7 @@ export function createApp() {
   app.use('/api/notifications', notificationRoutes);
   app.use('/api/orders', ordersRoutes);
   app.use('/api/employees', employeesRoutes);
+  app.use('/api/exports', exportsRoutes);
   app.use('/api', catalogueRoutes);
 
   app.use((err, _req, res, _next) => {
