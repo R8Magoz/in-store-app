@@ -73,9 +73,9 @@ test.describe('design review P0', () => {
     const input = card.locator('input[inputmode="decimal"]');
     await expect(input).toBeEnabled({ timeout: 30_000 });
     await input.fill('-3');
-    // onChange shows inline field error; Guardar also validates without Reintentar.
-    await expect(card.getByText(/Introduce un número positivo/i)).toBeVisible();
+    // Validate on Guardar/blur — not while typing a lone "-".
     await card.getByRole('button', { name: 'Guardar' }).click();
+    await expect(card.getByText(/Introduce un número positivo/i)).toBeVisible();
     await expect(card.getByRole('button', { name: 'Reintentar' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Reintentar' })).toHaveCount(0);
     await shot(page, '02-conteo-validation-neg', { width: 375, height: 812 });
