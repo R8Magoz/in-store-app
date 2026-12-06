@@ -1,3 +1,21 @@
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  closestCenter,
+  type DragEndEvent,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Family, Product, Supplier, Unit } from '../../api/client';
 import { catalogueApi, settingsApi } from '../../api/client';
@@ -6,6 +24,74 @@ import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { ProductThumb } from '../../components/ProductThumb';
 import { COLOR_TOKENS } from '../admin/catalogo/colorTokens';
+
+type SortableRowProps = {
+  product: Product;
+  selected: boolean;
+  onEdit: (id: string) => void;
+  onMove: (id: string, dir: -1 | 1) => void;
+};
+
+function SortableProductRow({ product: p, selected, onEdit, onMove }: SortableRowProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: p.id,
+  });
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.85 : 1,
+    zIndex: isDragging ? 1 : undefined,
+  };
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={style}
+      className="px-2 py-1 flex items-center gap-1 bg-sal"
+      data-product-id={p.id}
+      data-product-name={p.name}
+    >
+      <button
+        type="button"
+        className="shrink-0 min-h-[var(--target-min)] min-w-[var(--target-min)] rounded-xl text-text-muted hover:bg-alpha-teja-7 cursor-grab active:cursor-grabbing touch-none"
+        aria-label={`Reordenar ${p.name}`}
+        data-dnd-handle={p.id}
+        {...attributes}
+        {...listeners}
+      >
+        ⋮⋮
+      </button>
+      <button
+        type="button"
+        className={`flex-1 text-left min-h-[var(--target-min)] px-2 rounded-xl ${selected ? 'bg-alpha-teja-7' : ''}`}
+        onClick={() => onEdit(p.id)}
+      >
+        <span className="block font-semibold text-text">{p.name}</span>
+        <span className="block text-sm text-text-muted">
+          {p.unitAbrev || 'sin unidad'} · {p.isActive === false ? 'inactivo' : 'activo'}
+        </span>
+      </button>
+      <Button
+        type="button"
+        variant="ghost"
+        className="!min-w-[var(--target-min)] !px-0 text-text-muted"
+        aria-label={`Subir ${p.name}`}
+        onClick={() => onMove(p.id, -1)}
+      >
+        ↑
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        className="!min-w-[var(--target-min)] !px-0 text-text-muted"
+        aria-label={`Bajar ${p.name}`}
+        onClick={() => onMove(p.id, 1)}
+      >
+        ↓
+      </Button>
+    </li>
+  );
+}
 
 const WEEKDAYS = [
   { value: 0, label: 'Lunes' },
@@ -67,7 +153,12 @@ export default function ProductosPage() {
   const [familyName, setFamilyName] = useState('');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('activos');
-  const [dragId, setDragId] = useState<string | null>(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   const load = useCallback(async () => {
     setErr('');
@@ -266,31 +357,25 @@ export default function ProductosPage() {
     await persistOrder(next);
   }
 
-  async function onDropOn(targetId: string) {
-    if (!products || !dragId || dragId === targetId) {
-      setDragId(null);
-      return;
-    }
-    const dragged = products.find((p) => p.id === dragId);
-    const target = products.find((p) => p.id === targetId);
-    if (!dragged || !target) {
-      setDragId(null);
-      return;
-    }
-    if ((dragged.familyId || null) !== (target.familyId || null)) {
-      setDragId(null);
-      return;
-    }
+  async function onFamilyDragEnd(event: DragEndEvent, familyId: string | null) {
+    const { active, over } = event;
+    if (!products || !over || active.id === over.id) return;
+    const familyIds = products
+      .filter((p) => (p.familyId || null) === familyId && p.isActive !== false)
+      .map((p) => p.id);
+    const oldIndex = familyIds.indexOf(String(active.id));
+    const newIndex = familyIds.indexOf(String(over.id));
+    if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) return;
+    const reorderedFamily = arrayMove(familyIds, oldIndex, newIndex);
     const next = [...products];
-    const from = next.findIndex((p) => p.id === dragId);
-    const to = next.findIndex((p) => p.id === targetId);
-    if (from < 0 || to < 0) {
-      setDragId(null);
-      return;
+    let fi = 0;
+    for (let i = 0; i < next.length; i++) {
+      if ((next[i].familyId || null) === familyId && next[i].isActive !== false) {
+        const id = reorderedFamily[fi++];
+        const row = products.find((p) => p.id === id);
+        if (row) next[i] = row;
+      }
     }
-    const [row] = next.splice(from, 1);
-    next.splice(to, 0, row);
-    setDragId(null);
     await persistOrder(next);
   }
 
@@ -535,78 +620,57 @@ export default function ProductosPage() {
             ) : groups.length === 0 ? (
               <p className="px-4 py-3 text-text-muted">No hay productos en este filtro.</p>
             ) : (
-              groups.map((group) => (
-                <section key={group.id} className="border-b border-border-light last:border-0">
-                  <h3 className="px-4 py-2 text-sm font-bold text-text bg-surface-warm">{group.name}</h3>
-                  <ul className="divide-y divide-border-light">
-                    {group.products.map((p) => (
-                      <li
-                        key={p.id}
-                        className="px-2 py-1 flex items-center gap-1"
-                        draggable={filter === 'activos'}
-                        onDragStart={() => setDragId(p.id)}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={() => void onDropOn(p.id)}
-                      >
-                        {filter === 'activos' ? (
+              groups.map((group) => {
+                const familyId = group.id === 'sin-familia' ? null : group.id;
+                const ids = group.products.map((p) => p.id);
+                const listBody =
+                  filter === 'activos' ? (
+                    <DndContext
+                      sensors={sensors}
+                      collisionDetection={closestCenter}
+                      onDragEnd={(e) => void onFamilyDragEnd(e, familyId)}
+                    >
+                      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+                        <ul className="divide-y divide-border-light" data-family-id={group.id}>
+                          {group.products.map((p) => (
+                            <SortableProductRow
+                              key={p.id}
+                              product={p}
+                              selected={selectedId === p.id}
+                              onEdit={(id) => void openEdit(id)}
+                              onMove={(id, dir) => void moveWithinFamily(id, dir)}
+                            />
+                          ))}
+                        </ul>
+                      </SortableContext>
+                    </DndContext>
+                  ) : (
+                    <ul className="divide-y divide-border-light">
+                      {group.products.map((p) => (
+                        <li key={p.id} className="px-2 py-1 flex items-center gap-1" data-product-id={p.id}>
                           <button
                             type="button"
-                            className="shrink-0 min-h-[var(--target-min)] min-w-[var(--target-min)] rounded-xl text-text-muted hover:bg-alpha-teja-7 cursor-grab active:cursor-grabbing"
-                            aria-label={`Reordenar ${p.name}. Usa flechas arriba o abajo, o arrastra.`}
-                            aria-keyshortcuts="ArrowUp ArrowDown"
-                            onKeyDown={(e) => {
-                              if (e.key === 'ArrowUp') {
-                                e.preventDefault();
-                                void moveWithinFamily(p.id, -1);
-                              } else if (e.key === 'ArrowDown') {
-                                e.preventDefault();
-                                void moveWithinFamily(p.id, 1);
-                              }
-                            }}
-                            onClick={(e) => e.preventDefault()}
+                            className={`flex-1 text-left min-h-[var(--target-min)] px-2 rounded-xl ${
+                              selectedId === p.id ? 'bg-alpha-teja-7' : ''
+                            }`}
+                            onClick={() => void openEdit(p.id)}
                           >
-                            ⋮⋮
+                            <span className="block font-semibold text-text">{p.name}</span>
+                            <span className="block text-sm text-text-muted">
+                              {p.unitAbrev || 'sin unidad'} · inactivo
+                            </span>
                           </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className={`flex-1 text-left min-h-[var(--target-min)] px-2 rounded-xl ${
-                            selectedId === p.id ? 'bg-alpha-teja-7' : ''
-                          }`}
-                          onClick={() => void openEdit(p.id)}
-                        >
-                          <span className="block font-semibold text-text">{p.name}</span>
-                          <span className="block text-sm text-text-muted">
-                            {p.unitAbrev || 'sin unidad'} · {p.isActive === false ? 'inactivo' : 'activo'}
-                          </span>
-                        </button>
-                        {filter === 'activos' ? (
-                          <>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              className="!min-w-[var(--target-min)] !px-0 text-text-muted"
-                              aria-label={`Subir ${p.name}`}
-                              onClick={() => void moveWithinFamily(p.id, -1)}
-                            >
-                              ↑
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              className="!min-w-[var(--target-min)] !px-0 text-text-muted"
-                              aria-label={`Bajar ${p.name}`}
-                              onClick={() => void moveWithinFamily(p.id, 1)}
-                            >
-                              ↓
-                            </Button>
-                          </>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))
+                        </li>
+                      ))}
+                    </ul>
+                  );
+                return (
+                  <section key={group.id} className="border-b border-border-light last:border-0">
+                    <h3 className="px-4 py-2 text-sm font-bold text-text bg-surface-warm">{group.name}</h3>
+                    {listBody}
+                  </section>
+                );
+              })
             )}
           </div>
         </div>

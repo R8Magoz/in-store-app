@@ -12,7 +12,13 @@ import { Dialog } from '../../components/Dialog';
 import { NumberStepper } from '../../components/NumberStepper';
 import { ProductThumb } from '../../components/ProductThumb';
 import { StockBar, stockBarStatusLabel } from '../../components/StockBar';
-import { dequeueSave, enqueueSave, listQueued } from './conteoOfflineQueue';
+import {
+  dequeueSave,
+  enqueueSave,
+  listQueued,
+  readOfflineSnapshot,
+  saveOfflineSnapshot,
+} from './conteoOfflineQueue';
 import { fmtQty, parseQty, productsDueToday } from './conteoScope';
 
 type LineMeta = {
@@ -112,9 +118,37 @@ export default function ConteoPage() {
     setPendingIds(pending);
   }, []);
 
+  const applyQueueDrafts = useCallback((sessionId?: string | null) => {
+    const queued = listQueued(sessionId || undefined);
+    const fromQueue: Record<string, string> = {};
+    for (const item of queued) {
+      fromQueue[item.productId] = String(item.countedQty);
+    }
+    setDrafts(fromQueue);
+    refreshQueueBadge(sessionId);
+  }, [refreshQueueBadge]);
+
+  const restoreFromSnapshot = useCallback(() => {
+    const snap = readOfflineSnapshot();
+    if (!snap) return false;
+    setSession((snap.session as CountSession | null) || null);
+    setProducts((snap.products as StockProduct[]) || []);
+    setClosed((snap.closed as CountSession | null) || null);
+    setLines(snap.lines || {});
+    setErrors({});
+    applyQueueDrafts(snap.session?.id);
+    return true;
+  }, [applyQueueDrafts]);
+
   const load = useCallback(async () => {
     const gen = ++loadGen.current;
     setErr('');
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      if (restoreFromSnapshot()) {
+        if (gen === loadGen.current) setLoading(false);
+        return;
+      }
+    }
     try {
       const [openRes, stockRes, closedRes] = await Promise.all([
         stockApi.openSession(),
@@ -146,16 +180,25 @@ export default function ConteoPage() {
       }
       if (gen !== loadGen.current) return;
       setLines(next);
-      setDrafts({});
       setErrors({});
-      refreshQueueBadge(open?.id);
+      applyQueueDrafts(open?.id);
+      saveOfflineSnapshot({
+        session: open ? { id: open.id, startedAt: open.startedAt } : null,
+        products: stockRes.products,
+        closed: latestClosed,
+        lines: next,
+      });
     } catch (e) {
       if (gen !== loadGen.current) return;
-      setErr(e instanceof Error ? e.message : 'No se pudo cargar el conteo');
+      if (typeof navigator !== 'undefined' && !navigator.onLine && restoreFromSnapshot()) {
+        // Keep working from the last online snapshot + offline queue.
+      } else {
+        setErr(e instanceof Error ? e.message : 'No se pudo cargar el conteo');
+      }
     } finally {
       if (gen === loadGen.current) setLoading(false);
     }
-  }, [refreshQueueBadge]);
+  }, [applyQueueDrafts, restoreFromSnapshot]);
 
   useEffect(() => {
     load();
@@ -221,12 +264,14 @@ export default function ConteoPage() {
 
   const unsavedTyped = useMemo(() => {
     return due.filter((p) => {
+      // Offline-queued cards are already "Guardar"'d into localStorage — not abandonable draft.
+      if (pendingIds[p.id]) return false;
       const draft = drafts[p.id];
       if (draft == null || draft.trim() === '') return false;
       if (lines[p.id]?.reviewed && String(lines[p.id].countedQty) === draft.trim()) return false;
       return true;
     }).length;
-  }, [due, drafts, lines]);
+  }, [due, drafts, lines, pendingIds]);
 
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {
     if (unsavedTyped === 0) return false;
