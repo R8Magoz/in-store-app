@@ -1,6 +1,6 @@
 # SOLANA Stock Pro — Agent notes
 
-Spanish-language stock app. Roles: `admin` | `user`. Shop chrome: **Conteo | Historial | Recetas** + gear **Ajustes**. Office work via Ajustes / **Modo encargado**. No clock-in.
+Spanish-language stock app. Roles: `admin` | `user`. Shop chrome: sticky header with logo + segmented **Conteo | Historial** + gear **Ajustes** (no bottom tab bar, no notification bell, no Tienda “Salir”). Office work lives under **Ajustes** / **Modo encargado** (Oficina shell retired; `/admin/*` redirects to Ajustes). **Recetas** is removed from navigation and routes (`/recetas*` → `/`); guides tables and seed data remain in the DB for later use — do not delete them. No clock-in.
 
 ## Stack
 

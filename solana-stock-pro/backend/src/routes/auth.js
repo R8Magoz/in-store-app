@@ -158,6 +158,7 @@ async function elevatedPayload(req) {
     email: admin.email,
     fullName: admin.fullName || '',
     idleMs: ELEVATION_IDLE_MS,
+    elevatedAt: Number(req.session.elevatedAt) || Date.now(),
   };
 }
 
@@ -237,6 +238,7 @@ router.post('/elevate', requireAuth, loginRateLimiter, async (req, res, next) =>
           email: row.email,
           fullName: row.full_name || '',
           idleMs: ELEVATION_IDLE_MS,
+          elevatedAt: Date.now(),
         },
       },
     });

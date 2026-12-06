@@ -45,7 +45,7 @@ test('admin plans a supplier order and receives it into stock', async ({ page })
   await shot(page, 'home', 1280);
   await shot(page, 'home', 375);
 
-  await page.goto('/admin/planificar');
+  await page.goto('/ajustes/resumen');
   await expect(page.getByRole('heading', { name: 'Planificar pedido' })).toBeVisible();
   const block = page.locator('section').filter({
     has: page.getByRole('heading', { name: 'Obrador local (Enrich, Ballbeni)' }),
@@ -69,7 +69,7 @@ test('admin plans a supplier order and receives it into stock', async ({ page })
   await expect(page.getByText('Recepción registrada')).toBeVisible();
   await expect(page.getByText('Recibido', { exact: true })).toBeVisible();
 
-  await page.goto('/admin/stock');
+  await page.goto('/ajustes/stock');
   await page.getByPlaceholder('Buscar…').fill('Croissant (unidad)');
   await expect(page.getByRole('button', { name: /Croissant \(unidad\)/ })).toContainText(
     String(current + 1),

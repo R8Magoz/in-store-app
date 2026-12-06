@@ -6,6 +6,8 @@ export type ElevatedAdmin = {
   email: string;
   fullName?: string;
   idleMs: number;
+  /** Epoch ms when elevation idle timer was last touched. */
+  elevatedAt?: number;
 };
 
 export type User = {
@@ -422,6 +424,7 @@ export type StockProduct = {
   countOrder?: number;
   quantity: number;
   lastCountedQty?: number | null;
+  lastCountedAt?: string | null;
   lastMovementAt?: string | null;
   status: StockStatus;
   preferredPurchaseFormat?: string | null;

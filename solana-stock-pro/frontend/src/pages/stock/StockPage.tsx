@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Family, StockProduct, StockMovement } from '../../api/client';
 import { catalogueApi, stockApi } from '../../api/client';
+import { canAccessAdmin } from '../../auth/access';
 import { useAuth } from '../../auth/AuthContext';
 import { SolanaButton } from '../../components/SolanaButton';
 import { tokenSwatch } from '../admin/catalogo/colorTokens';
@@ -12,7 +13,7 @@ type Props = { basePath: string };
 
 export default function StockPage({ basePath }: Props) {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = canAccessAdmin(user);
   const [products, setProducts] = useState<StockProduct[]>([]);
   const [families, setFamilies] = useState<Family[]>([]);
   const [q, setQ] = useState('');

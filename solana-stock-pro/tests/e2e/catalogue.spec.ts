@@ -44,7 +44,7 @@ test.describe('catalogue', () => {
     await login(page, adminEmail, adminPassword);
     await expect(page).toHaveURL(/\/$/);
 
-    await page.goto('/admin/catalogo');
+    await page.goto('/ajustes/catalogo');
     await expect(page.getByRole('heading', { name: 'Catálogo' })).toBeVisible();
 
     await page.getByRole('tab', { name: 'Productos' }).click();
@@ -123,7 +123,7 @@ test.describe('catalogue', () => {
   test('admin Ajustes screenshots', async ({ page }) => {
     await login(page, adminEmail, adminPassword);
     await expect(page).toHaveURL(/\/$/);
-    await page.goto('/admin/ajustes');
+    await page.goto('/ajustes/tienda');
     await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
     await shot(page, 'ajustes', 1280);
     await shot(page, 'ajustes', 375);
@@ -132,14 +132,12 @@ test.describe('catalogue', () => {
     await shot(page, 'ajustes-edit', 375);
   });
 
-  test('user portal products has no Editar or prices', async ({ page }) => {
+  test('tienda without elevation cannot open productos', async ({ page }) => {
     await login(page, userEmail, userPassword);
     await expect(page).toHaveURL(/\/$/);
-    await page.goto('/tienda/productos');
-    await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Editar' })).toHaveCount(0);
-    await expect(page.getByText(/precio/i)).toHaveCount(0);
-    const body = await page.locator('main').innerText();
-    expect(body).not.toMatch(/\b\d+[.,]\d{2}\b/);
+    await page.goto('/ajustes/productos');
+    await expect(page).toHaveURL(/\/ajustes\/?$/);
+    await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible();
   });
 });
+

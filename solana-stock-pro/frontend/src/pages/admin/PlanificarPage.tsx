@@ -157,7 +157,7 @@ export default function PlanificarPage() {
             El sugerido cubre la diferencia hasta el mínimo, en el formato de compra del proveedor preferido.
           </p>
         </div>
-        <Link to="/admin/log-pedidos" className="text-sm font-semibold text-teja hover:underline underline-offset-2">
+        <Link to="/ajustes/pedidos" className="text-sm font-semibold text-teja hover:underline underline-offset-2">
           Historial de pedidos
         </Link>
       </div>
@@ -192,7 +192,7 @@ export default function PlanificarPage() {
           <p className="text-sm text-text">
             Añade un proveedor preferido en el catálogo para poder planificar.
           </p>
-          <Link to="/admin/catalogo" className="inline-block mt-3 text-sm font-semibold text-teja hover:underline">
+          <Link to="/ajustes/productos" className="inline-block mt-3 text-sm font-semibold text-teja hover:underline">
             Ir al catálogo
           </Link>
         </div>

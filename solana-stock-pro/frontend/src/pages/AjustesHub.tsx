@@ -9,7 +9,6 @@ import { Field } from '../components/Field';
 export default function AjustesHub() {
   const { user, refresh, policy, setUser } = useAuth();
   const officeAccess = canAccessAdmin(user);
-  const isNativeAdmin = user?.role === 'admin';
   const nav = useNavigate();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -75,11 +74,6 @@ export default function AjustesHub() {
     }
   }
 
-  async function onDeelevate() {
-    const { user: next } = await authApi.deelevate();
-    setUser(next);
-  }
-
   async function logout() {
     await authApi.logout();
     await refresh();
@@ -87,30 +81,20 @@ export default function AjustesHub() {
   }
 
   const officeLinks = [
-    { to: '/admin/usuarios', label: 'Usuarios', hint: 'Cuentas de la tienda' },
+    { to: '/ajustes/usuarios', label: 'Usuarios', hint: 'Cuentas de la tienda' },
     { to: '/ajustes/productos', label: 'Productos', hint: 'Unidades, mínimos y frecuencia' },
     { to: '/ajustes/empleados', label: 'Empleados', hint: 'Quién hace el conteo' },
-    { to: '/admin/directorio', label: 'Proveedores', hint: 'Directorio de compra' },
-    { to: '/admin/planificar', label: 'Planificar pedido', hint: 'Resumen por proveedor' },
-    { to: '/admin/stock/merma', label: 'Merma', hint: 'Caducado, roto u otro' },
-    { to: '/admin', label: 'Inicio oficina', hint: 'Niveles y avisos' },
+    { to: '/ajustes/proveedores', label: 'Proveedores', hint: 'Directorio de compra' },
+    { to: '/ajustes/resumen', label: 'Resumen de pedido', hint: 'Planificar por proveedor' },
+    { to: '/ajustes/notificaciones', label: 'Notificaciones', hint: 'Alertas de stock y conteos' },
+    { to: '/ajustes/exportar', label: 'Exportar', hint: 'Descargas (próximamente)' },
   ];
 
   return (
     <div className="space-y-6 max-w-lg">
-      <div>
-        <h1 className="text-2xl text-text">Ajustes</h1>
-        <p className="text-base text-text-muted mt-1">{user?.fullName || user?.email}</p>
-        {user?.elevated ? (
-          <p className="text-sm text-text-muted mt-1">
-            Modo encargado: {user.elevated.fullName || user.elevated.email}
-          </p>
-        ) : null}
-      </div>
-
       {!officeAccess && user?.role === 'user' ? (
         <form className="card space-y-3" onSubmit={onElevate}>
-          <h2 className="text-lg font-semibold text-text">Modo encargado</h2>
+          <h1 className="text-2xl text-text">Modo encargado</h1>
           <p className="text-base text-text-muted">
             Introduce la cuenta de un administrador. La sesión de la tienda no se cierra. Tras 10 minutos sin
             actividad de encargado, vuelves a la tienda.
@@ -154,12 +138,6 @@ export default function AjustesHub() {
               </Link>
             </li>
           ))}
-          <li>
-            <a href="#notificaciones" className="flex flex-col justify-center min-h-[var(--target-min)] px-4 py-3">
-              <span className="text-base font-semibold text-text">Notificaciones</span>
-              <span className="text-sm text-text-muted">Alertas de stock bajo y conteos cerrados</span>
-            </a>
-          </li>
         </ul>
       )}
 
@@ -237,14 +215,8 @@ export default function AjustesHub() {
         </Button>
       </form>
 
-      {user?.elevated && !isNativeAdmin ? (
-        <Button variant="secondary" onClick={() => void onDeelevate()}>
-          Salir del modo encargado
-        </Button>
-      ) : null}
-
       <Button variant="secondary" onClick={() => logout()}>
-        Salir
+        Cerrar sesión de la tablet
       </Button>
     </div>
   );

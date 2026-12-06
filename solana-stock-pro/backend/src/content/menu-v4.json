@@ -421,16 +421,6 @@
       "supplier": "Conservera / distribuidor premium"
     },
     {
-      "name": "Escopinyes al natural",
-      "family": "Conservas",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Lata 500 g",
-      "packQty": 0.5,
-      "price": 16.0,
-      "supplier": "Conservera / distribuidor premium"
-    },
-    {
       "name": "Aceituna negra",
       "family": "Conservas",
       "unit": "Kilogramos",
@@ -2322,53 +2312,6 @@
       "yieldUnit": null,
       "ingredients": [],
       "steps": []
-    },
-    {
-      "kind": "montaje",
-      "title": "Picoteo Solana (2 personas)",
-      "slug": "picoteo-solana-2-personas",
-      "category": "Snacks",
-      "summary": "Selección curada para compartir: anchoas del Cantábrico, boquerones en vinagre, mejillones en escabeche y escopinyes al natural, con pita chips para acompañar. Alérgenos: Pescado, Moluscos, Sulfitos, Gluten (por los pita chips)",
-      "yieldQty": 320.0,
-      "yieldUnit": "g",
-      "ingredients": [
-        {
-          "name": "Anchoas del Cantábrico",
-          "qty": 40.0,
-          "unit": "g",
-          "notes": null
-        },
-        {
-          "name": "Boquerones en vinagre",
-          "qty": 60.0,
-          "unit": "g",
-          "notes": null
-        },
-        {
-          "name": "Mejillones en escabeche",
-          "qty": 80.0,
-          "unit": "g",
-          "notes": null
-        },
-        {
-          "name": "Escopinyes al natural",
-          "qty": 80.0,
-          "unit": "g",
-          "notes": null
-        },
-        {
-          "name": "Pita chips",
-          "qty": 60.0,
-          "unit": "g",
-          "notes": null
-        }
-      ],
-      "steps": [
-        "Disponer cada conserva en su propio cuenco pequeño o directamente en la lata/tarro de origen, sin mezclar.",
-        "Colocar los pita chips en un cuenco aparte para picar.",
-        "Servir todo junto en una tabla o bandeja para compartir entre 2 personas.",
-        "Versión sin gluten: retirar los pita chips."
-      ]
     },
     {
       "kind": "montaje",

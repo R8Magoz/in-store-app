@@ -37,19 +37,22 @@ test.describe('nav shell', () => {
       expect(scrollWidth, `overflow at ${vp.name}`).toBeLessThanOrEqual(clientWidth + 1);
 
       const nav = page.getByRole('navigation', { name: 'Principal' });
-      for (const label of ['Conteo', 'Historial', 'Recetas']) {
+      for (const label of ['Conteo', 'Historial']) {
         const link = nav.getByRole('link', { name: label });
         await expect(link).toBeVisible();
         const box = await link.boundingBox();
         expect(box, label).toBeTruthy();
         expect(box!.height, `${label} height`).toBeGreaterThanOrEqual(44);
       }
+      await expect(nav.getByRole('link', { name: 'Recetas' })).toHaveCount(0);
 
       const gear = page.getByRole('link', { name: 'Ajustes' });
       await expect(gear).toBeVisible();
       const gearBox = await gear.boundingBox();
       expect(gearBox!.height).toBeGreaterThanOrEqual(44);
       expect(gearBox!.width).toBeGreaterThanOrEqual(44);
+
+      await expect(page.getByRole('banner').getByRole('button', { name: 'Salir' })).toHaveCount(0);
     });
   }
 
@@ -60,29 +63,31 @@ test.describe('nav shell', () => {
     await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible();
   });
 
-  test('modo encargado elevates then opens usuarios', async ({ page }) => {
+  test('modo encargado elevates then opens usuarios in Ajustes layout', async ({ page }) => {
     await login(page, userEmail, userPassword);
     await page.getByRole('link', { name: 'Ajustes' }).click();
     await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible();
     await page.locator('#encargado-email').fill(adminEmail);
     await page.locator('#encargado-clave').fill(adminPassword);
     await page.getByRole('button', { name: 'Entrar como encargado' }).click();
-    await expect(page.getByText(/Modo encargado:/)).toBeVisible();
+    await expect(page.getByText(/Ajustes · Modo encargado:/)).toBeVisible();
     await page.getByRole('link', { name: 'Usuarios' }).click();
-    await expect(page).toHaveURL(/\/admin\/usuarios\/?$/);
+    await expect(page).toHaveURL(/\/ajustes\/usuarios\/?$/);
     await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Oficina' })).toHaveCount(0);
+    await expect(page.getByText(/Ajustes · Modo encargado:/)).toBeVisible();
+
+    await page.getByRole('button', { name: '← Volver al conteo' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
+    await page.getByRole('link', { name: 'Ajustes' }).click();
+    await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible();
   });
 
-  test('Escape closes office section menu on narrow admin view', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await login(page, adminEmail, adminPassword);
-    await page.goto('/admin');
-    await expect(page.getByRole('heading', { name: 'Oficina' })).toBeVisible();
-    const opener = page.getByRole('button', { name: 'Elegir sección' });
-    await opener.click();
-    await expect(page.getByRole('listbox')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('listbox')).toHaveCount(0);
-    await expect(opener).toBeFocused();
+  test('/recetas redirects to conteo', async ({ page }) => {
+    await login(page, userEmail, userPassword);
+    await page.goto('/recetas');
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
   });
 });
