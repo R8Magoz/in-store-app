@@ -48,14 +48,22 @@ function sameLocalDay(iso?: string | null) {
   return madridDayKey(iso) === madridDayKey();
 }
 
+/** Yesterday’s Madrid calendar date (YYYY-MM-DD), from today’s Madrid key. */
+function madridYesterdayKey(now = new Date()) {
+  const today = madridDayKey(undefined, now);
+  const [y, m, d] = today.split('-').map(Number);
+  const prev = new Date(Date.UTC(y, m - 1, d, 12, 0, 0) - 24 * 60 * 60 * 1000);
+  const py = prev.getUTCFullYear();
+  const pm = String(prev.getUTCMonth() + 1).padStart(2, '0');
+  const pd = String(prev.getUTCDate()).padStart(2, '0');
+  return `${py}-${pm}-${pd}`;
+}
+
 function relativeLastLabel(iso?: string | null) {
   if (!iso) return null;
   const last = madridDayKey(iso);
   const today = madridDayKey();
-  const yesterdayDate = new Date();
-  // Step back ~36h then re-key in Madrid to get "yesterday" safely across DST.
-  yesterdayDate.setTime(yesterdayDate.getTime() - 36 * 60 * 60 * 1000);
-  const yesterday = madridDayKey(yesterdayDate.toISOString());
+  const yesterday = madridYesterdayKey();
   if (last === today) return 'hoy';
   if (last === yesterday) return 'ayer';
   return new Intl.DateTimeFormat('es-ES', {
