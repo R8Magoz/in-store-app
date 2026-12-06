@@ -88,7 +88,8 @@ export default function AjustesHub() {
 
   const officeLinks = [
     { to: '/admin/usuarios', label: 'Usuarios', hint: 'Cuentas de la tienda' },
-    { to: '/admin/catalogo', label: 'Productos', hint: 'Unidades, mínimos, máximos y frecuencia' },
+    { to: '/ajustes/productos', label: 'Productos', hint: 'Unidades, mínimos, máximos y frecuencia' },
+    { to: '/ajustes/empleados', label: 'Empleados', hint: 'Quién hace el conteo' },
     { to: '/admin/directorio', label: 'Proveedores', hint: 'Directorio de compra' },
     { to: '/admin/planificar', label: 'Planificar pedido', hint: 'Resumen por proveedor' },
     { to: '/admin/stock/merma', label: 'Merma', hint: 'Caducado, roto u otro' },

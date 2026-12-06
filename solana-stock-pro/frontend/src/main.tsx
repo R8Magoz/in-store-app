@@ -22,6 +22,8 @@ import GuideDetailPage from './pages/guides/GuideDetailPage';
 import { ColdStartGate } from './components/ColdStartGate';
 import { StoreLayout } from './components/StoreLayout';
 import AjustesHub from './pages/AjustesHub';
+import ProductosAjustesPage from './pages/ajustes/ProductosPage';
+import EmpleadosPage from './pages/ajustes/EmpleadosPage';
 import { canAccessAdmin } from './auth/access';
 import './index.css';
 
@@ -131,6 +133,16 @@ const router = createBrowserRouter([
                   { path: 'recetas', element: <GuidesListPage basePath="/recetas" /> },
                   { path: 'recetas/:idOrSlug', element: <GuideDetailPage basePath="/recetas" /> },
                   { path: 'ajustes', element: <AjustesHub /> },
+                  {
+                    path: 'ajustes/productos',
+                    element: <RequireAdmin />,
+                    children: [{ index: true, element: <ProductosAjustesPage /> }],
+                  },
+                  {
+                    path: 'ajustes/empleados',
+                    element: <RequireAdmin />,
+                    children: [{ index: true, element: <EmpleadosPage /> }],
+                  },
                   {
                     path: 'admin',
                     element: <RequireAdmin />,
