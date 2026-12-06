@@ -1,6 +1,10 @@
 /**
  * Outbound mail. Prefer Resend SDK when RESEND_API_KEY is set.
  * Tests / dry runs: MAIL_PROVIDER=mock (or missing key) records sends in-memory and never hits the network.
+ *
+ * EMAIL_SENDING_ENABLED defaults to false. When false, or when RESEND_API_KEY / MAIL_FROM
+ * are missing (and not in explicit mock mode), callers should skip the provider and mark
+ * the email processed — see isEmailDeliveryEnabled().
  */
 import { Resend } from 'resend';
 import { config } from '../config.js';
@@ -23,6 +27,20 @@ export function mailProviderName() {
 }
 
 /**
+ * Whether processDueCountEmails may call a provider (Resend or in-memory mock).
+ * - EMAIL_SENDING_ENABLED must be exactly "true"
+ * - MAIL_PROVIDER=mock allows tests without Resend credentials
+ * - otherwise RESEND_API_KEY + MAIL_FROM are required
+ */
+export function isEmailDeliveryEnabled() {
+  // Read env at call time so tests can flip the flag without restarting.
+  if (process.env.EMAIL_SENDING_ENABLED !== 'true') return false;
+  if (process.env.MAIL_PROVIDER === 'mock') return true;
+  const from = process.env.MAIL_FROM || config.mailFrom || null;
+  return Boolean(process.env.RESEND_API_KEY && from);
+}
+
+/**
  * @param {{ to: string[], subject: string, text: string, html?: string }} payload
  * @returns {Promise<{ ok: boolean, provider: string, messageId?: string, error?: string, skipped?: boolean }>}
  */
@@ -33,6 +51,20 @@ export async function sendMail(payload) {
   const html = payload.html ? String(payload.html) : undefined;
   if (!to.length || !subject) {
     return { ok: false, provider: mailProviderName(), error: 'Destinatarios o asunto vacíos' };
+  }
+
+  if (!isEmailDeliveryEnabled()) {
+    console.info(
+      'Email no enviado (envío desactivado)',
+      `→ ${to.join(', ')}`,
+      `| ${subject}`,
+    );
+    return {
+      ok: true,
+      provider: 'none',
+      skipped: true,
+      messageId: undefined,
+    };
   }
 
   const provider = mailProviderName();

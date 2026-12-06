@@ -19,6 +19,7 @@ import ProductosAjustesPage from './pages/ajustes/ProductosPage';
 import UnidadesPage from './pages/ajustes/UnidadesPage';
 import EmpleadosPage from './pages/ajustes/EmpleadosPage';
 import ExportarPage from './pages/ajustes/ExportarPage';
+import VistaPreviaAvisoPage from './pages/ajustes/VistaPreviaAvisoPage';
 import { canAccessAdmin } from './auth/access';
 import './index.css';
 
@@ -139,6 +140,7 @@ const router = createBrowserRouter([
                       { path: 'proveedores', element: <DirectorioPage /> },
                       { path: 'resumen', element: <PlanificarPage /> },
                       { path: 'exportar', element: <ExportarPage /> },
+                      { path: 'aviso', element: <VistaPreviaAvisoPage /> },
                       // Hidden surfaces → hub (APIs/tables kept).
                       { path: 'notificaciones', element: <Navigate to="/ajustes" replace /> },
                       { path: 'merma', element: <Navigate to="/ajustes" replace /> },

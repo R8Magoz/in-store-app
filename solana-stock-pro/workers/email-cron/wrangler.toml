@@ -2,9 +2,10 @@ name = "solana-stock-email-cron"
 main = "src/index.js"
 compatibility_date = "2024-11-01"
 
+# Do NOT deploy until EMAIL_SENDING_ENABLED is intentionally turned on.
 # Secrets (wrangler secret put):
 #   API_ORIGIN          e.g. https://solana-stock-api.onrender.com
-#   PROXY_SHARED_SECRET same value as Render PROXY_SHARED_SECRET
+#   CRON_SHARED_SECRET  same value as Render CRON_SHARED_SECRET (not the Pages proxy secret)
 
 [triggers]
 # Every 5 minutes; the Worker itself no-ops outside 07:00–23:00 Europe/Madrid.

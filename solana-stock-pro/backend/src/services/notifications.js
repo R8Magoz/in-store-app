@@ -72,7 +72,10 @@ async function sendMail({ to, subject, text }) {
 /** One email per closed count, and at most one low-stock digest per Madrid day. */
 export async function deliverPendingEmails() {
   const to = await recipientEmails();
-  if (to.length === 0 || !process.env.RESEND_API_KEY || !process.env.MAIL_FROM) return;
+  if (to.length === 0) return;
+  // Respect the same kill-switch as count emails (default off until domain verified).
+  const { isEmailDeliveryEnabled } = await import('./mail.js');
+  if (!isEmailDeliveryEnabled()) return;
 
   const { rows: counts } = await pool.query(
     `SELECT n.id, n.body

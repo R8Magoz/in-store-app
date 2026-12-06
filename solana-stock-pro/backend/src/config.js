@@ -42,6 +42,12 @@ export const config = {
   authTestMode,
   cloudinaryUrl: process.env.CLOUDINARY_URL || null,
   mailFrom: process.env.MAIL_FROM || null,
+  /**
+   * Real outbound mail. Default off until the sender domain is verified.
+   * Only `true` (string) enables delivery; mock/tests can still set MAIL_PROVIDER=mock
+   * together with this flag.
+   */
+  emailSendingEnabled: process.env.EMAIL_SENDING_ENABLED === 'true',
   passwordPolicy: {
     minLength: authTestMode ? 4 : 10,
     defaultPassword: authTestMode ? '0000' : null,

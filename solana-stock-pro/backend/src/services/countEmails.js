@@ -1,7 +1,7 @@
 import { pool } from '../db.js';
 import { isMadridSummarySunday } from './notifications.js';
 import { suggestedPurchaseQty } from './orders.js';
-import { sendMail } from './mail.js';
+import { isEmailDeliveryEnabled, sendMail } from './mail.js';
 
 const MADRID = 'Europe/Madrid';
 
@@ -212,7 +212,7 @@ export async function processDueCountEmails(opts = {}) {
     if (!correction) {
       const prior = await pool.query(
         `SELECT 1 FROM email_log
-         WHERE session_id = $1 AND status = 'sent' AND revision < $2
+         WHERE session_id = $1 AND status IN ('sent', 'skipped') AND revision < $2
          LIMIT 1`,
         [session.id, session.revision],
       );
@@ -224,12 +224,33 @@ export async function processDueCountEmails(opts = {}) {
     // Weekday with nothing below min → still send a short note only if first submit?
     // Spec: below-min list; Sunday = all. If weekday and no below-min rows, send empty-below note.
     const rendered = renderCountEmail({ session, rows, fullSummary, correction });
-    const send = await sendMail({
-      to,
-      subject: rendered.subject,
-      text: rendered.text,
-      html: rendered.html,
-    });
+
+    // Build always; deliver only when EMAIL_SENDING_ENABLED + credentials (or mock).
+    const deliveryOn = isEmailDeliveryEnabled();
+    let send;
+    if (!deliveryOn) {
+      console.info(
+        'Email no enviado (envío desactivado)',
+        `→ ${to.join(', ')}`,
+        `| ${rendered.subject}`,
+      );
+      send = {
+        ok: true,
+        provider: 'none',
+        skipped: true,
+        messageId: undefined,
+        error: null,
+      };
+    } else {
+      send = await sendMail({
+        to,
+        subject: rendered.subject,
+        text: rendered.text,
+        html: rendered.html,
+      });
+    }
+
+    const logStatus = !send.ok ? 'failed' : send.skipped || !deliveryOn ? 'skipped' : 'sent';
 
     await pool.query(
       `INSERT INTO email_log (session_id, kind, revision, recipients, subject, provider, provider_message_id, status, error)
@@ -240,9 +261,9 @@ export async function processDueCountEmails(opts = {}) {
         session.revision,
         to,
         rendered.subject,
-        send.provider,
+        send.provider || 'none',
         send.messageId || null,
-        send.ok ? 'sent' : 'failed',
+        logStatus,
         send.error || null,
       ],
     );
@@ -252,14 +273,85 @@ export async function processDueCountEmails(opts = {}) {
       break;
     }
 
+    // Mark processed even when delivery is off — so the cron does not retry forever.
     await pool.query(
       `UPDATE count_sessions
        SET email_sent_at = $1, email_sent_revision = revision
        WHERE id = $2`,
       [now.toISOString(), session.id],
     );
-    results.push({ sessionId: session.id, ok: true, subject: rendered.subject, provider: send.provider });
+    results.push({
+      sessionId: session.id,
+      ok: true,
+      subject: rendered.subject,
+      provider: send.provider,
+      skipped: logStatus === 'skipped',
+    });
   }
 
   return { processed: results.filter((r) => r.ok).length, results };
+}
+
+/**
+ * Admin preview: render weekday + Sunday emails for the latest closed count.
+ * Does not send anything.
+ */
+export async function previewLatestCountEmails(opts = {}) {
+  const now = opts.now || new Date();
+  const to = await recipientEmails();
+  const { rows } = await pool.query(
+    `SELECT id, status, revision, submitted_at, closed_at, started_at,
+            counted_by_name, email_due_at, email_sent_at, email_sent_revision
+     FROM count_sessions
+     WHERE status = 'cerrado'
+     ORDER BY COALESCE(submitted_at, closed_at, started_at) DESC
+     LIMIT 1`,
+  );
+  if (!rows[0]) {
+    return {
+      sendingEnabled: isEmailDeliveryEnabled(),
+      note: 'Los emails están desactivados; esto es lo que se enviaría',
+      recipients: to,
+      session: null,
+      weekday: null,
+      sunday: null,
+    };
+  }
+  const row = rows[0];
+  const session = {
+    id: row.id,
+    revision: row.revision,
+    submittedAt: row.submitted_at,
+    closedAt: row.closed_at,
+    startedAt: row.started_at,
+    countedByName: row.counted_by_name,
+  };
+  const weekdayRows = await buildCountEmailRows(session.id, { fullSummary: false, now });
+  const sundayRows = await buildCountEmailRows(session.id, { fullSummary: true, now });
+  const weekday = renderCountEmail({
+    session,
+    rows: weekdayRows,
+    fullSummary: false,
+    correction: false,
+  });
+  const sunday = renderCountEmail({
+    session,
+    rows: sundayRows,
+    fullSummary: true,
+    correction: false,
+  });
+  return {
+    sendingEnabled: isEmailDeliveryEnabled(),
+    note: 'Los emails están desactivados; esto es lo que se enviaría',
+    recipients: to,
+    session: {
+      id: session.id,
+      revision: session.revision,
+      countedByName: session.countedByName,
+      submittedAt: session.submittedAt,
+      closedAt: session.closedAt,
+    },
+    weekday: { subject: weekday.subject, text: weekday.text, html: weekday.html, kind: weekday.kind },
+    sunday: { subject: sunday.subject, text: sunday.text, html: sunday.html, kind: sunday.kind },
+  };
 }

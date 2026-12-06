@@ -119,26 +119,39 @@ Variables ya definidas en el Blueprint (no hace falta inventarlas):
 | `CRON_SHARED_SECRET` | backend + Worker | Secreto solo del cron (`X-Cron-Secret`); distinto del proxy |
 | `API_ORIGIN` | Pages Function | Origen del API Render, sin path (`https://….onrender.com`) |
 | `VITE_API_BASE` | frontend | Solo si no hay proxy same-origin; **vacío en staging Pages** |
-| `RESEND_API_KEY` | backend | Clave Resend (opcional; sin ella el correo usa proveedor `mock`) |
-| `MAIL_FROM` | backend | Remitente verificado en Resend (no enviar real hasta confirmar la dirección) |
-| `MAIL_PROVIDER` | backend | `mock` (tests / dry-run) o `resend` |
+| `RESEND_API_KEY` | backend | Clave Resend (solo se usa si `EMAIL_SENDING_ENABLED=true`) |
+| `MAIL_FROM` | backend | Remitente verificado en Resend (dominio en hold → dejar envío desactivado) |
+| `MAIL_PROVIDER` | backend | `mock` (tests) o `resend` |
+| `EMAIL_SENDING_ENABLED` | backend | **`true` para enviar de verdad.** Default / ausente = `false`: el cron construye el email, lo marca procesado y **no llama al proveedor**; log `Email no enviado (envío desactivado)` |
 
 `INITIAL_SUPER_ADMIN_EMAIL` / `INITIAL_SUPER_ADMIN_PASSWORD` siguen admitidos como alias deprecados (aviso en consola).
 
-## Email cron (Cloudflare Worker) — tú lo despliegas
+## Email (envío desactivado hasta verificar el dominio)
+
+Mientras el dominio remitente esté en hold:
+
+1. Deja **`EMAIL_SENDING_ENABLED` sin definir o en `false`** en Render.
+2. El scheduler / `POST /api/internal/process-emails` sigue construyendo cada aviso, escribe `email_log` con `status=skipped` y marca `email_sent_revision` para no reintentar.
+3. En **Ajustes → Vista previa del aviso** los admins ven el HTML del último conteo (día normal y resumen de domingo) con la nota *Los emails están desactivados; esto es lo que se enviaría*.
+4. Cuando Resend acepte el dominio: pon `MAIL_FROM`, `RESEND_API_KEY` y `EMAIL_SENDING_ENABLED=true`.
+
+## Email cron (Cloudflare Worker) — **no desplegar aún**
+
+El código del Worker está en `workers/email-cron/`. **No lo despliegues** hasta que el envío real esté listo y revisado. Pasos para más adelante:
 
 El API expone `POST /api/internal/process-emails` (header `X-Cron-Secret` = `CRON_SHARED_SECRET`). El proxy de Pages **no** reenvía `/api/internal/*` (404). Procesa conteos con `email_due_at` vencido (15 min tras enviar/corregir), idempotente con `email_sent_revision` (se conserva al reenviar para marcar correcciones). Destinatarios: admins activos con **Recibe avisos por email**. Domingos (Europe/Madrid) = resumen completo; resto = solo bajo mínimo. Columnas: Producto | Registrado | Mínimo | Faltan para el mínimo | Proveedor.
 
-Worker en `workers/email-cron/`: cron cada 5 minutos; **solo actúa 07:00–23:00 Europe/Madrid**. Si el API responde 5xx/timeout, **reintenta una vez a los 60 s**.
+Worker: cron cada 5 minutos; **solo actúa 07:00–23:00 Europe/Madrid**. Si el API responde 5xx/timeout, **reintenta una vez a los 60 s**.
 
 ```bash
+# Más adelante — no ejecutar todavía
 cd workers/email-cron
 npx wrangler secret put API_ORIGIN         # https://<api>.onrender.com
 npx wrangler secret put CRON_SHARED_SECRET # mismo valor que Render (distinto del proxy)
 npx wrangler deploy
 ```
 
-Cold start: el primer ping tras dormir Render puede tardar ~1 min; el reintento de 60 s cubre ese caso. Sin `RESEND_API_KEY` / `MAIL_FROM` el backend registra envíos en modo `mock` (stdout + `email_log`) y **no llama a Resend**.
+Cold start: el primer ping tras dormir Render puede tardar ~1 min; el reintento de 60 s cubre ese caso. Con `EMAIL_SENDING_ENABLED` apagado (o sin `RESEND_API_KEY` / `MAIL_FROM`) el backend **no llama a Resend**.
 
 ## Modo prueba
 
