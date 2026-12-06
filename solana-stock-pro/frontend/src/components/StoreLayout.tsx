@@ -7,7 +7,7 @@ const ICON_GEAR = 22;
 
 function segmentClass(isActive: boolean) {
   const tone = isActive
-    ? 'bg-azulejo text-sal shadow-card'
+    ? 'bg-azulejo-strong text-sal shadow-card'
     : 'text-text hover:bg-alpha-teja-7';
   return `inline-flex items-center justify-center min-h-[var(--target-min)] min-w-[4.5rem] px-4 text-sm font-semibold rounded-xl ${tone}`;
 }

@@ -519,7 +519,7 @@ export default function ProductosPage() {
                 key={key}
                 type="button"
                 className={`min-h-[var(--target-min)] px-3 rounded-lg text-sm font-semibold ${
-                  filter === key ? 'bg-alpha-teja-7 text-text' : 'text-text-muted'
+                  filter === key ? 'bg-azulejo-strong text-sal' : 'text-text-muted'
                 }`}
                 aria-pressed={filter === key}
                 onClick={() => setFilter(key)}
@@ -548,6 +548,26 @@ export default function ProductosPage() {
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={() => void onDropOn(p.id)}
                       >
+                        {filter === 'activos' ? (
+                          <button
+                            type="button"
+                            className="shrink-0 min-h-[var(--target-min)] min-w-[var(--target-min)] rounded-xl text-text-muted hover:bg-alpha-teja-7 cursor-grab active:cursor-grabbing"
+                            aria-label={`Reordenar ${p.name}. Usa flechas arriba o abajo, o arrastra.`}
+                            aria-keyshortcuts="ArrowUp ArrowDown"
+                            onKeyDown={(e) => {
+                              if (e.key === 'ArrowUp') {
+                                e.preventDefault();
+                                void moveWithinFamily(p.id, -1);
+                              } else if (e.key === 'ArrowDown') {
+                                e.preventDefault();
+                                void moveWithinFamily(p.id, 1);
+                              }
+                            }}
+                            onClick={(e) => e.preventDefault()}
+                          >
+                            ⋮⋮
+                          </button>
+                        ) : null}
                         <button
                           type="button"
                           className={`flex-1 text-left min-h-[var(--target-min)] px-2 rounded-xl ${
