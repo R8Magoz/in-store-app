@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { CountLine, Employee, StockProduct } from '../../api/client';
@@ -223,14 +224,22 @@ export default function ConteoRevisarPage() {
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  className={`min-h-14 w-full rounded-xl border px-4 py-3 text-left text-base font-semibold ${
+                  className={`min-h-14 w-full rounded-xl border-2 px-4 py-3 text-left text-base font-semibold inline-flex items-center gap-3 ${
                     selected
-                      ? 'border-azulejo bg-alpha-teja-7 text-text shadow-card'
+                      ? 'border-teja bg-alpha-teja-7 text-text shadow-card'
                       : 'border-border bg-sal text-text hover:bg-alpha-teja-7'
                   }`}
                   onClick={() => setEmployeeId(e.id)}
                 >
-                  {e.name}
+                  <span
+                    className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full border ${
+                      selected ? 'border-teja bg-teja text-sal' : 'border-border bg-sal text-transparent'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    <Check size={14} strokeWidth={2.5} />
+                  </span>
+                  <span className="min-w-0 flex-1">{e.name}</span>
                 </button>
               );
             })}
@@ -287,7 +296,11 @@ export default function ConteoRevisarPage() {
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-sal">
         <div className="mx-auto max-w-6xl px-4 py-3">
           <Button
-            className={`w-full ${!canSend ? '!bg-surface-warm !text-text !border-border border shadow-none hover:!bg-surface-warm' : ''}`}
+            className={`w-full ${
+              !canSend
+                ? '!bg-surface-warm !text-text-muted !border-border border shadow-none hover:!bg-surface-warm'
+                : ''
+            }`}
             disabled={!canSend}
             loading={submitting}
             onClick={() => void enviar()}

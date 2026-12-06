@@ -48,6 +48,7 @@ const indexLines: string[] = [
   '| --- | --- |',
 ];
 const gaps: string[] = [];
+let copiarListaSample = '';
 
 async function login(page: Page, email: string, password: string) {
   await page.goto('/login');
@@ -216,6 +217,13 @@ test('design review screenshot set', async ({ page, context }) => {
   await shot(page, '02-conteo', 'offline-banner-2-pending', {
     note: 'Offline banner with 2 pending saves',
   });
+  const pendingCard = page.locator('article').filter({ hasText: 'Pendiente de enviar' }).first();
+  await expect(pendingCard).toBeVisible({ timeout: 5_000 });
+  await pendingCard.scrollIntoViewIfNeeded();
+  await shot(page, '02-conteo', 'offline-pendiente-card', {
+    note: 'Offline collapsed card with Pendiente de enviar',
+    fullPage: false,
+  });
   await page.context().setOffline(false);
   await page.waitForTimeout(800);
 
@@ -256,16 +264,20 @@ test('design review screenshot set', async ({ page, context }) => {
 
   await page.goto('/conteo/revisar');
   await expect(page.getByRole('heading', { name: 'Revisar y enviar' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('radio')).toHaveCount(3, { timeout: 10_000 });
   await shot(page, '03-revisar-enviar', 'name-empty-disabled', {
-    note: 'Revisar: employee dropdown empty, Enviar disabled',
+    note: 'Revisar: employee radio-cards, Enviar disabled (Elige tu nombre…)',
   });
-  await page.locator('#conteo-empleado').selectOption({ label: 'Ana García' });
-  await shot(page, '03-revisar-enviar', 'name-chosen', { note: 'Revisar: employee chosen' });
-  if (await page.getByRole('heading', { name: 'Revisa este valor' }).isVisible().catch(() => false)) {
-    await shot(page, '03-revisar-enviar', 'unusual-value', { note: 'Revisar with unusual-value warning' });
+  await page.getByRole('radio', { name: 'Ana García' }).click();
+  await expect(page.getByRole('radio', { name: 'Ana García' })).toHaveAttribute('aria-checked', 'true');
+  await shot(page, '03-revisar-enviar', 'name-chosen', {
+    note: 'Revisar: Ana García selected (check + teja border)',
+  });
+  if (await page.getByText(/Valor inusual|Bajo mínimo|Revisa estos productos/i).first().isVisible().catch(() => false)) {
+    await shot(page, '03-revisar-enviar', 'unusual-value', { note: 'Revisar flagged list (bajo mínimo / inusual)' });
   } else {
-    gaps.push('03-revisar-enviar unusual-value: warning section not shown');
-    await shot(page, '03-revisar-enviar', 'unusual-value', { note: 'Revisar page (unusual warning not triggered)' });
+    gaps.push('03-revisar-enviar unusual-value: flagged section not shown');
+    await shot(page, '03-revisar-enviar', 'unusual-value', { note: 'Revisar page (flagged warning not triggered)' });
   }
 
   // ── 04 Enviado ──────────────────────────────────────────────────────────
@@ -341,7 +353,9 @@ test('design review screenshot set', async ({ page, context }) => {
   if (await firstProduct.count()) {
     await firstProduct.locator('button').nth(1).click();
     await expect(page.locator('#producto-nombre')).toBeVisible({ timeout: 8_000 });
-    await shot(page, '07-ajustes-productos', 'editing-form', { note: 'Editing product form' });
+    await shot(page, '07-ajustes-productos', 'editing-form', {
+      note: 'Product edit full-screen / sticky panel (no list bleed-through on phone)',
+    });
   }
 
   // New product with photo preview (mock Cloudinary upload)
@@ -404,32 +418,53 @@ test('design review screenshot set', async ({ page, context }) => {
     gaps.push('07-ajustes-productos drag-in-progress: handle had no bounding box');
   }
 
-  // ── 08 Unidades ─────────────────────────────────────────────────────────
+  // ── 08 Unidades y familias ──────────────────────────────────────────────
   await page.goto('/ajustes/unidades');
-  await expect(page.getByRole('heading', { name: 'Unidades', exact: true })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Unidades y familias', exact: true })).toBeVisible({
     timeout: 10_000,
   });
-  await shot(page, '08-ajustes-unidades', 'list', { note: 'Ajustes Unidades' });
+  await shot(page, '08-ajustes-unidades', 'list', { note: 'Ajustes Unidades y familias' });
 
   // ── 09 Empleados ────────────────────────────────────────────────────────
   await page.goto('/ajustes/empleados');
   await expect(page.getByRole('heading', { name: 'Empleados', exact: true })).toBeVisible();
-  await shot(page, '09-ajustes-empleados', 'list', { note: 'Empleados list' });
-  await page.locator('#empleado-nombre').fill('Clara Ruiz');
+  await shot(page, '09-ajustes-empleados', 'list', { note: 'Empleados list (3+ names)' });
+  await page.locator('#empleado-nombre').fill('Pau Serra');
   await shot(page, '09-ajustes-empleados', 'add', { note: 'Empleados add form (name filled, before Añadir)' });
-  gaps.push(
-    '09-ajustes-empleados deactivate-dialog: UI has no confirmation Dialog — Desactivar toggles immediately. Captured list + Desactivar controls instead.',
-  );
+  await page.getByRole('button', { name: 'Desactivar' }).first().click();
+  await expect(page.getByRole('dialog')).toBeVisible({ timeout: 8_000 });
   await shot(page, '09-ajustes-empleados', 'deactivate-dialog', {
-    note: 'Empleados list showing Desactivar (no confirm dialog in product)',
+    note: 'Empleados Desactivar confirmation Dialog',
+    fullPage: false,
+  });
+  await page.getByRole('dialog').getByRole('button', { name: 'Desactivar' }).click();
+  await expect(page.getByRole('button', { name: /Desactivados/ })).toBeVisible({ timeout: 8_000 });
+  await page.getByRole('button', { name: /Desactivados/ }).click();
+  await expect(page.getByRole('button', { name: 'Reactivar' }).first()).toBeVisible({ timeout: 5_000 });
+  await shot(page, '09-ajustes-empleados', 'reactivated', {
+    note: 'Empleados Desactivados section with Reactivar',
   });
 
   // ── 10 Proveedores ──────────────────────────────────────────────────────
   await page.goto('/ajustes/proveedores');
-  await expect(page.getByRole('heading', { name: 'Directorio', exact: true })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Proveedores', exact: true })).toBeVisible({
     timeout: 10_000,
   });
-  await shot(page, '10-ajustes-proveedores', 'list', { note: 'Proveedores / Directorio list' });
+  await shot(page, '10-ajustes-proveedores', 'list', { note: 'Proveedores list' });
+  const supplierRow = page.getByTestId('supplier-row').first();
+  await expect(supplierRow).toBeVisible({ timeout: 10_000 });
+  await supplierRow.click();
+  await expect(page.getByRole('button', { name: 'Fusionar con…' })).toBeVisible({ timeout: 8_000 });
+  await shot(page, '10-ajustes-proveedores', 'detail-edit', {
+    note: 'Proveedor detail/edit with contact fields',
+  });
+  await page.getByRole('button', { name: 'Fusionar con…' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible({ timeout: 8_000 });
+  await shot(page, '10-ajustes-proveedores', 'fusionar-dialog', {
+    note: 'Fusionar con… confirmation Dialog',
+    fullPage: false,
+  });
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
 
   // ── 11 Usuarios (needs real admin session — Editar is hidden for elevated tablet) ─
   await logoutViaUi(page);
@@ -447,7 +482,15 @@ test('design review screenshot set', async ({ page, context }) => {
   // ── 12 Resumen ──────────────────────────────────────────────────────────
   await page.goto('/ajustes/resumen');
   await expect(page.getByRole('heading', { name: 'Resumen de pedido' })).toBeVisible({ timeout: 15_000 });
-  await shot(page, '12-ajustes-resumen-pedido', 'list', { note: 'Resumen de pedido' });
+  await expect(page.getByRole('button', { name: 'Copiar lista' }).first()).toBeVisible({ timeout: 15_000 });
+  await shot(page, '12-ajustes-resumen-pedido', 'list', {
+    note: 'Resumen with supplier group, contact line, pack format',
+  });
+  // Capture Copiar lista plain text into INDEX (grant clipboard permissions).
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Copiar lista' }).first().click();
+  await expect(page.getByText('Lista copiada')).toBeVisible({ timeout: 5_000 });
+  copiarListaSample = await page.evaluate(async () => navigator.clipboard.readText());
 
   // ── 13 Exportar ─────────────────────────────────────────────────────────
   await page.goto('/ajustes/exportar');
@@ -485,8 +528,11 @@ test('design review screenshot set', async ({ page, context }) => {
   await page.locator('#export-hasta').fill('2026-12-06');
   await page.getByRole('button', { name: 'Descargar Excel' }).click();
   await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible({ timeout: 8_000 });
+  await expect(page.getByText(/No hay conexión con el servidor|Algo ha fallado/i)).toBeVisible({
+    timeout: 8_000,
+  });
   await shot(page, '15-errores', 'api-down-errorstate', {
-    note: 'ErrorState with Reintentar (export API aborted)',
+    note: 'Spanish network/server ErrorState with Reintentar (export API aborted)',
   });
   await page.unroute('**/api/exports/**');
 
@@ -529,6 +575,7 @@ test('design review screenshot set', async ({ page, context }) => {
   await page.unroute('**/api/health');
 
   // Write INDEX + zip
+  indexLines.push('', '## Copiar lista (sample)', '', '```', copiarListaSample || '(vacío — no se pudo leer el portapapeles)', '```', '');
   indexLines.push('', '## Seed', '');
   for (const n of seedInfo) indexLines.push(`- ${n}`);
   indexLines.push('', '## Gaps / not captured', '');

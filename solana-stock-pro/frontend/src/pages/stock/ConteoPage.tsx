@@ -657,22 +657,48 @@ export default function ConteoPage() {
                       (() => {
                         const savedInfo = infoParts(product, registered);
                         return (
-                      <div className="flex flex-wrap items-center gap-3 min-[900px]:flex-nowrap">
-                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <div className="space-y-2">
+                        <div className="flex items-start gap-2">
                           <Check
-                            className={`shrink-0 ${state === 'pending' ? 'text-pending-text' : 'text-approved-text'}`}
+                            className={`shrink-0 mt-0.5 ${state === 'pending' ? 'text-pending-text' : 'text-approved-text'}`}
                             size={20}
                             strokeWidth={2.25}
                             aria-hidden="true"
                           />
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                              <h2 className="text-base font-semibold text-text">{product.name}</h2>
-                              {state === 'pending' ? (
-                                <span className="text-sm font-semibold text-pending-text">Pendiente de enviar</span>
-                              ) : (
-                                <span className="text-sm font-semibold text-approved-text">Guardado</span>
-                              )}
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                  <h2 className="text-base font-semibold text-text">{product.name}</h2>
+                                  {state === 'pending' ? (
+                                    <span className="text-sm font-semibold text-pending-text">
+                                      Pendiente de enviar
+                                    </span>
+                                  ) : (
+                                    <span className="text-sm font-semibold text-approved-text">Guardado</span>
+                                  )}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link underline-offset-2 hover:underline shrink-0 self-start"
+                                onClick={() => {
+                                  setDrafts((prev) => ({ ...prev, [product.id]: String(registered) }));
+                                  setLines((prev) => ({
+                                    ...prev,
+                                    [product.id]: { countedQty: registered, reviewed: false },
+                                  }));
+                                  if (session) dequeueSave(session.id, product.id);
+                                  refreshQueueBadge(session?.id);
+                                  setSaveErrors((prev) => {
+                                    const next = { ...prev };
+                                    delete next[product.id];
+                                    return next;
+                                  });
+                                }}
+                              >
+                                Editar
+                              </button>
                             </div>
                             <p className="text-sm text-text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <span>
@@ -683,31 +709,11 @@ export default function ConteoPage() {
                               </span>
                               <StatusOnInfo status={savedInfo.status} />
                             </p>
+                            <div className="max-w-xs min-[900px]:w-44">
+                              <StockBar actual={registered} minimo={product.minStock} unidad={unit} />
+                            </div>
                           </div>
                         </div>
-                        <div className="w-full min-[900px]:w-44 min-[900px]:shrink-0">
-                          <StockBar actual={registered} minimo={product.minStock} unidad={unit} />
-                        </div>
-                        <button
-                          type="button"
-                          className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link underline-offset-2 hover:underline shrink-0"
-                          onClick={() => {
-                            setDrafts((prev) => ({ ...prev, [product.id]: String(registered) }));
-                            setLines((prev) => ({
-                              ...prev,
-                              [product.id]: { countedQty: registered, reviewed: false },
-                            }));
-                            if (session) dequeueSave(session.id, product.id);
-                            refreshQueueBadge(session?.id);
-                            setSaveErrors((prev) => {
-                              const next = { ...prev };
-                              delete next[product.id];
-                              return next;
-                            });
-                          }}
-                        >
-                          Editar
-                        </button>
                       </div>
                         );
                       })()

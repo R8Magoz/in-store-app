@@ -130,7 +130,81 @@ export async function seedScreenshotData(connectionString) {
 
     const anaId = await ensureEmployee(pool, 'Ana García');
     const marcId = await ensureEmployee(pool, 'Marc López');
-    notes.push('Employees: Ana García, Marc López.');
+    const claraId = await ensureEmployee(pool, 'Clara Ruiz');
+    notes.push('Employees: Ana García, Marc López, Clara Ruiz.');
+
+    // Enrich a real supplier with contact details + preferred links for Resumen / Fusionar.
+    const { rows: suppliers } = await pool.query(
+      `SELECT id, name FROM suppliers WHERE is_active = TRUE ORDER BY lower(name) LIMIT 8`,
+    );
+    const primarySupplier =
+      suppliers.find((s) => /B-Grup/i.test(s.name)) || suppliers[0] || null;
+    const mergeTarget =
+      suppliers.find((s) => s.id !== primarySupplier?.id && /Mercabarna|Makro|Cash/i.test(s.name)) ||
+      suppliers.find((s) => s.id !== primarySupplier?.id) ||
+      null;
+    if (primarySupplier) {
+      await pool.query(
+        `UPDATE suppliers
+         SET contact_name = 'Laura Vidal',
+             phone = '+34 934 000 111',
+             whatsapp = '+34 934 000 111',
+             email = 'pedidos@bgrup.example',
+             website = 'https://bgrup.example',
+             order_notes = 'Entrega martes y viernes. Pedido mínimo 1 palé.',
+             updated_at = now()
+         WHERE id = $1`,
+        [primarySupplier.id],
+      );
+      notes.push(`Supplier contact: ${primarySupplier.name} (Laura Vidal, phone/WhatsApp/email).`);
+    }
+    if (mergeTarget) {
+      await pool.query(
+        `UPDATE suppliers
+         SET contact_name = COALESCE(NULLIF(contact_name, ''), 'Duplicado demo'),
+             phone = COALESCE(NULLIF(phone, ''), '+34 933 111 222'),
+             updated_at = now()
+         WHERE id = $1`,
+        [mergeTarget.id],
+      );
+      notes.push(`Fusionar candidate: ${mergeTarget.name} → ${primarySupplier?.name || '—'}.`);
+    }
+
+    // Preferred supplier + pack format on below-min daily products for Resumen “Copiar lista”.
+    for (const p of daily) {
+      if (!primarySupplier) break;
+      if (!['Harina de fuerza', 'Levadura fresca', 'Huevos'].includes(p.name)) continue;
+      const format =
+        p.name === 'Huevos' ? 'Bandeja 30 ud' : p.name === 'Levadura fresca' ? 'Bloque 500 g' : 'Saco 25 kg';
+      const conversion = p.name === 'Huevos' ? 30 : p.name === 'Levadura fresca' ? 0.5 : 25;
+      const existing = await pool.query(
+        `SELECT id FROM product_suppliers WHERE product_id = $1 AND supplier_id = $2`,
+        [p.id, primarySupplier.id],
+      );
+      if (existing.rowCount) {
+        await pool.query(
+          `UPDATE product_suppliers
+           SET is_preferred = TRUE, purchase_format = $3, conversion_to_base = $4, purchase_multiple = 1,
+               updated_at = now()
+           WHERE product_id = $1 AND supplier_id = $2`,
+          [p.id, primarySupplier.id, format, conversion],
+        );
+      } else {
+        await pool.query(
+          `UPDATE product_suppliers SET is_preferred = FALSE WHERE product_id = $1 AND is_preferred = TRUE`,
+          [p.id],
+        );
+        await pool.query(
+          `INSERT INTO product_suppliers (
+             product_id, supplier_id, purchase_format, conversion_to_base, purchase_multiple, is_preferred
+           ) VALUES ($1, $2, $3, $4, 1, TRUE)`,
+          [p.id, primarySupplier.id, format, conversion],
+        );
+      }
+    }
+    if (primarySupplier) {
+      notes.push(`Preferred packs on Harina/Levadura/Huevos → ${primarySupplier.name}.`);
+    }
 
     const byName = Object.fromEntries(daily.map((p) => [p.name, p]));
     const harina = byName['Harina de fuerza'];
