@@ -33,13 +33,27 @@ export const onRequest = async (context: PagesContext): Promise<Response> => {
     : pathParam
       ? String(pathParam)
       : '';
+  // Cron / internal routes are worker-only — never proxy from the public Pages host.
+  if (suffix === 'internal' || suffix.startsWith('internal/')) {
+    return new Response(JSON.stringify({ error: 'No encontrado' }), {
+      status: 404,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
   const incoming = new URL(request.url);
   const target = `${origin}/api/${suffix}${incoming.search}`;
 
   const headers = new Headers();
   request.headers.forEach((value, key) => {
     const lower = key.toLowerCase();
-    if (lower === 'x-proxy-secret' || lower === 'x-client-ip' || lower === 'host') return;
+    if (
+      lower === 'x-proxy-secret' ||
+      lower === 'x-cron-secret' ||
+      lower === 'x-client-ip' ||
+      lower === 'host'
+    ) {
+      return;
+    }
     headers.set(key, value);
   });
   headers.set('X-Proxy-Secret', env.PROXY_SHARED_SECRET || '');

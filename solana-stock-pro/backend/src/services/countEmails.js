@@ -206,8 +206,18 @@ export async function processDueCountEmails(opts = {}) {
       startedAt: row.started_at,
       countedByName: row.counted_by_name,
     };
-    const correction =
+    // Prefer preserved email_sent_revision; fall back to email_log if it was cleared.
+    let correction =
       row.email_sent_revision != null && Number(row.email_sent_revision) < Number(row.revision);
+    if (!correction) {
+      const prior = await pool.query(
+        `SELECT 1 FROM email_log
+         WHERE session_id = $1 AND status = 'sent' AND revision < $2
+         LIMIT 1`,
+        [session.id, session.revision],
+      );
+      correction = prior.rowCount > 0;
+    }
     const fullSummary = isMadridSummarySunday(now);
     const rows = await buildCountEmailRows(session.id, { fullSummary, now });
 

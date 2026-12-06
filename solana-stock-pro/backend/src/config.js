@@ -32,6 +32,8 @@ export const config = {
       : process.env.DATABASE_URL,
   sessionSecret: process.env.SESSION_SECRET,
   proxySharedSecret: process.env.PROXY_SHARED_SECRET || null,
+  /** Worker/cron only — never the Pages proxy secret. */
+  cronSharedSecret: process.env.CRON_SHARED_SECRET || null,
   cookieSecure: process.env.COOKIE_SECURE === 'true' || (isProd && process.env.COOKIE_SECURE !== 'false'),
   trustProxy: process.env.TRUST_PROXY === 'true' || isProd,
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',

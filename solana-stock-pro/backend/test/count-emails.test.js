@@ -8,7 +8,8 @@ import { getMockMailbox, resetMockMailbox } from '../src/services/mail.js';
 import { insertUser } from './helpers/users.js';
 
 const app = createApp();
-const SECRET = 'test-proxy-secret-count-emails-32chars!!';
+const CRON_SECRET = 'test-cron-secret-count-emails-32chars!!!';
+const PROXY_SECRET = 'test-proxy-secret-should-not-work!!!!';
 
 async function loginAdmin(email) {
   await insertUser(pool, {
@@ -73,7 +74,9 @@ describe('WP5 count emails', () => {
   beforeEach(() => {
     resetMockMailbox();
     process.env.MAIL_PROVIDER = 'mock';
-    process.env.PROXY_SHARED_SECRET = SECRET;
+    process.env.AUTH_TEST_MODE = 'true';
+    process.env.CRON_SHARED_SECRET = CRON_SECRET;
+    process.env.PROXY_SHARED_SECRET = PROXY_SECRET;
     delete process.env.RESEND_API_KEY;
   });
 
@@ -118,7 +121,7 @@ describe('WP5 count emails', () => {
 
     const api = await request(app)
       .post('/api/internal/process-emails')
-      .set('X-Proxy-Secret', SECRET)
+      .set('X-Cron-Secret', CRON_SECRET)
       .send({ now: wednesday.toISOString() });
     expect(api.status).toBe(200);
     expect(api.body.ok).toBe(true);
@@ -169,5 +172,57 @@ describe('WP5 count emails', () => {
   it('rejects process-emails without secret', async () => {
     const res = await request(app).post('/api/internal/process-emails').send({});
     expect(res.status).toBe(401);
+  });
+
+  it('rejects process-emails with Pages PROXY_SHARED_SECRET', async () => {
+    const res = await request(app)
+      .post('/api/internal/process-emails')
+      .set('X-Proxy-Secret', PROXY_SECRET)
+      .set('X-Cron-Secret', PROXY_SECRET)
+      .send({});
+    expect(res.status).toBe(401);
+  });
+
+  it('labels resubmit as Corrección when a prior revision was emailed', async () => {
+    const agent = await loginAdmin(`wp5-corr-${Date.now()}@example.com`);
+    const productId = await seedProduct(`WP5 Corr ${Date.now()}`, 6);
+    const emp = await pool.query(`INSERT INTO employees (name) VALUES ('WP5 Corr Contador') RETURNING id`);
+
+    const started = await agent.post('/api/stock/counts/sessions').send({});
+    const sessionId = started.body.session.id;
+    await agent.put(`/api/stock/counts/sessions/${sessionId}/lines`).send({
+      productId,
+      countedQty: 2,
+      reviewed: true,
+    });
+    await confirmDueRemaining(agent, sessionId, [productId]);
+    await agent.post(`/api/stock/counts/sessions/${sessionId}/submit`).send({
+      employeeId: emp.rows[0].id,
+    });
+    await pool.query(`UPDATE count_sessions SET email_due_at = now() - interval '1 minute' WHERE id = $1`, [
+      sessionId,
+    ]);
+    const wednesday = new Date('2026-12-09T12:00:00.000Z');
+    await processDueCountEmails({ now: wednesday });
+    resetMockMailbox();
+
+    // Reopen + resubmit (revision bumps; keep email_sent_revision).
+    const reopen = await agent.post(`/api/stock/counts/sessions/${sessionId}/reopen`).send({});
+    expect(reopen.status).toBe(200);
+    await agent.put(`/api/stock/counts/sessions/${sessionId}/lines`).send({
+      productId,
+      countedQty: 3,
+      reviewed: true,
+    });
+    await confirmDueRemaining(agent, sessionId, [productId]);
+    await agent.post(`/api/stock/counts/sessions/${sessionId}/submit`).send({
+      employeeId: emp.rows[0].id,
+    });
+    await pool.query(`UPDATE count_sessions SET email_due_at = now() - interval '1 minute' WHERE id = $1`, [
+      sessionId,
+    ]);
+    await processDueCountEmails({ now: wednesday });
+    const corr = getMockMailbox().find((m) => /Corrección/i.test(m.subject));
+    expect(corr).toBeTruthy();
   });
 });

@@ -2,6 +2,7 @@
  * Cloudflare Worker cron: POST /api/internal/process-emails every 5 minutes,
  * only between 07:00 and 23:00 Europe/Madrid. Retries once after 60s on 5xx/timeout.
  *
+ * Auth: CRON_SHARED_SECRET via X-Cron-Secret (not PROXY_SHARED_SECRET — Pages injects that).
  * Deploy: see solana-stock-pro/README.md (you run wrangler; the agent does not).
  */
 
@@ -24,9 +25,9 @@ export function isMadridMailWindow(now = new Date()) {
 
 async function postProcess(env, attempt = 1) {
   const origin = String(env.API_ORIGIN || '').replace(/\/$/, '');
-  const secret = env.PROXY_SHARED_SECRET;
+  const secret = env.CRON_SHARED_SECRET;
   if (!origin || !secret) {
-    console.error('[email-cron] API_ORIGIN o PROXY_SHARED_SECRET faltan');
+    console.error('[email-cron] API_ORIGIN o CRON_SHARED_SECRET faltan');
     return { ok: false, error: 'config' };
   }
   const controller = new AbortController();
@@ -36,7 +37,7 @@ async function postProcess(env, attempt = 1) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Proxy-Secret': secret,
+        'X-Cron-Secret': secret,
       },
       body: '{}',
       signal: controller.signal,

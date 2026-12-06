@@ -279,7 +279,6 @@ export async function closeCountSession(sessionId, actorUserId, options = {}) {
              submitted_at = now(),
              email_due_at = now() + interval '15 minutes',
              email_sent_at = NULL,
-             email_sent_revision = NULL,
              revision = revision + 1
          WHERE id = $3
          RETURNING id, status, revision, submitted_at AS "submittedAt",
@@ -449,7 +448,6 @@ export async function submitCountSession(sessionId, actorUserId, { employeeId })
            submitted_at = now(),
            email_due_at = now() + interval '15 minutes',
            email_sent_at = NULL,
-           email_sent_revision = NULL,
            revision = revision + 1
        WHERE id = $4
        RETURNING id, status, revision, submitted_at AS "submittedAt",

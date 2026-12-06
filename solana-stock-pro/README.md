@@ -116,6 +116,7 @@ Variables ya definidas en el Blueprint (no hace falta inventarlas):
 | `INITIAL_ADMIN_PASSWORD` | backend | Contraseña temporal del seed (≥10; en modo prueba se ignora a favor de `0000`) |
 | `AUTH_TEST_MODE` | backend | `true` habilita modo prueba (prohibido con `NODE_ENV=production`) |
 | `PROXY_SHARED_SECRET` | backend + Pages | Secreto compartido del proxy `/api` (mismo valor en ambos) |
+| `CRON_SHARED_SECRET` | backend + Worker | Secreto solo del cron (`X-Cron-Secret`); distinto del proxy |
 | `API_ORIGIN` | Pages Function | Origen del API Render, sin path (`https://….onrender.com`) |
 | `VITE_API_BASE` | frontend | Solo si no hay proxy same-origin; **vacío en staging Pages** |
 | `RESEND_API_KEY` | backend | Clave Resend (opcional; sin ella el correo usa proveedor `mock`) |
@@ -126,14 +127,14 @@ Variables ya definidas en el Blueprint (no hace falta inventarlas):
 
 ## Email cron (Cloudflare Worker) — tú lo despliegas
 
-El API expone `POST /api/internal/process-emails` (header `X-Proxy-Secret` = `PROXY_SHARED_SECRET`). Procesa conteos con `email_due_at` vencido (15 min tras enviar/corregir), idempotente con `email_sent_revision`. Destinatarios: admins activos con **Recibe avisos por email**. Domingos (Europe/Madrid) = resumen completo; resto = solo bajo mínimo. Columnas: Producto | Registrado | Mínimo | Faltan para el mínimo | Proveedor.
+El API expone `POST /api/internal/process-emails` (header `X-Cron-Secret` = `CRON_SHARED_SECRET`). El proxy de Pages **no** reenvía `/api/internal/*` (404). Procesa conteos con `email_due_at` vencido (15 min tras enviar/corregir), idempotente con `email_sent_revision` (se conserva al reenviar para marcar correcciones). Destinatarios: admins activos con **Recibe avisos por email**. Domingos (Europe/Madrid) = resumen completo; resto = solo bajo mínimo. Columnas: Producto | Registrado | Mínimo | Faltan para el mínimo | Proveedor.
 
 Worker en `workers/email-cron/`: cron cada 5 minutos; **solo actúa 07:00–23:00 Europe/Madrid**. Si el API responde 5xx/timeout, **reintenta una vez a los 60 s**.
 
 ```bash
 cd workers/email-cron
-npx wrangler secret put API_ORIGIN          # https://<api>.onrender.com
-npx wrangler secret put PROXY_SHARED_SECRET # mismo valor que Render
+npx wrangler secret put API_ORIGIN         # https://<api>.onrender.com
+npx wrangler secret put CRON_SHARED_SECRET # mismo valor que Render (distinto del proxy)
 npx wrangler deploy
 ```
 
