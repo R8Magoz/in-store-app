@@ -23,6 +23,8 @@ const e2eEnv = {
   CORS_ORIGIN: webBase,
 };
 
+const screenshotsOnly = process.env.SCREENSHOTS === '1';
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -31,6 +33,7 @@ export default defineConfig({
   workers: 1,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   globalSetup: './tests/e2e/global-setup.ts',
+  testIgnore: screenshotsOnly ? [] : ['**/screenshots.spec.ts'],
   use: {
     baseURL: webBase,
     trace: 'on-first-retry',

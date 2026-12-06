@@ -6,3 +6,5 @@ test-results/
 blob-report/
 playwright/.cache/
 *.log
+screenshots/
+screenshots-review-*.zip
