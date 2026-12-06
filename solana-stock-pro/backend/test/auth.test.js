@@ -97,3 +97,85 @@ describe('password_reset_required', () => {
     expect(meAfter.body.user.passwordResetRequired).toBe(false);
   });
 });
+
+describe('Modo encargado elevation', () => {
+  it('elevates a Tienda session and clears on deelevate', async () => {
+    await insertUser(pool, {
+      email: 'tienda@example.com',
+      password: 'TiendaPass12',
+      role: 'user',
+      passwordResetRequired: false,
+    });
+    await insertUser(pool, {
+      email: 'encargado@example.com',
+      password: 'AdminPass12',
+      role: 'admin',
+      passwordResetRequired: false,
+      fullName: 'Encargado',
+    });
+
+    const agent = request.agent(app);
+    const login = await agent.post('/api/auth/login').send({
+      email: 'tienda@example.com',
+      password: 'TiendaPass12',
+    });
+    expect(login.status).toBe(200);
+    expect(login.body.user.role).toBe('user');
+    expect(login.body.user.elevated ?? null).toBeNull();
+
+    const denied = await agent.get('/api/users');
+    expect(denied.status).toBe(403);
+
+    const elevate = await agent.post('/api/auth/elevate').send({
+      email: 'encargado@example.com',
+      password: 'AdminPass12',
+    });
+    expect(elevate.status).toBe(200);
+    expect(elevate.body.user.role).toBe('user');
+    expect(elevate.body.user.elevated).toMatchObject({
+      email: 'encargado@example.com',
+      fullName: 'Encargado',
+    });
+
+    const users = await agent.get('/api/users');
+    expect(users.status).toBe(200);
+
+    const me = await agent.get('/api/auth/me');
+    expect(me.body.user.elevated.email).toBe('encargado@example.com');
+
+    const deelevate = await agent.post('/api/auth/deelevate');
+    expect(deelevate.status).toBe(200);
+    expect(deelevate.body.user.elevated).toBeNull();
+
+    const deniedAgain = await agent.get('/api/users');
+    expect(deniedAgain.status).toBe(403);
+  });
+
+  it('rejects elevate with a non-admin account', async () => {
+    await insertUser(pool, {
+      email: 'base@example.com',
+      password: 'TiendaPass12',
+      role: 'user',
+      passwordResetRequired: false,
+    });
+    await insertUser(pool, {
+      email: 'otro@example.com',
+      password: 'UserPass1234',
+      role: 'user',
+      passwordResetRequired: false,
+    });
+
+    const agent = request.agent(app);
+    await agent.post('/api/auth/login').send({
+      email: 'base@example.com',
+      password: 'TiendaPass12',
+    });
+
+    const elevate = await agent.post('/api/auth/elevate').send({
+      email: 'otro@example.com',
+      password: 'UserPass1234',
+    });
+    expect(elevate.status).toBe(401);
+    expect(elevate.body.error).toBe('Credenciales de encargado incorrectas');
+  });
+});

@@ -61,7 +61,7 @@ export default function CountHistoryPage() {
   return (
     <div className="space-y-4 max-w-3xl">
       <div>
-        <h1 className="text-2xl text-text">Log de conteos</h1>
+        <h1 className="text-2xl text-text">Historial</h1>
         <AlertStrip />
         <p className="text-base text-text-muted mt-1">Conteos terminados. Pulsa uno para ver las diferencias.</p>
       </div>

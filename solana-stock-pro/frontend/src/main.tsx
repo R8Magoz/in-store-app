@@ -17,9 +17,12 @@ import StockPage from './pages/stock/StockPage';
 import MermaPage from './pages/stock/MermaPage';
 import ConteoPage from './pages/stock/ConteoPage';
 import CountHistoryPage from './pages/stock/CountHistoryPage';
+import GuidesListPage from './pages/guides/GuidesListPage';
+import GuideDetailPage from './pages/guides/GuideDetailPage';
 import { ColdStartGate } from './components/ColdStartGate';
 import { StoreLayout } from './components/StoreLayout';
 import AjustesHub from './pages/AjustesHub';
+import { canAccessAdmin } from './auth/access';
 import './index.css';
 
 function Shell() {
@@ -53,7 +56,7 @@ function RequirePasswordOk() {
 
 function RequireAdmin() {
   const { user } = useAuth();
-  if (user?.role !== 'admin') return <Navigate to="/tienda" replace />;
+  if (!canAccessAdmin(user)) return <Navigate to="/ajustes" replace />;
   return <Outlet />;
 }
 
@@ -124,9 +127,9 @@ const router = createBrowserRouter([
                 element: <StoreLayout />,
                 children: [
                   { index: true, element: <ConteoPage /> },
-                  { path: 'historial', element: <Navigate to="/admin/log-conteos" replace /> },
-                  { path: 'recetas', element: <Navigate to="/" replace /> },
-                  { path: 'recetas/:idOrSlug', element: <Navigate to="/" replace /> },
+                  { path: 'historial', element: <CountHistoryPage /> },
+                  { path: 'recetas', element: <GuidesListPage basePath="/recetas" /> },
+                  { path: 'recetas/:idOrSlug', element: <GuideDetailPage basePath="/recetas" /> },
                   { path: 'ajustes', element: <AjustesHub /> },
                   {
                     path: 'admin',

@@ -1,8 +1,10 @@
 import { pool } from '../db.js';
+import { elevationActive } from './elevation.js';
 
 /**
  * Carga el usuario desde BD y comprueba que siga activo.
  * La sesión solo guarda userId; la autorización real usa req.user.
+ * Modo encargado (elevatedAdminId) is cleared here when idle > 10 minutes.
  */
 export async function requireAuth(req, res, next) {
   const userId = req.session?.userId;
@@ -29,6 +31,7 @@ export async function requireAuth(req, res, next) {
       return res.status(401).json({ error: 'Sesión caducada. Vuelve a iniciar sesión.' });
     }
     req.user = user;
+    req.elevated = elevationActive(req.session);
     next();
   } catch (e) {
     next(e);

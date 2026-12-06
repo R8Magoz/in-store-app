@@ -34,49 +34,50 @@ function attachConsoleGuards(page: Page) {
 async function login(page: Page, email: string, password: string) {
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
-  // Labels are not htmlFor-linked; use input types.
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole('button', { name: 'Entrar' }).click();
 }
 
 test.describe('smoke', () => {
-  test('admin lands on Conteo and Usuarios stays reachable', async ({ page }) => {
+  test('admin lands on Conteo with three shop tabs', async ({ page }) => {
     const consoleGuard = attachConsoleGuards(page);
     await login(page, adminEmail, adminPassword);
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
     const nav = page.getByRole('navigation', { name: 'Principal' });
-    await expect(nav.getByRole('link', { name: 'Tienda' })).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Admin' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Conteo' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Historial' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Recetas' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Tienda' })).toHaveCount(0);
+    await expect(nav.getByRole('link', { name: 'Admin' })).toHaveCount(0);
     await expect(nav.getByRole('link', { name: 'Fichar' })).toHaveCount(0);
-    await expect(nav.getByRole('link', { name: 'Recetas' })).toHaveCount(0);
-    await expect(nav.getByRole('link', { name: 'Conteo' })).toHaveCount(0);
-    await expect(nav.getByRole('link', { name: 'Historial' })).toHaveCount(0);
-    await nav.getByRole('link', { name: 'Admin' }).click();
-    await expect(page).toHaveURL(/\/admin\/?$/);
-    await expect(page.getByRole('heading', { name: 'Inicio' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Administración' }).getByRole('link', { name: 'Fichar' })).toHaveCount(0);
-    await nav.getByRole('link', { name: 'Tienda' }).click();
-    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
-    await page.goto('/recetas');
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
-    await page.goto('/admin/usuarios');
+    await expect(page.getByRole('link', { name: 'Ajustes' })).toBeVisible();
+    await page.getByRole('link', { name: 'Ajustes' }).click();
+    await expect(page).toHaveURL(/\/ajustes\/?$/);
+    await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
+    await page.getByRole('link', { name: 'Usuarios' }).click();
     await expect(page).toHaveURL(/\/admin\/usuarios\/?$/);
     await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();
     consoleGuard.assertClean();
   });
 
-  test('user lands on Conteo', async ({ page }) => {
+  test('user lands on Conteo and can open Historial and Recetas', async ({ page }) => {
     const consoleGuard = attachConsoleGuards(page);
     await login(page, userEmail, userPassword);
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
     const nav = page.getByRole('navigation', { name: 'Principal' });
-    await expect(nav.getByRole('link', { name: 'Tienda' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Conteo' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Historial' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Recetas' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Admin' })).toHaveCount(0);
-    await expect(nav.getByRole('link', { name: 'Fichar' })).toHaveCount(0);
+    await nav.getByRole('link', { name: 'Historial' }).click();
+    await expect(page).toHaveURL(/\/historial\/?$/);
+    await expect(page.getByRole('heading', { name: 'Historial' })).toBeVisible();
+    await nav.getByRole('link', { name: 'Recetas' }).click();
+    await expect(page).toHaveURL(/\/recetas\/?$/);
+    await expect(page.getByRole('heading', { name: 'Recetas' })).toBeVisible();
     consoleGuard.assertClean();
   });
 });

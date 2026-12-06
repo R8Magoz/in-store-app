@@ -143,15 +143,16 @@ El frontend muestra un banner ámbar fijo y `GET /api/auth/policy` responde `{ t
 
 ## Arquitectura
 
-- **Sesión**: `express-session` + `connect-pg-simple` → tabla `session`, cookie `solana.sid` (HttpOnly, SameSite=Lax).
-- **Autorización**: cada ruta protegida carga el usuario desde PostgreSQL (`requireAuth`); reglas por rol en rutas y servicios.
+- **Sesión**: `express-session` + `connect-pg-simple` → tabla `session`, cookie `solana.sid` (HttpOnly, SameSite=Lax, **rolling**, **90 días**). La tablet Tienda permanece firmada; no hay cierre diario.
+- **Modo encargado**: en Ajustes, una cuenta `user` (Tienda) puede elevarse con email+contraseña de un `admin`. La sesión **mantiene** el `userId` de Tienda y guarda `elevatedAdminId` + `elevatedAt`. Tras **10 minutos** sin peticiones elevadas, la elevación caduca y la UI vuelve a Tienda; la sesión Tienda no se cierra. `POST /api/auth/elevate` y `POST /api/auth/deelevate`.
+- **Autorización**: cada ruta protegida carga el usuario desde PostgreSQL (`requireAuth`); `requireAdmin` acepta rol `admin` o elevación activa.
 - **Contraseñas**: Argon2id; primer acceso con `password_reset_required` fuerza pantalla de cambio.
 - **Auditoría**: tabla `audit_logs` con acciones de login, usuarios, contraseñas y roles.
-- **Usuarios (API)**: `GET/POST/PATCH /api/users`, `POST /api/users/:id/reset-password` — solo `admin` (`requireAdmin`). El admin gestiona todas las cuentas. Invariante: siempre ≥1 admin activo; desactivar/degradar el último admin o a uno mismo → 409. Campos: `fullName`, `email`, `role`, `isActive`, contraseña inicial en alta o reset temporal.
-- **Frontend Admin**: rutas bajo `/admin` con layout compartido; **Usuarios** (`/admin/usuarios`) lista en tarjetas/filas SOLANA, modal de alta/edición, integración con la API anterior. El portal de usuario vive en `/tienda`.
-- **Pedidos**: `GET /api/orders/plan` arma el sugerido con stock del libro y el proveedor preferido. `POST /api/orders` guarda el pedido. `POST /api/orders/:id/receive` escribe movimientos `entrada`. Cancelar no toca el stock. Solo `admin`.
+- **Usuarios (API)**: `GET/POST/PATCH /api/users`, `POST /api/users/:id/reset-password` — solo admin o Modo encargado (`requireAdmin`). Invariante: siempre ≥1 admin activo; desactivar/degradar el último admin o a uno mismo → 409.
+- **Frontend**: pestañas de tienda **Conteo** (`/`), **Historial** (`/historial`), **Recetas** (`/recetas`); engranaje **Ajustes** (`/ajustes`). Oficina bajo `/admin/*` vía Ajustes / Modo encargado.
+- **Pedidos**: `GET /api/orders/plan` arma el sugerido con stock del libro y el proveedor preferido. `POST /api/orders` guarda el pedido. `POST /api/orders/:id/receive` escribe movimientos `entrada`. Cancelar no toca el stock. Solo admin / Modo encargado.
 
 ## Roles
 
-- `admin`: gestión total de usuarios y panel admin.
-- `user`: portal tienda (`/tienda`); la API de usuarios devuelve 403.
+- `admin`: gestión total y oficina (también vía Modo encargado sobre una sesión Tienda).
+- `user`: cuenta compartida de la tablet (Conteo / Historial / Recetas); la API de usuarios sin elevación devuelve 403.

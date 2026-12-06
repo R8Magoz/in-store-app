@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
-import { requireAdmin } from '../middleware/roles.js';
+import { effectiveRole, requireAdmin } from '../middleware/roles.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 import { deliverPendingEmails } from '../services/notifications.js';
 import {
@@ -315,7 +315,7 @@ router.put('/counts/sessions/:id/lines', requireAuth, async (req, res, next) => 
 router.post('/counts/sessions/:id/close', requireAuth, async (req, res, next) => {
   try {
     const allowPartial = req.body?.allowPartial === true;
-    if (allowPartial && req.user.role !== 'admin') {
+    if (allowPartial && effectiveRole(req) !== 'admin') {
       return res.status(403).json({ error: 'Solo un administrador puede cerrar un conteo incompleto' });
     }
     const rawFrequency = req.body?.frequency;
