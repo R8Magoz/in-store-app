@@ -1,4 +1,5 @@
-import { elevationActive, touchElevation } from './elevation.js';
+import { pool } from '../db.js';
+import { clearElevation, elevationActive, touchElevation } from './elevation.js';
 
 const ROLES = {
   ADMIN: 'admin',
@@ -22,19 +23,35 @@ export function requireRoles(...allowedRoles) {
   };
 }
 
-/** Admin role, or Modo encargado elevation on the Tienda session. */
-export function requireAdmin(req, res, next) {
+/**
+ * Admin role, or Modo encargado elevation on the Tienda session.
+ * Re-checks on each request that the elevated admin is still active and still admin.
+ */
+export async function requireAdmin(req, res, next) {
   if (!req.user) {
     return res.status(401).json({ error: 'No autenticado' });
   }
   if (req.user.role === ROLES.ADMIN) {
     return next();
   }
-  if (elevationActive(req.session)) {
+  if (!elevationActive(req.session)) {
+    return res.status(403).json({ error: 'No autorizado' });
+  }
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, role, is_active AS "isActive" FROM users WHERE id = $1`,
+      [req.session.elevatedAdminId],
+    );
+    const admin = rows[0];
+    if (!admin || !admin.isActive || admin.role !== ROLES.ADMIN) {
+      clearElevation(req.session);
+      return res.status(403).json({ error: 'No autorizado' });
+    }
     touchElevation(req.session);
     return next();
+  } catch (e) {
+    return next(e);
   }
-  return res.status(403).json({ error: 'No autorizado' });
 }
 
 /** Role used for authorization: elevation acts as admin without changing the Tienda userId. */

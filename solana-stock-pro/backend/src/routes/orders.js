@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireAdmin } from '../middleware/roles.js';
+import { actorUserId } from '../middleware/elevation.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 import {
   buildOrderPlan,
@@ -53,11 +54,11 @@ router.post('/', async (req, res, next) => {
       supplierId: req.body?.supplierId,
       notes: req.body?.notes,
       lines: req.body?.lines,
-      createdBy: req.user.id,
+      createdBy: actorUserId(req),
     });
     await client.query('COMMIT');
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.ORDER_CREATED,
       entityType: 'purchase_order',
       entityId: order.id,
@@ -80,9 +81,9 @@ router.post('/', async (req, res, next) => {
 
 router.post('/:id/receive', async (req, res, next) => {
   try {
-    const result = await receiveOrder(req.params.id, req.user.id);
+    const result = await receiveOrder(req.params.id, actorUserId(req));
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.ORDER_RECEIVED,
       entityType: 'purchase_order',
       entityId: req.params.id,
@@ -98,9 +99,9 @@ router.post('/:id/receive', async (req, res, next) => {
 
 router.post('/:id/reopen', async (req, res, next) => {
   try {
-    const result = await reopenOrder(req.params.id, req.user.id);
+    const result = await reopenOrder(req.params.id, actorUserId(req));
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.ORDER_REOPENED,
       entityType: 'purchase_order',
       entityId: req.params.id,
@@ -116,9 +117,9 @@ router.post('/:id/reopen', async (req, res, next) => {
 
 router.post('/:id/cancel', async (req, res, next) => {
   try {
-    const order = await cancelOrder(req.params.id, req.user.id);
+    const order = await cancelOrder(req.params.id, actorUserId(req));
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.ORDER_CANCELLED,
       entityType: 'purchase_order',
       entityId: order.id,

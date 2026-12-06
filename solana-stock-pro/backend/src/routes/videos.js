@@ -4,6 +4,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { requireAdmin } from '../middleware/roles.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 import { hostAllowed, parseVideoUrl } from '../services/videoUrl.js';
+import { actorUserId } from '../middleware/elevation.js';
 
 const router = Router();
 
@@ -52,7 +53,7 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
          WHERE id = $5
          RETURNING id, title, provider, external_id AS "externalId", start_seconds AS "startSeconds",
                    description, is_active AS "isActive"`,
-        [displayTitle, parsed.startSeconds || 0, description, req.user.id, existing.rows[0].id],
+        [displayTitle, parsed.startSeconds || 0, description, actorUserId(req), existing.rows[0].id],
       );
       video = rows[0];
     } else {
@@ -61,13 +62,13 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
          VALUES ($1, $2, $3, $4, $5, TRUE, $6, $6)
          RETURNING id, title, provider, external_id AS "externalId", start_seconds AS "startSeconds",
                    description, is_active AS "isActive"`,
-        [displayTitle, parsed.provider, parsed.externalId, parsed.startSeconds || 0, description, req.user.id],
+        [displayTitle, parsed.provider, parsed.externalId, parsed.startSeconds || 0, description, actorUserId(req)],
       );
       video = rows[0];
     }
 
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.VIDEO_UPSERT,
       entityType: 'video',
       entityId: video.id,

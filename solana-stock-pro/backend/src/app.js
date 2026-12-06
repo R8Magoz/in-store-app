@@ -56,7 +56,7 @@ export function createApp() {
         secure: config.cookieSecure,
         sameSite: 'lax',
         // No Domain attribute — host-only cookie for the Pages origin via proxy.
-        // Tienda tablet stays signed in (90 days, rolling). Modo encargado is separate and short.
+        // Login sets maxAge by role: Tienda (user) 90d, admin 14d. Modo encargado is separate and short.
         maxAge: 90 * 24 * 60 * 60 * 1000,
       },
     }),

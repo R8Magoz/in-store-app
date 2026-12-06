@@ -3,6 +3,7 @@ import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { ROLES, effectiveRole, requireAdmin } from '../middleware/roles.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
+import { actorUserId } from '../middleware/elevation.js';
 
 const router = Router();
 
@@ -102,11 +103,11 @@ router.patch('/', requireAuth, requireAdmin, async (req, res, next) => {
            updated_by = $6
        WHERE id = 1
        RETURNING store_name, currency, default_min_stock, allowed_video_hosts, notify_emails`,
-      [storeName, currency, defaultMinStock, allowedVideoHosts, notifyEmails, req.user.id],
+      [storeName, currency, defaultMinStock, allowedVideoHosts, notifyEmails, actorUserId(req)],
     );
 
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.SETTINGS_UPDATED,
       entityType: 'app_settings',
       entityId: null,

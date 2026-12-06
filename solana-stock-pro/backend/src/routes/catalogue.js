@@ -3,6 +3,7 @@ import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { ROLES, requireAdmin } from '../middleware/roles.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
+import { actorUserId } from '../middleware/elevation.js';
 
 const router = Router();
 
@@ -254,9 +255,9 @@ router.put('/units/reorder', requireAuth, requireAdmin, async (req, res, next) =
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await reorderByIds(client, 'units', req.body?.ids, req.user.id);
+    await reorderByIds(client, 'units', req.body?.ids, actorUserId(req));
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.UNIT_REORDERED,
       entityType: 'unit',
       entityId: null,
@@ -302,10 +303,10 @@ router.post('/units', requireAuth, requireAdmin, async (req, res, next) => {
       `INSERT INTO units (name, abrev, sort_order, created_by, updated_by)
        VALUES ($1, $2, $3, $4, $4)
        RETURNING id, name, abrev, sort_order, is_active`,
-      [name, abrev, sortOrder, req.user.id],
+      [name, abrev, sortOrder, actorUserId(req)],
     );
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.UNIT_CREATED,
       entityType: 'unit',
       entityId: rows[0].id,
@@ -342,10 +343,10 @@ router.patch('/units/:id', requireAuth, requireAdmin, async (req, res, next) => 
            updated_at = now(), updated_by = $5
        WHERE id = $6
        RETURNING id, name, abrev, sort_order, is_active`,
-      [name, abrev, sortOrder, isActive, req.user.id, req.params.id],
+      [name, abrev, sortOrder, isActive, actorUserId(req), req.params.id],
     );
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.UNIT_UPDATED,
       entityType: 'unit',
       entityId: rows[0].id,
@@ -365,11 +366,11 @@ router.delete('/units/:id', requireAuth, requireAdmin, async (req, res, next) =>
       `UPDATE units SET is_active = FALSE, updated_at = now(), updated_by = $1
        WHERE id = $2 AND is_active = TRUE
        RETURNING id, name, abrev, sort_order, is_active`,
-      [req.user.id, req.params.id],
+      [actorUserId(req), req.params.id],
     );
     if (!rows[0]) return res.status(404).json({ error: 'Unidad no encontrada' });
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.UNIT_DEACTIVATED,
       entityType: 'unit',
       entityId: rows[0].id,
@@ -407,9 +408,9 @@ router.put('/families/reorder', requireAuth, requireAdmin, async (req, res, next
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await reorderByIds(client, 'families', req.body?.ids, req.user.id);
+    await reorderByIds(client, 'families', req.body?.ids, actorUserId(req));
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.FAMILY_REORDERED,
       entityType: 'family',
       entityId: null,
@@ -457,10 +458,10 @@ router.post('/families', requireAuth, requireAdmin, async (req, res, next) => {
       `INSERT INTO families (name, color_token, sort_order, created_by, updated_by)
        VALUES ($1, $2, $3, $4, $4)
        RETURNING id, name, color_token, sort_order, is_active`,
-      [name, colorToken, sortOrder, req.user.id],
+      [name, colorToken, sortOrder, actorUserId(req)],
     );
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.FAMILY_CREATED,
       entityType: 'family',
       entityId: rows[0].id,
@@ -502,10 +503,10 @@ router.patch('/families/:id', requireAuth, requireAdmin, async (req, res, next) 
            updated_at = now(), updated_by = $5
        WHERE id = $6
        RETURNING id, name, color_token, sort_order, is_active`,
-      [name, colorToken, sortOrder, isActive, req.user.id, req.params.id],
+      [name, colorToken, sortOrder, isActive, actorUserId(req), req.params.id],
     );
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.FAMILY_UPDATED,
       entityType: 'family',
       entityId: rows[0].id,
@@ -525,11 +526,11 @@ router.delete('/families/:id', requireAuth, requireAdmin, async (req, res, next)
       `UPDATE families SET is_active = FALSE, updated_at = now(), updated_by = $1
        WHERE id = $2 AND is_active = TRUE
        RETURNING id, name, color_token, sort_order, is_active`,
-      [req.user.id, req.params.id],
+      [actorUserId(req), req.params.id],
     );
     if (!rows[0]) return res.status(404).json({ error: 'Familia no encontrada' });
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.FAMILY_DEACTIVATED,
       entityType: 'family',
       entityId: rows[0].id,
@@ -607,10 +608,10 @@ router.post('/suppliers', requireAuth, requireAdmin, async (req, res, next) => {
       `INSERT INTO suppliers (name, contact_name, phone, email, order_notes, created_by, updated_by)
        VALUES ($1, $2, $3, $4, $5, $6, $6)
        RETURNING id, name, contact_name, phone, email, order_notes, is_active`,
-      [name, contactName, phone, email, orderNotes, req.user.id],
+      [name, contactName, phone, email, orderNotes, actorUserId(req)],
     );
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.SUPPLIER_CREATED,
       entityType: 'supplier',
       entityId: rows[0].id,
@@ -658,10 +659,10 @@ router.patch('/suppliers/:id', requireAuth, requireAdmin, async (req, res, next)
            is_active = $6, updated_at = now(), updated_by = $7
        WHERE id = $8
        RETURNING id, name, contact_name, phone, email, order_notes, is_active`,
-      [name, contactName, phone, email, orderNotes, isActive, req.user.id, req.params.id],
+      [name, contactName, phone, email, orderNotes, isActive, actorUserId(req), req.params.id],
     );
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.SUPPLIER_UPDATED,
       entityType: 'supplier',
       entityId: rows[0].id,
@@ -681,11 +682,11 @@ router.delete('/suppliers/:id', requireAuth, requireAdmin, async (req, res, next
       `UPDATE suppliers SET is_active = FALSE, updated_at = now(), updated_by = $1
        WHERE id = $2 AND is_active = TRUE
        RETURNING id, name, contact_name, phone, email, order_notes, is_active`,
-      [req.user.id, req.params.id],
+      [actorUserId(req), req.params.id],
     );
     if (!rows[0]) return res.status(404).json({ error: 'Proveedor no encontrado' });
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.SUPPLIER_DEACTIVATED,
       entityType: 'supplier',
       entityId: rows[0].id,
@@ -791,16 +792,16 @@ router.post('/products', requireAuth, requireAdmin, async (req, res, next) => {
          count_frequency, created_by, updated_by
        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
        RETURNING id`,
-      [name, unitBaseId, familyId, imgUrl, minStock, targetStock, notes, countFrequency, req.user.id],
+      [name, unitBaseId, familyId, imgUrl, minStock, targetStock, notes, countFrequency, actorUserId(req)],
     );
     const id = rows[0].id;
 
     if (Array.isArray(req.body?.suppliers)) {
-      await replaceProductSuppliers(client, id, req.body.suppliers, req.user.id);
+      await replaceProductSuppliers(client, id, req.body.suppliers, actorUserId(req));
     }
 
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.PRODUCT_CREATED,
       entityType: 'product',
       entityId: id,
@@ -892,17 +893,17 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
         notes,
         isActive,
         countFrequency,
-        req.user.id,
+        actorUserId(req),
         req.params.id,
       ],
     );
 
     if (Array.isArray(req.body?.suppliers)) {
-      await replaceProductSuppliers(client, req.params.id, req.body.suppliers, req.user.id);
+      await replaceProductSuppliers(client, req.params.id, req.body.suppliers, actorUserId(req));
     }
 
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.PRODUCT_UPDATED,
       entityType: 'product',
       entityId: req.params.id,
@@ -994,17 +995,17 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
         notes,
         isActive,
         countFrequency,
-        req.user.id,
+        actorUserId(req),
         req.params.id,
       ],
     );
 
     if (Array.isArray(req.body?.suppliers)) {
-      await replaceProductSuppliers(client, req.params.id, req.body.suppliers, req.user.id);
+      await replaceProductSuppliers(client, req.params.id, req.body.suppliers, actorUserId(req));
     }
 
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.PRODUCT_UPDATED,
       entityType: 'product',
       entityId: req.params.id,
@@ -1035,11 +1036,11 @@ router.delete('/products/:id', requireAuth, requireAdmin, async (req, res, next)
       `UPDATE products SET is_active = FALSE, edited_at = now(), updated_at = now(), updated_by = $1
        WHERE id = $2 AND is_active = TRUE
        RETURNING id, name`,
-      [req.user.id, req.params.id],
+      [actorUserId(req), req.params.id],
     );
     if (!rows[0]) return res.status(404).json({ error: 'Producto no encontrado' });
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.PRODUCT_DEACTIVATED,
       entityType: 'product',
       entityId: rows[0].id,
@@ -1076,10 +1077,10 @@ router.put('/products/:id/suppliers', requireAuth, requireAdmin, async (req, res
 
     // Preferred swap: replaceProductSuppliers deletes all then inserts — one preferred max.
     // When client sends a new preferred, previous is unset automatically in the same TX.
-    await replaceProductSuppliers(client, req.params.id, req.body?.suppliers ?? req.body, req.user.id);
+    await replaceProductSuppliers(client, req.params.id, req.body?.suppliers ?? req.body, actorUserId(req));
 
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.PRODUCT_SUPPLIERS_UPDATED,
       entityType: 'product',
       entityId: req.params.id,

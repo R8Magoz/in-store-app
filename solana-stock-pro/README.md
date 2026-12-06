@@ -143,9 +143,9 @@ El frontend muestra un banner ámbar fijo y `GET /api/auth/policy` responde `{ t
 
 ## Arquitectura
 
-- **Sesión**: `express-session` + `connect-pg-simple` → tabla `session`, cookie `solana.sid` (HttpOnly, SameSite=Lax, **rolling**, **90 días**). La tablet Tienda permanece firmada; no hay cierre diario.
-- **Modo encargado**: en Ajustes, una cuenta `user` (Tienda) puede elevarse con email+contraseña de un `admin`. La sesión **mantiene** el `userId` de Tienda y guarda `elevatedAdminId` + `elevatedAt`. Tras **10 minutos** sin peticiones elevadas, la elevación caduca y la UI vuelve a Tienda; la sesión Tienda no se cierra. `POST /api/auth/elevate` y `POST /api/auth/deelevate`.
-- **Autorización**: cada ruta protegida carga el usuario desde PostgreSQL (`requireAuth`); `requireAdmin` acepta rol `admin` o elevación activa.
+- **Sesión**: `express-session` + `connect-pg-simple` → tabla `session`, cookie `solana.sid` (HttpOnly, SameSite=Lax, **rolling**). Duración por rol: cuenta **Tienda** (`user`) **90 días**; login directo **admin** **14 días**. Se fija en el login (y al regenerar sesión).
+- **Modo encargado**: en Ajustes, una cuenta `user` (Tienda) puede elevarse con email+contraseña de un `admin`. La sesión **mantiene** el `userId` de Tienda, **regenera** el id de sesión al elevar y guarda `elevatedAdminId` + `elevatedAt`. Tras **10 minutos** sin peticiones elevadas, o si el encargado deja de ser admin activo, la elevación caduca; la sesión Tienda no se cierra. `POST /api/auth/elevate` y `POST /api/auth/deelevate`. Las escrituras atribuyen `created_by` / `updated_by` / auditoría al admin elevado (`actorUserId`), no a Tienda. Desde elevación no se puede cambiar rol, contraseña ni estado activo de la cuenta Tienda de la sesión.
+- **Autorización**: cada ruta protegida carga el usuario desde PostgreSQL (`requireAuth`); `requireAdmin` acepta rol `admin` o elevación activa (revalida que el encargado siga activo y con rol admin).
 - **Contraseñas**: Argon2id; primer acceso con `password_reset_required` fuerza pantalla de cambio.
 - **Auditoría**: tabla `audit_logs` con acciones de login, usuarios, contraseñas y roles.
 - **Usuarios (API)**: `GET/POST/PATCH /api/users`, `POST /api/users/:id/reset-password` — solo admin o Modo encargado (`requireAdmin`). Invariante: siempre ≥1 admin activo; desactivar/degradar el último admin o a uno mismo → 409.

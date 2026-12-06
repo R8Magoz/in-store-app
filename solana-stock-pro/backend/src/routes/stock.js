@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { effectiveRole, requireAdmin } from '../middleware/roles.js';
+import { actorUserId } from '../middleware/elevation.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 import { deliverPendingEmails } from '../services/notifications.js';
 import {
@@ -54,10 +55,10 @@ router.post('/merma', requireAuth, async (req, res, next) => {
       quantity: -Math.abs(qty),
       type: 'merma',
       reason,
-      createdBy: req.user.id,
+      createdBy: actorUserId(req),
     });
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.STOCK_MERMA,
       entityType: 'stock_movement',
       entityId: movement.id,
@@ -103,10 +104,10 @@ router.post('/movements', requireAuth, requireAdmin, async (req, res, next) => {
       quantity: qty,
       type,
       reason,
-      createdBy: req.user.id,
+      createdBy: actorUserId(req),
     });
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.STOCK_MOVEMENT,
       entityType: 'stock_movement',
       entityId: movement.id,
@@ -227,10 +228,10 @@ router.post('/counts/sessions', requireAuth, async (req, res, next) => {
       `INSERT INTO count_sessions (started_by, notes)
        VALUES ($1, $2)
        RETURNING id, status, started_at AS "startedAt", notes, started_by AS "startedBy"`,
-      [req.user.id, notes],
+      [actorUserId(req), notes],
     );
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.COUNT_SESSION_STARTED,
       entityType: 'count_session',
       entityId: rows[0].id,
@@ -298,7 +299,7 @@ router.put('/counts/sessions/:id/lines', requireAuth, async (req, res, next) => 
        RETURNING id, product_id AS "productId", counted_qty::float8 AS "countedQty",
                  note, counted_at AS "countedAt", reviewed,
                  reviewed_at AS "reviewedAt", reopened_at AS "reopenedAt"`,
-      [req.params.id, productId, countedQty, req.user.id, note, reviewed],
+      [req.params.id, productId, countedQty, actorUserId(req), note, reviewed],
     );
 
     await client.query('COMMIT');
@@ -320,10 +321,10 @@ router.post('/counts/sessions/:id/close', requireAuth, async (req, res, next) =>
     }
     const rawFrequency = req.body?.frequency;
     const frequency = rawFrequency === 'daily' || rawFrequency === 'weekly' || rawFrequency === 'all' ? rawFrequency : 'all';
-    const result = await closeCountSession(req.params.id, req.user.id, { frequency, allowPartial });
+    const result = await closeCountSession(req.params.id, actorUserId(req), { frequency, allowPartial });
     deliverPendingEmails().catch((err) => console.error('No se pudo avisar del conteo', err));
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.COUNT_SESSION_CLOSED,
       entityType: 'count_session',
       entityId: req.params.id,
@@ -339,9 +340,9 @@ router.post('/counts/sessions/:id/close', requireAuth, async (req, res, next) =>
 
 router.post('/counts/sessions/:id/cancel', requireAuth, requireAdmin, async (req, res, next) => {
   try {
-    const session = await cancelCountSession(req.params.id, req.user.id);
+    const session = await cancelCountSession(req.params.id, actorUserId(req));
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.COUNT_SESSION_CANCELLED,
       entityType: 'count_session',
       entityId: session.id,
