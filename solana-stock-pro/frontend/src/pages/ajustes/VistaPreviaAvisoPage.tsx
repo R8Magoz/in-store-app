@@ -7,6 +7,7 @@ export default function VistaPreviaAvisoPage() {
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'weekday' | 'sunday'>('weekday');
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -25,7 +26,7 @@ export default function VistaPreviaAvisoPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   const active = tab === 'weekday' ? data?.weekday : data?.sunday;
 
@@ -46,7 +47,7 @@ export default function VistaPreviaAvisoPage() {
       </div>
 
       {loading && <p className="text-sm text-text-muted">Cargando…</p>}
-      {err && <ErrorState message={err} />}
+      {err && <ErrorState message={err} onRetry={() => setReloadKey((k) => k + 1)} />}
 
       {!loading && !err && data && !data.session && (
         <p className="text-sm text-text-muted">Aún no hay un conteo cerrado para previsualizar.</p>
