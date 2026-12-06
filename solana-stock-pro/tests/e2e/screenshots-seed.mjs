@@ -25,6 +25,9 @@ const PHOTO_URLS = {
   'Mantequilla A.O.P.': '/apple-touch-icon.png',
 };
 
+/** Stable Inactivos fixture (menu-v4); must not be in KEEP_DAILY. */
+const INACTIVE_FIXTURE = 'Aceituna negra';
+
 async function ensureEmployee(pool, name) {
   const existing = await pool.query(
     `SELECT id FROM employees WHERE lower(trim(name)) = lower(trim($1))`,
@@ -108,11 +111,9 @@ export async function seedScreenshotData(connectionString) {
        WHERE name IN ('Harina de fuerza', 'Levadura fresca', 'Huevos') AND is_active = TRUE`,
     );
 
-    // Fresh inicial stock (wipe prior screenshot seed movements for these products).
+    // Exact ledger balances for daily products (wipe ALL prior movements on test DB).
     for (const p of daily) {
-      await pool.query(`DELETE FROM stock_movements WHERE product_id = $1 AND reason LIKE 'screenshot%'`, [
-        p.id,
-      ]);
+      await pool.query(`DELETE FROM stock_movements WHERE product_id = $1`, [p.id]);
       // quantity <> 0 on stock_movements; Huevos/Harina/Levadura stay below min_stock=10.
       const qty =
         p.name === 'Harina de fuerza' || p.name === 'Levadura fresca'
@@ -190,21 +191,22 @@ export async function seedScreenshotData(connectionString) {
       notes.push(`Excluded “${sinRegistroName}” from history for Sin registro anterior.`);
     }
 
-    // One inactive product for Ajustes → Inactivos (not in daily Conteo set).
+    // Stable inactive fixture for Ajustes → Inactivos (idempotent across reruns).
+    await pool.query(
+      `UPDATE products SET is_active = TRUE
+       WHERE is_active = FALSE AND name <> ALL($1::text[]) AND name <> $2`,
+      [KEEP_DAILY, INACTIVE_FIXTURE],
+    );
     const inactive = await pool.query(
       `UPDATE products SET is_active = FALSE
-       WHERE id = (
-         SELECT id FROM products
-         WHERE is_active = TRUE AND name <> ALL($1::text[])
-         ORDER BY name LIMIT 1
-       )
+       WHERE name = $1
        RETURNING name`,
-      [KEEP_DAILY],
+      [INACTIVE_FIXTURE],
     );
     if (inactive.rowCount) {
       notes.push(`Inactive product for Inactivos tab: ${inactive.rows[0].name}`);
     } else {
-      notes.push('No spare product to mark inactive for Inactivos tab.');
+      notes.push(`Inactive fixture “${INACTIVE_FIXTURE}” missing from catalogue.`);
     }
 
     return { notes, dailyNames: daily.map((d) => d.name) };
