@@ -33,6 +33,7 @@ type InputFieldProps = Base & {
 type SelectFieldProps = Base & {
   as: 'select';
   children: ReactNode;
+  multiple?: boolean;
 } & Pick<SelectHTMLAttributes<HTMLSelectElement>, 'multiple'>;
 
 export type FieldProps = InputFieldProps | SelectFieldProps;
@@ -42,6 +43,7 @@ export function Field(props: FieldProps) {
   const invalid = Boolean(error);
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ') || undefined;
   const controlClass = `inp ${invalid ? 'inp--invalid' : ''} ${unit && props.as !== 'select' ? 'pr-12' : ''} ${className}`.trim();
+  const multiple = props.as === 'select' ? props.multiple : undefined;
 
   return (
     <div className="space-y-1">
@@ -56,6 +58,7 @@ export function Field(props: FieldProps) {
             className={controlClass}
             disabled={disabled}
             required={required}
+            multiple={multiple}
             value={value}
             onChange={onChange}
             aria-invalid={invalid || undefined}
