@@ -1,6 +1,6 @@
 # Plan: Solana Stock — tienda final
 
-Status: **decisions locked 6 Dec 2026, 13:50 Europe/Amsterdam. Waiting for approval before any WP0 code.**
+Status: **approved 6 Dec 2026, 13:51 Europe/Amsterdam. WP0 in progress. One WP = one branch/PR; never commit product code to main.**
 
 Replaces the earlier “restaurar pantallas” and “simplificar app tienda” briefs. The design rules and Definition of Done from the design-audit prompt remain mandatory. `.cursor/plans/design-audit.md` is history only.
 
@@ -174,9 +174,9 @@ Branch: `cursor/tienda-ajustes-data-b749`
 
 ### Unit change — block + safe path
 
-- On PUT/PATCH: if `unit_base_id` changes and `EXISTS (SELECT 1 FROM stock_movements WHERE product_id = …)`, return **400** with a plain Spanish message.
-- UI: disable the unit control when the product has movements; hint: “Esta unidad no se puede cambiar porque el producto ya tiene movimientos de stock.”
-- **Safe path (documented in the Productos UI and README):** create a **new** product with the correct unit, set walking order / frequency / min / max / supplier, **deactivate** the old product. Old movements stay on the old product (append-only). Do not rewrite history. Do not offer a silent unit swap.
+- When **`AUTH_TEST_MODE` is off**: if `unit_base_id` changes and the product has any `stock_movements`, return **400** with a plain Spanish message. UI disables the unit control and explains: “Esta unidad no se puede cambiar porque el producto ya tiene movimientos de stock.”
+- When **`AUTH_TEST_MODE` is on**: allow the change. UI shows a warning: “Las cantidades anteriores quedarán en la unidad antigua.” So the catalogue can be fixed before launch.
+- **Safe path in production (documented in Productos UI and README):** create a **new** product with the correct unit, set walking order / frequency / min / max / supplier, **deactivate** the old product. Old movements stay on the old product (append-only). Do not rewrite history. Do not offer a silent unit swap.
 
 ### Cloudinary
 

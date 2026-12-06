@@ -6,9 +6,10 @@ Source of truth for Solana apps (stock, auth). Component metrics match solana-au
 
 | Token | Hex | Role |
 |-------|-----|------|
-| oliva | #A6B57E | Positive brand accent |
+| oliva | #A6B57E | Positive brand accent (never alone for meaning; pair with text/icon) |
 | azulejo | #6974B7 | Secondary / info accent (hover #5662A3) |
-| teja | #BC575D | Primary action (hover #A34A50) |
+| teja | #BC575D | Primary action fills (hover #A34A50). Not for body text on harina. |
+| link | #9A474C | Text links only (4.5:1 on harina and white) |
 | sol | #FFE380 | Highlight / notice |
 | harina | #F3F2EC | Page background |
 | sal | #FFFFFF | Cards / surfaces |
@@ -21,7 +22,7 @@ Stock app ink:
 
 - Text: #1F1F1F (never #000 / #000000)
 - text-muted: #5C5A55
-- text-faint: #8C877E
+- text-faint: #706C65 (was #8C877E; darkened for 4.5:1 on white and harina)
 - border: #D8D4CB
 - border-light: #E5E0D8
 - surface-warm: #EDEAE2
@@ -39,7 +40,8 @@ Use `logo.png` only. Place on **sal**, **sol**, or **oliva** backgrounds only. N
 
 ## Type
 
-JetBrains Mono for all functional UI text (400/500/600/700). The hand-made Solana typeface is for logo/titles/highlighted words only — not used in-app until a font file is supplied.
+- **Body:** proportional system stack (`--font-body`), minimum 16px. Secondary 14px. Caption 12px for non-essential metadata only. Nothing below 12px.
+- **Mono:** JetBrains Mono self-hosted (`frontend/public/fonts/`), weights 400/500/600/700 — quantities, codes, and the logo only. No Google Fonts CDN.
 
 ## Name and voice
 
@@ -50,12 +52,12 @@ JetBrains Mono for all functional UI text (400/500/600/700). The hand-made Solan
 ## Component metrics (solana-auth)
 
 - Card: radius 11px, pad 14px, shadow `0 1px 4px rgba(0,0,0,.06)`
-- Input: radius 7px, border 1.5px, bg harina
-- Buttons: radius 7px (sm 6px); primary = teja; secondary = teja outline; accent = azulejo
+- Input: radius 7px, border 1.5px, bg harina; min height `--target-min` (44px)
+- Buttons: radius 7px; primary = teja; secondary = teja outline; ghost; danger
 - Modal: radius 12px, max-width 420px
 - Toast: radius 11px
-- Motion: 150ms / 200ms, `cubic-bezier(0.22,1,0.36,1)`
+- Motion: 150ms / 200ms, `cubic-bezier(0.22,1,0.36,1)`; respect `prefers-reduced-motion`
 
 ## Shell
 
-Two header modes: Tienda and Admin. The active mode is filled in teja. Tienda is the day’s count. Admin is the office: Inicio, Planificar pedido, Catálogo, Directorio, Stock, Log de conteos, Log de pedidos, Usuarios and Ajustes. On a phone those sections open from a menu under the header. On a laptop they sit in a left column. Cuenta and Salir stay in the header. There is no clock-in and no recipes.
+Three shop tabs: **Conteo**, **Historial**, **Recetas**. Ajustes (gear) is for admin work and Modo encargado on the Tienda tablet. Office destinations (Productos, Empleados, Usuarios, Notificaciones, Resumen, Export) open from Ajustes. There is no clock-in.
