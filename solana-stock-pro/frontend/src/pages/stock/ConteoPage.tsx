@@ -344,10 +344,19 @@ export default function ConteoPage() {
     setErr('');
 
     const markLocalSaved = (qty: number) => {
-      setLines((prev) => ({
-        ...prev,
-        [product.id]: { countedQty: qty, reviewed: true },
-      }));
+      setLines((prev) => {
+        const next = {
+          ...prev,
+          [product.id]: { countedQty: qty, reviewed: true },
+        };
+        saveOfflineSnapshot({
+          session,
+          products,
+          closed,
+          lines: next,
+        });
+        return next;
+      });
       setDrafts((prev) => {
         const next = { ...prev };
         delete next[product.id];
@@ -660,11 +669,11 @@ export default function ConteoPage() {
                               : null;
                         const info = infoParts(product, barActual);
                         return (
-                      <div className="flex flex-col gap-2">
-                        <div className="flex items-start gap-3 min-w-0">
+                      <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:gap-3">
+                        <div className="flex items-start gap-3 min-w-0 min-[900px]:contents">
                           <button
                             type="button"
-                            className="shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-teja relative"
+                            className="shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-teja relative self-start"
                             onClick={() => setPhotoProduct(product)}
                             aria-label={`Ver foto de ${product.name}`}
                           >
@@ -689,33 +698,43 @@ export default function ConteoPage() {
                             </p>
                           </div>
                         </div>
-                        <div className="w-full max-w-xs">
+                        <div className="w-full max-w-xs min-[900px]:w-44 min-[900px]:max-w-none min-[900px]:shrink-0">
                           <StockBar actual={barActual} minimo={product.minStock} unidad={unit} />
                         </div>
-                        <div className="flex flex-wrap items-end gap-2">
+                        <div className="flex flex-nowrap items-end gap-2 shrink-0 w-full min-[900px]:w-auto">
                           <NumberStepper
                             id={`conteo-${product.id}`}
                             label="Cantidad"
                             value={draft}
                             unit={unit}
                             compact
-                            className="min-w-0 w-[11rem] max-w-full"
+                            className="min-w-0 flex-1 max-w-[11rem] min-[600px]:max-w-[220px] min-[600px]:flex-none"
                             disabled={!session || savingId === product.id}
                             error={errors[product.id]}
                             onChange={(v) => {
                               setDrafts((prev) => ({ ...prev, [product.id]: v }));
-                              const live = v.trim() === '' ? null : validateDraft(v);
-                              setFieldError(product.id, live);
+                              // Don't flag a lone "-" while typing; validate on blur/Guardar.
+                              if (v.trim() === '-' || v.trim() === '') {
+                                setFieldError(product.id, null);
+                              }
                               setSaveErrors((prev) => {
                                 const next = { ...prev };
                                 delete next[product.id];
                                 return next;
                               });
                             }}
+                            onBlur={() => {
+                              const raw = drafts[product.id] ?? '';
+                              if (raw.trim() === '' || raw.trim() === '-') {
+                                setFieldError(product.id, null);
+                                return;
+                              }
+                              setFieldError(product.id, validateDraft(raw));
+                            }}
                             onStep={(d) => onStep(product, d)}
                           />
                           <Button
-                            className="shrink-0"
+                            className="shrink-0 !px-3"
                             onClick={() => void guardar(product)}
                             disabled={!session || savingId === product.id}
                             loading={savingId === product.id}
@@ -724,7 +743,7 @@ export default function ConteoPage() {
                           </Button>
                         </div>
                         {state === 'error' && saveErrors[product.id] ? (
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2 min-[900px]:basis-full">
                             <p className="text-sm text-rejected-text" role="alert">
                               {saveErrors[product.id]}
                             </p>

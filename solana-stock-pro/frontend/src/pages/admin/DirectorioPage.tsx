@@ -342,6 +342,8 @@ export default function DirectorioPage() {
                   <li key={s.id}>
                     <button
                       type="button"
+                      data-supplier-id={s.id}
+                      data-testid="supplier-row"
                       className={`w-full text-left px-3 py-3 min-h-[var(--target-min)] ${
                         selected ? 'bg-alpha-teja-7' : 'hover:bg-alpha-teja-7'
                       }`}

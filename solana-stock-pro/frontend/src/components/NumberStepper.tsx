@@ -10,6 +10,7 @@ type Props = {
   label: string;
   value: string;
   onChange: (next: string) => void;
+  onBlur?: () => void;
   onStep?: (direction: 1 | -1) => void;
   unit?: string;
   disabled?: boolean;
@@ -26,6 +27,7 @@ export function NumberStepper({
   label,
   value,
   onChange,
+  onBlur,
   onStep,
   unit,
   disabled,
@@ -40,7 +42,7 @@ export function NumberStepper({
   }
 
   return (
-    <div className={`space-y-1 ${compact ? 'max-w-[220px]' : ''} ${className}`.trim()}>
+    <div className={`relative ${compact ? 'max-w-[220px] space-y-0' : 'space-y-1'} ${className}`.trim()}>
       <label className={compact ? 'sr-only' : 'lbl'} htmlFor={id}>
         {label}
       </label>
@@ -62,6 +64,7 @@ export function NumberStepper({
             value={value}
             disabled={disabled}
             onChange={handleInput}
+            onBlur={() => onBlur?.()}
             aria-invalid={Boolean(error) || undefined}
             aria-describedby={error ? `${id}-error` : undefined}
             placeholder="—"
@@ -82,13 +85,15 @@ export function NumberStepper({
           +
         </button>
       </div>
-      <p
-        id={`${id}-error`}
-        className={`text-sm min-h-[1.25rem] ${error ? 'text-rejected-text' : 'text-transparent'}`}
-        role={error ? 'alert' : undefined}
-      >
-        {error || '\u00a0'}
-      </p>
+      {error ? (
+        <p
+          id={`${id}-error`}
+          className={`text-sm text-rejected-text ${compact ? 'absolute left-0 right-0 top-full mt-0.5 z-10' : ''}`}
+          role="alert"
+        >
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
