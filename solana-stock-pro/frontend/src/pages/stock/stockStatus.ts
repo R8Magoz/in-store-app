@@ -7,7 +7,8 @@ export function statusBadge(status: StockStatus): { label: string; className: st
     case 'bajo_minimo':
       return { label: 'Bajo mínimo', className: 'bg-pending-bg text-pending-text' };
     case 'sobre_objetivo':
-      return { label: 'Sobre objetivo', className: 'bg-alpha-teja-7 text-text' };
+      // target_stock unused; treat as OK if ever returned
+      return { label: 'OK', className: 'bg-approved-bg text-approved-text' };
     default:
       return { label: 'OK', className: 'bg-approved-bg text-approved-text' };
   }

@@ -37,3 +37,4 @@ solana-stock-pro/
 - Spanish UI and API error messages; no scope creep; atomic commits.
 - Stock quantities come from the movements ledger, never a stored stock column.
 - One work package = one branch `cursor/<wp>-b749` = one PR. Never commit product code to `main`.
+- **`products.target_stock` is unused.** Keep the column (no destructive migration). Do not expose it in UI, frontend APIs, email, or exports. Order shortfall and “Faltan para el mínimo” use `min_stock` only.

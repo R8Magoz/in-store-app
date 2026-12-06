@@ -150,8 +150,8 @@ El frontend muestra un banner ámbar fijo y `GET /api/auth/policy` responde `{ t
 - **Auditoría**: tabla `audit_logs` con acciones de login, usuarios, contraseñas y roles.
 - **Usuarios (API)**: `GET/POST/PATCH /api/users`, `POST /api/users/:id/reset-password` — solo admin o Modo encargado (`requireAdmin`). Invariante: siempre ≥1 admin activo; desactivar/degradar el último admin o a uno mismo → 409.
 - **Frontend**: pestañas de tienda **Conteo** (`/`), **Historial** (`/historial`), **Recetas** (`/recetas`); engranaje **Ajustes** (`/ajustes`). Oficina bajo `/admin/*` vía Ajustes / Modo encargado.
-- **Pedidos**: `GET /api/orders/plan` arma el sugerido con stock del libro y el proveedor preferido. `POST /api/orders` guarda el pedido. `POST /api/orders/:id/receive` escribe movimientos `entrada`. Cancelar no toca el stock. Solo admin / Modo encargado.
-- **Productos / Empleados**: Ajustes → Productos (`count_frequency`, `count_weekday`, `count_order`, mínimo, **Máximo** = `target_stock`, unidad). Ajustes → Empleados (alta / renombrar / desactivar). Fotos: `CLOUDINARY_URL`, carpeta `solana-stock/products`, `POST /api/products/photo`.
+- **Pedidos**: `GET /api/orders/plan` arma el sugerido hasta el **mínimo** (pack del proveedor preferido). `POST /api/orders` guarda el pedido. `POST /api/orders/:id/receive` escribe movimientos `entrada`. Cancelar no toca el stock. Solo admin / Modo encargado.
+- **Productos / Empleados**: Ajustes → Productos (`count_frequency`, `count_weekday`, `count_order`, mínimo, unidad). Ajustes → Empleados (alta / renombrar / desactivar). Fotos: `CLOUDINARY_URL`, carpeta `solana-stock/products`, `POST /api/products/photo` (solo JPG/PNG/WebP/HEIC). `target_stock` exists in DB but is unused (not shown in UI/API/email/exports).
 - **Cambio de unidad**: si el producto ya tiene `stock_movements` y `AUTH_TEST_MODE` está off → 400. En modo prueba se permite con aviso. En producción: crear producto nuevo con la unidad correcta y desactivar el antiguo (no reescribir el libro).
 
 ## Roles

@@ -14,9 +14,19 @@ import {
 } from '../services/productFields.js';
 
 const router = Router();
+const PHOTO_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
 const photoUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter(_req, file, cb) {
+    if (PHOTO_MIME.has(String(file.mimetype || '').toLowerCase())) {
+      cb(null, true);
+      return;
+    }
+    const err = new Error('Solo se aceptan fotos (JPG, PNG, WebP o HEIC).');
+    err.status = 400;
+    cb(err);
+  },
 });
 
 const COLOR_TOKENS = new Set(['oliva', 'azulejo', 'teja', 'sol', 'harina']);
@@ -107,7 +117,7 @@ function mapProduct(row, { includeAdminFields = false } = {}) {
   };
   if (includeAdminFields) {
     product.minStock = row.min_stock != null ? Number(row.min_stock) : 0;
-    product.targetStock = row.target_stock != null ? Number(row.target_stock) : 0;
+    // target_stock kept in DB but unused / not exposed to the frontend
     product.notes = row.notes;
     product.countWeekday = row.count_weekday != null ? Number(row.count_weekday) : null;
     product.countOrder = row.count_order != null ? Number(row.count_order) : 0;
@@ -795,11 +805,21 @@ router.put('/products/order', requireAuth, requireAdmin, async (req, res, next) 
   }
 });
 
+function photoUploadSingle(req, res, next) {
+  photoUpload.single('photo')(req, res, (err) => {
+    if (!err) return next();
+    const status = err.status || (err instanceof multer.MulterError ? 400 : 400);
+    return res.status(status).json({
+      error: err.message || 'Solo se aceptan fotos (JPG, PNG, WebP o HEIC).',
+    });
+  });
+}
+
 router.post(
   '/products/photo',
   requireAuth,
   requireAdmin,
-  photoUpload.single('photo'),
+  photoUploadSingle,
   async (req, res, next) => {
     try {
       if (!req.file?.buffer) {
@@ -850,11 +870,8 @@ router.post('/products', requireAuth, requireAdmin, async (req, res, next) => {
     if (countOrder === null) return res.status(400).json({ error: 'El orden de recorrido no es válido' });
     const notes = req.body?.notes != null ? String(req.body.notes).trim() || null : null;
     const minStock = parseNum(req.body?.minStock ?? 0);
-    const targetStock = parseNum(req.body?.targetStock ?? 0);
+    const targetStock = 0; // column retained; unused in product UI
     if (!(minStock >= 0)) return res.status(400).json({ error: 'El stock mínimo no puede ser negativo' });
-    if (!(targetStock >= 0)) {
-      return res.status(400).json({ error: 'El stock objetivo no puede ser negativo' });
-    }
 
     await client.query('BEGIN');
     const { rows } = await client.query(
@@ -938,10 +955,7 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
         : existing.notes;
     const minStock =
       req.body?.minStock !== undefined ? parseNum(req.body.minStock) : Number(existing.min_stock);
-    const targetStock =
-      req.body?.targetStock !== undefined
-        ? parseNum(req.body.targetStock)
-        : Number(existing.target_stock);
+    const targetStock = Number(existing.target_stock) || 0; // unused; do not accept from client
     const isActive =
       req.body?.isActive !== undefined ? Boolean(req.body.isActive) : existing.is_active;
     const countFrequency = parseFrequency(req.body?.countFrequency, existing.count_frequency || 'daily');
@@ -975,11 +989,6 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'El stock mínimo no puede ser negativo' });
     }
-    if (!(targetStock >= 0)) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'El stock objetivo no puede ser negativo' });
-    }
-
     await client.query(
       `UPDATE products
        SET name = $1, unit_base_id = $2, family_id = $3, img_url = $4,
@@ -1063,10 +1072,7 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
         : existing.notes;
     const minStock =
       req.body?.minStock !== undefined ? parseNum(req.body.minStock) : Number(existing.min_stock);
-    const targetStock =
-      req.body?.targetStock !== undefined
-        ? parseNum(req.body.targetStock)
-        : Number(existing.target_stock);
+    const targetStock = Number(existing.target_stock) || 0; // unused; do not accept from client
     const isActive =
       req.body?.isActive !== undefined ? Boolean(req.body.isActive) : existing.is_active;
     const countFrequency = parseFrequency(req.body?.countFrequency, existing.count_frequency || 'daily');
@@ -1100,11 +1106,6 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'El stock mínimo no puede ser negativo' });
     }
-    if (!(targetStock >= 0)) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'El stock objetivo no puede ser negativo' });
-    }
-
     await client.query(
       `UPDATE products
        SET name = $1, unit_base_id = $2, family_id = $3, img_url = $4,

@@ -84,7 +84,9 @@ describe('purchase orders', () => {
     const line = block.lines.find((l) => l.productId === productId);
     expect(line.quantity).toBe(4);
     expect(line.level).toBe('critico');
-    expect(line.suggestedQty).toBe(5);
+    // Shortfall to minimum 10 − 4 = 6 → ceil to pack of 5 kg = 2
+    expect(line.suggestedQty).toBe(2);
+    expect(line.targetStock).toBeUndefined();
 
     const created = await admin.post('/api/orders').send({
       supplierId,
