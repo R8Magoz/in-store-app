@@ -46,11 +46,32 @@ async function assertAjustesChrome(page: Page) {
     for (const item of AJUSTES_LINKS) {
       await expect(desktopNav.getByRole('link', { name: item.label })).toBeVisible();
     }
-    await expect(desktopNav.getByRole('button', { name: 'Cerrar sesión de la tablet' })).toBeVisible();
+    const logoutBtn = desktopNav.getByRole('button', { name: 'Cerrar sesión de la tablet' });
+    await expect(logoutBtn).toBeVisible();
+    await expect(logoutBtn).toHaveClass(/btn-danger/);
   }
 }
 
 test.describe('Ajustes layout', () => {
+  test('cerrar sesión de la tablet asks for confirmation', async ({ page }) => {
+    await login(page, adminEmail, adminPassword);
+    await page.goto('/ajustes');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('button', { name: 'Cerrar sesión de la tablet' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: '¿Cerrar la sesión de la tablet?' })).toBeVisible();
+    await expect(dialog.getByText(/cuenta Tienda/)).toBeVisible();
+    fs.mkdirSync(shotsDir, { recursive: true });
+    await page.screenshot({
+      path: path.join(shotsDir, 'ajustes-logout-dialog-1280x800.png'),
+      fullPage: false,
+    });
+    await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/ajustes/);
+  });
+
   test('every Ajustes link keeps header and sidebar; screenshots', async ({ page }) => {
     test.setTimeout(120_000);
     await login(page, adminEmail, adminPassword);

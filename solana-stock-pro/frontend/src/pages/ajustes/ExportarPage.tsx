@@ -4,7 +4,7 @@ import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
 import { Field } from '../../components/Field';
 import { Toast } from '../../components/Toast';
-import { defaultExportRange } from '../../lib/fechaOperativa';
+import { defaultExportRange, formatExportRangeSummary } from '../../lib/fechaOperativa';
 
 export default function ExportarPage() {
   const defaults = defaultExportRange();
@@ -13,6 +13,9 @@ export default function ExportarPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [toast, setToast] = useState('');
+
+  const rangeSummary =
+    desde && hasta && desde <= hasta ? formatExportRangeSummary(desde, hasta) : '';
 
   async function download() {
     setBusy(true);
@@ -49,7 +52,7 @@ export default function ExportarPage() {
       <div>
         <h1 className="text-2xl text-text">Exportar a Excel</h1>
         <p className="text-base text-text-muted mt-1">
-          Descarga un libro con tres hojas: Conteos, Correcciones y Productos (rango Europe/Madrid).
+          Descarga un libro con tres hojas: Conteos, Correcciones y Productos.
         </p>
       </div>
 
@@ -69,6 +72,11 @@ export default function ExportarPage() {
           onChange={(e) => setHasta(e.target.value)}
         />
       </div>
+      {rangeSummary ? (
+        <p className="text-base text-text-muted" data-testid="export-range-summary">
+          {rangeSummary}
+        </p>
+      ) : null}
 
       {err ? <ErrorState message={err} onRetry={() => void download()} /> : null}
       {toast ? <Toast tone="success" message={toast} /> : null}

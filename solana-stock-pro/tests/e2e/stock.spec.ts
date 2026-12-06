@@ -34,7 +34,12 @@ async function logout(page: Page) {
     await menuTrigger.click();
   }
   await page.getByRole('button', { name: 'Cerrar sesión de la tablet' }).first().click();
-  await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
+  // Encargado layout uses a confirm Dialog; AjustesHub (tienda) logs out immediately.
+  const dialog = page.getByRole('dialog');
+  if (await dialog.isVisible().catch(() => false)) {
+    await dialog.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible({ timeout: 15_000 });
 }
 
 async function shot(page: Page, name: string, width: number) {
