@@ -6,7 +6,7 @@ import { canAccessAdmin } from '../../auth/access';
 import { useAuth } from '../../auth/AuthContext';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { fechaOperativaConHora, horaOperativa, madridDayKey } from '../../lib/fechaOperativa';
+import { fechaOperativaConHora, madridDayKey } from '../../lib/fechaOperativa';
 
 function fmtNum(n: number) {
   return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(n);
@@ -216,7 +216,7 @@ export default function CountHistoryPage() {
                           <span>Antes</span>
                           <span>Después</span>
                           <span>Quién</span>
-                          <span>Hora</span>
+                          <span>Cuándo</span>
                         </li>
                         {detail.corrections.map((c) => {
                           const unit = c.unitAbrev || '';
@@ -233,8 +233,8 @@ export default function CountHistoryPage() {
                                 {c.employeeName || '—'}
                               </span>
                               <span className="text-base text-text font-mono tabular-nums">
-                                <span className="text-sm text-text-muted font-sans min-[1024px]:sr-only">Hora: </span>
-                                {c.createdAt ? horaOperativa(c.createdAt) : '—'}
+                                <span className="text-sm text-text-muted font-sans min-[1024px]:sr-only">Cuándo: </span>
+                                {c.createdAt ? fechaOperativaConHora(c.createdAt) : '—'}
                               </span>
                             </li>
                           );
