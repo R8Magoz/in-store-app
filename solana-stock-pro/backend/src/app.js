@@ -10,6 +10,7 @@ import usersRoutes from './routes/users.js';
 import guidesRoutes from './routes/guides.js';
 import videosRoutes from './routes/videos.js';
 import catalogueRoutes from './routes/catalogue.js';
+import employeesRoutes from './routes/employees.js';
 import settingsRoutes from './routes/settings.js';
 import stockRoutes from './routes/stock.js';
 import notificationRoutes from './routes/notifications.js';
@@ -86,6 +87,7 @@ export function createApp() {
   app.use('/api/stock', stockRoutes);
   app.use('/api/notifications', notificationRoutes);
   app.use('/api/orders', ordersRoutes);
+  app.use('/api/employees', employeesRoutes);
   app.use('/api', catalogueRoutes);
 
   app.use((err, _req, res, _next) => {

@@ -152,10 +152,21 @@ export type ProductHit = {
   familyColorToken?: string | null;
   imgUrl?: string | null;
   countFrequency?: 'daily' | 'weekly';
+  countWeekday?: number | null;
+  countOrder?: number;
   minStock?: number;
   targetStock?: number;
   notes?: string | null;
   isActive?: boolean;
+  hasMovements?: boolean;
+};
+
+export type Employee = {
+  id: string;
+  name: string;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 export type ColorToken = 'oliva' | 'azulejo' | 'teja' | 'sol' | 'harina';
@@ -355,7 +366,37 @@ export const catalogueApi = {
     api<{ product: Product }>('/api/products', { method: 'POST', body: JSON.stringify(body) }),
   saveProduct: (id: string, body: Record<string, unknown>) =>
     api<{ product: Product }>(`/api/products/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  patchProduct: (id: string, body: Record<string, unknown>) =>
+    api<{ product: Product }>(`/api/products/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteProduct: (id: string) => api<{ product: Product }>(`/api/products/${id}`, { method: 'DELETE' }),
+  reorderProducts: (ids: string[]) =>
+    api<{ ok: boolean; count: number }>('/api/products/order', {
+      method: 'PUT',
+      body: JSON.stringify({ ids }),
+    }),
+  uploadProductPhoto: async (file: File) => {
+    const body = new FormData();
+    body.append('photo', file);
+    const res = await fetch(`${base}/api/products/photo`, {
+      method: 'POST',
+      credentials: 'include',
+      body,
+    });
+    const data = await parseJson<{ error?: string; imgUrl?: string }>(res);
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    return data as { imgUrl: string; publicId?: string };
+  },
+};
+
+export const employeesApi = {
+  list: (params?: { inactive?: boolean }) =>
+    api<{ employees: Employee[] }>(
+      `/api/employees${qs({ inactive: params?.inactive ? '1' : undefined })}`,
+    ),
+  create: (body: { name: string }) =>
+    api<{ employee: Employee }>('/api/employees', { method: 'POST', body: JSON.stringify(body) }),
+  patch: (id: string, body: Partial<{ name: string; isActive: boolean }>) =>
+    api<{ employee: Employee }>(`/api/employees/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
 };
 
 export const settingsApi = {

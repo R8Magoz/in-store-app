@@ -1,16 +1,28 @@
 import { Router } from 'express';
+import multer from 'multer';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
-import { ROLES, requireAdmin } from '../middleware/roles.js';
-import { ACTIONS, writeAudit } from '../services/audit.js';
 import { actorUserId } from '../middleware/elevation.js';
+import { ROLES, effectiveRole, requireAdmin } from '../middleware/roles.js';
+import { ACTIONS, writeAudit } from '../services/audit.js';
+import { uploadProductPhoto } from '../services/cloudinaryUpload.js';
+import {
+  checkUnitChange,
+  parseCountFrequency,
+  parseCountOrder,
+  parseCountWeekday,
+} from '../services/productFields.js';
 
 const router = Router();
+const photoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
 
 const COLOR_TOKENS = new Set(['oliva', 'azulejo', 'teja', 'sol', 'harina']);
 
 function isAdmin(req) {
-  return req.user?.role === ROLES.ADMIN;
+  return effectiveRole(req) === ROLES.ADMIN;
 }
 
 function truthyQuery(v) {
@@ -18,10 +30,7 @@ function truthyQuery(v) {
 }
 
 function parseFrequency(value, fallback) {
-  if (value === undefined || value === null || value === '') return fallback;
-  const v = String(value);
-  if (v !== 'daily' && v !== 'weekly') return null;
-  return v;
+  return parseCountFrequency(value, fallback);
 }
 
 function parseNum(v, { allowNull = false } = {}) {
@@ -100,6 +109,9 @@ function mapProduct(row, { includeAdminFields = false } = {}) {
     product.minStock = row.min_stock != null ? Number(row.min_stock) : 0;
     product.targetStock = row.target_stock != null ? Number(row.target_stock) : 0;
     product.notes = row.notes;
+    product.countWeekday = row.count_weekday != null ? Number(row.count_weekday) : null;
+    product.countOrder = row.count_order != null ? Number(row.count_order) : 0;
+    product.hasMovements = Boolean(row.has_movements);
   }
   return product;
 }
@@ -107,9 +119,10 @@ function mapProduct(row, { includeAdminFields = false } = {}) {
 async function loadProductRow(client, id) {
   const { rows } = await client.query(
     `SELECT p.id, p.name, p.unit_base_id, p.img_url, p.family_id, p.min_stock, p.target_stock,
-            p.notes, p.is_active, p.count_frequency,
+            p.notes, p.is_active, p.count_frequency, p.count_weekday, p.count_order,
             u.name AS unit_name, u.abrev AS unit_abrev,
-            f.name AS family_name, f.color_token AS family_color_token
+            f.name AS family_name, f.color_token AS family_color_token,
+            EXISTS (SELECT 1 FROM stock_movements sm WHERE sm.product_id = p.id) AS has_movements
      FROM products p
      LEFT JOIN units u ON u.id = p.unit_base_id
      LEFT JOIN families f ON f.id = p.family_id
@@ -666,7 +679,7 @@ router.patch('/suppliers/:id', requireAuth, requireAdmin, async (req, res, next)
       action: ACTIONS.SUPPLIER_UPDATED,
       entityType: 'supplier',
       entityId: rows[0].id,
-      metadata: { name, isActive },
+      metadata: { name, isActive, unitWarn: unitCheck.warn || null },
       req,
     });
     res.json({ supplier: mapSupplier(rows[0]) });
@@ -718,8 +731,10 @@ router.get('/products', requireAuth, async (req, res, next) => {
     const params = [];
     let sql = `SELECT p.id, p.name, p.unit_base_id, p.img_url, p.family_id, p.min_stock,
                       p.target_stock, p.notes, p.is_active, p.count_frequency,
+                      p.count_weekday, p.count_order,
                       u.name AS unit_name, u.abrev AS unit_abrev,
-                      f.name AS family_name, f.color_token AS family_color_token
+                      f.name AS family_name, f.color_token AS family_color_token,
+                      EXISTS (SELECT 1 FROM stock_movements sm WHERE sm.product_id = p.id) AS has_movements
                FROM products p
                LEFT JOIN units u ON u.id = p.unit_base_id
                LEFT JOIN families f ON f.id = p.family_id
@@ -736,7 +751,7 @@ router.get('/products', requireAuth, async (req, res, next) => {
       sql += ` AND p.family_id = $${params.length}`;
     }
     params.push(limit);
-    sql += ` ORDER BY p.name ASC LIMIT $${params.length}`;
+    sql += ` ORDER BY p.count_order ASC, p.name ASC LIMIT $${params.length}`;
 
     const { rows } = await pool.query(sql, params);
     res.json({
@@ -746,6 +761,58 @@ router.get('/products', requireAuth, async (req, res, next) => {
     next(e);
   }
 });
+
+
+router.put('/products/order', requireAuth, requireAdmin, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : null;
+    if (!ids || ids.length === 0) {
+      return res.status(400).json({ error: 'Indica la lista de productos en orden' });
+    }
+    await client.query('BEGIN');
+    for (let i = 0; i < ids.length; i++) {
+      await client.query(
+        `UPDATE products SET count_order = $1, updated_at = now(), updated_by = $2 WHERE id = $3`,
+        [i, actorUserId(req), ids[i]],
+      );
+    }
+    await writeAudit({
+      actorUserId: actorUserId(req),
+      action: ACTIONS.PRODUCT_UPDATED,
+      entityType: 'product',
+      entityId: null,
+      metadata: { reorder: true, count: ids.length },
+      req,
+    });
+    await client.query('COMMIT');
+    res.json({ ok: true, count: ids.length });
+  } catch (e) {
+    await client.query('ROLLBACK');
+    next(e);
+  } finally {
+    client.release();
+  }
+});
+
+router.post(
+  '/products/photo',
+  requireAuth,
+  requireAdmin,
+  photoUpload.single('photo'),
+  async (req, res, next) => {
+    try {
+      if (!req.file?.buffer) {
+        return res.status(400).json({ error: 'Adjunta una foto (campo photo)' });
+      }
+      const uploaded = await uploadProductPhoto(req.file.buffer, req.file.originalname);
+      res.status(201).json({ imgUrl: uploaded.url, publicId: uploaded.publicId });
+    } catch (e) {
+      if (e.status) return res.status(e.status).json({ error: e.message });
+      next(e);
+    }
+  },
+);
 
 router.get('/products/:id', requireAuth, async (req, res, next) => {
   try {
@@ -777,6 +844,10 @@ router.post('/products', requireAuth, requireAdmin, async (req, res, next) => {
     const imgUrl = req.body?.imgUrl != null ? String(req.body.imgUrl).trim() || null : null;
     const countFrequency = parseFrequency(req.body?.countFrequency, 'daily');
     if (!countFrequency) return res.status(400).json({ error: 'La frecuencia de conteo no es válida' });
+    const weekdayParsed = parseCountWeekday(countFrequency, req.body?.countWeekday);
+    if (!weekdayParsed.ok) return res.status(400).json({ error: weekdayParsed.error });
+    const countOrder = parseCountOrder(req.body?.countOrder, 0);
+    if (countOrder === null) return res.status(400).json({ error: 'El orden de recorrido no es válido' });
     const notes = req.body?.notes != null ? String(req.body.notes).trim() || null : null;
     const minStock = parseNum(req.body?.minStock ?? 0);
     const targetStock = parseNum(req.body?.targetStock ?? 0);
@@ -789,10 +860,22 @@ router.post('/products', requireAuth, requireAdmin, async (req, res, next) => {
     const { rows } = await client.query(
       `INSERT INTO products (
          name, unit_base_id, family_id, img_url, min_stock, target_stock, notes,
-         count_frequency, created_by, updated_by
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
+         count_frequency, count_weekday, count_order, created_by, updated_by
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11)
        RETURNING id`,
-      [name, unitBaseId, familyId, imgUrl, minStock, targetStock, notes, countFrequency, actorUserId(req)],
+      [
+        name,
+        unitBaseId,
+        familyId,
+        imgUrl,
+        minStock,
+        targetStock,
+        notes,
+        countFrequency,
+        weekdayParsed.weekday,
+        countOrder,
+        actorUserId(req),
+      ],
     );
     const id = rows[0].id;
 
@@ -867,6 +950,27 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
       return res.status(400).json({ error: 'La frecuencia de conteo no es válida' });
     }
 
+    const weekdaySource = req.body?.countWeekday !== undefined ? req.body.countWeekday : existing.count_weekday;
+    const weekdayParsed = parseCountWeekday(countFrequency, weekdaySource);
+    if (!weekdayParsed.ok) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: weekdayParsed.error });
+    }
+    const countOrder = parseCountOrder(
+      req.body?.countOrder !== undefined ? req.body.countOrder : existing.count_order,
+      existing.count_order ?? 0,
+    );
+    if (countOrder === null) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'El orden de recorrido no es válido' });
+    }
+
+    const unitCheck = await checkUnitChange(client, req.params.id, existing.unit_base_id, unitBaseId);
+    if (!unitCheck.allowed) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: unitCheck.error });
+    }
+
     if (!(minStock >= 0)) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'El stock mínimo no puede ser negativo' });
@@ -880,9 +984,9 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
       `UPDATE products
        SET name = $1, unit_base_id = $2, family_id = $3, img_url = $4,
            min_stock = $5, target_stock = $6, notes = $7, is_active = $8,
-           count_frequency = $9,
-           edited_at = now(), updated_at = now(), updated_by = $10
-       WHERE id = $11`,
+           count_frequency = $9, count_weekday = $10, count_order = $11,
+           edited_at = now(), updated_at = now(), updated_by = $12
+       WHERE id = $13`,
       [
         name,
         unitBaseId,
@@ -893,6 +997,8 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
         notes,
         isActive,
         countFrequency,
+        weekdayParsed.weekday,
+        countOrder,
         actorUserId(req),
         req.params.id,
       ],
@@ -907,7 +1013,7 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
       action: ACTIONS.PRODUCT_UPDATED,
       entityType: 'product',
       entityId: req.params.id,
-      metadata: { name, isActive },
+      metadata: { name, isActive, unitWarn: unitCheck.warn || null },
       req,
     });
     await client.query('COMMIT');
@@ -969,6 +1075,27 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
       return res.status(400).json({ error: 'La frecuencia de conteo no es válida' });
     }
 
+    const weekdaySource = req.body?.countWeekday !== undefined ? req.body.countWeekday : existing.count_weekday;
+    const weekdayParsed = parseCountWeekday(countFrequency, weekdaySource);
+    if (!weekdayParsed.ok) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: weekdayParsed.error });
+    }
+    const countOrder = parseCountOrder(
+      req.body?.countOrder !== undefined ? req.body.countOrder : existing.count_order,
+      existing.count_order ?? 0,
+    );
+    if (countOrder === null) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'El orden de recorrido no es válido' });
+    }
+
+    const unitCheck = await checkUnitChange(client, req.params.id, existing.unit_base_id, unitBaseId);
+    if (!unitCheck.allowed) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: unitCheck.error });
+    }
+
     if (!(minStock >= 0)) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'El stock mínimo no puede ser negativo' });
@@ -982,9 +1109,9 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
       `UPDATE products
        SET name = $1, unit_base_id = $2, family_id = $3, img_url = $4,
            min_stock = $5, target_stock = $6, notes = $7, is_active = $8,
-           count_frequency = $9,
-           edited_at = now(), updated_at = now(), updated_by = $10
-       WHERE id = $11`,
+           count_frequency = $9, count_weekday = $10, count_order = $11,
+           edited_at = now(), updated_at = now(), updated_by = $12
+       WHERE id = $13`,
       [
         name,
         unitBaseId,
@@ -995,6 +1122,8 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
         notes,
         isActive,
         countFrequency,
+        weekdayParsed.weekday,
+        countOrder,
         actorUserId(req),
         req.params.id,
       ],
@@ -1009,7 +1138,7 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
       action: ACTIONS.PRODUCT_UPDATED,
       entityType: 'product',
       entityId: req.params.id,
-      metadata: { name, isActive },
+      metadata: { name, isActive, unitWarn: unitCheck.warn || null },
       req,
     });
     await client.query('COMMIT');

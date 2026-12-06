@@ -38,3 +38,5 @@ services:
         value: "0000"
       - key: CORS_ORIGIN
         value: https://solana-stock.pages.dev
+      - key: CLOUDINARY_URL
+        sync: false

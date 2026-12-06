@@ -13,7 +13,8 @@ type AdminItem = { to: string; label: string; end?: boolean };
 const adminNav: AdminItem[] = [
   { to: '/admin', end: true, label: 'Inicio' },
   { to: '/admin/planificar', label: 'Planificar pedido' },
-  { to: '/admin/catalogo', label: 'Productos' },
+  { to: '/ajustes/productos', label: 'Productos' },
+  { to: '/ajustes/empleados', label: 'Empleados' },
   { to: '/admin/directorio', label: 'Proveedores' },
   { to: '/admin/stock', label: 'Stock' },
   { to: '/admin/log-conteos', label: 'Historial' },
