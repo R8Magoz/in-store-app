@@ -45,7 +45,7 @@ test.describe('catalogue via Productos', () => {
 
     await page.goto('/ajustes/productos');
     await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Familias' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Familias' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Hacer o elegir foto' })).toHaveCount(0);
     await shot(page, 'productos-list', { width: 1280, height: 800 });
     await shot(page, 'productos-list', { width: 768, height: 1024 });
@@ -65,8 +65,9 @@ test.describe('catalogue via Productos', () => {
     await expect(page.getByText(productName).first()).toBeVisible();
 
     await page.goto('/ajustes/unidades');
-    await expect(page.getByRole('heading', { name: 'Unidades', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Unidades y familias', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Mínimo por defecto' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Familias' })).toBeVisible();
   });
 
   test('admin Ajustes tienda redirected; Unidades keeps default min', async ({ page }) => {
