@@ -9,8 +9,8 @@ import { AlertStrip } from '../../components/Alerts';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { NumberStepper } from '../../components/NumberStepper';
+import { ProductThumb } from '../../components/ProductThumb';
 import { StockBar } from '../../components/StockBar';
-import { tokenSwatch } from '../admin/catalogo/colorTokens';
 import { dequeueSave, enqueueSave, listQueued } from './conteoOfflineQueue';
 import { fmtQty, parseQty, productsDueToday } from './conteoScope';
 
@@ -389,8 +389,8 @@ export default function ConteoPage() {
         </p>
       ) : null}
 
-      <div className="sticky top-[var(--store-header-offset,4.25rem)] z-30 -mx-4 px-4 py-2 bg-harina/95 backdrop-blur-sm border-b border-border">
-        <div className="rounded-xl border border-border bg-sal px-3 py-3 space-y-2 shadow-card">
+      <div className="sticky top-[var(--store-header-offset,4.25rem)] z-30 -mx-4 px-4 py-2.5 bg-sal border-b border-border">
+        <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-base text-text">
               <span className="font-bold">{savedCount}</span> de {total} contados
@@ -541,61 +541,46 @@ export default function ConteoPage() {
                         </button>
                       </div>
                     ) : (
-                      <div className="flex flex-col gap-3 min-[900px]:flex-row min-[900px]:items-center">
-                        <div className="flex gap-3 min-w-0 flex-1 items-start">
+                      (() => {
+                        const typed = draft.trim() !== '' ? parseQty(draft) : null;
+                        const barActual =
+                          typed != null ? typed : product.lastCountedQty != null ? Number(product.lastCountedQty) : 0;
+                        return (
+                      <div className="flex flex-col gap-2 min-[600px]:gap-3">
+                        <div className="flex gap-3 min-w-0 items-start">
                           <button
                             type="button"
                             className="shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-teja relative"
                             onClick={() => setPhotoProduct(product)}
                             aria-label={`Ver foto de ${product.name}`}
                           >
-                            {product.imgUrl ? (
-                              <img src={product.imgUrl} alt="" className="w-14 h-14 rounded-lg object-cover" />
-                            ) : (
-                              <span
-                                className={`w-14 h-14 rounded-lg inline-flex items-center justify-center text-xl font-bold ${tokenSwatch(product.familyColorToken)} ${
-                                  product.familyColorToken === 'sol' || product.familyColorToken === 'harina'
-                                    ? 'text-text'
-                                    : 'text-sal'
-                                }`}
-                              >
-                                {product.name.slice(0, 1).toUpperCase()}
-                              </span>
-                            )}
+                            <ProductThumb
+                              name={product.name}
+                              imgUrl={product.imgUrl}
+                              colorToken={product.familyColorToken}
+                            />
                             {isAdmin && !product.imgUrl ? (
                               <span className="absolute -bottom-1 -right-1 rounded bg-sal border border-border px-1 text-[10px] font-bold text-text-faint">
                                 Sin foto
                               </span>
                             ) : null}
                           </button>
-                          <div className="min-w-0 flex-1 space-y-2">
-                            <div>
-                              <h2 className="text-base font-semibold text-text">{product.name}</h2>
-                              <p className="text-sm text-text-muted">{metaLine(product)}</p>
-                            </div>
-                            <div className="hidden min-[900px]:block max-w-xs">
-                              <StockBar
-                                actual={draft.trim() !== '' ? parseQty(draft) ?? 0 : 0}
-                                minimo={product.minStock}
-                                unidad={unit}
-                              />
-                            </div>
+                          <div className="min-w-0 flex-1">
+                            <h2 className="text-base font-semibold text-text">{product.name}</h2>
+                            <p className="text-sm text-text-muted">{metaLine(product)}</p>
                           </div>
                         </div>
-                        <div className="flex flex-wrap items-end gap-2 min-[900px]:shrink-0">
-                          <div className="min-[900px]:hidden w-full max-w-xs">
-                            <StockBar
-                              actual={draft.trim() !== '' ? parseQty(draft) ?? 0 : 0}
-                              minimo={product.minStock}
-                              unidad={unit}
-                            />
-                          </div>
+                        <div className="max-w-xs">
+                          <StockBar actual={barActual} minimo={product.minStock} unidad={unit} />
+                        </div>
+                        <div className="flex flex-nowrap items-end gap-2 min-[600px]:flex-wrap">
                           <NumberStepper
                             id={`conteo-${product.id}`}
                             label="Cantidad"
                             value={draft}
                             unit={unit}
                             compact
+                            className="min-w-0 flex-1 max-w-[11rem] min-[600px]:max-w-[220px] min-[600px]:flex-none"
                             disabled={!session || savingId === product.id}
                             error={errors[product.id]}
                             onChange={(v) => {
@@ -609,6 +594,7 @@ export default function ConteoPage() {
                             onStep={(d) => onStep(product, d)}
                           />
                           <Button
+                            className="shrink-0"
                             onClick={() => void guardar(product)}
                             disabled={!session || savingId === product.id}
                             loading={savingId === product.id}
@@ -616,7 +602,9 @@ export default function ConteoPage() {
                             Guardar
                           </Button>
                           {state === 'pending' ? (
-                            <span className="text-sm font-semibold text-pending-text">Pendiente de enviar</span>
+                            <span className="text-sm font-semibold text-pending-text basis-full min-[600px]:basis-auto">
+                              Pendiente de enviar
+                            </span>
                           ) : null}
                           {state === 'error' ? (
                             <Button variant="secondary" onClick={() => void guardar(product)}>
@@ -625,6 +613,8 @@ export default function ConteoPage() {
                           ) : null}
                         </div>
                       </div>
+                        );
+                      })()
                     )}
                   </article>
                 );
@@ -636,7 +626,7 @@ export default function ConteoPage() {
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-sal">
         <div className="mx-auto max-w-6xl px-4 py-3">
           <Button
-            className="w-full"
+            className={`w-full ${session && total > 0 && !allSaved ? 'btn-conteo-faltan' : ''}`}
             disabled={!session || !allSaved || total === 0}
             onClick={() => nav('/conteo/revisar')}
           >

@@ -1,9 +1,10 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Family, Product, Supplier, Unit } from '../../api/client';
 import { catalogueApi, settingsApi } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
+import { ProductThumb } from '../../components/ProductThumb';
 import { COLOR_TOKENS } from '../admin/catalogo/colorTokens';
 
 const WEEKDAYS = [
@@ -30,11 +31,11 @@ type Draft = {
   imgUrl: string | null;
 };
 
-const emptyDraft = (): Draft => ({
+const emptyDraft = (defaultMin = '0'): Draft => ({
   name: '',
   unitBaseId: '',
   familyId: '',
-  minStock: '0',
+  minStock: defaultMin,
   countFrequency: 'daily',
   countWeekday: '0',
   supplierId: '',
@@ -44,26 +45,29 @@ const emptyDraft = (): Draft => ({
   imgUrl: null,
 });
 
+type Filter = 'activos' | 'inactivos';
+
 export default function ProductosPage() {
   const { policy } = useAuth();
+  const fileRef = useRef<HTMLInputElement>(null);
   const [products, setProducts] = useState<Product[] | null>(null);
   const [units, setUnits] = useState<Unit[]>([]);
   const [families, setFamilies] = useState<Family[]>([]);
+  const [allFamilies, setAllFamilies] = useState<Family[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [draft, setDraft] = useState<Draft>(emptyDraft());
+  const [originalUnitId, setOriginalUnitId] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
   const [err, setErr] = useState('');
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState(false);
   const [hasMovements, setHasMovements] = useState(false);
   const [defaultMinStock, setDefaultMinStock] = useState('0');
-  const [storeName, setStoreName] = useState('');
-  const [settingsMsg, setSettingsMsg] = useState('');
-  const [unitName, setUnitName] = useState('');
-  const [unitAbrev, setUnitAbrev] = useState('');
   const [familyName, setFamilyName] = useState('');
-  const [allUnits, setAllUnits] = useState<Unit[]>([]);
-  const [allFamilies, setAllFamilies] = useState<Family[]>([]);
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<Filter>('activos');
+  const [dragId, setDragId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setErr('');
@@ -77,13 +81,11 @@ export default function ProductosPage() {
           settingsApi.get(),
         ]);
       setProducts(rows);
-      setAllUnits(u);
       setAllFamilies(f);
       setUnits(u.filter((x) => x.isActive));
       setFamilies(f.filter((x) => x.isActive));
       setSuppliers(s.filter((x) => x.isActive));
       setDefaultMinStock(String(settingsRes.settings.defaultMinStock ?? 0));
-      setStoreName(settingsRes.settings.storeName || '');
     } catch (e) {
       setProducts([]);
       setErr(e instanceof Error ? e.message : 'No se pudo cargar el catálogo');
@@ -94,12 +96,38 @@ export default function ProductosPage() {
     void load();
   }, [load]);
 
+  const filtered = useMemo(() => {
+    if (!products) return [];
+    const q = search.trim().toLowerCase();
+    return products.filter((p) => {
+      const active = p.isActive !== false;
+      if (filter === 'activos' && !active) return false;
+      if (filter === 'inactivos' && active) return false;
+      if (!q) return true;
+      return p.name.toLowerCase().includes(q) || (p.familyName || '').toLowerCase().includes(q);
+    });
+  }, [products, search, filter]);
+
+  const groups = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; products: Product[] }>();
+    for (const p of filtered) {
+      const id = p.familyId || 'sin-familia';
+      if (!map.has(id)) {
+        map.set(id, { id, name: p.familyName || 'Sin familia', products: [] });
+      }
+      map.get(id)!.products.push(p);
+    }
+    return [...map.values()];
+  }, [filtered]);
+
   function openNew() {
     setSelectedId(null);
-    setDraft(emptyDraft());
+    setDraft(emptyDraft(defaultMinStock));
+    setOriginalUnitId('');
     setHasMovements(false);
     setToast('');
     setErr('');
+    setFormOpen(true);
   }
 
   async function openEdit(id: string) {
@@ -111,6 +139,7 @@ export default function ProductosPage() {
       const preferred = product.suppliers?.find((s) => s.isPreferred) || product.suppliers?.[0];
       setSelectedId(id);
       setHasMovements(Boolean(product.hasMovements));
+      setOriginalUnitId(product.unitBaseId || '');
       setDraft({
         name: product.name,
         unitBaseId: product.unitBaseId || '',
@@ -124,6 +153,7 @@ export default function ProductosPage() {
         isActive: product.isActive !== false,
         imgUrl: product.imgUrl || null,
       });
+      setFormOpen(true);
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'No se pudo abrir el producto');
     } finally {
@@ -131,7 +161,17 @@ export default function ProductosPage() {
     }
   }
 
+  function closeForm() {
+    setFormOpen(false);
+    setSelectedId(null);
+  }
+
   const unitLocked = hasMovements && !policy.testMode;
+  const showUnitChangeHint =
+    Boolean(selectedId) &&
+    hasMovements &&
+    draft.unitBaseId !== originalUnitId &&
+    draft.unitBaseId !== '';
 
   async function onPhoto(file: File | null) {
     if (!file) return;
@@ -190,15 +230,7 @@ export default function ProductosPage() {
     }
   }
 
-  async function move(id: string, dir: -1 | 1) {
-    if (!products) return;
-    const idx = products.findIndex((p) => p.id === id);
-    const swap = idx + dir;
-    if (idx < 0 || swap < 0 || swap >= products.length) return;
-    const next = [...products];
-    const tmp = next[idx];
-    next[idx] = next[swap];
-    next[swap] = tmp;
+  async function persistOrder(next: Product[]) {
     setProducts(next);
     setBusy(true);
     try {
@@ -211,8 +243,244 @@ export default function ProductosPage() {
     }
   }
 
+  async function moveWithinFamily(id: string, dir: -1 | 1) {
+    if (!products) return;
+    const product = products.find((p) => p.id === id);
+    if (!product) return;
+    const familyId = product.familyId || null;
+    const familyIds = products
+      .filter((p) => (p.familyId || null) === familyId && p.isActive !== false)
+      .map((p) => p.id);
+    const localIdx = familyIds.indexOf(id);
+    const swapLocal = localIdx + dir;
+    if (localIdx < 0 || swapLocal < 0 || swapLocal >= familyIds.length) return;
+    const a = familyIds[localIdx];
+    const b = familyIds[swapLocal];
+    const next = [...products];
+    const ia = next.findIndex((p) => p.id === a);
+    const ib = next.findIndex((p) => p.id === b);
+    if (ia < 0 || ib < 0) return;
+    const tmp = next[ia];
+    next[ia] = next[ib];
+    next[ib] = tmp;
+    await persistOrder(next);
+  }
+
+  async function onDropOn(targetId: string) {
+    if (!products || !dragId || dragId === targetId) {
+      setDragId(null);
+      return;
+    }
+    const dragged = products.find((p) => p.id === dragId);
+    const target = products.find((p) => p.id === targetId);
+    if (!dragged || !target) {
+      setDragId(null);
+      return;
+    }
+    if ((dragged.familyId || null) !== (target.familyId || null)) {
+      setDragId(null);
+      return;
+    }
+    const next = [...products];
+    const from = next.findIndex((p) => p.id === dragId);
+    const to = next.findIndex((p) => p.id === targetId);
+    if (from < 0 || to < 0) {
+      setDragId(null);
+      return;
+    }
+    const [row] = next.splice(from, 1);
+    next.splice(to, 0, row);
+    setDragId(null);
+    await persistOrder(next);
+  }
+
+  const formPanel = (
+    <form className="card space-y-3 h-full overflow-y-auto" onSubmit={onSave}>
+      <div className="flex items-center gap-2 lg:hidden">
+        <button
+          type="button"
+          className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link"
+          onClick={closeForm}
+        >
+          ← Volver a la lista
+        </button>
+      </div>
+      <h2 className="text-lg font-semibold text-text">
+        {selectedId ? 'Editar producto' : 'Nuevo producto'}
+      </h2>
+
+      <div className="space-y-2">
+        {draft.imgUrl ? (
+          <ProductThumb name={draft.name || 'P'} imgUrl={draft.imgUrl} sizeClass="w-full max-h-48 h-48" textClass="text-4xl" />
+        ) : (
+          <p className="text-base text-text-muted border border-dashed border-border rounded-xl p-6 text-center">
+            Sin foto
+          </p>
+        )}
+        <input
+          ref={fileRef}
+          id="producto-foto"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(e) => void onPhoto(e.target.files?.[0] || null)}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" onClick={() => fileRef.current?.click()}>
+            Hacer o elegir foto
+          </Button>
+          {draft.imgUrl ? (
+            <Button type="button" variant="ghost" onClick={() => setDraft((d) => ({ ...d, imgUrl: null }))}>
+              Quitar foto
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <Field
+        id="producto-nombre"
+        label="Nombre"
+        value={draft.name}
+        onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+        required
+      />
+
+      <Field
+        id="producto-familia"
+        as="select"
+        label="Familia"
+        value={draft.familyId}
+        onChange={(e) => setDraft((d) => ({ ...d, familyId: e.target.value }))}
+      >
+        <option value="">Sin familia</option>
+        {families.map((f) => (
+          <option key={f.id} value={f.id}>
+            {f.name}
+          </option>
+        ))}
+      </Field>
+
+      <Field
+        id="producto-unidad"
+        as="select"
+        label="Unidad de conteo"
+        value={draft.unitBaseId}
+        onChange={(e) => setDraft((d) => ({ ...d, unitBaseId: e.target.value }))}
+        disabled={unitLocked}
+        hint={
+          unitLocked
+            ? 'Esta unidad no se puede cambiar porque el producto ya tiene movimientos de stock.'
+            : showUnitChangeHint
+              ? 'Si la unidad es incorrecta y ya hay movimientos: crea un producto nuevo con la unidad correcta, copia mínimos/proveedor y desactiva el antiguo. No reescribimos el historial.'
+              : policy.testMode && hasMovements
+                ? 'Las cantidades anteriores quedarán en la unidad antigua.'
+                : undefined
+        }
+      >
+        <option value="">Elegir unidad</option>
+        {units.map((u) => (
+          <option key={u.id} value={u.id}>
+            {u.name} ({u.abrev})
+          </option>
+        ))}
+      </Field>
+
+      <Field
+        id="producto-min"
+        label="Mínimo"
+        type="number"
+        inputMode="decimal"
+        value={draft.minStock}
+        onChange={(e) => setDraft((d) => ({ ...d, minStock: e.target.value }))}
+      />
+
+      <Field
+        id="producto-freq"
+        as="select"
+        label="Frecuencia"
+        value={draft.countFrequency}
+        onChange={(e) =>
+          setDraft((d) => ({
+            ...d,
+            countFrequency: e.target.value === 'weekly' ? 'weekly' : 'daily',
+          }))
+        }
+      >
+        <option value="daily">Diaria</option>
+        <option value="weekly">Semanal</option>
+      </Field>
+
+      {draft.countFrequency === 'weekly' ? (
+        <Field
+          id="producto-weekday"
+          as="select"
+          label="Día de la semana"
+          value={draft.countWeekday}
+          onChange={(e) => setDraft((d) => ({ ...d, countWeekday: e.target.value }))}
+          required
+        >
+          {WEEKDAYS.map((d) => (
+            <option key={d.value} value={d.value}>
+              {d.label}
+            </option>
+          ))}
+        </Field>
+      ) : null}
+
+      <Field
+        id="producto-proveedor"
+        as="select"
+        label="Proveedor preferido"
+        value={draft.supplierId}
+        onChange={(e) => setDraft((d) => ({ ...d, supplierId: e.target.value }))}
+      >
+        <option value="">Sin proveedor</option>
+        {suppliers.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+          </option>
+        ))}
+      </Field>
+
+      <Field
+        id="producto-conversion"
+        label="Unidades por paquete del proveedor"
+        type="number"
+        inputMode="decimal"
+        value={draft.conversionToBase}
+        onChange={(e) => setDraft((d) => ({ ...d, conversionToBase: e.target.value }))}
+        hint="Ejemplo: si el proveedor vende cajas de 12 unidades, pon 12."
+      />
+      <Field
+        id="producto-multiple"
+        label="Se compra en múltiplos de"
+        type="number"
+        inputMode="decimal"
+        value={draft.purchaseMultiple}
+        onChange={(e) => setDraft((d) => ({ ...d, purchaseMultiple: e.target.value }))}
+        hint="Ejemplo: si solo puedes pedir de 6 en 6, pon 6."
+      />
+
+      <label className="flex items-center gap-2 min-h-[var(--target-min)]">
+        <input
+          type="checkbox"
+          checked={draft.isActive}
+          onChange={(e) => setDraft((d) => ({ ...d, isActive: e.target.checked }))}
+        />
+        <span className="text-base text-text">Activo</span>
+      </label>
+
+      <Button type="submit" loading={busy}>
+        Guardar
+      </Button>
+    </form>
+  );
+
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 max-w-5xl">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl text-text">Productos</h1>
@@ -225,12 +493,6 @@ export default function ProductosPage() {
         </Button>
       </div>
 
-      <p className="text-sm text-text-muted">
-        Si la unidad es incorrecta y ya hay movimientos: crea un producto nuevo con la unidad
-        correcta, copia mínimos/proveedor y desactiva el antiguo. No reescribimos el
-        historial.
-      </p>
-
       {err ? (
         <p className="text-base text-rejected-text" role="alert">
           {err}
@@ -238,312 +500,108 @@ export default function ProductosPage() {
       ) : null}
       {toast ? <p className="text-base text-approved-text">{toast}</p> : null}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <ul className="card p-0 divide-y divide-border-light overflow-hidden max-h-[70vh] overflow-y-auto">
-          {!products ? (
-            <li className="px-4 py-3 text-text-muted">Cargando…</li>
-          ) : products.length === 0 ? (
-            <li className="px-4 py-3 text-text-muted">Todavía no hay productos.</li>
-          ) : (
-            products.map((p) => (
-              <li key={p.id} className="px-3 py-2 flex items-center gap-2">
-                <button
-                  type="button"
-                  className={`flex-1 text-left min-h-[var(--target-min)] px-2 rounded-xl ${
-                    selectedId === p.id ? 'bg-alpha-teja-7' : ''
-                  }`}
-                  onClick={() => void openEdit(p.id)}
-                >
-                  <span className="block font-semibold text-text">{p.name}</span>
-                  <span className="block text-sm text-text-muted">
-                    {p.unitAbrev || 'sin unidad'} · {p.isActive === false ? 'inactivo' : 'activo'}
-                  </span>
-                </button>
-                <Button type="button" variant="ghost" aria-label="Subir" onClick={() => void move(p.id, -1)}>
-                  ↑
-                </Button>
-                <Button type="button" variant="ghost" aria-label="Bajar" onClick={() => void move(p.id, 1)}>
-                  ↓
-                </Button>
-              </li>
-            ))
-          )}
-        </ul>
+      <div className={`grid grid-cols-1 gap-6 ${formOpen ? 'lg:grid-cols-2' : ''}`}>
+        <div className={`space-y-3 ${formOpen ? 'max-lg:hidden' : ''}`}>
+          <Field
+            id="productos-buscar"
+            label="Buscar"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Nombre o familia"
+          />
+          <div
+            className="inline-flex rounded-xl border border-border bg-sal p-1 gap-1"
+            role="group"
+            aria-label="Filtrar por estado"
+          >
+            {(['activos', 'inactivos'] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={`min-h-[var(--target-min)] px-3 rounded-lg text-sm font-semibold ${
+                  filter === key ? 'bg-alpha-teja-7 text-text' : 'text-text-muted'
+                }`}
+                aria-pressed={filter === key}
+                onClick={() => setFilter(key)}
+              >
+                {key === 'activos' ? 'Activos' : 'Inactivos'}
+              </button>
+            ))}
+          </div>
 
-        <form className="card space-y-3" onSubmit={onSave}>
-          <h2 className="text-lg font-semibold text-text">
-            {selectedId ? 'Editar producto' : 'Nuevo producto'}
-          </h2>
-
-          <div className="space-y-2">
-            {draft.imgUrl ? (
-              <img src={draft.imgUrl} alt="" className="w-full max-h-48 object-cover rounded-xl" />
+          <div className="card p-0 overflow-hidden max-h-[70vh] overflow-y-auto">
+            {!products ? (
+              <p className="px-4 py-3 text-text-muted">Cargando…</p>
+            ) : groups.length === 0 ? (
+              <p className="px-4 py-3 text-text-muted">No hay productos en este filtro.</p>
             ) : (
-              <p className="text-base text-text-muted border border-dashed border-border rounded-xl p-6 text-center">
-                Sin foto
-              </p>
+              groups.map((group) => (
+                <section key={group.id} className="border-b border-border-light last:border-0">
+                  <h3 className="px-4 py-2 text-sm font-bold text-text bg-surface-warm">{group.name}</h3>
+                  <ul className="divide-y divide-border-light">
+                    {group.products.map((p) => (
+                      <li
+                        key={p.id}
+                        className="px-2 py-1 flex items-center gap-1"
+                        draggable={filter === 'activos'}
+                        onDragStart={() => setDragId(p.id)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() => void onDropOn(p.id)}
+                      >
+                        <button
+                          type="button"
+                          className={`flex-1 text-left min-h-[var(--target-min)] px-2 rounded-xl ${
+                            selectedId === p.id ? 'bg-alpha-teja-7' : ''
+                          }`}
+                          onClick={() => void openEdit(p.id)}
+                        >
+                          <span className="block font-semibold text-text">{p.name}</span>
+                          <span className="block text-sm text-text-muted">
+                            {p.unitAbrev || 'sin unidad'} · {p.isActive === false ? 'inactivo' : 'activo'}
+                          </span>
+                        </button>
+                        {filter === 'activos' ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              className="!min-w-[var(--target-min)] !px-0 text-text-muted"
+                              aria-label={`Subir ${p.name}`}
+                              onClick={() => void moveWithinFamily(p.id, -1)}
+                            >
+                              ↑
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              className="!min-w-[var(--target-min)] !px-0 text-text-muted"
+                              aria-label={`Bajar ${p.name}`}
+                              onClick={() => void moveWithinFamily(p.id, 1)}
+                            >
+                              ↓
+                            </Button>
+                          </>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))
             )}
-            <label className="lbl" htmlFor="producto-foto">
-              Foto
-            </label>
-            <input
-              id="producto-foto"
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="inp"
-              onChange={(e) => void onPhoto(e.target.files?.[0] || null)}
-            />
           </div>
-
-          <Field
-            id="producto-nombre"
-            label="Nombre"
-            value={draft.name}
-            onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
-            required
-          />
-
-          <Field
-            id="producto-familia"
-            as="select"
-            label="Familia"
-            value={draft.familyId}
-            onChange={(e) => setDraft((d) => ({ ...d, familyId: e.target.value }))}
-          >
-            <option value="">Sin familia</option>
-            {families.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
-          </Field>
-
-          <Field
-            id="producto-unidad"
-            as="select"
-            label="Unidad de conteo"
-            value={draft.unitBaseId}
-            onChange={(e) => setDraft((d) => ({ ...d, unitBaseId: e.target.value }))}
-            disabled={unitLocked}
-            hint={
-              unitLocked
-                ? 'Esta unidad no se puede cambiar porque el producto ya tiene movimientos de stock.'
-                : policy.testMode && hasMovements
-                  ? 'Las cantidades anteriores quedarán en la unidad antigua.'
-                  : undefined
-            }
-          >
-            <option value="">Elegir unidad</option>
-            {units.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name} ({u.abrev})
-              </option>
-            ))}
-          </Field>
-
-          <Field
-            id="producto-min"
-            label="Mínimo"
-            type="number"
-            inputMode="decimal"
-            value={draft.minStock}
-            onChange={(e) => setDraft((d) => ({ ...d, minStock: e.target.value }))}
-          />
-
-          <Field
-            id="producto-freq"
-            as="select"
-            label="Frecuencia"
-            value={draft.countFrequency}
-            onChange={(e) =>
-              setDraft((d) => ({
-                ...d,
-                countFrequency: e.target.value === 'weekly' ? 'weekly' : 'daily',
-              }))
-            }
-          >
-            <option value="daily">Diaria</option>
-            <option value="weekly">Semanal</option>
-          </Field>
-
-          {draft.countFrequency === 'weekly' ? (
-            <Field
-              id="producto-weekday"
-              as="select"
-              label="Día de la semana"
-              value={draft.countWeekday}
-              onChange={(e) => setDraft((d) => ({ ...d, countWeekday: e.target.value }))}
-              required
-            >
-              {WEEKDAYS.map((d) => (
-                <option key={d.value} value={d.value}>
-                  {d.label}
-                </option>
-              ))}
-            </Field>
-          ) : null}
-
-          <Field
-            id="producto-proveedor"
-            as="select"
-            label="Proveedor preferido"
-            value={draft.supplierId}
-            onChange={(e) => setDraft((d) => ({ ...d, supplierId: e.target.value }))}
-          >
-            <option value="">Sin proveedor</option>
-            {suppliers.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Field>
-
-          <div className="grid grid-cols-2 gap-3">
-            <Field
-              id="producto-conversion"
-              label="Pack → base"
-              type="number"
-              inputMode="decimal"
-              value={draft.conversionToBase}
-              onChange={(e) => setDraft((d) => ({ ...d, conversionToBase: e.target.value }))}
-            />
-            <Field
-              id="producto-multiple"
-              label="Múltiplo de compra"
-              type="number"
-              inputMode="decimal"
-              value={draft.purchaseMultiple}
-              onChange={(e) => setDraft((d) => ({ ...d, purchaseMultiple: e.target.value }))}
-            />
-          </div>
-
-          <label className="flex items-center gap-2 min-h-[var(--target-min)]">
-            <input
-              type="checkbox"
-              checked={draft.isActive}
-              onChange={(e) => setDraft((d) => ({ ...d, isActive: e.target.checked }))}
-            />
-            <span className="text-base text-text">Activo</span>
-          </label>
-
-          <Button type="submit" loading={busy}>
-            Guardar
-          </Button>
-        </form>
-      </div>
-
-      <section className="card space-y-3 max-w-xl" aria-labelledby="productos-tienda">
-        <h2 id="productos-tienda" className="text-lg font-semibold text-text">
-          Valores de tienda
-        </h2>
-        <p className="text-sm text-text-muted">
-          Antes en Ajustes de tienda: nombre y mínimo por defecto al crear productos.
-        </p>
-        <Field
-          id="tienda-nombre"
-          label="Nombre de la tienda"
-          value={storeName}
-          onChange={(e) => setStoreName(e.target.value)}
-        />
-        <Field
-          id="tienda-min-default"
-          label="Mínimo por defecto"
-          type="number"
-          inputMode="decimal"
-          value={defaultMinStock}
-          onChange={(e) => setDefaultMinStock(e.target.value)}
-        />
-        {settingsMsg ? <p className="text-sm text-text">{settingsMsg}</p> : null}
-        <Button
-          type="button"
-          loading={busy}
-          onClick={async () => {
-            setBusy(true);
-            setSettingsMsg('');
-            try {
-              const { settings } = await settingsApi.patch({
-                storeName: storeName.trim(),
-                defaultMinStock: Number(defaultMinStock),
-              });
-              setStoreName(settings.storeName);
-              setDefaultMinStock(String(settings.defaultMinStock ?? 0));
-              setSettingsMsg('Valores de tienda guardados');
-            } catch (e) {
-              setSettingsMsg(e instanceof Error ? e.message : 'No se pudo guardar');
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Guardar valores de tienda
-        </Button>
-      </section>
-
-      <section className="card space-y-3" aria-labelledby="productos-unidades">
-        <h2 id="productos-unidades" className="text-lg font-semibold text-text">
-          Unidades
-        </h2>
-        <p className="text-sm text-text-muted">Lista de unidades de conteo (antes en Catálogo).</p>
-        <ul className="divide-y divide-border-light border border-border rounded-xl overflow-hidden">
-          {allUnits.map((u) => (
-            <li key={u.id} className="flex flex-wrap items-center gap-2 px-3 py-2 min-h-[var(--target-min)]">
-              <span className="flex-1 text-sm font-semibold text-text">
-                {u.name} ({u.abrev}){u.isActive === false ? ' · inactiva' : ''}
-              </span>
-              {u.isActive !== false ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await catalogueApi.patchUnit(u.id, { isActive: false });
-                      await load();
-                    } catch (e) {
-                      setErr(e instanceof Error ? e.message : 'No se pudo desactivar');
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  Desactivar
-                </Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
-          <Field id="nueva-unidad-nombre" label="Nombre" value={unitName} onChange={(e) => setUnitName(e.target.value)} />
-          <Field id="nueva-unidad-abrev" label="Abrev." value={unitAbrev} onChange={(e) => setUnitAbrev(e.target.value)} />
-          <Button
-            type="button"
-            loading={busy}
-            onClick={async () => {
-              if (!unitName.trim() || !unitAbrev.trim()) return;
-              setBusy(true);
-              try {
-                await catalogueApi.createUnit({ name: unitName.trim(), abrev: unitAbrev.trim() });
-                setUnitName('');
-                setUnitAbrev('');
-                await load();
-              } catch (e) {
-                setErr(e instanceof Error ? e.message : 'No se pudo crear la unidad');
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            Añadir unidad
-          </Button>
         </div>
-      </section>
+
+        {formOpen ? (
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-harina p-4 pt-[max(1rem,env(safe-area-inset-top))] lg:static lg:z-auto lg:overflow-visible lg:bg-transparent lg:p-0">
+            {formPanel}
+          </div>
+        ) : null}
+      </div>
 
       <section className="card space-y-3" aria-labelledby="productos-familias">
         <h2 id="productos-familias" className="text-lg font-semibold text-text">
           Familias
         </h2>
-        <p className="text-sm text-text-muted">Zonas / familias de producto (antes en Catálogo).</p>
         <ul className="divide-y divide-border-light border border-border rounded-xl overflow-hidden">
           {allFamilies.map((f) => (
             <li key={f.id} className="flex flex-wrap items-center gap-2 px-3 py-2 min-h-[var(--target-min)]">

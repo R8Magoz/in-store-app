@@ -350,12 +350,21 @@
   .modal-overlay {
     position: fixed;
     inset: 0;
+    /* Above sticky shop / Ajustes headers (z-40) and test banner (z-60). */
     z-index: 7700;
     background: var(--alpha-black-35);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: var(--space-4);
+  }
+
+  /* Conteo sticky CTA when incomplete: neutral + muted text, contrast ≥4.5:1. */
+  .btn-conteo-faltan:disabled {
+    opacity: 1;
+    background: var(--color-surface-warm);
+    color: var(--color-text-muted);
+    border: 1px solid var(--color-border);
   }
 
   .modal-panel {

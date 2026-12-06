@@ -31,10 +31,11 @@ test.describe('WP2 Ajustes data', () => {
     await expect(page).toHaveURL(/\/ajustes\/productos\/?$/);
     await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible();
     await page.getByRole('button', { name: 'Nuevo producto' }).click();
-    await page.locator('#producto-nombre').fill(`E2E Producto ${Date.now()}`);
-    await page.locator('#producto-freq').selectOption('weekly');
-    await expect(page.locator('#producto-weekday')).toBeVisible();
-    await page.locator('#producto-weekday').selectOption('3');
+    const form = page.locator('form').filter({ has: page.locator('#producto-nombre') });
+    await form.locator('#producto-nombre').fill(`E2E Producto ${Date.now()}`);
+    await form.locator('#producto-freq').selectOption('weekly');
+    await expect(form.locator('#producto-weekday')).toBeVisible();
+    await form.locator('#producto-weekday').selectOption('3');
 
     await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('link', { name: 'Empleados' }).click();
     await expect(page).toHaveURL(/\/ajustes\/empleados\/?$/);

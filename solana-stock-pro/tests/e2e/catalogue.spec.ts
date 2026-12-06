@@ -27,45 +27,54 @@ async function login(page: Page, email: string, password: string) {
   await expect(page).not.toHaveURL(/\/login/);
 }
 
-async function shot(page: Page, name: string, width: number) {
+async function shot(page: Page, name: string, size: { width: number; height: number }) {
   fs.mkdirSync(shotsDir, { recursive: true });
-  await page.setViewportSize({ width, height: width < 500 ? 812 : 900 });
+  await page.setViewportSize(size);
   await page.waitForTimeout(150);
   await page.screenshot({
-    path: path.join(shotsDir, `catalogo-${name}-${width}.png`),
-    fullPage: true,
+    path: path.join(shotsDir, `catalogo-${name}-${size.width}x${size.height}.png`),
+    fullPage: false,
   });
 }
 
 test.describe('catalogue via Productos', () => {
-  test('admin manages product, units and families under Productos', async ({ page }) => {
+  test('admin manages product under Productos; units under Unidades', async ({ page }) => {
     test.setTimeout(90_000);
     await login(page, adminEmail, adminPassword);
     await expect(page).toHaveURL(/\/$/);
 
     await page.goto('/ajustes/productos');
     await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Unidades' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Familias' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Valores de tienda' })).toBeVisible();
-    await shot(page, 'productos', 1280);
-    await shot(page, 'productos', 375);
+    await expect(page.getByRole('button', { name: 'Hacer o elegir foto' })).toHaveCount(0);
+    await shot(page, 'productos-list', { width: 1280, height: 800 });
+    await shot(page, 'productos-list', { width: 768, height: 1024 });
+    await shot(page, 'productos-list', { width: 375, height: 812 });
 
-    const productForm = page.locator('form').filter({ has: page.locator('#producto-nombre') });
     await page.getByRole('button', { name: 'Nuevo producto', exact: true }).click();
+    const form = page.locator('form').filter({ has: page.locator('#producto-nombre') });
+    await expect(form.getByRole('button', { name: 'Hacer o elegir foto' })).toBeVisible();
+    await expect(form.locator('#producto-foto')).toHaveAttribute('accept', 'image/*');
     const productName = `E2E Producto ${Date.now()}`;
-    await page.locator('#producto-nombre').fill(productName);
-    await page.locator('#producto-unidad').selectOption({ index: 1 });
-    await productForm.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await form.locator('#producto-nombre').fill(productName);
+    await form.locator('#producto-unidad').selectOption({ index: 1 });
+    await form.getByRole('button', { name: 'Guardar', exact: true }).click();
     await expect(page.getByText(/Producto (creado|guardado)/)).toBeVisible({ timeout: 15_000 });
+    await shot(page, 'productos-form', { width: 1280, height: 800 });
+    await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.getByText(productName).first()).toBeVisible();
+
+    await page.goto('/ajustes/unidades');
+    await expect(page.getByRole('heading', { name: 'Unidades', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mínimo por defecto' })).toBeVisible();
   });
 
-  test('admin Ajustes tienda redirected; Productos keeps store defaults', async ({ page }) => {
+  test('admin Ajustes tienda redirected; Unidades keeps default min', async ({ page }) => {
     await login(page, adminEmail, adminPassword);
     await page.goto('/ajustes/tienda');
-    await expect(page).toHaveURL(/\/ajustes\/productos\/?$/);
-    await expect(page.getByRole('heading', { name: 'Valores de tienda' })).toBeVisible();
+    await expect(page).toHaveURL(/\/ajustes(\/productos)?\/?$/);
+    await page.goto('/ajustes/unidades');
+    await expect(page.getByRole('heading', { name: 'Mínimo por defecto' })).toBeVisible();
   });
 
   test('tienda without elevation cannot open productos', async ({ page }) => {

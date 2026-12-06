@@ -18,6 +18,7 @@ const shotsDir = fs.existsSync('/opt/cursor/artifacts')
 
 const AJUSTES_LINKS = [
   { label: 'Productos', path: /\/ajustes\/productos\/?$/ },
+  { label: 'Unidades', path: /\/ajustes\/unidades\/?$/ },
   { label: 'Empleados', path: /\/ajustes\/empleados\/?$/ },
   { label: 'Proveedores', path: /\/ajustes\/proveedores\/?$/ },
   { label: 'Usuarios', path: /\/ajustes\/usuarios\/?$/ },

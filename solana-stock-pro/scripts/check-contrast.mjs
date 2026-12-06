@@ -64,6 +64,7 @@ function ratio(a, b) {
 const pairDefs = [
   { name: 'ink on harina', fg: 'color-text', bg: 'color-harina', min: 4.5, role: 'text' },
   { name: 'muted on harina', fg: 'color-text-muted', bg: 'color-harina', min: 4.5, role: 'text' },
+  { name: 'muted on surface-warm (conteo CTA disabled)', fg: 'color-text-muted', bg: 'color-surface-warm', min: 4.5, role: 'text' },
   { name: 'faint on harina', fg: 'color-text-faint', bg: 'color-harina', min: 4.5, role: 'text' },
   { name: 'faint on white', fg: 'color-text-faint', bg: 'color-sal', min: 4.5, role: 'text' },
   { name: 'link on harina', fg: 'color-link', bg: 'color-harina', min: 4.5, role: 'text' },

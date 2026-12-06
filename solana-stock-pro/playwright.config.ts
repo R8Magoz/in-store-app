@@ -2,9 +2,26 @@ import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
+import { assertE2eApiAllowed, resolveTestDatabaseUrl } from './tests/e2e/test-db.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(root, 'backend', '.env') });
+
+const testDbUrl = resolveTestDatabaseUrl();
+const apiBase = process.env.E2E_API_BASE || 'http://127.0.0.1:4000';
+const webBase = process.env.E2E_WEB_BASE || 'http://127.0.0.1:5173';
+assertE2eApiAllowed(apiBase);
+
+/** Isolated DB for the E2E API process — never the shared app DATABASE_URL. */
+const e2eEnv = {
+  ...process.env,
+  DATABASE_URL: testDbUrl,
+  DATABASE_URL_TEST: testDbUrl,
+  TEST_DATABASE_URL: testDbUrl,
+  AUTH_TEST_MODE: 'true',
+  PORT: process.env.PORT || '4000',
+  CORS_ORIGIN: webBase,
+};
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -15,7 +32,7 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   globalSetup: './tests/e2e/global-setup.ts',
   use: {
-    baseURL: 'http://127.0.0.1:5173',
+    baseURL: webBase,
     trace: 'on-first-retry',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
@@ -23,16 +40,22 @@ export default defineConfig({
     {
       command: 'npm start',
       cwd: 'backend',
-      url: 'http://127.0.0.1:4000/api/health',
-      reuseExistingServer: !process.env.CI,
+      url: `${apiBase.replace(/\/$/, '')}/api/health`,
+      // Do not reuse a casual local API pointed at the shared DB.
+      reuseExistingServer: process.env.E2E_REUSE_SERVER === '1',
       timeout: 120_000,
+      env: e2eEnv,
     },
     {
       command: 'npm run dev -- --host 127.0.0.1 --port 5173',
       cwd: 'frontend',
-      url: 'http://127.0.0.1:5173',
-      reuseExistingServer: !process.env.CI,
+      url: webBase,
+      reuseExistingServer: process.env.E2E_REUSE_SERVER === '1',
       timeout: 120_000,
+      env: {
+        ...process.env,
+        VITE_API_BASE: '',
+      },
     },
   ],
 });

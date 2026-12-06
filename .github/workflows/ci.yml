@@ -11,6 +11,7 @@ defaults:
 
 env:
   DATABASE_URL: postgresql://solana:solana@127.0.0.1:5432/solana_stock
+  DATABASE_URL_TEST: postgresql://solana:solana@127.0.0.1:5432/solana_stock_test
   TEST_DATABASE_URL: postgresql://solana:solana@127.0.0.1:5432/solana_stock_test
   SESSION_SECRET: ci-session-secret-at-least-32-characters!!
   INITIAL_ADMIN_EMAIL: admin@solana.local
@@ -70,11 +71,19 @@ jobs:
         run: npm ci
         working-directory: solana-stock-pro/frontend
 
-      - name: Migrate and seed
+      - name: Migrate and seed (app DB — not used by tests)
         run: |
           npm run migrate
           npm run seed
         working-directory: solana-stock-pro/backend
+
+      - name: Migrate and seed isolated test DB
+        run: |
+          npm run migrate
+          npm run seed
+        working-directory: solana-stock-pro/backend
+        env:
+          DATABASE_URL: ${{ env.DATABASE_URL_TEST }}
 
       - name: Check
         run: npm run check
@@ -84,12 +93,27 @@ jobs:
         working-directory: solana-stock-pro/backend
         env:
           NODE_ENV: test
+          DATABASE_URL: ${{ env.DATABASE_URL_TEST }}
+          DATABASE_URL_TEST: ${{ env.DATABASE_URL_TEST }}
+          TEST_DATABASE_URL: ${{ env.DATABASE_URL_TEST }}
+
+      # Vitest truncates the test DB; re-seed before Playwright.
+      - name: Re-seed isolated test DB for E2E
+        run: npm run seed
+        working-directory: solana-stock-pro/backend
+        env:
+          DATABASE_URL: ${{ env.DATABASE_URL_TEST }}
 
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
       - name: Playwright E2E
         run: npm run test:e2e
+        env:
+          DATABASE_URL_TEST: ${{ env.DATABASE_URL_TEST }}
+          TEST_DATABASE_URL: ${{ env.DATABASE_URL_TEST }}
+          # Guard: API is localhost; Playwright webServer forces DATABASE_URL=test DB.
+          E2E_API_BASE: http://127.0.0.1:4000
 
       - name: Upload Playwright report
         if: failure()

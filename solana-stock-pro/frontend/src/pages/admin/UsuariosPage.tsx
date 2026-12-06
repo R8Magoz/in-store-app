@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { User, UserRow } from '../../api/client';
 import { usersApi } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
@@ -6,16 +7,11 @@ import { SolanaButton } from '../../components/SolanaButton';
 
 const ROLES: { id: 'admin' | 'user'; label: string }[] = [
   { id: 'admin', label: 'Administrador' },
-  { id: 'user', label: 'Usuario' },
+  { id: 'user', label: 'Tablet tienda' },
 ];
 
 function roleLabel(r: string) {
   return ROLES.find((x) => x.id === r)?.label ?? r;
-}
-
-/** Etiqueta de portal según rol */
-function portalAccess(role: string) {
-  return role === 'user' ? 'Tienda' : 'Admin';
 }
 
 type ModalProps = {
@@ -135,7 +131,7 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
     }
   }
 
-  return (
+  return createPortal(
     <div
       className="modal-overlay"
       role="dialog"
@@ -275,7 +271,8 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -331,16 +328,8 @@ export default function UsuariosPage() {
       </div>
 
       <section className="card !p-0 overflow-hidden">
-        <div className="px-4 sm:px-5 py-3 border-b border-border flex flex-wrap items-center justify-between gap-2 bg-surface-warm">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-text">Equipo y accesos</h2>
-          <button
-            type="button"
-            className="text-xs font-semibold text-teja hover:underline underline-offset-2"
-            onClick={() => load()}
-            disabled={busy}
-          >
-            Actualizar lista
-          </button>
+        <div className="px-4 sm:px-5 py-3 border-b border-border bg-surface-warm">
+          <h2 className="text-sm font-semibold text-text">Equipo y accesos</h2>
         </div>
         {loadErr && <p className="p-4 text-rejected-text text-sm">{loadErr}</p>}
         <ul className="divide-y divide-border/70">
@@ -356,18 +345,15 @@ export default function UsuariosPage() {
                 <p className="text-sm text-text-muted truncate">{u.email}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2 lg:gap-3">
-                <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide bg-alpha-teja-7 text-text border border-border/60">
+                <span className="inline-flex items-center rounded-full px-2.5 py-1 text-sm font-semibold bg-alpha-teja-7 text-text border border-border/60">
                   {roleLabel(u.role)}
                 </span>
                 <span
-                  className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
+                  className={`inline-flex rounded-full px-2.5 py-1 text-sm font-semibold ${
                     u.isActive !== false ? 'badge badge--approved' : 'badge badge--pending'
                   }`}
                 >
-                  {u.isActive !== false ? 'Activo' : 'Inactivo'}
-                </span>
-                <span className="inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-sal text-text border border-border/80">
-                  Acceso: {portalAccess(u.role)}
+                  {u.isActive !== false ? 'Activa' : 'Desactivada'}
                 </span>
                 {canEdit(u) ? (
                   <SolanaButton variant="ghost" className="!min-h-[40px] !py-2 !text-xs !px-3" onClick={() => openEdit(u)} disabled={busy}>

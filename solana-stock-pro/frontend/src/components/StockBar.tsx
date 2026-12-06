@@ -1,3 +1,7 @@
+import { stockBarStatusLabel } from './stockBarStatus';
+
+export { stockBarStatusLabel };
+
 type Props = {
   actual: number;
   minimo: number;
@@ -22,7 +26,7 @@ export function StockBar({ actual, minimo, preview = null }: Props) {
   const minPct = pct(minimo);
   const below = fillValue < minimo;
   const barClass = below ? 'bg-pending-text' : 'bg-oliva';
-  const statusLabel = below ? 'Bajo mínimo' : 'OK';
+  const statusLabel = stockBarStatusLabel(fillValue, minimo);
 
   return (
     <div className="space-y-1 min-w-[7rem]">

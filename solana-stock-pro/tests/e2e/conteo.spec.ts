@@ -44,6 +44,12 @@ const viewports = [
 ] as const;
 
 test.describe('WP3 Conteo', () => {
+  test('StockBar: último 10, mín 6 → OK', async () => {
+    const { stockBarStatusLabel } = await import('../../frontend/src/components/stockBarStatus.ts');
+    expect(stockBarStatusLabel(10, 6)).toBe('OK');
+    expect(stockBarStatusLabel(5, 6)).toBe('Bajo mínimo');
+  });
+
   test('+5 −1 Guardar = 4 with min marker; progress strip; unsaved dialog; submit name', async ({
     page,
   }) => {
@@ -97,6 +103,7 @@ test.describe('WP3 Conteo', () => {
     await login(page, userEmail, userPassword);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
+    await expect(page.getByText(/Escopinyes/i)).toHaveCount(0);
 
     const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
     if (await startBtn.isVisible()) await startBtn.click();

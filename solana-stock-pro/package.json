@@ -11,7 +11,8 @@
     "check:backend": "node scripts/check-backend.mjs",
     "test": "npm --prefix backend test",
     "test:e2e": "playwright test",
-    "test:e2e:install": "playwright install chromium"
+    "test:e2e:install": "playwright install chromium",
+    "cleanup:test-data": "node scripts/cleanup-test-data.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

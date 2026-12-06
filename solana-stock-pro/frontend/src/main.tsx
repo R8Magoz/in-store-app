@@ -16,6 +16,7 @@ import { StoreLayout } from './components/StoreLayout';
 import { AjustesLayout } from './components/AjustesLayout';
 import AjustesHub from './pages/AjustesHub';
 import ProductosAjustesPage from './pages/ajustes/ProductosPage';
+import UnidadesPage from './pages/ajustes/UnidadesPage';
 import EmpleadosPage from './pages/ajustes/EmpleadosPage';
 import ExportarPage from './pages/ajustes/ExportarPage';
 import { canAccessAdmin } from './auth/access';
@@ -132,6 +133,7 @@ const router = createBrowserRouter([
                     element: <RequireAdmin />,
                     children: [
                       { path: 'productos', element: <ProductosAjustesPage /> },
+                      { path: 'unidades', element: <UnidadesPage /> },
                       { path: 'empleados', element: <EmpleadosPage /> },
                       { path: 'usuarios', element: <UsuariosPage /> },
                       { path: 'proveedores', element: <DirectorioPage /> },
