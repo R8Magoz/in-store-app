@@ -1,15 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { CountLine, Employee, StockProduct } from '../../api/client';
-import { employeesApi, stockApi, userFacingApiError} from '../../api/client';
+import { employeesApi, stockApi, userFacingApiError } from '../../api/client';
+import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { Field } from '../../components/Field';
 import { fmtQty, productsDueToday } from './conteoScope';
 
 function unusual(counted: number, last: number | null | undefined) {
   if (last == null || last <= 0) return false;
   return counted < last / 3 || counted > last * 3;
 }
+
+type Flagged = {
+  product: StockProduct;
+  line: CountLine;
+  belowMin: boolean;
+  unusual: boolean;
+};
 
 export default function ConteoRevisarPage() {
   const nav = useNavigate();
@@ -25,6 +32,9 @@ export default function ConteoRevisarPage() {
     countedByName: string;
     emailDueAt?: string | null;
     revision: number;
+    submittedAt?: string | null;
+    productCount: number;
+    belowMinCount: number;
   } | null>(null);
 
   const load = useCallback(async () => {
@@ -57,7 +67,6 @@ export default function ConteoRevisarPage() {
   }, [load]);
 
   const due = useMemo(() => productsDueToday(products), [products]);
-  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const lineByProduct = useMemo(() => {
     const map = new Map<string, CountLine>();
     for (const line of lines) map.set(line.productId, line);
@@ -66,20 +75,26 @@ export default function ConteoRevisarPage() {
 
   const summary = useMemo(() => {
     const counted = due.filter((p) => lineByProduct.get(p.id)?.reviewed).length;
-    const below = due.filter((p) => {
+    const flagged: Flagged[] = [];
+    for (const p of due) {
       const line = lineByProduct.get(p.id);
-      if (!line?.reviewed) return false;
-      return p.minStock > 0 && line.countedQty < p.minStock;
-    });
-    const weird = due.filter((p) => {
-      const line = lineByProduct.get(p.id);
-      if (!line?.reviewed) return false;
-      return unusual(line.countedQty, p.lastCountedQty);
-    });
-    return { counted, below, weird, total: due.length };
+      if (!line?.reviewed) continue;
+      const belowMin = p.minStock > 0 && line.countedQty < p.minStock;
+      const isUnusual = unusual(line.countedQty, p.lastCountedQty);
+      if (belowMin || isUnusual) {
+        flagged.push({ product: p, line, belowMin, unusual: isUnusual });
+      }
+    }
+    return {
+      counted,
+      flagged,
+      belowMinCount: flagged.filter((f) => f.belowMin).length,
+      total: due.length,
+    };
   }, [due, lineByProduct]);
 
   const ready = summary.counted === summary.total && summary.total > 0;
+  const canSend = ready && Boolean(employeeId) && !submitting;
 
   async function enviar() {
     if (!sessionId || !employeeId) return;
@@ -91,12 +106,24 @@ export default function ConteoRevisarPage() {
         countedByName: result.session.countedByName || '',
         emailDueAt: result.session.emailDueAt,
         revision: result.session.revision || 1,
+        submittedAt: result.session.submittedAt || null,
+        productCount: summary.total,
+        belowMinCount: summary.belowMinCount,
       });
     } catch (e) {
       setErr(userFacingApiError(e, 'No se pudo enviar el conteo'));
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function corregirProducto(productId: string) {
+    try {
+      sessionStorage.setItem('solana.conteo.corregirProductId', productId);
+    } catch {
+      /* ignore */
+    }
+    nav(`/?corregir=${encodeURIComponent(productId)}`);
   }
 
   if (loading) {
@@ -107,24 +134,39 @@ export default function ConteoRevisarPage() {
     const when = done.emailDueAt
       ? new Date(done.emailDueAt).toLocaleString('es-ES', {
           timeZone: 'Europe/Madrid',
-          dateStyle: 'medium',
-          timeStyle: 'short',
+          day: 'numeric',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : null;
+    const submittedLabel = done.submittedAt
+      ? new Date(done.submittedAt).toLocaleTimeString('es-ES', {
+          timeZone: 'Europe/Madrid',
+          hour: '2-digit',
+          minute: '2-digit',
         })
       : null;
     return (
       <div className="space-y-4 max-w-xl">
         <h1 className="text-2xl text-text">Conteo enviado</h1>
         <p className="text-base text-text">
+          {done.productCount} productos
+          {done.belowMinCount > 0 ? ` · ${done.belowMinCount} bajo mínimo` : ''}
+        </p>
+        <p className="text-base text-text">
           Registrado por <span className="font-semibold">{done.countedByName}</span>
+          {submittedLabel ? ` a las ${submittedLabel}` : null}
           {done.revision > 1 ? ` (corrección nº ${done.revision})` : null}.
         </p>
+        <p className="text-base text-text-muted">Puedes corregirlo hoy hasta las 23:59.</p>
         {when ? (
           <p className="text-base text-text-muted">
-            El resumen por correo se preparará hacia las {when}.
+            El aviso por correo se preparará a partir de las {when}.
           </p>
         ) : null}
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => nav('/')}>Volver al conteo</Button>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <Button onClick={() => nav('/historial')}>Ver en el historial</Button>
           <Button
             variant="secondary"
             onClick={async () => {
@@ -150,7 +192,7 @@ export default function ConteoRevisarPage() {
   }
 
   return (
-    <div className="space-y-4 max-w-2xl pb-16">
+    <div className="space-y-4 max-w-2xl pb-28">
       <div>
         <Link to="/" className="text-base font-semibold text-link">
           ← Volver al conteo
@@ -167,22 +209,74 @@ export default function ConteoRevisarPage() {
         </p>
       ) : null}
 
+      <fieldset className="space-y-2 border-0 p-0 m-0">
+        <legend className="text-lg font-semibold text-text mb-1">¿Quién ha hecho el conteo?</legend>
+        {employees.length === 0 ? (
+          <p className="text-base text-text-muted">No hay empleados activos. Añádelos en Ajustes.</p>
+        ) : (
+          <div role="radiogroup" aria-label="Quién ha hecho el conteo" className="grid gap-2">
+            {employees.map((e) => {
+              const selected = employeeId === e.id;
+              return (
+                <button
+                  key={e.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className={`min-h-14 w-full rounded-xl border px-4 py-3 text-left text-base font-semibold ${
+                    selected
+                      ? 'border-azulejo bg-alpha-teja-7 text-text shadow-card'
+                      : 'border-border bg-sal text-text hover:bg-alpha-teja-7'
+                  }`}
+                  onClick={() => setEmployeeId(e.id)}
+                >
+                  {e.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </fieldset>
+
       {!ready ? (
         <p className="card text-base text-pending-text">
           Todavía faltan productos por guardar. Vuelve al conteo y pulsa Guardar en cada uno.
         </p>
       ) : null}
 
-      {summary.below.length > 0 ? (
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold text-text">Bajo mínimo</h2>
-          <ul className="space-y-1">
-            {summary.below.map((p) => {
-              const line = lineByProduct.get(p.id)!;
+      {summary.flagged.length > 0 ? (
+        <section className="space-y-2" aria-label="Productos a revisar">
+          <h2 className="text-lg font-semibold text-text">Revisa estos productos</h2>
+          <ul className="space-y-2">
+            {summary.flagged.map(({ product: p, line, belowMin, unusual: isUnusual }) => {
+              const unit = p.unitAbrev || '';
               return (
-                <li key={p.id} className="card text-base">
-                  <span className="font-semibold">{p.name}</span>: {fmtQty(line.countedQty)}{' '}
-                  {p.unitAbrev || ''} (mín. {fmtQty(p.minStock)})
+                <li key={p.id} className="card space-y-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-base font-semibold text-text">{p.name}</p>
+                      <p className="text-sm text-text-muted">
+                        {fmtQty(line.countedQty)} {unit}
+                        {belowMin ? ` · mín. ${fmtQty(p.minStock)}` : ''}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {belowMin ? <Badge tone="pending">Bajo mínimo</Badge> : null}
+                        {isUnusual ? (
+                          <Badge tone="pending">
+                            Valor inusual: antes {fmtQty(p.lastCountedQty ?? 0)}
+                            {unit ? ` ${unit}` : ''}
+                          </Badge>
+                        ) : null}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link underline-offset-2 hover:underline shrink-0"
+                      onClick={() => corregirProducto(p.id)}
+                    >
+                      Corregir
+                    </button>
+                  </div>
                 </li>
               );
             })}
@@ -190,46 +284,18 @@ export default function ConteoRevisarPage() {
         </section>
       ) : null}
 
-      {summary.weird.length > 0 ? (
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold text-text">Revisa este valor</h2>
-          <ul className="space-y-1">
-            {summary.weird.map((p) => {
-              const line = lineByProduct.get(p.id)!;
-              return (
-                <li key={p.id} className="card text-base">
-                  <span className="font-semibold">{p.name}</span>: {fmtQty(line.countedQty)}{' '}
-                  {p.unitAbrev || ''} (último {fmtQty(p.lastCountedQty ?? 0)})
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
-
-      <Field
-        id="conteo-empleado"
-        label="¿Quién ha hecho el conteo?"
-        as="select"
-        value={employeeId}
-        onChange={(e) => setEmployeeId(e.target.value)}
-      >
-        <option value="">Elige un nombre</option>
-        {employees.map((e) => (
-          <option key={e.id} value={e.id}>
-            {e.name}
-          </option>
-        ))}
-      </Field>
-
-      <Button
-        className="w-full sm:w-auto"
-        disabled={!ready || !employeeId || submitting}
-        loading={submitting}
-        onClick={() => void enviar()}
-      >
-        Enviar
-      </Button>
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-sal">
+        <div className="mx-auto max-w-6xl px-4 py-3">
+          <Button
+            className={`w-full ${!canSend ? '!bg-surface-warm !text-text !border-border border shadow-none hover:!bg-surface-warm' : ''}`}
+            disabled={!canSend}
+            loading={submitting}
+            onClick={() => void enviar()}
+          >
+            {employeeId ? 'Enviar' : 'Elige tu nombre para enviar'}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

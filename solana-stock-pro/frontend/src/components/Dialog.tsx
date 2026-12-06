@@ -1,7 +1,9 @@
 /**
  * Dialog — modal with focus trap, Escape to close, body scroll lock, and focus return to the trigger.
  * Props: open, title, children, onClose, primaryAction?, secondaryAction?,
- * destructive? (styles primary as danger). Replaces window.confirm in later WPs.
+ * destructive? (styles the primary action as danger; safe action is the filled primary).
+ * Hierarchy: safe = filled primary; destructive = danger, never more prominent.
+ * Order: phone stacked with safe at the bottom; wide screens safe on the right.
  */
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -88,6 +90,47 @@ export function Dialog({
 
   if (!open) return null;
 
+  // DOM order: top/left first, bottom/right second.
+  // Destructive flows: danger first, safe (filled) last → thumb / right.
+  // Normal flows: secondary first, primary last.
+  const footer = destructive ? (
+    <>
+      {primaryAction ? (
+        <Button
+          type="button"
+          variant="danger"
+          loading={primaryAction.loading}
+          onClick={primaryAction.onClick}
+        >
+          {primaryAction.label}
+        </Button>
+      ) : null}
+      {secondaryAction ? (
+        <Button type="button" variant="primary" onClick={secondaryAction.onClick}>
+          {secondaryAction.label}
+        </Button>
+      ) : null}
+    </>
+  ) : (
+    <>
+      {secondaryAction ? (
+        <Button type="button" variant="secondary" onClick={secondaryAction.onClick}>
+          {secondaryAction.label}
+        </Button>
+      ) : null}
+      {primaryAction ? (
+        <Button
+          type="button"
+          variant="primary"
+          loading={primaryAction.loading}
+          onClick={primaryAction.onClick}
+        >
+          {primaryAction.label}
+        </Button>
+      ) : null}
+    </>
+  );
+
   return createPortal(
     <div
       className="modal-overlay"
@@ -106,23 +149,7 @@ export function Dialog({
           {title}
         </h2>
         <div className="text-base text-text space-y-3 mb-4">{children}</div>
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-          {secondaryAction ? (
-            <Button type="button" variant="secondary" onClick={secondaryAction.onClick}>
-              {secondaryAction.label}
-            </Button>
-          ) : null}
-          {primaryAction ? (
-            <Button
-              type="button"
-              variant={destructive ? 'danger' : 'primary'}
-              loading={primaryAction.loading}
-              onClick={primaryAction.onClick}
-            >
-              {primaryAction.label}
-            </Button>
-          ) : null}
-        </div>
+        <div className="flex flex-col sm:flex-row sm:justify-end gap-2">{footer}</div>
       </div>
     </div>,
     document.body,

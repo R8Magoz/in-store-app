@@ -13,14 +13,14 @@ type Props = {
 /**
  * Actual stock against minimum only (target_stock is unused).
  * Scale 0 → 2 × minimum when minimum > 0.
- * No previous value → “Sin registro anterior” (no bar).
+ * No previous value → render nothing (“Sin registro anterior” lives on the info line).
  * No minimum → render nothing (“Sin mínimo” lives on the info line).
  * Status (“OK” / “Bajo mínimo”) lives on the info line, not under the bar.
  */
 export function StockBar({ actual, minimo, preview = null }: Props) {
   const fillValue = preview != null ? preview : actual;
   if (fillValue == null || Number.isNaN(Number(fillValue))) {
-    return <p className="text-sm font-semibold text-text-muted">Sin registro anterior</p>;
+    return null;
   }
 
   if (!(minimo > 0)) {

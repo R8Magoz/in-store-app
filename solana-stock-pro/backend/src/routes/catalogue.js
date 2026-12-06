@@ -802,6 +802,117 @@ router.delete('/suppliers/:id', requireAuth, requireAdmin, async (req, res, next
   }
 });
 
+/**
+ * Merge duplicate supplier into another: reassign product_suppliers, then deactivate source.
+ * Body: { intoSupplierId }
+ */
+router.post('/suppliers/:id/merge', requireAuth, requireAdmin, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const sourceId = String(req.params.id);
+    const intoId = String(req.body?.intoSupplierId || '').trim();
+    if (!intoId) return res.status(400).json({ error: 'Elige el proveedor destino' });
+    if (intoId === sourceId) {
+      return res.status(400).json({ error: 'No puedes fusionar un proveedor consigo mismo' });
+    }
+
+    await client.query('BEGIN');
+    const { rows: sources } = await client.query(`SELECT * FROM suppliers WHERE id = $1 FOR UPDATE`, [
+      sourceId,
+    ]);
+    const { rows: targets } = await client.query(`SELECT * FROM suppliers WHERE id = $1 FOR UPDATE`, [
+      intoId,
+    ]);
+    if (!sources[0]) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Proveedor no encontrado' });
+    }
+    if (!targets[0] || targets[0].is_active === false) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Proveedor destino no encontrado' });
+    }
+
+    const { rows: links } = await client.query(
+      `SELECT product_id, purchase_format, conversion_to_base, purchase_price, purchase_multiple,
+              is_preferred, supplier_sku
+       FROM product_suppliers WHERE supplier_id = $1`,
+      [sourceId],
+    );
+
+    let moved = 0;
+    let skipped = 0;
+    for (const link of links) {
+      const { rows: existing } = await client.query(
+        `SELECT product_id, is_preferred FROM product_suppliers
+         WHERE product_id = $1 AND supplier_id = $2`,
+        [link.product_id, intoId],
+      );
+      if (existing[0]) {
+        if (link.is_preferred && !existing[0].is_preferred) {
+          await client.query(
+            `UPDATE product_suppliers SET is_preferred = FALSE WHERE product_id = $1 AND is_preferred = TRUE`,
+            [link.product_id],
+          );
+          await client.query(
+            `UPDATE product_suppliers SET is_preferred = TRUE WHERE product_id = $1 AND supplier_id = $2`,
+            [link.product_id, intoId],
+          );
+        }
+        await client.query(
+          `DELETE FROM product_suppliers WHERE product_id = $1 AND supplier_id = $2`,
+          [link.product_id, sourceId],
+        );
+        skipped += 1;
+      } else {
+        await client.query(
+          `UPDATE product_suppliers SET supplier_id = $1 WHERE product_id = $2 AND supplier_id = $3`,
+          [intoId, link.product_id, sourceId],
+        );
+        moved += 1;
+      }
+    }
+
+    const { rows: deactivated } = await client.query(
+      `UPDATE suppliers SET is_active = FALSE, updated_at = now(), updated_by = $1
+       WHERE id = $2
+       RETURNING id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active`,
+      [actorUserId(req), sourceId],
+    );
+
+    await writeAudit({
+      actorUserId: actorUserId(req),
+      action: ACTIONS.SUPPLIER_MERGED,
+      entityType: 'supplier',
+      entityId: sourceId,
+      metadata: {
+        intoSupplierId: intoId,
+        intoName: targets[0].name,
+        sourceName: sources[0].name,
+        moved,
+        skipped,
+      },
+      req,
+    });
+
+    await client.query('COMMIT');
+    res.json({
+      supplier: mapSupplier(deactivated[0]),
+      intoSupplier: mapSupplier(targets[0]),
+      moved,
+      skipped,
+    });
+  } catch (e) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      /* ignore */
+    }
+    next(e);
+  } finally {
+    client.release();
+  }
+});
+
 // ─── Products ────────────────────────────────────────────────────────────────
 
 router.get('/products', requireAuth, async (req, res, next) => {

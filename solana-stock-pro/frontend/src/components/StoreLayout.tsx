@@ -1,5 +1,5 @@
 import { Settings } from 'lucide-react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { SolanaLogo } from './SolanaLogo';
 
 const ICON_STROKE = 1.75;
@@ -14,6 +14,7 @@ function segmentClass(isActive: boolean) {
 
 /** Shop shell only (Conteo / Historial). Ajustes uses AjustesLayout. */
 export function StoreLayout() {
+  const location = useLocation();
   return (
     <div className="min-h-dvh flex flex-col bg-harina">
       <header className="sticky top-0 z-40 border-b border-border bg-sal">
@@ -25,7 +26,14 @@ export function StoreLayout() {
             className="mx-auto flex items-center gap-1 rounded-2xl border border-border bg-harina p-1"
             aria-label="Principal"
           >
-            <NavLink to="/" end className={({ isActive }) => segmentClass(isActive)}>
+            <NavLink
+              to="/"
+              end
+              className={() => {
+                const path = location.pathname;
+                return segmentClass(path === '/' || path.startsWith('/conteo'));
+              }}
+            >
               Conteo
             </NavLink>
             <NavLink to="/historial" className={({ isActive }) => segmentClass(isActive)}>

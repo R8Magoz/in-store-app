@@ -185,7 +185,7 @@ test.describe('stock ledger e2e', () => {
     await expect(page.getByRole('heading', { name: 'Revisar y enviar' })).toBeVisible();
     await shot(page, 'close-review', 1280);
     await shot(page, 'close-review', 375);
-    await page.locator('#conteo-empleado').selectOption(employeeId);
+    await page.getByRole('radio').first().click();
     await page.getByRole('button', { name: 'Enviar' }).click();
     await expect(page.getByRole('heading', { name: 'Conteo enviado' })).toBeVisible();
 
