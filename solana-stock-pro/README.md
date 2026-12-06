@@ -118,8 +118,26 @@ Variables ya definidas en el Blueprint (no hace falta inventarlas):
 | `PROXY_SHARED_SECRET` | backend + Pages | Secreto compartido del proxy `/api` (mismo valor en ambos) |
 | `API_ORIGIN` | Pages Function | Origen del API Render, sin path (`https://….onrender.com`) |
 | `VITE_API_BASE` | frontend | Solo si no hay proxy same-origin; **vacío en staging Pages** |
+| `RESEND_API_KEY` | backend | Clave Resend (opcional; sin ella el correo usa proveedor `mock`) |
+| `MAIL_FROM` | backend | Remitente verificado en Resend (no enviar real hasta confirmar la dirección) |
+| `MAIL_PROVIDER` | backend | `mock` (tests / dry-run) o `resend` |
 
 `INITIAL_SUPER_ADMIN_EMAIL` / `INITIAL_SUPER_ADMIN_PASSWORD` siguen admitidos como alias deprecados (aviso en consola).
+
+## Email cron (Cloudflare Worker) — tú lo despliegas
+
+El API expone `POST /api/internal/process-emails` (header `X-Proxy-Secret` = `PROXY_SHARED_SECRET`). Procesa conteos con `email_due_at` vencido (15 min tras enviar/corregir), idempotente con `email_sent_revision`. Destinatarios: admins activos con **Recibe avisos por email**. Domingos (Europe/Madrid) = resumen completo; resto = solo bajo mínimo. Columnas: Producto | Registrado | Mínimo | Faltan para el mínimo | Proveedor.
+
+Worker en `workers/email-cron/`: cron cada 5 minutos; **solo actúa 07:00–23:00 Europe/Madrid**. Si el API responde 5xx/timeout, **reintenta una vez a los 60 s**.
+
+```bash
+cd workers/email-cron
+npx wrangler secret put API_ORIGIN          # https://<api>.onrender.com
+npx wrangler secret put PROXY_SHARED_SECRET # mismo valor que Render
+npx wrangler deploy
+```
+
+Cold start: el primer ping tras dormir Render puede tardar ~1 min; el reintento de 60 s cubre ese caso. Sin `RESEND_API_KEY` / `MAIL_FROM` el backend registra envíos en modo `mock` (stdout + `email_log`) y **no llama a Resend**.
 
 ## Modo prueba
 

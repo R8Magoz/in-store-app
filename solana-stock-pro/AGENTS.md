@@ -6,6 +6,8 @@ Spanish-language stock app. Roles: `admin` | `user`. Shop chrome: sticky header 
 
 **Reserved E2E names:** when `NODE_ENV=production` or `DATABASE_URL` points at Render (`*.render.com` / `dpg-*`), creating/updating employees or products whose name starts with `E2E` returns `400 Nombre reservado para pruebas`. Local/CI test DBs remain allowed.
 
+**Email (WP5):** recipients = active admins with `receives_alerts`. `POST /api/internal/process-emails` + `PROXY_SHARED_SECRET`. Without `RESEND_API_KEY`/`MAIL_FROM` (or `MAIL_PROVIDER=mock`) sends stay mocked — do not send real mail until `MAIL_FROM` is confirmed. Worker: `workers/email-cron/` (you deploy). `AUTH_TEST_MODE` stays on until production cutover.
+
 ## Stack
 
 - **Backend**: Node (ESM) + Express + PostgreSQL + Argon2id sessions

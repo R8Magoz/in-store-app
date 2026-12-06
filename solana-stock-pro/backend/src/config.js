@@ -39,6 +39,7 @@ export const config = {
   initialAdminPassword,
   authTestMode,
   cloudinaryUrl: process.env.CLOUDINARY_URL || null,
+  mailFrom: process.env.MAIL_FROM || null,
   passwordPolicy: {
     minLength: authTestMode ? 4 : 10,
     defaultPassword: authTestMode ? '0000' : null,

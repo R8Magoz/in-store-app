@@ -152,8 +152,9 @@ export default function PlanificarPage() {
     <div className="space-y-4 max-w-5xl">
       <div>
         <h1 className="text-2xl md:text-3xl text-text">Resumen de pedido</h1>
-        <p className="text-sm text-text-muted mt-1 max-w-xl">
-          El sugerido cubre la diferencia hasta el mínimo, en el formato de compra del proveedor preferido.
+        <p className="text-base text-text-muted mt-1 max-w-xl">
+          Stock frente al mínimo y <strong className="font-semibold text-text">Faltan para el mínimo</strong>{' '}
+          (redondeado al pack del proveedor preferido). Usa «Copiar» para el texto del pedido.
         </p>
       </div>
 
@@ -221,6 +222,9 @@ export default function PlanificarPage() {
                 <SolanaButton variant="secondary" className="!text-xs" onClick={() => setMailBlock(block)}>
                   Preparar pedido
                 </SolanaButton>
+                <SolanaButton variant="secondary" className="!text-xs" onClick={() => void copyMail(block)}>
+                  Copiar
+                </SolanaButton>
                 <SolanaButton
                   className="!text-xs"
                   disabled={busyId === block.supplier.id}
@@ -274,17 +278,32 @@ function PlanRow({
           <p className="font-semibold text-sm text-text">{line.productName}</p>
           {badge && <span className={badge.className}>{badge.label}</span>}
         </div>
-        <p className="text-xs text-text-muted mt-1">
-          Act {fmtQty(line.quantity)}
-          {line.unitAbrev ? ` ${line.unitAbrev}` : ''} · mín {fmtQty(line.minStock)} ·{' '}
+        <p className="text-sm text-text-muted mt-1">
+          Registrado{' '}
+          <span className="font-mono tabular-nums">
+            {fmtQty(line.quantity)}
+            {line.unitAbrev ? ` ${line.unitAbrev}` : ''}
+          </span>
+          {' · '}
+          Mínimo{' '}
+          <span className="font-mono tabular-nums">
+            {fmtQty(line.minStock)}
+            {line.unitAbrev ? ` ${line.unitAbrev}` : ''}
+          </span>
+          {' · '}
           {line.purchaseFormat || '—'}
         </p>
-        <p className="text-xs text-text-faint mt-0.5">SKU {line.supplierSku || '—'}</p>
+        <p className="text-sm text-text-muted mt-0.5">
+          Faltan para el mínimo:{' '}
+          <span className="font-mono tabular-nums font-semibold text-text">{fmtQty(line.suggestedQty)}</span>
+          {' · '}
+          SKU {line.supplierSku || '—'}
+        </p>
       </div>
       <div className="flex items-center gap-3 shrink-0">
         <div className="text-center min-w-[3.5rem]">
-          <p className="text-[10px] uppercase font-semibold text-text-muted">Sugerido</p>
-          <p className="text-base font-semibold text-text">{fmtQty(line.suggestedQty)}</p>
+          <p className="text-[10px] uppercase font-semibold text-text-muted">Faltan</p>
+          <p className="text-base font-semibold text-text font-mono tabular-nums">{fmtQty(line.suggestedQty)}</p>
         </div>
         <div className="text-center min-w-[4.25rem]">
           <p className="text-[10px] uppercase font-semibold text-text-muted">Compra</p>
