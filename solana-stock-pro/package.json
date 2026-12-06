@@ -13,6 +13,7 @@
     "test": "npm --prefix backend test",
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install chromium",
+    "screenshots": "SCREENSHOTS=1 playwright test tests/e2e/screenshots.spec.ts --project=chromium",
     "cleanup:test-data": "node scripts/cleanup-test-data.mjs"
   },
   "devDependencies": {
