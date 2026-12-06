@@ -60,6 +60,27 @@ function mapUnit(row) {
   };
 }
 
+function inUseByProductsError(count) {
+  const n = Number(count) || 0;
+  return n === 1 ? 'En uso por 1 producto' : `En uso por ${n} productos`;
+}
+
+async function countActiveProductsUsingUnit(clientOrPool, unitId) {
+  const { rows } = await clientOrPool.query(
+    `SELECT COUNT(*)::int AS n FROM products WHERE unit_base_id = $1 AND is_active = TRUE`,
+    [unitId],
+  );
+  return rows[0]?.n || 0;
+}
+
+async function countActiveProductsUsingFamily(clientOrPool, familyId) {
+  const { rows } = await clientOrPool.query(
+    `SELECT COUNT(*)::int AS n FROM products WHERE family_id = $1 AND is_active = TRUE`,
+    [familyId],
+  );
+  return rows[0]?.n || 0;
+}
+
 function mapFamily(row) {
   return {
     id: row.id,
@@ -367,6 +388,13 @@ router.patch('/units/:id', requireAuth, requireAdmin, async (req, res, next) => 
     if (!name) return res.status(400).json({ error: 'El nombre de la unidad es obligatorio' });
     if (!abrev) return res.status(400).json({ error: 'La abreviatura es obligatoria' });
 
+    if (existing[0].is_active && isActive === false) {
+      const inUse = await countActiveProductsUsingUnit(pool, req.params.id);
+      if (inUse > 0) {
+        return res.status(409).json({ error: inUseByProductsError(inUse) });
+      }
+    }
+
     const { rows } = await pool.query(
       `UPDATE units
        SET name = $1, abrev = $2, sort_order = $3, is_active = $4,
@@ -392,6 +420,10 @@ router.patch('/units/:id', requireAuth, requireAdmin, async (req, res, next) => 
 
 router.delete('/units/:id', requireAuth, requireAdmin, async (req, res, next) => {
   try {
+    const inUse = await countActiveProductsUsingUnit(pool, req.params.id);
+    if (inUse > 0) {
+      return res.status(409).json({ error: inUseByProductsError(inUse) });
+    }
     const { rows } = await pool.query(
       `UPDATE units SET is_active = FALSE, updated_at = now(), updated_by = $1
        WHERE id = $2 AND is_active = TRUE
@@ -527,6 +559,13 @@ router.patch('/families/:id', requireAuth, requireAdmin, async (req, res, next) 
       return res.status(400).json({ error: 'El color debe ser un token de marca válido' });
     }
 
+    if (existing[0].is_active && isActive === false) {
+      const inUse = await countActiveProductsUsingFamily(pool, req.params.id);
+      if (inUse > 0) {
+        return res.status(409).json({ error: inUseByProductsError(inUse) });
+      }
+    }
+
     const { rows } = await pool.query(
       `UPDATE families
        SET name = $1, color_token = $2, sort_order = $3, is_active = $4,
@@ -552,6 +591,10 @@ router.patch('/families/:id', requireAuth, requireAdmin, async (req, res, next) 
 
 router.delete('/families/:id', requireAuth, requireAdmin, async (req, res, next) => {
   try {
+    const inUse = await countActiveProductsUsingFamily(pool, req.params.id);
+    if (inUse > 0) {
+      return res.status(409).json({ error: inUseByProductsError(inUse) });
+    }
     const { rows } = await pool.query(
       `UPDATE families SET is_active = FALSE, updated_at = now(), updated_by = $1
        WHERE id = $2 AND is_active = TRUE
