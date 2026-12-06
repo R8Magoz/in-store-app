@@ -147,10 +147,6 @@ router.get('/counts/sessions', requireAuth, async (req, res, next) => {
                       closer.full_name AS "closedByName",
                       (SELECT COUNT(*)::int FROM count_lines cl WHERE cl.session_id = cs.id AND cl.reviewed = TRUE) AS "lineCount",
                       (SELECT COUNT(*)::int FROM count_lines cl
-                        WHERE cl.session_id = cs.id AND cl.reviewed = TRUE
-                          AND cl.expected_qty IS NOT NULL
-                          AND cl.counted_qty <> cl.expected_qty) AS "alertCount",
-                      (SELECT COUNT(*)::int FROM count_lines cl
                          JOIN products p ON p.id = cl.product_id
                         WHERE cl.session_id = cs.id AND cl.reviewed = TRUE
                           AND p.min_stock > 0 AND cl.counted_qty < p.min_stock) AS "belowMinCount",

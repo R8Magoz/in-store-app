@@ -1,25 +1,42 @@
 import { useState } from 'react';
 import { exportsApi } from '../../api/client';
 import { Button } from '../../components/Button';
+import { ErrorState } from '../../components/ErrorState';
+import { Field } from '../../components/Field';
+import { Toast } from '../../components/Toast';
+import { defaultExportRange } from '../../lib/fechaOperativa';
 
 export default function ExportarPage() {
+  const defaults = defaultExportRange();
+  const [desde, setDesde] = useState(defaults.desde);
+  const [hasta, setHasta] = useState(defaults.hasta);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [ok, setOk] = useState('');
+  const [toast, setToast] = useState('');
 
   async function download() {
     setBusy(true);
     setErr('');
-    setOk('');
+    setToast('');
+    if (!desde || !hasta) {
+      setErr('Indica desde y hasta');
+      setBusy(false);
+      return;
+    }
+    if (desde > hasta) {
+      setErr('Desde debe ser anterior o igual a Hasta');
+      setBusy(false);
+      return;
+    }
     try {
-      const { blob, filename } = await exportsApi.countsXlsx();
+      const { blob, filename } = await exportsApi.countsXlsx({ desde, hasta });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
-      setOk('Descarga lista.');
+      setToast('Excel descargado');
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'No se pudo exportar');
     } finally {
@@ -32,15 +49,30 @@ export default function ExportarPage() {
       <div>
         <h1 className="text-2xl text-text">Exportar a Excel</h1>
         <p className="text-base text-text-muted mt-1">
-          Descarga un libro con tres hojas: Conteos, Correcciones y Productos.
+          Descarga un libro con tres hojas: Conteos, Correcciones y Productos (rango Europe/Madrid).
         </p>
       </div>
-      {err ? (
-        <p className="text-base text-rejected-text" role="alert">
-          {err}
-        </p>
-      ) : null}
-      {ok ? <p className="text-base text-approved-text">{ok}</p> : null}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Field
+          id="export-desde"
+          label="Desde"
+          type="date"
+          value={desde}
+          onChange={(e) => setDesde(e.target.value)}
+        />
+        <Field
+          id="export-hasta"
+          label="Hasta"
+          type="date"
+          value={hasta}
+          onChange={(e) => setHasta(e.target.value)}
+        />
+      </div>
+
+      {err ? <ErrorState message={err} onRetry={() => void download()} /> : null}
+      {toast ? <Toast tone="success" message={toast} /> : null}
+
       <Button onClick={() => void download()} loading={busy} disabled={busy}>
         Descargar Excel
       </Button>

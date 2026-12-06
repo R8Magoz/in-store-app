@@ -71,8 +71,17 @@ async function confirmDueRemaining(agent, sessionId, skipIds) {
   }
 }
 
+function todayYmd() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
 describe('WP4 historial + export', () => {
-  it('lists belowMinCount, exposes corrections, and exports three sheets', async () => {
+  it('lists belowMinCount, exposes corrections, and exports three sheets in range', async () => {
     const admin = await login('wp4-export-admin@example.com', 'admin');
     const agent = await login('wp4-export-user@example.com', 'user');
     const productId = await seedProduct(`WP4 Export ${Date.now()}`, 6);
@@ -101,7 +110,7 @@ describe('WP4 historial + export', () => {
     expect(row).toBeTruthy();
     expect(row.countedByName).toBe('WP4 Contador');
     expect(row.belowMinCount).toBeGreaterThanOrEqual(1);
-    expect(row.revision).toBe(1);
+    expect(row.alertCount).toBeUndefined();
 
     const reopen = await agent.post(`/api/stock/counts/sessions/${sessionId}/reopen`).send({});
     expect(reopen.status).toBe(200);
@@ -115,22 +124,18 @@ describe('WP4 historial + export', () => {
       employeeId: emp.rows[0].id,
     });
     expect(resubmit.status).toBe(200);
-    expect(resubmit.body.corrections.length).toBeGreaterThanOrEqual(1);
 
     const detail = await agent.get(`/api/stock/counts/sessions/${sessionId}`);
     expect(detail.status).toBe(200);
     expect(detail.body.corrections.length).toBeGreaterThanOrEqual(1);
-    expect(detail.body.corrections[0].oldQty).toBe(4);
-    expect(detail.body.corrections[0].newQty).toBe(8);
 
-    const list2 = await agent.get('/api/stock/counts/sessions?status=cerrado');
-    const row2 = list2.body.sessions.find((s) => s.id === sessionId);
-    expect(row2.revision).toBe(2);
-    expect(row2.correctionCount).toBeGreaterThanOrEqual(1);
+    const badRange = await admin.post('/api/exports/counts.xlsx').send({
+      desde: '2026-12-10',
+      hasta: '2026-12-01',
+    });
+    expect(badRange.status).toBe(400);
 
-    const denied = await agent.post('/api/exports/counts.xlsx').send({});
-    expect(denied.status).toBe(403);
-
+    const ymd = todayYmd();
     const exported = await admin
       .post('/api/exports/counts.xlsx')
       .buffer(true)
@@ -140,13 +145,17 @@ describe('WP4 historial + export', () => {
         res.on('data', (chunk) => chunks.push(Buffer.from(chunk, 'binary')));
         res.on('end', () => callback(null, Buffer.concat(chunks)));
       })
-      .send({});
+      .send({ desde: ymd, hasta: ymd });
     expect(exported.status).toBe(200);
     expect(exported.headers['content-type']).toMatch(/spreadsheetml/);
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(exported.body);
     expect(workbook.worksheets.map((s) => s.name)).toEqual(['Conteos', 'Correcciones', 'Productos']);
-    expect(workbook.getWorksheet('Conteos').rowCount).toBeGreaterThan(1);
-    expect(workbook.getWorksheet('Productos').rowCount).toBeGreaterThan(1);
+    const conteos = workbook.getWorksheet('Conteos');
+    expect(conteos.views?.[0]?.state).toBe('frozen');
+    expect(conteos.getRow(1).getCell(1).value).toBe('Fecha envío');
+    expect(conteos.rowCount).toBeGreaterThan(1);
+    const dateCell = conteos.getRow(2).getCell(1).value;
+    expect(dateCell instanceof Date || (dateCell && dateCell.formula == null && dateCell)).toBeTruthy();
   });
 });

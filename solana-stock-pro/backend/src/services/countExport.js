@@ -14,10 +14,66 @@ function styleHeader(row) {
 }
 
 /**
- * Build the counts workbook (Conteos / Correcciones / Productos).
+ * Parse YYYY-MM-DD as Europe/Madrid day bounds in UTC timestamps for SQL.
+ * @param {string} ymd
+ * @param {'start'|'end'} edge
+ */
+export function madridDayBound(ymd, edge) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '').trim());
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  // Approximate Madrid offset: use Intl to get offset for that local noon.
+  const probe = new Date(Date.UTC(y, mo - 1, d, 12, 0, 0));
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Madrid',
+    timeZoneName: 'shortOffset',
+  }).formatToParts(probe);
+  const off = parts.find((p) => p.type === 'timeZoneName')?.value || 'GMT+1';
+  const om = /GMT([+-])(\d+)(?::?(\d+))?/.exec(off);
+  let offsetMin = 60;
+  if (om) {
+    const sign = om[1] === '-' ? -1 : 1;
+    offsetMin = sign * (Number(om[2]) * 60 + Number(om[3] || 0));
+  }
+  if (edge === 'start') {
+    // local 00:00 → UTC
+    return new Date(Date.UTC(y, mo - 1, d, 0, 0, 0) - offsetMin * 60_000);
+  }
+  // local end of day 23:59:59.999
+  return new Date(Date.UTC(y, mo - 1, d, 23, 59, 59, 999) - offsetMin * 60_000);
+}
+
+/**
+ * @param {{ desde: string, hasta: string }} range
+ */
+export function assertExportRange({ desde, hasta }) {
+  const start = madridDayBound(desde, 'start');
+  const end = madridDayBound(hasta, 'end');
+  if (!start || !end) {
+    return { ok: false, status: 400, error: 'Las fechas deben ser AAAA-MM-DD' };
+  }
+  if (start.getTime() > end.getTime()) {
+    return { ok: false, status: 400, error: 'Desde debe ser anterior o igual a Hasta' };
+  }
+  return { ok: true, start, end };
+}
+
+/**
+ * Build the counts workbook (Conteos / Correcciones / Productos) for a Madrid date range.
+ * @param {{ desde: string, hasta: string }} range
  * @returns {Promise<ExcelJS.Buffer>}
  */
-export async function buildCountsWorkbook() {
+export async function buildCountsWorkbook(range) {
+  const checked = assertExportRange(range);
+  if (!checked.ok) {
+    const err = new Error(checked.error);
+    err.status = checked.status;
+    throw err;
+  }
+  const { start, end } = checked;
+
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Solana Stock';
   workbook.created = new Date();
@@ -33,8 +89,11 @@ export async function buildCountsWorkbook() {
             (SELECT COUNT(*)::int FROM count_corrections cc WHERE cc.session_id = cs.id) AS correction_count
      FROM count_sessions cs
      WHERE cs.status = 'cerrado'
+       AND COALESCE(cs.submitted_at, cs.closed_at, cs.started_at) >= $1
+       AND COALESCE(cs.submitted_at, cs.closed_at, cs.started_at) <= $2
      ORDER BY cs.closed_at DESC NULLS LAST, cs.started_at DESC
      LIMIT 500`,
+    [start.toISOString(), end.toISOString()],
   );
 
   const conteos = workbook.addWorksheet('Conteos', {
@@ -64,18 +123,24 @@ export async function buildCountsWorkbook() {
     if (submitted) row.getCell('submittedAt').numFmt = 'dd/mm/yyyy hh:mm';
   }
 
-  const { rows: corrections } = await pool.query(
-    `SELECT cc.created_at, cs.submitted_at, cs.counted_by_name AS session_who,
-            p.name AS product_name, u.abrev AS unit_abrev,
-            cc.old_qty::float8 AS old_qty, cc.new_qty::float8 AS new_qty,
-            cc.employee_name, cc.session_id
-     FROM count_corrections cc
-     JOIN count_sessions cs ON cs.id = cc.session_id
-     JOIN products p ON p.id = cc.product_id
-     LEFT JOIN units u ON u.id = p.unit_base_id
-     ORDER BY cc.created_at DESC
-     LIMIT 2000`,
-  );
+  const sessionIds = sessions.map((s) => s.id);
+  const { rows: corrections } =
+    sessionIds.length === 0
+      ? { rows: [] }
+      : await pool.query(
+          `SELECT cc.created_at, cs.submitted_at, cs.counted_by_name AS session_who,
+                  p.name AS product_name, u.abrev AS unit_abrev,
+                  cc.old_qty::float8 AS old_qty, cc.new_qty::float8 AS new_qty,
+                  cc.employee_name, cc.session_id
+           FROM count_corrections cc
+           JOIN count_sessions cs ON cs.id = cc.session_id
+           JOIN products p ON p.id = cc.product_id
+           LEFT JOIN units u ON u.id = p.unit_base_id
+           WHERE cc.session_id = ANY($1::uuid[])
+           ORDER BY cc.created_at DESC
+           LIMIT 2000`,
+          [sessionIds],
+        );
 
   const corrSheet = workbook.addWorksheet('Correcciones', {
     views: [{ state: 'frozen', ySplit: 1 }],

@@ -19,7 +19,10 @@ import {
   readOfflineSnapshot,
   saveOfflineSnapshot,
 } from './conteoOfflineQueue';
+import { fechaOperativa, madridDayKey } from '../../lib/fechaOperativa';
 import { fmtQty, parseQty, productsDueToday } from './conteoScope';
+
+export { fechaOperativa } from '../../lib/fechaOperativa';
 
 type LineMeta = {
   countedQty: number;
@@ -27,28 +30,6 @@ type LineMeta = {
 };
 
 type RowState = 'empty' | 'dirty' | 'pending' | 'saved' | 'error';
-
-/** Operative date label in Europe/Madrid, lowercase Spanish style. */
-export function fechaOperativa(iso: string, at = new Date(iso)) {
-  return new Intl.DateTimeFormat('es-ES', {
-    timeZone: 'Europe/Madrid',
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(at);
-}
-
-function madridDayKey(iso?: string | null, now = new Date()) {
-  const fmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Madrid',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  if (!iso) return fmt.format(now);
-  return fmt.format(new Date(iso));
-}
 
 function sameLocalDay(iso?: string | null) {
   if (!iso) return false;
