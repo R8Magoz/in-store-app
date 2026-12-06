@@ -272,12 +272,14 @@ export async function closeCountSession(sessionId, actorUserId, options = {}) {
     if (options.submit) {
       const employeeId = options.submit.employeeId;
       const employeeName = options.submit.employeeName;
+      // Only schedule mail when EMAIL_SENDING_ENABLED=true (default off until cutover).
+      const emailSending = process.env.EMAIL_SENDING_ENABLED === 'true';
       const { rows } = await client.query(
         `UPDATE count_sessions
          SET counted_by_employee_id = $1,
              counted_by_name = $2,
              submitted_at = now(),
-             email_due_at = now() + interval '15 minutes',
+             email_due_at = CASE WHEN $4::boolean THEN now() + interval '15 minutes' ELSE NULL END,
              email_sent_at = NULL,
              email_sent_revision = NULL,
              revision = revision + 1
@@ -285,7 +287,7 @@ export async function closeCountSession(sessionId, actorUserId, options = {}) {
          RETURNING id, status, revision, submitted_at AS "submittedAt",
                    email_due_at AS "emailDueAt", counted_by_name AS "countedByName",
                    counted_by_employee_id AS "countedByEmployeeId"`,
-        [employeeId, employeeName, sessionId],
+        [employeeId, employeeName, sessionId, emailSending],
       );
       await client.query(
         `UPDATE count_lines
@@ -439,6 +441,7 @@ export async function submitCountSession(sessionId, actorUserId, { employeeId })
       );
     }
 
+    const emailSending = process.env.EMAIL_SENDING_ENABLED === 'true';
     const { rows } = await client.query(
       `UPDATE count_sessions
        SET status = 'cerrado',
@@ -447,7 +450,7 @@ export async function submitCountSession(sessionId, actorUserId, { employeeId })
            counted_by_employee_id = $2,
            counted_by_name = $3,
            submitted_at = now(),
-           email_due_at = now() + interval '15 minutes',
+           email_due_at = CASE WHEN $5::boolean THEN now() + interval '15 minutes' ELSE NULL END,
            email_sent_at = NULL,
            email_sent_revision = NULL,
            revision = revision + 1
@@ -455,7 +458,7 @@ export async function submitCountSession(sessionId, actorUserId, { employeeId })
        RETURNING id, status, revision, submitted_at AS "submittedAt",
                  email_due_at AS "emailDueAt", counted_by_name AS "countedByName",
                  counted_by_employee_id AS "countedByEmployeeId"`,
-      [actorUserId, employeeId, employee.name, sessionId],
+      [actorUserId, employeeId, employee.name, sessionId, emailSending],
     );
 
     await noteCountClosed(client, sessionId, movements.length);

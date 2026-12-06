@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useBlocker, useNavigate } from 'react-router-dom';
+import { useBlocker, useNavigate, useSearchParams } from 'react-router-dom';
 import type { CountSession, StockProduct } from '../../api/client';
 import { stockApi, userFacingApiError } from '../../api/client';
 import { canAccessAdmin } from '../../auth/access';
@@ -70,6 +70,7 @@ export default function ConteoPage() {
   const { user } = useAuth();
   const isAdmin = canAccessAdmin(user);
   const nav = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<CountSession | null>(null);
   const [closed, setClosed] = useState<CountSession | null>(null);
@@ -90,6 +91,7 @@ export default function ConteoPage() {
   const [userExpanded, setUserExpanded] = useState<Record<string, boolean>>({});
   const loadGen = useRef(0);
   const syncing = useRef(false);
+  const corregirApplied = useRef(false);
 
   const due = useMemo(() => productsDueToday(products), [products]);
 
@@ -187,6 +189,49 @@ export default function ConteoPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Open a product for edit when arriving from Revisar → Corregir.
+  useEffect(() => {
+    if (loading || products.length === 0 || corregirApplied.current) return;
+    let productId = searchParams.get('corregir');
+    if (!productId) {
+      try {
+        productId = sessionStorage.getItem('solana.conteo.corregirProductId');
+      } catch {
+        productId = null;
+      }
+    }
+    if (!productId) return;
+    corregirApplied.current = true;
+    try {
+      sessionStorage.removeItem('solana.conteo.corregirProductId');
+    } catch {
+      /* ignore */
+    }
+    if (searchParams.has('corregir')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('corregir');
+      setSearchParams(next, { replace: true });
+    }
+    const meta = lines[productId];
+    if (meta?.reviewed) {
+      setDrafts((prev) => ({ ...prev, [productId]: String(meta.countedQty) }));
+      setLines((prev) => ({
+        ...prev,
+        [productId]: { countedQty: meta.countedQty, reviewed: false },
+      }));
+    }
+    const product = products.find((p) => p.id === productId);
+    if (product) {
+      const groupId = product.familyId || 'sin-familia';
+      setCollapsed((prev) => ({ ...prev, [groupId]: false }));
+      setUserExpanded((prev) => ({ ...prev, [groupId]: true }));
+    }
+    requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-product-id="${productId}"]`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }, [loading, products, lines, searchParams, setSearchParams]);
 
   const flushQueue = useCallback(async () => {
     if (!session || syncing.current || !navigator.onLine) return;
@@ -423,6 +468,8 @@ export default function ConteoPage() {
     if (product.lastCountedQty != null) {
       const when = relativeLastLabel(product.lastCountedAt);
       parts.push(`Último: ${fmtQty(product.lastCountedQty)} ${unit}${when ? ` (${when})` : ''}`);
+    } else {
+      parts.push('Sin registro anterior');
     }
     if (product.minStock > 0) {
       parts.push(`Mín. ${fmtQty(product.minStock)}`);
@@ -464,14 +511,16 @@ export default function ConteoPage() {
         <p className="text-base text-text">{fechaOperativa(operatingDate)}</p>
       </div>
 
-      {offlineCount > 0 ? (
-        <p className="rounded-xl border border-pending-text/40 bg-pending-bg px-3 py-2 text-sm font-semibold text-pending-text" role="status">
-          Sin conexión: {offlineCount} cambios pendientes
-        </p>
-      ) : null}
-
       <div className="sticky top-[var(--store-header-offset,4.25rem)] z-30 -mx-4 px-4 py-2.5 bg-sal border-b border-border">
         <div className="space-y-2">
+          {offlineCount > 0 ? (
+            <p
+              className="rounded-xl border border-pending-text/40 bg-pending-bg px-3 py-2 text-sm font-semibold text-pending-text"
+              role="status"
+            >
+              Sin conexión: {offlineCount} cambios pendientes
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-base text-text">
               <span className="font-bold">{savedCount}</span> de {total} contados
@@ -479,14 +528,15 @@ export default function ConteoPage() {
                 <span className="text-sm text-pending-text"> · {reviewedCount - savedCount} pendientes de enviar</span>
               ) : null}
             </p>
-            <button
-              type="button"
-              className="min-h-[var(--target-min)] px-3 rounded-xl border border-border text-sm font-semibold text-text"
-              onClick={goNextPending}
-              disabled={allSaved || total === 0}
-            >
-              Siguiente pendiente
-            </button>
+            {!allSaved && total > 0 ? (
+              <button
+                type="button"
+                className="min-h-[var(--target-min)] px-3 rounded-xl border border-border text-sm font-semibold text-text"
+                onClick={goNextPending}
+              >
+                Siguiente pendiente
+              </button>
+            ) : null}
           </div>
           <div
             className="h-2 w-full rounded-full bg-harina border border-border overflow-hidden"
@@ -574,7 +624,10 @@ export default function ConteoPage() {
               }}
             >
               <span className="text-lg font-semibold text-text">{group.name}</span>
-              <span className="text-sm text-text-muted">{pending === 0 ? 'Listo' : `${pending} pendientes`}</span>
+              <span className="text-sm text-text-muted inline-flex items-center gap-1">
+                {pending === 0 ? 'Listo' : `${pending} pendientes`}
+                <span aria-hidden="true">{closedGroup ? '▸' : '▾'}</span>
+              </span>
             </button>
             {!closedGroup &&
               group.products.map((product) => {
@@ -690,25 +743,28 @@ export default function ConteoPage() {
                               </span>
                             ) : null}
                           </button>
-                          <div className="min-w-0 flex-1">
-                            <h2 className="text-base font-semibold text-text">{product.name}</h2>
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <h2 className="text-base font-semibold text-text leading-tight">{product.name}</h2>
                             <p className="text-sm text-text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <span>{info.text}</span>
                               <StatusOnInfo status={info.status} />
                             </p>
+                            <div className="w-full max-w-xs min-[900px]:hidden">
+                              <StockBar actual={barActual} minimo={product.minStock} unidad={unit} />
+                            </div>
                           </div>
                         </div>
-                        <div className="w-full max-w-xs min-[900px]:w-44 min-[900px]:max-w-none min-[900px]:shrink-0">
+                        <div className="hidden min-[900px]:block min-[900px]:w-44 min-[900px]:shrink-0">
                           <StockBar actual={barActual} minimo={product.minStock} unidad={unit} />
                         </div>
-                        <div className="flex flex-nowrap items-end gap-2 shrink-0 w-full min-[900px]:w-auto">
+                        <div className="flex flex-nowrap items-end gap-1.5 shrink-0 w-full min-[900px]:w-auto">
                           <NumberStepper
                             id={`conteo-${product.id}`}
                             label="Cantidad"
                             value={draft}
                             unit={unit}
                             compact
-                            className="min-w-0 flex-1 max-w-[11rem] min-[600px]:max-w-[220px] min-[600px]:flex-none"
+                            className="min-w-0 flex-1 max-w-[9.5rem] min-[600px]:max-w-[11rem] min-[900px]:max-w-[220px] min-[900px]:flex-none"
                             disabled={!session || savingId === product.id}
                             error={errors[product.id]}
                             onChange={(v) => {
@@ -734,7 +790,7 @@ export default function ConteoPage() {
                             onStep={(d) => onStep(product, d)}
                           />
                           <Button
-                            className="shrink-0 !px-3"
+                            className="shrink-0 !px-2.5 !text-sm"
                             onClick={() => void guardar(product)}
                             disabled={!session || savingId === product.id}
                             loading={savingId === product.id}

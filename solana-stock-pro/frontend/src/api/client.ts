@@ -408,6 +408,11 @@ export const catalogueApi = {
   ) => api<{ supplier: Supplier }>(`/api/suppliers/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteSupplier: (id: string) =>
     api<{ supplier: Supplier }>(`/api/suppliers/${id}`, { method: 'DELETE' }),
+  mergeSupplier: (id: string, intoSupplierId: string) =>
+    api<{ supplier: Supplier; intoSupplier: Supplier; moved: number; skipped: number }>(
+      `/api/suppliers/${id}/merge`,
+      { method: 'POST', body: JSON.stringify({ intoSupplierId }) },
+    ),
 
   products: (params?: { q?: string; familyId?: string; inactive?: boolean; limit?: number } | string) => {
     if (typeof params === 'string' || params === undefined) {
