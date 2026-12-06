@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Family, StockProduct, StockMovement } from '../../api/client';
-import { catalogueApi, stockApi } from '../../api/client';
+import { catalogueApi, stockApi, userFacingApiError} from '../../api/client';
 import { canAccessAdmin } from '../../auth/access';
 import { useAuth } from '../../auth/AuthContext';
 import { SolanaButton } from '../../components/SolanaButton';
@@ -37,7 +37,7 @@ export default function StockPage({ basePath }: Props) {
       setProducts(rows);
       setFamilies(famRes.families);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo cargar el stock');
+      setErr(userFacingApiError(e, 'No se pudo cargar el stock'));
     }
   }, [q, familyId]);
 
@@ -53,7 +53,7 @@ export default function StockPage({ basePath }: Props) {
       setMovements(m);
       setSelected({ ...p, quantity });
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo cargar el historial');
+      setErr(userFacingApiError(e, 'No se pudo cargar el historial'));
     }
   }
 
@@ -74,7 +74,7 @@ export default function StockPage({ basePath }: Props) {
       await load();
       await openProduct(selected);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo registrar el movimiento');
+      setErr(userFacingApiError(e, 'No se pudo registrar el movimiento'));
     }
   }
 

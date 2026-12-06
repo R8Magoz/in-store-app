@@ -91,7 +91,9 @@ test.describe('WP3 Conteo offline queue', () => {
     for (let i = 0; i < 3; i++) {
       const card = page.locator(`article[data-name="${names[i]}"]`);
       await expect(card.getByText('Pendiente de enviar')).toBeVisible();
-      await expect(card.locator('input[inputmode="decimal"]')).toHaveValue(String(qtys[i]));
+      // Offline save collapses to saved-card layout (no stepper); qty shows as Registrado.
+      await expect(card.locator('input[inputmode="decimal"]')).toHaveCount(0);
+      await expect(card.getByText(new RegExp(`Registrado:\\s*${qtys[i]}`))).toBeVisible();
     }
 
     const putBodies: string[] = [];

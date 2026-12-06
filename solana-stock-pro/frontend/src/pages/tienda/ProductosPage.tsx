@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ProductHit } from '../../api/client';
-import { catalogueApi } from '../../api/client';
+import { catalogueApi, userFacingApiError} from '../../api/client';
 import { tokenSwatch } from '../admin/catalogo/colorTokens';
 
 export default function ProductosPage() {
@@ -14,7 +14,7 @@ export default function ProductosPage() {
       const { products: rows } = await catalogueApi.products({ q: q.trim() || undefined, limit: 500 });
       setProducts(rows);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudieron cargar los productos');
+      setErr(userFacingApiError(e, 'No se pudieron cargar los productos'));
     }
   }, [q]);
 

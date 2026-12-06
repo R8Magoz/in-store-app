@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { GuideCategory, GuideListItem } from '../../api/client';
-import { guidesApi } from '../../api/client';
+import { guidesApi, userFacingApiError} from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { SolanaButton } from '../../components/SolanaButton';
 
@@ -34,7 +34,7 @@ export default function GuidesListPage({ basePath }: Props) {
       setGuides(list);
       setCategories(cats);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Error al cargar guías');
+      setErr(userFacingApiError(e, 'Error al cargar guías'));
     }
   }
 
@@ -64,7 +64,7 @@ export default function GuidesListPage({ basePath }: Props) {
       });
       nav(`${basePath}/${guide.id}`);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo crear');
+      setErr(userFacingApiError(e, 'No se pudo crear'));
     } finally {
       setBusy(false);
     }

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { defaultExportRange, fechaOperativa, madridDayKey } from './fechaOperativa';
+import {
+  defaultExportRange,
+  fechaOperativa,
+  fechaOperativaConHora,
+  formatExportDay,
+  formatExportRangeSummary,
+  horaOperativa,
+  madridDayKey,
+} from './fechaOperativa';
 
 describe('fechaOperativa', () => {
   it('formats in Europe/Madrid lowercase Spanish', () => {
@@ -12,6 +20,13 @@ describe('fechaOperativa', () => {
     expect(label).toBe(label.toLowerCase());
   });
 
+  it('includes Madrid time on list cards', () => {
+    const withTime = fechaOperativaConHora('2026-12-06T22:24:41.196Z');
+    expect(withTime).toMatch(/·/);
+    expect(horaOperativa('2026-12-06T22:24:41.196Z')).toBe('23:24');
+    expect(withTime).toContain('23:24');
+  });
+
   it('madridDayKey is stable for a known instant', () => {
     expect(madridDayKey('2026-12-06T22:24:41.196Z')).toBe('2026-12-06');
   });
@@ -20,5 +35,13 @@ describe('fechaOperativa', () => {
     const { desde, hasta } = defaultExportRange(new Date('2026-12-06T12:00:00Z'));
     expect(hasta).toBe('2026-12-06');
     expect(desde).toBe('2026-11-07');
+  });
+
+  it('formats export range summary in short Spanish', () => {
+    expect(formatExportDay('2026-11-07')).toMatch(/7\s+nov\s+2026/);
+    expect(formatExportDay('2026-12-06')).toMatch(/6\s+dic\s+2026/);
+    expect(formatExportRangeSummary('2026-11-07', '2026-12-06')).toBe(
+      `${formatExportDay('2026-11-07')} – ${formatExportDay('2026-12-06')}`,
+    );
   });
 });

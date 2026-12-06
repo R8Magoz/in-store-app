@@ -28,13 +28,20 @@ async function login(page: Page, email: string, password: string) {
 }
 
 async function logout(page: Page) {
-  await page.goto('/ajustes');
-  const menuTrigger = page.getByRole('button', { name: 'Elegir sección de Ajustes' });
-  if (await menuTrigger.isVisible()) {
-    await menuTrigger.click();
+  // Tienda sessions need elevation before logout (403 otherwise). Prefer API so
+  // viewport/menu differences don't flake the suite.
+  const me = await page.request.get('/api/auth/me');
+  const role = ((await me.json()).user as { role?: string; elevated?: unknown } | undefined)?.role;
+  if (role === 'user') {
+    const elev = await page.request.post('/api/auth/elevate', {
+      data: { email: adminEmail, password: adminPassword },
+    });
+    expect(elev.ok()).toBeTruthy();
   }
-  await page.getByRole('button', { name: 'Cerrar sesión de la tablet' }).first().click();
-  await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
+  const out = await page.request.post('/api/auth/logout');
+  expect(out.ok()).toBeTruthy();
+  await page.goto('/login');
+  await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible({ timeout: 15_000 });
 }
 
 async function shot(page: Page, name: string, width: number) {

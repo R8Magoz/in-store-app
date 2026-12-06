@@ -91,6 +91,41 @@ describe('catalogue writes require admin', () => {
   });
 });
 
+describe('supplier contact fields', () => {
+  it('stores website and whatsapp on create and patch', async () => {
+    const agent = await loginAs('admin', 'admin-supplier-contact@example.com');
+    const created = await agent.post('/api/suppliers').send({
+      name: 'Contacto Web',
+      contactName: 'Luis',
+      phone: '+34600111222',
+      whatsapp: '+34600999888',
+      email: 'luis@prov.test',
+      website: 'https://prov.test',
+      orderNotes: 'Pedir lunes',
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.supplier).toMatchObject({
+      name: 'Contacto Web',
+      whatsapp: '+34600999888',
+      website: 'https://prov.test',
+    });
+
+    const patched = await agent.patch(`/api/suppliers/${created.body.supplier.id}`).send({
+      whatsapp: '+34600111222',
+      website: 'prov.es',
+    });
+    expect(patched.status).toBe(200);
+    expect(patched.body.supplier.whatsapp).toBe('+34600111222');
+    expect(patched.body.supplier.website).toBe('prov.es');
+
+    const list = await agent.get('/api/suppliers');
+    expect(list.status).toBe(200);
+    const row = list.body.suppliers.find((s) => s.id === created.body.supplier.id);
+    expect(row.productCount).toBe(0);
+    expect(row.website).toBe('prov.es');
+  });
+});
+
 describe('preferred supplier swap', () => {
   it('leaves exactly one preferred after swap in the same transaction', async () => {
     const agent = await loginAs('admin', 'admin-pref@example.com');

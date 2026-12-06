@@ -34,7 +34,7 @@ async function shot(page: Page, name: string, width: number) {
   });
 }
 
-test('admin plans a supplier order and receives it into stock', async ({ page }) => {
+test('admin sees resumen de pedido from latest closed count', async ({ page }) => {
   await login(page);
   await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Principal' });
@@ -46,36 +46,26 @@ test('admin plans a supplier order and receives it into stock', async ({ page })
 
   await page.goto('/ajustes/resumen');
   await expect(page.getByRole('heading', { name: 'Resumen de pedido' })).toBeVisible();
-  const block = page.locator('section').filter({
-    has: page.getByRole('heading', { name: 'Obrador local (Enrich, Ballbeni)' }),
+  await expect(page.getByRole('button', { name: 'Pedido lanzado' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Usar sugerido' })).toHaveCount(0);
+
+  const empty = page.getByText(/Nada por debajo del mínimo en el último conteo/);
+  const copyBtn = page.getByRole('button', { name: 'Copiar lista' });
+  const hasCopy = (await copyBtn.count()) > 0;
+  const hasEmpty = await empty.isVisible().catch(() => false);
+  expect(hasCopy || hasEmpty).toBeTruthy();
+
+  if (hasCopy) {
+    await expect(page.getByText(/Registrado/).first()).toBeVisible();
+    await expect(page.getByText(/Mínimo/).first()).toBeVisible();
+    await expect(page.getByText(/Faltan/).first()).toBeVisible();
+  }
+
+  await shot(page, 'resumen', 1280);
+  await shot(page, 'resumen', 375);
+
+  const create = await page.request.post('/api/orders', {
+    data: { supplierId: '00000000-0000-4000-8000-000000000001', lines: [{ productId: '00000000-0000-4000-8000-000000000002', quantity: 1 }] },
   });
-  const line = block.locator('li').filter({ hasText: 'Croissant (unidad)' });
-  await expect(line).toBeVisible();
-  const regText = (await line.locator('p', { hasText: 'Registrado' }).textContent()) || '';
-  const current = Number(
-    (regText.match(/Registrado\s+([\d.,]+)/)?.[1] || '0').replace(/\./g, '').replace(',', '.'),
-  );
-  await shot(page, 'plan', 1280);
-  await shot(page, 'plan', 375);
-
-  await line.getByLabel('Cantidad de Croissant (unidad)').fill('1');
-  await block.getByRole('button', { name: 'Pedido lanzado' }).click();
-  await expect(page.getByText('Pedido lanzado — Obrador local (Enrich, Ballbeni)')).toBeVisible();
-
-  // Pedidos UI is hidden from Ajustes; receive via API.
-  const ordersRes = await page.request.get('/api/orders');
-  expect(ordersRes.ok()).toBeTruthy();
-  const orders = (await ordersRes.json()).orders as { id: string; status: string }[];
-  const pending = orders.find((o) => o.status === 'enviado') || orders[0];
-  expect(pending).toBeTruthy();
-  const received = await page.request.post(`/api/orders/${pending!.id}/receive`);
-  expect(received.ok()).toBeTruthy();
-
-  const stockRes = await page.request.get('/api/stock');
-  const stockBody = await stockRes.json();
-  const croissant = (stockBody.products as { name: string; quantity: number }[]).find((p) =>
-    p.name.includes('Croissant'),
-  );
-  expect(croissant).toBeTruthy();
-  expect(croissant!.quantity).toBe(current + 1);
+  expect(create.status()).toBe(410);
 });

@@ -35,19 +35,64 @@ async function parseJson<T>(res: Response): Promise<T> {
   return JSON.parse(text) as T;
 }
 
+/** User-facing Spanish messages — never surface raw Error.message / English fetch text. */
+export const MSG_NETWORK =
+  'No hay conexión con el servidor. Comprueba la conexión y vuelve a intentarlo.';
+export const MSG_SERVER =
+  'Algo ha fallado en el servidor. Vuelve a intentarlo en un momento.';
+
+export function userFacingApiError(err: unknown, fallback = MSG_SERVER): string {
+  if (err instanceof ApiError) return err.message;
+  if (err instanceof TypeError) return MSG_NETWORK;
+  if (err instanceof Error) {
+    const raw = err.message || '';
+    if (/failed to fetch|networkerror|load failed|network request failed/i.test(raw)) {
+      return MSG_NETWORK;
+    }
+    if (/internal server error|bad gateway|service unavailable|gateway timeout/i.test(raw)) {
+      return MSG_SERVER;
+    }
+    // Keep Spanish API messages that somehow bypassed ApiError.
+    if (/[áéíóúñü¿¡]|conexión|servidor|contraseña|obligatorio|inválid/i.test(raw)) {
+      return raw;
+    }
+  }
+  return fallback;
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${base}${path}`, {
-    ...init,
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers || {}),
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${base}${path}`, {
+      ...init,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers || {}),
+      },
+    });
+  } catch {
+    throw new ApiError(MSG_NETWORK, 0);
+  }
   const data = await parseJson<{ error?: string } & T>(res);
   if (!res.ok) {
-    const msg = (data as { error?: string }).error || res.statusText;
-    throw new Error(msg);
+    if (res.status >= 500) {
+      throw new ApiError(MSG_SERVER, res.status);
+    }
+    const msg = (data as { error?: string }).error;
+    if (msg && String(msg).trim()) {
+      throw new ApiError(String(msg).trim(), res.status);
+    }
+    throw new ApiError(MSG_SERVER, res.status);
   }
   return data as T;
 }
@@ -195,9 +240,12 @@ export type Supplier = {
   name: string;
   contactName?: string | null;
   phone?: string | null;
+  whatsapp?: string | null;
   email?: string | null;
+  website?: string | null;
   orderNotes?: string | null;
   isActive: boolean;
+  productCount?: number;
 };
 
 export type ProductSupplierLink = {
@@ -243,26 +291,25 @@ export const notificationsApi = {
   markAllRead: () => api<{ ok: boolean }>('/api/notifications/read-all', { method: 'POST', body: '{}' }),
 };
 
-export class ApiError extends Error {
-  status: number;
-  constructor(message: string, status: number) {
-    super(message);
-    this.status = status;
-  }
-}
-
 export async function apiWithStatus<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${base}${path}`, {
-    ...init,
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers || {}),
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${base}${path}`, {
+      ...init,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers || {}),
+      },
+    });
+  } catch {
+    throw new ApiError(MSG_NETWORK, 0);
+  }
   const data = await parseJson<{ error?: string } & T>(res);
   if (!res.ok) {
-    throw new ApiError((data as { error?: string }).error || res.statusText, res.status);
+    if (res.status >= 500) throw new ApiError(MSG_SERVER, res.status);
+    const msg = (data as { error?: string }).error;
+    throw new ApiError(msg && String(msg).trim() ? String(msg).trim() : MSG_SERVER, res.status);
   }
   return data as T;
 }
@@ -341,7 +388,9 @@ export const catalogueApi = {
     name: string;
     contactName?: string | null;
     phone?: string | null;
+    whatsapp?: string | null;
     email?: string | null;
+    website?: string | null;
     orderNotes?: string | null;
   }) => api<{ supplier: Supplier }>('/api/suppliers', { method: 'POST', body: JSON.stringify(body) }),
   patchSupplier: (
@@ -350,7 +399,9 @@ export const catalogueApi = {
       name: string;
       contactName: string | null;
       phone: string | null;
+      whatsapp: string | null;
       email: string | null;
+      website: string | null;
       orderNotes: string | null;
       isActive: boolean;
     }>,
@@ -628,6 +679,35 @@ export const exportsApi = {
 
 export type OrderLevel = 'critico' | 'bajo' | 'ok';
 
+export type ResumenLine = {
+  productId: string;
+  productName: string;
+  unitAbrev?: string | null;
+  registrado: number;
+  minStock: number;
+  faltan: number;
+  purchaseFormat?: string | null;
+};
+
+export type ResumenBlock = {
+  supplier: {
+    id: string | null;
+    name: string;
+    contactName?: string | null;
+    phone?: string | null;
+    whatsapp?: string | null;
+    email?: string | null;
+  };
+  lines: ResumenLine[];
+};
+
+export type OrderResumen = {
+  sessionId: string | null;
+  closedAt: string | null;
+  blocks: ResumenBlock[];
+};
+
+/** @deprecated Legacy plan types; UI uses OrderResumen. */
 export type PlanLine = {
   linkId: string;
   productId: string;
@@ -646,6 +726,7 @@ export type PlanLine = {
   suggestedQty: number;
 };
 
+/** @deprecated Legacy plan types; UI uses OrderResumen. */
 export type PlanBlock = {
   supplier: {
     id: string;
@@ -686,24 +767,9 @@ export type PurchaseOrder = {
 };
 
 export const ordersApi = {
+  resumen: () => api<OrderResumen>('/api/orders/resumen'),
+  /** @deprecated Prefer resumen. */
   plan: () => api<{ blocks: PlanBlock[] }>('/api/orders/plan'),
   list: () => api<{ orders: PurchaseOrder[] }>('/api/orders'),
   get: (id: string) => api<{ order: PurchaseOrder }>(`/api/orders/${id}`),
-  create: (body: { supplierId: string; notes?: string; lines: { productId: string; quantity: number }[] }) =>
-    api<{ order: PurchaseOrder }>('/api/orders', { method: 'POST', body: JSON.stringify(body) }),
-  receive: (id: string) =>
-    api<{ order: PurchaseOrder; movements: StockMovement[] }>(`/api/orders/${id}/receive`, {
-      method: 'POST',
-      body: '{}',
-    }),
-  reopen: (id: string) =>
-    api<{ order: PurchaseOrder; movements: StockMovement[] }>(`/api/orders/${id}/reopen`, {
-      method: 'POST',
-      body: '{}',
-    }),
-  cancel: (id: string) =>
-    api<{ order: PurchaseOrder }>(`/api/orders/${id}/cancel`, {
-      method: 'POST',
-      body: '{}',
-    }),
 };

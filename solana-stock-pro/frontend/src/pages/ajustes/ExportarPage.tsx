@@ -1,30 +1,35 @@
 import { useState } from 'react';
-import { exportsApi } from '../../api/client';
+import { exportsApi, userFacingApiError } from '../../api/client';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
 import { Field } from '../../components/Field';
 import { Toast } from '../../components/Toast';
-import { defaultExportRange } from '../../lib/fechaOperativa';
+import { defaultExportRange, formatExportRangeSummary } from '../../lib/fechaOperativa';
 
 export default function ExportarPage() {
   const defaults = defaultExportRange();
   const [desde, setDesde] = useState(defaults.desde);
   const [hasta, setHasta] = useState(defaults.hasta);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
+  const [fieldErr, setFieldErr] = useState('');
+  const [netErr, setNetErr] = useState('');
   const [toast, setToast] = useState('');
+
+  const rangeSummary =
+    desde && hasta && desde <= hasta ? formatExportRangeSummary(desde, hasta) : '';
 
   async function download() {
     setBusy(true);
-    setErr('');
+    setFieldErr('');
+    setNetErr('');
     setToast('');
     if (!desde || !hasta) {
-      setErr('Indica desde y hasta');
+      setFieldErr('Indica desde y hasta');
       setBusy(false);
       return;
     }
     if (desde > hasta) {
-      setErr('Desde debe ser anterior o igual a Hasta');
+      setFieldErr('Desde debe ser anterior o igual a Hasta');
       setBusy(false);
       return;
     }
@@ -38,7 +43,7 @@ export default function ExportarPage() {
       URL.revokeObjectURL(url);
       setToast('Excel descargado');
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo exportar');
+      setNetErr(userFacingApiError(e, 'No se pudo exportar'));
     } finally {
       setBusy(false);
     }
@@ -49,7 +54,7 @@ export default function ExportarPage() {
       <div>
         <h1 className="text-2xl text-text">Exportar a Excel</h1>
         <p className="text-base text-text-muted mt-1">
-          Descarga un libro con tres hojas: Conteos, Correcciones y Productos (rango Europe/Madrid).
+          Descarga un libro con tres hojas: Conteos, Correcciones y Productos.
         </p>
       </div>
 
@@ -59,18 +64,31 @@ export default function ExportarPage() {
           label="Desde"
           type="date"
           value={desde}
-          onChange={(e) => setDesde(e.target.value)}
+          onChange={(e) => {
+            setDesde(e.target.value);
+            setFieldErr('');
+          }}
+          error={fieldErr && !desde ? fieldErr : undefined}
         />
         <Field
           id="export-hasta"
           label="Hasta"
           type="date"
           value={hasta}
-          onChange={(e) => setHasta(e.target.value)}
+          onChange={(e) => {
+            setHasta(e.target.value);
+            setFieldErr('');
+          }}
+          error={fieldErr || undefined}
         />
       </div>
+      {rangeSummary ? (
+        <p className="text-base text-text-muted" data-testid="export-range-summary">
+          {rangeSummary}
+        </p>
+      ) : null}
 
-      {err ? <ErrorState message={err} onRetry={() => void download()} /> : null}
+      {netErr ? <ErrorState message={netErr} onRetry={() => void download()} /> : null}
       {toast ? <Toast tone="success" message={toast} /> : null}
 
       <Button onClick={() => void download()} loading={busy} disabled={busy}>

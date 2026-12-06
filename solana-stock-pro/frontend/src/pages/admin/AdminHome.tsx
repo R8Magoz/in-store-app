@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { CountSession, StockProduct } from '../../api/client';
-import { stockApi } from '../../api/client';
+import { stockApi, userFacingApiError} from '../../api/client';
 
 export default function AdminHome() {
   const [products, setProducts] = useState<StockProduct[]>([]);
@@ -20,7 +20,7 @@ export default function AdminHome() {
         setProducts(rows);
         setLastCount(sessions[0] ?? null);
       } catch (e) {
-        if (!cancelled) setErr(e instanceof Error ? e.message : 'No se pudo cargar el resumen');
+        if (!cancelled) setErr(userFacingApiError(e, 'No se pudo cargar el resumen'));
       }
     })();
     return () => {

@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { settingsApi } from '../../api/client';
+import { settingsApi, userFacingApiError} from '../../api/client';
 import { Button } from '../../components/Button';
 
 export default function NotificacionesPage() {
@@ -25,7 +25,7 @@ export default function NotificacionesPage() {
       setEmails((settings.notifyEmails || []).join('\n'));
       setMailMsg('Correos de aviso guardados');
     } catch (ex) {
-      setMailMsg(ex instanceof Error ? ex.message : 'No se pudieron guardar los correos');
+      setMailMsg(userFacingApiError(ex, 'No se pudieron guardar los correos'));
     }
   }
 

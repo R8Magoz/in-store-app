@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { PurchaseOrder } from '../../api/client';
-import { ordersApi } from '../../api/client';
-import { SolanaButton } from '../../components/SolanaButton';
+import { ordersApi, userFacingApiError} from '../../api/client';
+import { Button } from '../../components/Button';
 
 function fmtMoney(n: number) {
   return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n);
@@ -45,12 +45,11 @@ function statusBadge(status: PurchaseOrder['status']) {
   return { label: 'Pendiente', className: 'badge badge--pending' };
 }
 
+/** Legacy read-only historial. Mutating pedidos APIs return 410. */
 export default function PedidosPage() {
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
   const [selected, setSelected] = useState<PurchaseOrder | null>(null);
   const [err, setErr] = useState('');
-  const [msg, setMsg] = useState('');
-  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     setErr('');
@@ -58,73 +57,21 @@ export default function PedidosPage() {
       const { orders: rows } = await ordersApi.list();
       setOrders(rows);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo cargar el historial');
+      setErr(userFacingApiError(e, 'No se pudo cargar el historial'));
     }
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   async function openOrder(order: PurchaseOrder) {
     setErr('');
-    setMsg('');
     try {
       const { order: full } = await ordersApi.get(order.id);
       setSelected(full);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo abrir el pedido');
-    }
-  }
-
-  async function receive() {
-    if (!selected) return;
-    setBusy(true);
-    setErr('');
-    setMsg('');
-    try {
-      const { order } = await ordersApi.receive(selected.id);
-      setSelected(order);
-      setMsg('Recepción registrada. El stock ya incluye la entrada.');
-      await load();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo recibir el pedido');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function reopen() {
-    if (!selected || selected.status !== 'recibido') return;
-    setBusy(true);
-    setErr('');
-    setMsg('');
-    try {
-      const { order } = await ordersApi.reopen(selected.id);
-      setSelected(order);
-      setMsg('Pedido reabierto. La recepción se compensó en el libro de stock.');
-      await load();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo reabrir el pedido');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function cancel() {
-    if (!selected) return;
-    setBusy(true);
-    setErr('');
-    setMsg('');
-    try {
-      const { order } = await ordersApi.cancel(selected.id);
-      setSelected(order);
-      setMsg('Pedido cancelado. El stock no cambia.');
-      await load();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo cancelar el pedido');
-    } finally {
-      setBusy(false);
+      setErr(userFacingApiError(e, 'No se pudo abrir el pedido'));
     }
   }
 
@@ -132,9 +79,9 @@ export default function PedidosPage() {
     const badge = statusBadge(selected.status);
     return (
       <div className="space-y-4 max-w-3xl">
-        <SolanaButton variant="secondary" onClick={() => setSelected(null)}>
+        <Button variant="secondary" onClick={() => setSelected(null)}>
           ← Volver
-        </SolanaButton>
+        </Button>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl text-text">{selected.supplierName}</h1>
@@ -147,8 +94,14 @@ export default function PedidosPage() {
           </div>
           <span className={badge.className}>{badge.label}</span>
         </div>
+        <p className="text-sm text-text-muted">
+          Los pedidos están deshabilitados. Usa el{' '}
+          <Link to="/ajustes/resumen" className="font-semibold text-teja hover:underline">
+            resumen de pedido
+          </Link>
+          .
+        </p>
         {err && <p className="text-sm text-rejected-text">{err}</p>}
-        {msg && <p className="text-sm text-approved-text">{msg}</p>}
         <div className="overflow-x-auto border border-border rounded-xl bg-sal">
           <table className="w-full text-sm">
             <thead>
@@ -178,33 +131,6 @@ export default function PedidosPage() {
           </table>
         </div>
         <p className="text-sm font-semibold text-text">Total {fmtMoney(selected.total)}</p>
-        {selected.status === 'enviado' && (
-          <div className="flex flex-wrap gap-2">
-            <SolanaButton disabled={busy} onClick={() => receive()}>
-              Recibir en stock
-            </SolanaButton>
-            <SolanaButton variant="secondary" disabled={busy} onClick={() => cancel()}>
-              Cancelar pedido
-            </SolanaButton>
-          </div>
-        )}
-        {selected.status === 'recibido' && (
-          <div className="space-y-2">
-            <p className="text-sm text-text-muted">
-              Recibido{' '}
-              {selected.receivedAt
-                ? new Date(selected.receivedAt).toLocaleString('es-ES', {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  })
-                : ''}
-              . La entrada quedó en el libro de stock.
-            </p>
-            <SolanaButton variant="secondary" disabled={busy} onClick={() => reopen()}>
-              Reabrir pedido
-            </SolanaButton>
-          </div>
-        )}
       </div>
     );
   }
@@ -214,10 +140,12 @@ export default function PedidosPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl md:text-3xl text-text">Historial de pedidos</h1>
-          <p className="text-sm text-text-muted mt-1">Pedidos lanzados a proveedores. Recibir suma la entrada al stock.</p>
+          <p className="text-sm text-text-muted mt-1">
+            Solo consulta. Crear o recibir pedidos está deshabilitado.
+          </p>
         </div>
         <Link to="/ajustes/resumen" className="text-sm font-semibold text-teja hover:underline underline-offset-2">
-          Planificar pedido
+          Resumen de pedido
         </Link>
       </div>
       {err && <p className="text-sm text-rejected-text">{err}</p>}
@@ -237,7 +165,7 @@ export default function PedidosPage() {
                   <li key={order.id}>
                     <button
                       type="button"
-                      onClick={() => openOrder(order)}
+                      onClick={() => void openOrder(order)}
                       className="w-full text-left card flex flex-wrap items-center justify-between gap-2"
                     >
                       <span>

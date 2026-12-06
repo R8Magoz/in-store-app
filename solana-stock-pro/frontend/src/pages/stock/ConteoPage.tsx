@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useNavigate } from 'react-router-dom';
 import type { CountSession, StockProduct } from '../../api/client';
-import { stockApi } from '../../api/client';
+import { stockApi, userFacingApiError } from '../../api/client';
 import { canAccessAdmin } from '../../auth/access';
 import { useAuth } from '../../auth/AuthContext';
 import { AlertStrip } from '../../components/Alerts';
@@ -76,7 +76,10 @@ export default function ConteoPage() {
   const [products, setProducts] = useState<StockProduct[]>([]);
   const [lines, setLines] = useState<Record<string, LineMeta>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  /** Inline field validation (no Reintentar). */
   const [errors, setErrors] = useState<Record<string, string>>({});
+  /** Network/server failures after Guardar → show Reintentar. */
+  const [saveErrors, setSaveErrors] = useState<Record<string, string>>({});
   const [pendingIds, setPendingIds] = useState<Record<string, true>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
   const [photoProduct, setPhotoProduct] = useState<StockProduct | null>(null);
@@ -174,7 +177,7 @@ export default function ConteoPage() {
       if (typeof navigator !== 'undefined' && !navigator.onLine && restoreFromSnapshot()) {
         // Keep working from the last online snapshot + offline queue.
       } else {
-        setErr(e instanceof Error ? e.message : 'No se pudo cargar el conteo');
+        setErr(userFacingApiError(e, 'No se pudo cargar el conteo'));
       }
     } finally {
       if (gen === loadGen.current) setLoading(false);
@@ -298,22 +301,41 @@ export default function ConteoPage() {
 
   function rowState(productId: string): RowState {
     if (pendingIds[productId]) return 'pending';
-    if (errors[productId]) return 'error';
+    if (saveErrors[productId]) return 'error';
     if (lines[productId]?.reviewed) return 'saved';
     const draft = drafts[productId];
     if (draft != null && draft.trim() !== '') return 'dirty';
     return 'empty';
   }
 
+  function setFieldError(productId: string, message: string | null) {
+    setErrors((prev) => {
+      const next = { ...prev };
+      if (!message) delete next[productId];
+      else next[productId] = message;
+      return next;
+    });
+  }
+
+  function validateDraft(raw: string): string | null {
+    const trimmed = raw.trim();
+    if (trimmed === '') return 'Introduce un número';
+    if (/^-/.test(trimmed) || trimmed.includes('-')) return 'Introduce un número positivo';
+    if (parseQty(trimmed) == null) return 'Introduce un número positivo';
+    return null;
+  }
+
   async function guardar(product: StockProduct) {
     if (!session) return;
     const raw = drafts[product.id] ?? '';
-    const parsed = parseQty(raw);
-    if (parsed == null) {
-      setErrors((prev) => ({ ...prev, [product.id]: 'Introduce un número positivo' }));
+    const fieldErr = validateDraft(raw);
+    if (fieldErr) {
+      setFieldError(product.id, fieldErr);
       return;
     }
-    setErrors((prev) => {
+    const parsed = parseQty(raw) as number;
+    setFieldError(product.id, null);
+    setSaveErrors((prev) => {
       const next = { ...prev };
       delete next[product.id];
       return next;
@@ -321,8 +343,30 @@ export default function ConteoPage() {
     setSavingId(product.id);
     setErr('');
 
+    const markLocalSaved = (qty: number) => {
+      setLines((prev) => {
+        const next = {
+          ...prev,
+          [product.id]: { countedQty: qty, reviewed: true },
+        };
+        saveOfflineSnapshot({
+          session,
+          products,
+          closed,
+          lines: next,
+        });
+        return next;
+      });
+      setDrafts((prev) => {
+        const next = { ...prev };
+        delete next[product.id];
+        return next;
+      });
+    };
+
     if (!navigator.onLine) {
       enqueueSave({ sessionId: session.id, productId: product.id, countedQty: parsed });
+      markLocalSaved(parsed);
       refreshQueueBadge(session.id);
       setSavingId(null);
       return;
@@ -335,24 +379,17 @@ export default function ConteoPage() {
         reviewed: true,
       });
       dequeueSave(session.id, product.id);
-      setLines((prev) => ({
-        ...prev,
-        [product.id]: { countedQty: line.countedQty, reviewed: true },
-      }));
-      setDrafts((prev) => {
-        const next = { ...prev };
-        delete next[product.id];
-        return next;
-      });
+      markLocalSaved(line.countedQty);
       refreshQueueBadge(session.id);
     } catch (e) {
       if (!navigator.onLine) {
         enqueueSave({ sessionId: session.id, productId: product.id, countedQty: parsed });
+        markLocalSaved(parsed);
         refreshQueueBadge(session.id);
       } else {
-        setErrors((prev) => ({
+        setSaveErrors((prev) => ({
           ...prev,
-          [product.id]: e instanceof Error ? e.message : 'Error al guardar',
+          [product.id]: userFacingApiError(e, 'No se pudo guardar. Vuelve a intentarlo.'),
         }));
       }
     } finally {
@@ -486,7 +523,7 @@ export default function ConteoPage() {
                   setLoading(true);
                   await load();
                 } catch (e) {
-                  setErr(e instanceof Error ? e.message : 'No se pudo reabrir');
+                  setErr(userFacingApiError(e, 'No se pudo reabrir'));
                 }
               }}
             >
@@ -511,7 +548,7 @@ export default function ConteoPage() {
               setLoading(true);
               await load();
             } catch (e) {
-              setErr(e instanceof Error ? e.message : 'No se pudo iniciar el conteo');
+              setErr(userFacingApiError(e, 'No se pudo iniciar el conteo'));
             }
           }}
         >
@@ -545,7 +582,17 @@ export default function ConteoPage() {
                 const meta = lines[product.id];
                 const draft = drafts[product.id] ?? '';
                 const unit = product.unitAbrev || 'ud';
-                const registered = meta?.reviewed ? meta.countedQty : null;
+                const queuedQty =
+                  state === 'pending'
+                    ? listQueued(session?.id || undefined).find((q) => q.productId === product.id)
+                        ?.countedQty
+                    : undefined;
+                const registered =
+                  meta?.reviewed
+                    ? meta.countedQty
+                    : queuedQty != null
+                      ? Number(queuedQty)
+                      : null;
                 return (
                   <article
                     key={product.id}
@@ -553,17 +600,26 @@ export default function ConteoPage() {
                     data-name={product.name}
                     className="card"
                   >
-                    {state === 'saved' && registered != null ? (
+                    {(state === 'saved' || state === 'pending') && registered != null ? (
                       (() => {
                         const savedInfo = infoParts(product, registered);
                         return (
                       <div className="flex flex-wrap items-center gap-3 min-[900px]:flex-nowrap">
                         <div className="flex items-center gap-2 min-w-0 flex-1">
-                          <Check className="shrink-0 text-approved-text" size={20} strokeWidth={2.25} aria-hidden="true" />
+                          <Check
+                            className={`shrink-0 ${state === 'pending' ? 'text-pending-text' : 'text-approved-text'}`}
+                            size={20}
+                            strokeWidth={2.25}
+                            aria-hidden="true"
+                          />
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                               <h2 className="text-base font-semibold text-text">{product.name}</h2>
-                              <span className="text-sm font-semibold text-approved-text">Guardado</span>
+                              {state === 'pending' ? (
+                                <span className="text-sm font-semibold text-pending-text">Pendiente de enviar</span>
+                              ) : (
+                                <span className="text-sm font-semibold text-approved-text">Guardado</span>
+                              )}
                             </div>
                             <p className="text-sm text-text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <span>
@@ -583,11 +639,18 @@ export default function ConteoPage() {
                           type="button"
                           className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link underline-offset-2 hover:underline shrink-0"
                           onClick={() => {
-                            setDrafts((prev) => ({ ...prev, [product.id]: '' }));
+                            setDrafts((prev) => ({ ...prev, [product.id]: String(registered) }));
                             setLines((prev) => ({
                               ...prev,
                               [product.id]: { countedQty: registered, reviewed: false },
                             }));
+                            if (session) dequeueSave(session.id, product.id);
+                            refreshQueueBadge(session?.id);
+                            setSaveErrors((prev) => {
+                              const next = { ...prev };
+                              delete next[product.id];
+                              return next;
+                            });
                           }}
                         >
                           Editar
@@ -607,34 +670,38 @@ export default function ConteoPage() {
                         const info = infoParts(product, barActual);
                         return (
                       <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:gap-3">
-                        <button
-                          type="button"
-                          className="shrink-0 self-start rounded-lg focus-visible:ring-2 focus-visible:ring-teja relative"
-                          onClick={() => setPhotoProduct(product)}
-                          aria-label={`Ver foto de ${product.name}`}
-                        >
-                          <ProductThumb
-                            name={product.name}
-                            imgUrl={product.imgUrl}
-                            colorToken={product.familyColorToken}
-                          />
-                          {isAdmin && !product.imgUrl ? (
-                            <span className="absolute -bottom-1 -right-1 rounded bg-sal border border-border px-1 text-[10px] font-bold text-text-faint">
-                              Sin foto
-                            </span>
-                          ) : null}
-                        </button>
-                        <div className="min-w-0 flex-1">
-                          <h2 className="text-base font-semibold text-text">{product.name}</h2>
-                          <p className="text-sm text-text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            <span>{info.text}</span>
-                            <StatusOnInfo status={info.status} />
-                          </p>
+                        <div className="flex items-start gap-3 min-w-0 min-[900px]:contents">
+                          <button
+                            type="button"
+                            className="shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-teja relative self-start"
+                            onClick={() => setPhotoProduct(product)}
+                            aria-label={`Ver foto de ${product.name}`}
+                          >
+                            <ProductThumb
+                              name={product.name}
+                              imgUrl={product.imgUrl}
+                              colorToken={product.familyColorToken}
+                              sizeClass="w-12 h-12"
+                              textClass="text-lg"
+                            />
+                            {isAdmin && !product.imgUrl ? (
+                              <span className="absolute -bottom-1 -right-1 rounded bg-sal border border-border px-1 text-[10px] font-bold text-text-faint">
+                                Sin foto
+                              </span>
+                            ) : null}
+                          </button>
+                          <div className="min-w-0 flex-1">
+                            <h2 className="text-base font-semibold text-text">{product.name}</h2>
+                            <p className="text-sm text-text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <span>{info.text}</span>
+                              <StatusOnInfo status={info.status} />
+                            </p>
+                          </div>
                         </div>
                         <div className="w-full max-w-xs min-[900px]:w-44 min-[900px]:max-w-none min-[900px]:shrink-0">
                           <StockBar actual={barActual} minimo={product.minStock} unidad={unit} />
                         </div>
-                        <div className="flex flex-nowrap items-center gap-2 shrink-0">
+                        <div className="flex flex-nowrap items-end gap-2 shrink-0 w-full min-[900px]:w-auto">
                           <NumberStepper
                             id={`conteo-${product.id}`}
                             label="Cantidad"
@@ -646,33 +713,45 @@ export default function ConteoPage() {
                             error={errors[product.id]}
                             onChange={(v) => {
                               setDrafts((prev) => ({ ...prev, [product.id]: v }));
-                              setErrors((prev) => {
+                              // Don't flag a lone "-" while typing; validate on blur/Guardar.
+                              if (v.trim() === '-' || v.trim() === '') {
+                                setFieldError(product.id, null);
+                              }
+                              setSaveErrors((prev) => {
                                 const next = { ...prev };
                                 delete next[product.id];
                                 return next;
                               });
                             }}
+                            onBlur={() => {
+                              const raw = drafts[product.id] ?? '';
+                              if (raw.trim() === '' || raw.trim() === '-') {
+                                setFieldError(product.id, null);
+                                return;
+                              }
+                              setFieldError(product.id, validateDraft(raw));
+                            }}
                             onStep={(d) => onStep(product, d)}
                           />
                           <Button
-                            className="shrink-0"
+                            className="shrink-0 !px-3"
                             onClick={() => void guardar(product)}
                             disabled={!session || savingId === product.id}
                             loading={savingId === product.id}
                           >
                             Guardar
                           </Button>
-                          {state === 'pending' ? (
-                            <span className="text-sm font-semibold text-pending-text whitespace-nowrap">
-                              Pendiente de enviar
-                            </span>
-                          ) : null}
-                          {state === 'error' ? (
+                        </div>
+                        {state === 'error' && saveErrors[product.id] ? (
+                          <div className="flex flex-wrap items-center gap-2 min-[900px]:basis-full">
+                            <p className="text-sm text-rejected-text" role="alert">
+                              {saveErrors[product.id]}
+                            </p>
                             <Button variant="secondary" onClick={() => void guardar(product)}>
                               Reintentar
                             </Button>
-                          ) : null}
-                        </div>
+                          </div>
+                        ) : null}
                       </div>
                         );
                       })()
