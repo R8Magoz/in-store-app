@@ -1,0 +1,116 @@
+/**
+ * Dialog — modal with focus trap, Escape to close, and focus return to the trigger.
+ * Props: open, title, children, onClose, primaryAction?, secondaryAction?,
+ * destructive? (styles primary as danger). Replaces window.confirm in later WPs.
+ */
+import { useEffect, useId, useRef } from 'react';
+import type { ReactNode } from 'react';
+import { Button } from './Button';
+
+type Action = {
+  label: string;
+  onClick: () => void;
+  loading?: boolean;
+};
+
+type Props = {
+  open: boolean;
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+  primaryAction?: Action;
+  secondaryAction?: Action;
+  destructive?: boolean;
+};
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
+
+export function Dialog({
+  open,
+  title,
+  children,
+  onClose,
+  primaryAction,
+  secondaryAction,
+  destructive,
+}: Props) {
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const previouslyFocused = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    previouslyFocused.current = document.activeElement as HTMLElement | null;
+    const panel = panelRef.current;
+    const focusables = panel ? Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)) : [];
+    (focusables[0] || panel)?.focus();
+
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !panel) return;
+      const nodes = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (el) => !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true',
+      );
+      if (nodes.length === 0) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      previouslyFocused.current?.focus?.();
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div className="modal-overlay" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="modal-panel outline-none"
+        tabIndex={-1}
+      >
+        <h2 id={titleId} className="text-lg font-semibold text-text mb-2">
+          {title}
+        </h2>
+        <div className="text-base text-text space-y-3 mb-4">{children}</div>
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+          {secondaryAction ? (
+            <Button type="button" variant="secondary" onClick={secondaryAction.onClick}>
+              {secondaryAction.label}
+            </Button>
+          ) : null}
+          {primaryAction ? (
+            <Button
+              type="button"
+              variant={destructive ? 'danger' : 'primary'}
+              loading={primaryAction.loading}
+              onClick={primaryAction.onClick}
+            >
+              {primaryAction.label}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default Dialog;
