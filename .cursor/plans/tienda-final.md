@@ -224,7 +224,9 @@ No `count_unit` column. `target_stock` unused / not exposed. Cloudinary + MIME f
 
 ## WP3 — Conteo flow
 
-Branch: `cursor/tienda-conteo-b749`
+Branch: `cursor/tienda-conteo-b749` → polish PRs `#34` / `#35` → close-out `cursor/tienda-conteo-closeout-b749`
+
+**Status: ✅ complete** (core flow + polish + dnd-kit reorder + offline Playwright). Do not reopen WP3 scope except review fixes.
 
 **Do not implement until WP2 review fixes are approved.**
 

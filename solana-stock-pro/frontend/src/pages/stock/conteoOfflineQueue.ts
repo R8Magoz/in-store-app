@@ -1,6 +1,7 @@
 /** Persist pending Conteo Guardar payloads for offline flush. */
 
 const KEY = 'solana.conteo.offlineQueue.v1';
+const SNAP_KEY = 'solana.conteo.offlineSnapshot.v1';
 
 export type ConteoQueueItem = {
   sessionId: string;
@@ -8,6 +9,34 @@ export type ConteoQueueItem = {
   countedQty: number;
   queuedAt: string;
 };
+
+export type ConteoOfflineSnapshot = {
+  session: { id: string; startedAt?: string | null } | null;
+  products: unknown[];
+  closed: unknown | null;
+  lines: Record<string, { countedQty: number; reviewed: boolean }>;
+  savedAt: string;
+};
+
+export function saveOfflineSnapshot(snap: Omit<ConteoOfflineSnapshot, 'savedAt'>) {
+  try {
+    sessionStorage.setItem(SNAP_KEY, JSON.stringify({ ...snap, savedAt: new Date().toISOString() }));
+  } catch {
+    // ignore quota / private mode
+  }
+}
+
+export function readOfflineSnapshot(): ConteoOfflineSnapshot | null {
+  try {
+    const raw = sessionStorage.getItem(SNAP_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed as ConteoOfflineSnapshot;
+  } catch {
+    return null;
+  }
+}
 
 function readRaw(): ConteoQueueItem[] {
   try {
