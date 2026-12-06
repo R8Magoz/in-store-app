@@ -18,7 +18,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Family, Product, Supplier, Unit } from '../../api/client';
-import { catalogueApi, settingsApi } from '../../api/client';
+import { catalogueApi, settingsApi, userFacingApiError} from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
@@ -179,7 +179,7 @@ export default function ProductosPage() {
       setDefaultMinStock(String(settingsRes.settings.defaultMinStock ?? 0));
     } catch (e) {
       setProducts([]);
-      setErr(e instanceof Error ? e.message : 'No se pudo cargar el catálogo');
+      setErr(userFacingApiError(e, 'No se pudo cargar el catálogo'));
     }
   }, []);
 
@@ -246,7 +246,7 @@ export default function ProductosPage() {
       });
       setFormOpen(true);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo abrir el producto');
+      setErr(userFacingApiError(e, 'No se pudo abrir el producto'));
     } finally {
       setBusy(false);
     }
@@ -273,7 +273,7 @@ export default function ProductosPage() {
       setDraft((d) => ({ ...d, imgUrl }));
       setToast('Foto subida');
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo subir la foto');
+      setErr(userFacingApiError(e, 'No se pudo subir la foto'));
     } finally {
       setBusy(false);
     }
@@ -315,7 +315,7 @@ export default function ProductosPage() {
       }
       await load();
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'No se pudo guardar');
+      setErr(userFacingApiError(ex, 'No se pudo guardar'));
     } finally {
       setBusy(false);
     }
@@ -327,7 +327,7 @@ export default function ProductosPage() {
     try {
       await catalogueApi.reorderProducts(next.map((p) => p.id));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo reordenar');
+      setErr(userFacingApiError(e, 'No se pudo reordenar'));
       await load();
     } finally {
       setBusy(false);
@@ -676,13 +676,16 @@ export default function ProductosPage() {
         </div>
 
         {formOpen ? (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-harina p-4 pt-[max(1rem,env(safe-area-inset-top))] lg:static lg:z-auto lg:overflow-visible lg:bg-transparent lg:p-0">
+          <div className="fixed inset-0 z-50 min-h-dvh overflow-y-auto bg-harina p-4 pt-[max(1rem,env(safe-area-inset-top))] lg:static lg:z-auto lg:min-h-0 lg:overflow-visible lg:bg-transparent lg:p-0">
             {formPanel}
           </div>
         ) : null}
       </div>
 
-      <section className="card space-y-3" aria-labelledby="productos-familias">
+      <section
+        className={`card space-y-3 ${formOpen ? 'max-lg:hidden' : ''}`}
+        aria-labelledby="productos-familias"
+      >
         <h2 id="productos-familias" className="text-lg font-semibold text-text">
           Familias
         </h2>
@@ -703,7 +706,7 @@ export default function ProductosPage() {
                       await catalogueApi.patchFamily(f.id, { isActive: false });
                       await load();
                     } catch (e) {
-                      setErr(e instanceof Error ? e.message : 'No se pudo desactivar');
+                      setErr(userFacingApiError(e, 'No se pudo desactivar'));
                     } finally {
                       setBusy(false);
                     }
@@ -736,7 +739,7 @@ export default function ProductosPage() {
                 setFamilyName('');
                 await load();
               } catch (e) {
-                setErr(e instanceof Error ? e.message : 'No se pudo crear la familia');
+                setErr(userFacingApiError(e, 'No se pudo crear la familia'));
               } finally {
                 setBusy(false);
               }

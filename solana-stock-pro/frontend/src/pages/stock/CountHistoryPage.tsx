@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { CountCorrection, CountLine, CountSession } from '../../api/client';
-import { stockApi } from '../../api/client';
+import { stockApi, userFacingApiError} from '../../api/client';
 import { canAccessAdmin } from '../../auth/access';
 import { useAuth } from '../../auth/AuthContext';
 import { Badge } from '../../components/Badge';
@@ -65,7 +65,7 @@ export default function CountHistoryPage() {
       setSessions(rows);
     } catch (e) {
       setSessions([]);
-      setErr(e instanceof Error ? e.message : 'No se pudo cargar el historial');
+      setErr(userFacingApiError(e, 'No se pudo cargar el historial'));
     }
   }, []);
 
@@ -87,7 +87,7 @@ export default function CountHistoryPage() {
         [session.id]: { lines: detail.lines, corrections: detail.corrections || [] },
       }));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo cargar el conteo');
+      setErr(userFacingApiError(e, 'No se pudo cargar el conteo'));
     }
   }
 
@@ -98,7 +98,7 @@ export default function CountHistoryPage() {
       await stockApi.reopenSession(session.id);
       nav('/');
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo reabrir el conteo');
+      setErr(userFacingApiError(e, 'No se pudo reabrir el conteo'));
     } finally {
       setBusyId(null);
     }

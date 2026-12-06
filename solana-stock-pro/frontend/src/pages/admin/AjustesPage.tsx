@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AppSettings } from '../../api/client';
-import { settingsApi } from '../../api/client';
+import { settingsApi, userFacingApiError} from '../../api/client';
 import { EditableNumber } from '../../components/EditableNumber';
 import { EditableText } from '../../components/EditableText';
 import { EditModeBar } from '../../components/EditModeBar';
@@ -26,7 +26,7 @@ export default function AjustesPage() {
       setEditing(false);
       setDirty(false);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudieron cargar los ajustes');
+      setErr(userFacingApiError(e, 'No se pudieron cargar los ajustes'));
     }
   }, []);
 
@@ -88,7 +88,7 @@ export default function AjustesPage() {
       setDirty(false);
       setToast('Ajustes guardados');
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Error al guardar');
+      setErr(userFacingApiError(e, 'Error al guardar'));
     } finally {
       setSaving(false);
     }

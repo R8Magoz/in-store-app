@@ -5,8 +5,9 @@
   "description": "Solana Stock Pro monorepo scripts",
   "type": "module",
   "scripts": {
-    "check": "npm run check:contrast && npm run check:frontend && npm run check:backend",
+    "check": "npm run check:contrast && npm run check:error-copy && npm run check:frontend && npm run check:backend",
     "check:contrast": "node scripts/check-contrast.mjs",
+    "check:error-copy": "node scripts/check-error-copy.mjs",
     "check:frontend": "npm --prefix frontend run typecheck && npm --prefix frontend run build",
     "check:backend": "node scripts/check-backend.mjs",
     "test": "npm --prefix backend test",

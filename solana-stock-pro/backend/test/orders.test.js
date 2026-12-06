@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
-import { getStock, insertMovement } from '../src/services/stock.js';
+import { insertMovement } from '../src/services/stock.js';
 import { suggestedPurchaseQty } from '../src/services/orders.js';
 import { insertUser } from './helpers/users.js';
 
 const app = createApp();
 
 async function loginAs(role, email) {
-  await insertUser(pool, {
+  const user = await insertUser(pool, {
     email,
     password: 'ValidPass12',
     role,
@@ -21,7 +21,7 @@ async function loginAs(role, email) {
     password: 'ValidPass12',
   });
   expect(login.status).toBe(200);
-  return agent;
+  return { agent, userId: user.id };
 }
 
 async function seedCatalog() {
@@ -29,8 +29,9 @@ async function seedCatalog() {
     `INSERT INTO units (name, abrev) VALUES ('Kilos pedido', 'kg') RETURNING id`,
   );
   const supplier = await pool.query(
-    `INSERT INTO suppliers (name, email, contact_name, is_active)
-     VALUES ('Harinas Norte', 'pedidos@harinas.test', 'Ana', TRUE) RETURNING id`,
+    `INSERT INTO suppliers (name, email, contact_name, phone, whatsapp, is_active)
+     VALUES ('Harinas Norte', 'pedidos@harinas.test', 'Ana', '+34600111222', '+34600111222', TRUE)
+     RETURNING id`,
   );
   const product = await pool.query(
     `INSERT INTO products (name, unit_base_id, min_stock, target_stock)
@@ -60,6 +61,22 @@ async function seedCatalog() {
   return { productId: product.rows[0].id, supplierId: supplier.rows[0].id };
 }
 
+async function closeCountWithQty(adminUserId, productId, countedQty) {
+  const session = await pool.query(
+    `INSERT INTO count_sessions (started_by, status, closed_by, closed_at, submitted_at)
+     VALUES ($1, 'cerrado', $1, now(), now())
+     RETURNING id, closed_at`,
+    [adminUserId],
+  );
+  await pool.query(
+    `INSERT INTO count_lines (
+       session_id, product_id, counted_qty, counted_by, reviewed, reviewed_at
+     ) VALUES ($1, $2, $3, $4, TRUE, now())`,
+    [session.rows[0].id, productId, countedQty, adminUserId],
+  );
+  return session.rows[0];
+}
+
 describe('purchase orders', () => {
   it('suggests purchase units from the ledger gap', () => {
     expect(suggestedPurchaseQty(21, 5, 1)).toBe(5);
@@ -68,103 +85,86 @@ describe('purchase orders', () => {
   });
 
   it('refuses the shop role', async () => {
-    const user = await loginAs('user', 'user-orders@example.com');
-    const res = await user.get('/api/orders/plan');
+    const { agent: user } = await loginAs('user', 'user-orders@example.com');
+    const res = await user.get('/api/orders/resumen');
     expect(res.status).toBe(403);
   });
 
-  it('plans from ledger stock, saves an order, and receives it as entrada', async () => {
-    const admin = await loginAs('admin', 'admin-orders@example.com');
+  it('builds resumen from the latest closed count below-min lines', async () => {
+    const { agent: admin, userId } = await loginAs('admin', 'admin-resumen@example.com');
+    const { productId, supplierId } = await seedCatalog();
+
+    await closeCountWithQty(userId, productId, 4);
+
+    const resumen = await admin.get('/api/orders/resumen');
+    expect(resumen.status).toBe(200);
+    expect(resumen.body.closedAt).toBeTruthy();
+    const block = resumen.body.blocks.find((b) => b.supplier.id === supplierId);
+    expect(block).toBeTruthy();
+    const line = block.lines.find((l) => l.productId === productId);
+    expect(line.registrado).toBe(4);
+    expect(line.minStock).toBe(10);
+    // Shortfall 6 → ceil to pack of 5 kg = 2
+    expect(line.faltan).toBe(2);
+    expect(line.purchaseFormat).toBe('Saco 5 kg');
+    expect(line.price).toBeUndefined();
+    expect(line.supplierSku).toBeUndefined();
+  });
+
+  it('returns empty resumen when nothing is below min', async () => {
+    const { agent: admin, userId } = await loginAs('admin', 'admin-resumen-empty@example.com');
+    const { productId } = await seedCatalog();
+    await closeCountWithQty(userId, productId, 12);
+
+    const resumen = await admin.get('/api/orders/resumen');
+    expect(resumen.status).toBe(200);
+    expect(resumen.body.blocks).toEqual([]);
+    expect(resumen.body.closedAt).toBeTruthy();
+  });
+
+  it('keeps GET plan temporarily and disables mutating endpoints with 410', async () => {
+    const { agent: admin } = await loginAs('admin', 'admin-orders-gone@example.com');
     const { productId, supplierId } = await seedCatalog();
 
     const plan = await admin.get('/api/orders/plan');
     expect(plan.status).toBe(200);
-    const block = plan.body.blocks.find((b) => b.supplier.id === supplierId);
-    expect(block).toBeTruthy();
-    const line = block.lines.find((l) => l.productId === productId);
-    expect(line.quantity).toBe(4);
-    expect(line.level).toBe('critico');
-    // Shortfall to minimum 10 − 4 = 6 → ceil to pack of 5 kg = 2
-    expect(line.suggestedQty).toBe(2);
-    expect(line.targetStock).toBeUndefined();
+    expect(Array.isArray(plan.body.blocks)).toBe(true);
 
     const created = await admin.post('/api/orders').send({
       supplierId,
       lines: [{ productId, quantity: 2 }],
     });
-    expect(created.status).toBe(201);
-    expect(created.body.order.status).toBe('enviado');
-    expect(created.body.order.total).toBe(25);
-    expect(created.body.order.lines[0].unitPrice).toBe(12.5);
-    expect(created.body.order.lines[0].conversionToBase).toBe(5);
+    expect(created.status).toBe(410);
+    expect(created.body.error).toMatch(/deshabilitados/i);
 
-    const received = await admin.post(`/api/orders/${created.body.order.id}/receive`).send({});
-    expect(received.status).toBe(200);
-    expect(received.body.order.status).toBe('recibido');
-    expect(received.body.movements).toHaveLength(1);
-    expect(received.body.movements[0].quantity).toBe(10);
-    expect(received.body.movements[0].type).toBe('entrada');
+    const fakeId = '00000000-0000-4000-8000-000000000001';
+    for (const path of [
+      `/api/orders/${fakeId}/receive`,
+      `/api/orders/${fakeId}/reopen`,
+      `/api/orders/${fakeId}/cancel`,
+    ]) {
+      const res = await admin.post(path).send({});
+      expect(res.status).toBe(410);
+    }
+  });
 
-    const stock = await getStock([productId]);
-    expect(stock[0].quantity).toBe(14);
-
-    const again = await admin.post(`/api/orders/${created.body.order.id}/receive`).send({});
-    expect(again.status).toBe(409);
-    const stockAfter = await getStock([productId]);
-    expect(stockAfter[0].quantity).toBe(14);
-
-    const reopened = await admin.post(`/api/orders/${created.body.order.id}/reopen`).send({});
-    expect(reopened.status).toBe(200);
-    expect(reopened.body.order.status).toBe('enviado');
-    expect(reopened.body.movements).toHaveLength(1);
-    expect(reopened.body.movements[0].quantity).toBe(-10);
-    expect(reopened.body.movements[0].type).toBe('entrada');
-    const stockReopened = await getStock([productId]);
-    expect(stockReopened[0].quantity).toBe(4);
-    const movements = await pool.query(
-      `SELECT COUNT(*)::int AS n FROM stock_movements WHERE ref_id = $1`,
-      [created.body.order.id],
+  it('groups products without preferred supplier under Sin proveedor', async () => {
+    const { agent: admin, userId } = await loginAs('admin', 'admin-sin-prov@example.com');
+    const unit = await pool.query(
+      `INSERT INTO units (name, abrev) VALUES ('Unidades sin', 'ud') RETURNING id`,
     );
-    expect(movements.rows[0].n).toBe(2);
-  });
+    const product = await pool.query(
+      `INSERT INTO products (name, unit_base_id, min_stock)
+       VALUES ('Sin preferido', $1, 5) RETURNING id`,
+      [unit.rows[0].id],
+    );
+    await closeCountWithQty(userId, product.rows[0].id, 1);
 
-  it('rounds quantity to the stored precision before the total', async () => {
-    const admin = await loginAs('admin', 'admin-round-order@example.com');
-    const { productId, supplierId } = await seedCatalog();
-    await pool.query('UPDATE product_suppliers SET price = 100 WHERE product_id = $1', [productId]);
-    const created = await admin.post('/api/orders').send({
-      supplierId,
-      lines: [{ productId, quantity: 1.0006 }],
-    });
-    expect(created.status).toBe(201);
-    expect(created.body.order.lines[0].quantity).toBe(1.001);
-    expect(created.body.order.lines[0].subtotal).toBe(100.1);
-    expect(created.body.order.total).toBe(100.1);
-
-    await pool.query('UPDATE product_suppliers SET price = 1 WHERE product_id = $1', [productId]);
-    const half = await admin.post('/api/orders').send({
-      supplierId,
-      lines: [{ productId, quantity: 1.005 }],
-    });
-    expect(half.status).toBe(201);
-    expect(half.body.order.lines[0].subtotal).toBe(1.01);
-    expect(half.body.order.total).toBe(1.01);
-  });
-
-  it('cancel does not change stock', async () => {
-    const admin = await loginAs('admin', 'admin-cancel-order@example.com');
-    const { productId, supplierId } = await seedCatalog();
-    const created = await admin.post('/api/orders').send({
-      supplierId,
-      lines: [{ productId, quantity: 1 }],
-    });
-    expect(created.status).toBe(201);
-    const cancelled = await admin.post(`/api/orders/${created.body.order.id}/cancel`).send({});
-    expect(cancelled.status).toBe(200);
-    expect(cancelled.body.order.status).toBe('cancelado');
-    const stock = await getStock([productId]);
-    expect(stock[0].quantity).toBe(4);
-    const receive = await admin.post(`/api/orders/${created.body.order.id}/receive`).send({});
-    expect(receive.status).toBe(409);
+    const resumen = await admin.get('/api/orders/resumen');
+    expect(resumen.status).toBe(200);
+    const block = resumen.body.blocks.find((b) => b.supplier.id == null);
+    expect(block).toBeTruthy();
+    expect(block.supplier.name).toBe('Sin proveedor');
+    expect(block.lines[0].faltan).toBe(4);
   });
 });

@@ -82,11 +82,13 @@ export function NumberStepper({
           +
         </button>
       </div>
-      {error ? (
-        <p id={`${id}-error`} className="text-sm text-rejected-text" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <p
+        id={`${id}-error`}
+        className={`text-sm min-h-[1.25rem] ${error ? 'text-rejected-text' : 'text-transparent'}`}
+        role={error ? 'alert' : undefined}
+      >
+        {error || '\u00a0'}
+      </p>
     </div>
   );
 }

@@ -29,12 +29,21 @@ async function login(page: Page, email: string, password: string) {
 
 async function logout(page: Page) {
   await page.goto('/ajustes');
+  // Tienda without elevation: only Modo encargado — elevate first to unlock logout.
+  const elevateBtn = page.getByRole('button', { name: 'Entrar como encargado' });
+  if (await elevateBtn.isVisible().catch(() => false)) {
+    await page.locator('#encargado-email').fill(adminEmail);
+    await page.locator('#encargado-clave').fill(adminPassword);
+    await elevateBtn.click();
+    await expect(page.getByRole('button', { name: 'Cerrar sesión de la tablet' }).first()).toBeVisible({
+      timeout: 15_000,
+    });
+  }
   const menuTrigger = page.getByRole('button', { name: 'Elegir sección de Ajustes' });
   if (await menuTrigger.isVisible()) {
     await menuTrigger.click();
   }
   await page.getByRole('button', { name: 'Cerrar sesión de la tablet' }).first().click();
-  // Encargado layout uses a confirm Dialog; AjustesHub (tienda) logs out immediately.
   const dialog = page.getByRole('dialog');
   if (await dialog.isVisible().catch(() => false)) {
     await dialog.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();

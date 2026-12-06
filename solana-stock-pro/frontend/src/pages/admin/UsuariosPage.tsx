@@ -1,7 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { User, UserRow } from '../../api/client';
-import { usersApi } from '../../api/client';
+import { usersApi, userFacingApiError} from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { SolanaButton } from '../../components/SolanaButton';
 
@@ -96,7 +96,7 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
         await onSaved();
         onClose();
       } catch (ex) {
-        setErr(ex instanceof Error ? ex.message : 'Error al guardar');
+        setErr(userFacingApiError(ex, 'Error al guardar'));
       } finally {
         setBusy(false);
       }
@@ -124,7 +124,7 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
         await onSaved();
         onClose();
       } catch (ex) {
-        setErr(ex instanceof Error ? ex.message : 'Error al crear');
+        setErr(userFacingApiError(ex, 'Error al crear'));
       } finally {
         setBusy(false);
       }
@@ -295,7 +295,7 @@ export default function UsuariosPage() {
       const { users } = await usersApi.list();
       setRows(users);
     } catch (e) {
-      setLoadErr(e instanceof Error ? e.message : 'Error al cargar');
+      setLoadErr(userFacingApiError(e, 'Error al cargar'));
     }
   }, []);
 

@@ -71,7 +71,126 @@ function mapOrder(row, lines) {
 }
 
 /**
+ * Products below minimum from the latest closed count, grouped by preferred supplier.
+ * "Registrado" is the counted qty of that session (not live ledger stock).
+ */
+export async function buildOrderResumen() {
+  const { rows: sessions } = await pool.query(
+    `SELECT id, closed_at, submitted_at
+     FROM count_sessions
+     WHERE status = 'cerrado'
+     ORDER BY closed_at DESC NULLS LAST, submitted_at DESC NULLS LAST
+     LIMIT 1`,
+  );
+
+  if (!sessions[0]) {
+    return { sessionId: null, closedAt: null, blocks: [] };
+  }
+
+  const sessionId = sessions[0].id;
+  const closedAt = sessions[0].closed_at || sessions[0].submitted_at || null;
+
+  const { rows } = await pool.query(
+    `SELECT cl.product_id,
+            cl.counted_qty::float8 AS counted_qty,
+            p.name AS product_name,
+            p.min_stock::float8 AS min_stock,
+            u.abrev AS unit_abrev,
+            pref.link_id,
+            pref.supplier_id,
+            pref.supplier_name,
+            pref.contact_name,
+            pref.phone,
+            pref.whatsapp,
+            pref.email,
+            pref.purchase_format,
+            pref.conversion_to_base::float8 AS conversion_to_base,
+            pref.purchase_multiple::float8 AS purchase_multiple
+     FROM count_lines cl
+     JOIN products p ON p.id = cl.product_id AND p.is_active = TRUE
+     LEFT JOIN units u ON u.id = p.unit_base_id
+     LEFT JOIN LATERAL (
+       SELECT ps.id AS link_id,
+              ps.supplier_id,
+              s.name AS supplier_name,
+              s.contact_name,
+              s.phone,
+              s.whatsapp,
+              s.email,
+              ps.purchase_format,
+              ps.conversion_to_base,
+              ps.purchase_multiple
+       FROM product_suppliers ps
+       JOIN suppliers s ON s.id = ps.supplier_id AND s.is_active = TRUE
+       WHERE ps.product_id = p.id AND ps.is_preferred = TRUE
+       LIMIT 1
+     ) pref ON TRUE
+     WHERE cl.session_id = $1
+       AND cl.reviewed = TRUE
+       AND p.min_stock > 0
+       AND cl.counted_qty < p.min_stock
+     ORDER BY COALESCE(pref.supplier_name, '') ASC, p.name ASC`,
+    [sessionId],
+  );
+
+  const bySupplier = new Map();
+  for (const row of rows) {
+    const supplierId = row.supplier_id || null;
+    const key = supplierId || '__sin_proveedor__';
+    if (!bySupplier.has(key)) {
+      bySupplier.set(key, {
+        supplier: supplierId
+          ? {
+              id: supplierId,
+              name: row.supplier_name,
+              contactName: row.contact_name,
+              phone: row.phone,
+              whatsapp: row.whatsapp,
+              email: row.email,
+            }
+          : {
+              id: null,
+              name: 'Sin proveedor',
+              contactName: null,
+              phone: null,
+              whatsapp: null,
+              email: null,
+            },
+        lines: [],
+      });
+    }
+
+    const registrado = Number(row.counted_qty) || 0;
+    const minStock = Number(row.min_stock) || 0;
+    const shortfallBase = Math.max(0, minStock - registrado);
+    const conversion = row.conversion_to_base != null ? Number(row.conversion_to_base) : 1;
+    const multiple = row.purchase_multiple != null ? Number(row.purchase_multiple) : 1;
+    const faltan = suggestedPurchaseQty(shortfallBase, conversion, multiple);
+
+    bySupplier.get(key).lines.push({
+      productId: row.product_id,
+      productName: row.product_name,
+      unitAbrev: row.unit_abrev,
+      registrado,
+      minStock,
+      faltan,
+      purchaseFormat: row.purchase_format || null,
+    });
+  }
+
+  // Keep named suppliers first (alpha), "Sin proveedor" last.
+  const blocks = [...bySupplier.values()].sort((a, b) => {
+    if (a.supplier.id == null) return 1;
+    if (b.supplier.id == null) return -1;
+    return String(a.supplier.name).localeCompare(String(b.supplier.name), 'es');
+  });
+
+  return { sessionId, closedAt, blocks };
+}
+
+/**
  * Preferred-supplier blocks with ledger stock and a suggested purchase qty.
+ * @deprecated Purchase-order planning; prefer buildOrderResumen for the UI.
  */
 export async function buildOrderPlan() {
   const { rows } = await pool.query(

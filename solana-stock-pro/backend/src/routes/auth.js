@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import {
+  actorUserId,
   clearElevation,
   elevationActive,
   ELEVATION_IDLE_MS,
@@ -122,6 +123,12 @@ router.post('/login', loginRateLimiter, async (req, res, next) => {
 
 router.post('/logout', requireAuth, async (req, res, next) => {
   try {
+    // Tienda tablet: only encargado (elevated) or a native admin may sign out.
+    if (req.user.role === 'user' && !elevationActive(req.session)) {
+      return res.status(403).json({
+        error: 'Abre el modo encargado para cerrar la sesión de la tablet.',
+      });
+    }
     const uid = req.user.id;
     await new Promise((resolve, reject) => {
       req.session.destroy((err) => (err ? reject(err) : resolve()));
@@ -271,26 +278,29 @@ router.post('/deelevate', requireAuth, async (req, res, next) => {
 
 router.post('/change-password', requireAuth, async (req, res, next) => {
   try {
-    if (elevationActive(req.session)) {
-      return res.status(403).json({
-        error: 'Gestiona la cuenta Tienda desde una sesión de administrador.',
-      });
-    }
-
     const currentPassword = req.body?.currentPassword;
     const newPassword = req.body?.newPassword;
     const minLen = config.passwordPolicy.minLength;
-    if (!newPassword || String(newPassword).length < minLen) {
-      return res.status(400).json({
-        error: `La nueva contraseña debe tener al menos ${minLen} caracteres`,
-      });
-    }
 
     const { rows } = await pool.query('SELECT password_hash, password_reset_required FROM users WHERE id = $1', [
       req.user.id,
     ]);
     const row = rows[0];
     if (!row) return res.status(401).json({ error: 'No autenticado' });
+
+    // Forced first-login reset may run without elevation. Otherwise Tienda needs encargado.
+    const elevated = elevationActive(req.session);
+    if (req.user.role === 'user' && !row.password_reset_required && !elevated) {
+      return res.status(403).json({
+        error: 'Abre el modo encargado para cambiar la contraseña de la tablet.',
+      });
+    }
+
+    if (!newPassword || String(newPassword).length < minLen) {
+      return res.status(400).json({
+        error: `La nueva contraseña debe tener al menos ${minLen} caracteres`,
+      });
+    }
 
     if (!row.password_reset_required) {
       if (!currentPassword) {
@@ -312,6 +322,14 @@ router.post('/change-password', requireAuth, async (req, res, next) => {
 
     const hash = await argon2.hash(newPassword, { type: argon2.argon2id });
 
+    // Preserve elevation across password change (Tienda account under encargado).
+    const elevationKeep = elevated
+      ? {
+          elevatedAdminId: req.session.elevatedAdminId,
+          elevatedAt: req.session.elevatedAt || Date.now(),
+        }
+      : {};
+
     const { rows: up } = await pool.query(
       `UPDATE users SET password_hash = $1, password_reset_required = false,
          session_version = session_version + 1, updated_at = now(), updated_by = $2
@@ -320,22 +338,27 @@ router.post('/change-password', requireAuth, async (req, res, next) => {
       [hash, req.user.id],
     );
     const u = up[0];
-    await regenerateSession(req, {
-      id: u.id,
-      email: u.email,
-      role: u.role,
-      password_reset_required: u.password_reset_required,
-      session_version: u.session_version,
-    });
+    await regenerateSession(
+      req,
+      {
+        id: u.id,
+        email: u.email,
+        role: u.role,
+        password_reset_required: u.password_reset_required,
+        session_version: u.session_version,
+      },
+      elevationKeep,
+    );
 
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.PASSWORD_CHANGE,
       entityId: req.user.id,
-      metadata: { self: true },
+      metadata: { self: true, elevated: elevated || false },
       req,
     });
 
+    const elevatedOut = elevated ? await elevatedPayload(req) : null;
     res.json({
       user: {
         id: req.user.id,
@@ -343,6 +366,7 @@ router.post('/change-password', requireAuth, async (req, res, next) => {
         fullName: req.user.fullName ?? '',
         role: req.user.role,
         passwordResetRequired: false,
+        elevated: elevatedOut,
       },
     });
   } catch (e) {

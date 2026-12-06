@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useBlocker, useParams } from 'react-router-dom';
 import type { Guide, GuideIngredient, GuideStep, GuideVideo, Unit } from '../../api/client';
-import { ApiError, catalogueApi, guidesApi, videosApi } from '../../api/client';
+import { ApiError, catalogueApi, guidesApi, videosApi, userFacingApiError} from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { EditableNumber } from '../../components/EditableNumber';
 import { EditableSelect } from '../../components/EditableSelect';
@@ -83,7 +83,7 @@ export default function GuideDetailPage({ basePath }: Props) {
     } catch (e) {
       setGuide(null);
       setDraft(null);
-      setErr(e instanceof Error ? e.message : 'No se pudo cargar');
+      setErr(userFacingApiError(e, 'No se pudo cargar'));
     }
   }, [idOrSlug]);
 
@@ -144,7 +144,7 @@ export default function GuideDetailPage({ basePath }: Props) {
         setStepPasteUrl((p) => ({ ...p, [forStepIndex]: '' }));
       }
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo añadir el vídeo');
+      setErr(userFacingApiError(e, 'No se pudo añadir el vídeo'));
     }
   }
 
@@ -207,7 +207,7 @@ export default function GuideDetailPage({ basePath }: Props) {
         setErr(e.message);
         // keep edits on screen
       } else {
-        setErr(e instanceof Error ? e.message : 'Error al guardar');
+        setErr(userFacingApiError(e, 'Error al guardar'));
       }
     } finally {
       setSaving(false);
@@ -224,7 +224,7 @@ export default function GuideDetailPage({ basePath }: Props) {
       setDraft(cloneGuide(saved));
       setToast(publish ? 'Publicada. La tienda ya puede verla.' : 'En borrador. La tienda ya no la ve.');
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo cambiar la publicación');
+      setErr(userFacingApiError(e, 'No se pudo cambiar la publicación'));
     } finally {
       setSaving(false);
     }
