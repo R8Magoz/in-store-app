@@ -46,21 +46,30 @@ test.describe('design review P1', () => {
 
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 30_000 });
-    const card = page.locator('article').first();
-    const input = card.locator('input[inputmode="decimal"]');
-    if (await input.isVisible().catch(() => false)) {
-      await input.fill('1');
-      await page.getByRole('link', { name: 'Historial' }).click();
-      const dialog = page.getByRole('dialog');
-      await expect(dialog).toBeVisible();
-      const buttons = dialog.getByRole('button');
-      await expect(buttons.nth(0)).toHaveText('Salir sin guardar');
-      await expect(buttons.nth(1)).toHaveText('Seguir contando');
-      await expect(buttons.nth(1)).toHaveClass(/btn-primary/);
-      await expect(buttons.nth(0)).toHaveClass(/btn-danger/);
-      await shot(page, '12-dialog-hierarchy', { width: 375, height: 812 });
-      await dialog.getByRole('button', { name: 'Seguir contando' }).click();
-    }
+    // Open a saved card for edit so we can trigger the unsaved leave Dialog.
+    const listo = page.getByRole('button', { name: /Listo/ }).first();
+    await expect(listo).toBeVisible({ timeout: 15_000 });
+    await listo.click();
+    const edit = page.getByRole('button', { name: 'Editar', exact: true }).first();
+    await expect(edit).toBeVisible({ timeout: 10_000 });
+    await edit.click();
+    const input = page
+      .locator('article')
+      .filter({ has: page.getByRole('button', { name: 'Guardar' }) })
+      .locator('input[inputmode="decimal"]')
+      .first();
+    await expect(input).toBeVisible({ timeout: 10_000 });
+    await input.fill('999');
+    await page.getByRole('link', { name: 'Historial' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const buttons = dialog.getByRole('button');
+    await expect(buttons.nth(0)).toHaveText('Salir sin guardar');
+    await expect(buttons.nth(1)).toHaveText('Seguir contando');
+    await expect(buttons.nth(1)).toHaveClass(/btn-primary/);
+    await expect(buttons.nth(0)).toHaveClass(/btn-danger/);
+    await shot(page, '12-dialog-hierarchy', { width: 375, height: 812 });
+    await dialog.getByRole('button', { name: 'Seguir contando' }).click();
   });
 
   test('Revisar requires name; Corregir returns to Conteo', async ({ page }) => {
@@ -143,22 +152,14 @@ test.describe('design review P1', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 30_000 });
-    // Prefer an editable card; open one with Editar if everything is collapsed/saved.
-    let card = page.locator('article').filter({ has: page.getByRole('button', { name: 'Guardar' }) }).first();
-    if (!(await card.isVisible().catch(() => false))) {
-      const edit = page.getByRole('button', { name: 'Editar', exact: true }).first();
-      if (await edit.isVisible().catch(() => false)) {
-        await edit.click();
-      } else {
-        // Expand a collapsed Listo group.
-        const listo = page.getByRole('button', { name: /Listo/ }).first();
-        if (await listo.isVisible().catch(() => false)) await listo.click();
-        const edit2 = page.getByRole('button', { name: 'Editar', exact: true }).first();
-        if (await edit2.isVisible().catch(() => false)) await edit2.click();
-      }
-      card = page.locator('article').filter({ has: page.getByRole('button', { name: 'Guardar' }) }).first();
-    }
-    await expect(card).toBeVisible();
+    const listo = page.getByRole('button', { name: /Listo/ }).first();
+    await expect(listo).toBeVisible({ timeout: 10_000 });
+    await listo.click();
+    const edit = page.getByRole('button', { name: 'Editar', exact: true }).first();
+    await expect(edit).toBeVisible({ timeout: 10_000 });
+    await edit.click();
+    const card = page.locator('article').filter({ has: page.getByRole('button', { name: 'Guardar' }) }).first();
+    await expect(card).toBeVisible({ timeout: 10_000 });
     await expect(card.getByRole('button', { name: 'Guardar' })).toBeVisible();
     await expect(card.getByRole('button', { name: /Restar|−/ })).toBeVisible();
     const box = await card.getByRole('button', { name: 'Guardar' }).boundingBox();
@@ -168,6 +169,7 @@ test.describe('design review P1', () => {
       expect(Math.abs(box.y - minus.y)).toBeLessThan(24);
       expect(box.x + box.width).toBeLessThanOrEqual(375 + 8);
     }
+    await expect(card.getByText(/Sin registro anterior|Último:|Registrado:/)).toBeVisible();
     await shot(page, '13-conteo-phone-card', { width: 375, height: 812 });
   });
 });
