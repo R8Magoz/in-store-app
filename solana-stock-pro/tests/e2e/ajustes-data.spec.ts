@@ -28,8 +28,6 @@ test.describe('WP2 Ajustes data', () => {
     await page.locator('#encargado-clave').fill(adminPassword);
     await page.getByRole('button', { name: 'Entrar como encargado' }).click();
     await expect(page.getByText(/Ajustes · Modo encargado:/)).toBeVisible();
-
-    await page.getByRole('link', { name: 'Productos' }).click();
     await expect(page).toHaveURL(/\/ajustes\/productos\/?$/);
     await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible();
     await page.getByRole('button', { name: 'Nuevo producto' }).click();
@@ -38,8 +36,7 @@ test.describe('WP2 Ajustes data', () => {
     await expect(page.locator('#producto-weekday')).toBeVisible();
     await page.locator('#producto-weekday').selectOption('3');
 
-    await page.getByRole('banner').getByRole('link', { name: /Ajustes ·/ }).click();
-    await page.getByRole('link', { name: 'Empleados' }).click();
+    await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('link', { name: 'Empleados' }).click();
     await expect(page).toHaveURL(/\/ajustes\/empleados\/?$/);
     const empName = `E2E Emp ${Date.now()}`;
     await page.locator('#empleado-nombre').fill(empName);

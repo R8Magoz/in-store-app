@@ -56,7 +56,7 @@ WP6 remounts the existing guide pages on `/recetas` and restores the tab. Editin
 | `products.count_frequency` (`daily` \| `weekly`) via `013` | Keep. Add `count_weekday` only. |
 | `count_lines.reviewed`, `expected_qty` via `011` / `012` | Keep. “Filled” = saved line with a quantity (zero allowed; blank is not). |
 | Close allows role `user`; `allowPartial` admin-only | Shop path becomes “Revisar y enviar”. Send disabled until every product in **today’s scope** has a value. |
-| `notify_emails`, Resend via `fetch` | Extend to HTML+text, 15-minute due, summary weekdays, idempotent job. Prefer `resend` package in WP5. |
+| Resend via `fetch` | Extend to HTML+text, 15-minute due, **Sunday (Europe/Madrid) full summary**, idempotent job. Recipients = active admins with `users.receives_alerts` (not `notify_emails`). Prefer `resend` package in WP5. |
 | `img_url`, `unit_base_id`, `min_stock`, `target_stock` | Photo, unit, Mínimo. `target_stock` unused (kept in DB). |
 | Guides tables, API, page files | WP6 remounts. |
 | Session cookie 7 days | WP1 lengthens Tienda session. |
@@ -125,7 +125,7 @@ Shop floor tabs (always visible, ≥ 44px, icon + label ≥ 12px, no horizontal 
 
 Header gear → `/ajustes`, `aria-label="Ajustes"`. Visible to admin accounts and to Tienda only after Modo encargado (or show the gear and gate the page — proposed: gear always visible on tablet so staff can open it, page asks for encargado credentials).
 
-Stock, Merma, Planificar, Pedidos, Directorio, Catálogo, Usuarios leave the main nav. Routes and APIs stay. Ajustes groups: Productos, Empleados, Usuarios, Notificaciones, Resumen de pedido, Exportar a Excel, Recetas (edit). Productos/Empleados in WP2; Resumen/Export/email in WP4–WP5; Recetas edit link in WP6.
+Stock, Merma, Pedidos, Catálogo tabs, Notificaciones, and Ajustes de tienda leave the Ajustes nav (routes redirect to `/ajustes`; APIs/tables stay). Ajustes menu order: Productos, Empleados, Proveedores, Usuarios, Resumen de pedido, Exportar a Excel, Cerrar sesión de la tablet. Units/families + default min / store name live under Productos. Productos/Empleados in WP2; Resumen/Export/email in WP4–WP5.
 
 ### Modo encargado
 
@@ -305,20 +305,21 @@ Branch: `cursor/tienda-email-b749`
 
 ### When / content
 
-15 minutes after send/re-send; (a) any below minimum or (b) summary weekday; no count that day → no email; “último conteo: fecha” next time; Corrección subject after a post-send fix.
+15 minutes after send/re-send; products below minimum (bold) with Registrado | Mínimo | Faltan | Proveedor. **On Sundays (Europe/Madrid)** the email lists **all** products. No count that day → no email; “último conteo: fecha” next time; Corrección subject after a post-send fix.
 
 **Email columns:** Producto | Registrado | Mínimo | **Faltan para el mínimo** | Proveedor.
 
 - **Faltan para el mínimo** = `mínimo − registrado`, rounded **up** to the supplier pack (`conversion_to_base` / `purchase_multiple`), **never negative**.
 - Rows below the minimum in **bold** (+ text marker; never colour alone).
 - No Máximo column.
+- Recipients: active `admin` users with `receives_alerts = true` (Usuarios checkbox). No recipients settings page; no `summary_weekdays` setting.
 
 ### Delivery
 
 - `POST /api/internal/process-emails` + `PROXY_SHARED_SECRET`. Idempotent via `email_sent_revision`.
 - Worker: `solana-stock-pro/workers/email-cron/` + `wrangler.toml`. Cron every 5 minutes, **07:00–23:00 Europe/Madrid only**. On 5xx/timeout, retry once after 60 s.
 - README: step-by-step Worker deploy (**you** run it). `RESEND_API_KEY`, `MAIL_FROM`, `PROXY_SHARED_SECRET` in Render (`sync: false` where secrets).
-- `email_log` table + stdout. Settings: `summary_weekdays`, existing `notify_emails`, test email button.
+- `email_log` table + stdout.
 - Resumen de pedido page: stock vs mínimo / Faltan para el mínimo by supplier, “Copiar”.
 
 ### Acceptance

@@ -38,6 +38,7 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<'admin' | 'user'>('user');
   const [isActive, setIsActive] = useState(true);
+  const [receivesAlerts, setReceivesAlerts] = useState(true);
   const [newPasswordOptional, setNewPasswordOptional] = useState('');
   const [err, setErr] = useState('');
 
@@ -51,11 +52,13 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
       setEmail(editing.email);
       setRole(editing.role === 'admin' ? 'admin' : 'user');
       setIsActive(editing.isActive !== false);
+      setReceivesAlerts(editing.receivesAlerts !== false);
     } else {
       setFullName('');
       setEmail('');
       setRole('user');
       setIsActive(true);
+      setReceivesAlerts(true);
     }
   }, [open, editing]);
 
@@ -89,6 +92,7 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
           email: email.trim(),
           role,
           isActive,
+          receivesAlerts: role === 'admin' ? receivesAlerts : false,
         });
         if (newPasswordOptional) {
           await usersApi.resetPassword(editing.id, newPasswordOptional);
@@ -234,6 +238,17 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
               </div>
             )}
           </div>
+          {(role === 'admin' || editing?.role === 'admin') && (
+            <label className="inline-flex items-center gap-3 rounded-[7px] border border-border px-3 py-2 min-h-[44px] bg-sal cursor-pointer hover:bg-alpha-teja-7/80">
+              <input
+                type="checkbox"
+                checked={receivesAlerts}
+                onChange={(e) => setReceivesAlerts(e.target.checked)}
+                className="rounded border-border text-text focus:ring-teja"
+              />
+              <span className="text-sm font-semibold text-text">Recibe avisos por email</span>
+            </label>
+          )}
           {editing && (
             <div>
               <label className="lbl">

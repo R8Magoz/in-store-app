@@ -1,9 +1,10 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import type { Family, Product, Supplier, Unit } from '../../api/client';
-import { catalogueApi } from '../../api/client';
+import { catalogueApi, settingsApi } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
+import { COLOR_TOKENS } from '../admin/catalogo/colorTokens';
 
 const WEEKDAYS = [
   { value: 0, label: 'Lunes' },
@@ -55,20 +56,34 @@ export default function ProductosPage() {
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState(false);
   const [hasMovements, setHasMovements] = useState(false);
+  const [defaultMinStock, setDefaultMinStock] = useState('0');
+  const [storeName, setStoreName] = useState('');
+  const [settingsMsg, setSettingsMsg] = useState('');
+  const [unitName, setUnitName] = useState('');
+  const [unitAbrev, setUnitAbrev] = useState('');
+  const [familyName, setFamilyName] = useState('');
+  const [allUnits, setAllUnits] = useState<Unit[]>([]);
+  const [allFamilies, setAllFamilies] = useState<Family[]>([]);
 
   const load = useCallback(async () => {
     setErr('');
     try {
-      const [{ products: rows }, { units: u }, { families: f }, { suppliers: s }] = await Promise.all([
-        catalogueApi.products({ inactive: true, limit: 500 }),
-        catalogueApi.units({ inactive: true }),
-        catalogueApi.families({ inactive: true }),
-        catalogueApi.suppliers({ inactive: true }),
-      ]);
+      const [{ products: rows }, { units: u }, { families: f }, { suppliers: s }, settingsRes] =
+        await Promise.all([
+          catalogueApi.products({ inactive: true, limit: 500 }),
+          catalogueApi.units({ inactive: true }),
+          catalogueApi.families({ inactive: true }),
+          catalogueApi.suppliers({ inactive: true }),
+          settingsApi.get(),
+        ]);
       setProducts(rows);
+      setAllUnits(u);
+      setAllFamilies(f);
       setUnits(u.filter((x) => x.isActive));
       setFamilies(f.filter((x) => x.isActive));
       setSuppliers(s.filter((x) => x.isActive));
+      setDefaultMinStock(String(settingsRes.settings.defaultMinStock ?? 0));
+      setStoreName(settingsRes.settings.storeName || '');
     } catch (e) {
       setProducts([]);
       setErr(e instanceof Error ? e.message : 'No se pudo cargar el catálogo');
@@ -417,6 +432,178 @@ export default function ProductosPage() {
           </Button>
         </form>
       </div>
+
+      <section className="card space-y-3 max-w-xl" aria-labelledby="productos-tienda">
+        <h2 id="productos-tienda" className="text-lg font-semibold text-text">
+          Valores de tienda
+        </h2>
+        <p className="text-sm text-text-muted">
+          Antes en Ajustes de tienda: nombre y mínimo por defecto al crear productos.
+        </p>
+        <Field
+          id="tienda-nombre"
+          label="Nombre de la tienda"
+          value={storeName}
+          onChange={(e) => setStoreName(e.target.value)}
+        />
+        <Field
+          id="tienda-min-default"
+          label="Mínimo por defecto"
+          type="number"
+          inputMode="decimal"
+          value={defaultMinStock}
+          onChange={(e) => setDefaultMinStock(e.target.value)}
+        />
+        {settingsMsg ? <p className="text-sm text-text">{settingsMsg}</p> : null}
+        <Button
+          type="button"
+          loading={busy}
+          onClick={async () => {
+            setBusy(true);
+            setSettingsMsg('');
+            try {
+              const { settings } = await settingsApi.patch({
+                storeName: storeName.trim(),
+                defaultMinStock: Number(defaultMinStock),
+              });
+              setStoreName(settings.storeName);
+              setDefaultMinStock(String(settings.defaultMinStock ?? 0));
+              setSettingsMsg('Valores de tienda guardados');
+            } catch (e) {
+              setSettingsMsg(e instanceof Error ? e.message : 'No se pudo guardar');
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Guardar valores de tienda
+        </Button>
+      </section>
+
+      <section className="card space-y-3" aria-labelledby="productos-unidades">
+        <h2 id="productos-unidades" className="text-lg font-semibold text-text">
+          Unidades
+        </h2>
+        <p className="text-sm text-text-muted">Lista de unidades de conteo (antes en Catálogo).</p>
+        <ul className="divide-y divide-border-light border border-border rounded-xl overflow-hidden">
+          {allUnits.map((u) => (
+            <li key={u.id} className="flex flex-wrap items-center gap-2 px-3 py-2 min-h-[var(--target-min)]">
+              <span className="flex-1 text-sm font-semibold text-text">
+                {u.name} ({u.abrev}){u.isActive === false ? ' · inactiva' : ''}
+              </span>
+              {u.isActive !== false ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await catalogueApi.patchUnit(u.id, { isActive: false });
+                      await load();
+                    } catch (e) {
+                      setErr(e instanceof Error ? e.message : 'No se pudo desactivar');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Desactivar
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+          <Field id="nueva-unidad-nombre" label="Nombre" value={unitName} onChange={(e) => setUnitName(e.target.value)} />
+          <Field id="nueva-unidad-abrev" label="Abrev." value={unitAbrev} onChange={(e) => setUnitAbrev(e.target.value)} />
+          <Button
+            type="button"
+            loading={busy}
+            onClick={async () => {
+              if (!unitName.trim() || !unitAbrev.trim()) return;
+              setBusy(true);
+              try {
+                await catalogueApi.createUnit({ name: unitName.trim(), abrev: unitAbrev.trim() });
+                setUnitName('');
+                setUnitAbrev('');
+                await load();
+              } catch (e) {
+                setErr(e instanceof Error ? e.message : 'No se pudo crear la unidad');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Añadir unidad
+          </Button>
+        </div>
+      </section>
+
+      <section className="card space-y-3" aria-labelledby="productos-familias">
+        <h2 id="productos-familias" className="text-lg font-semibold text-text">
+          Familias
+        </h2>
+        <p className="text-sm text-text-muted">Zonas / familias de producto (antes en Catálogo).</p>
+        <ul className="divide-y divide-border-light border border-border rounded-xl overflow-hidden">
+          {allFamilies.map((f) => (
+            <li key={f.id} className="flex flex-wrap items-center gap-2 px-3 py-2 min-h-[var(--target-min)]">
+              <span className="flex-1 text-sm font-semibold text-text">
+                {f.name}
+                {f.isActive === false ? ' · inactiva' : ''}
+              </span>
+              {f.isActive !== false ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await catalogueApi.patchFamily(f.id, { isActive: false });
+                      await load();
+                    } catch (e) {
+                      setErr(e instanceof Error ? e.message : 'No se pudo desactivar');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Desactivar
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
+          <Field
+            id="nueva-familia-nombre"
+            label="Nombre"
+            value={familyName}
+            onChange={(e) => setFamilyName(e.target.value)}
+          />
+          <Button
+            type="button"
+            loading={busy}
+            onClick={async () => {
+              if (!familyName.trim()) return;
+              setBusy(true);
+              try {
+                await catalogueApi.createFamily({
+                  name: familyName.trim(),
+                  colorToken: COLOR_TOKENS[0]?.value || 'oliva',
+                });
+                setFamilyName('');
+                await load();
+              } catch (e) {
+                setErr(e instanceof Error ? e.message : 'No se pudo crear la familia');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Añadir familia
+          </Button>
+        </div>
+      </section>
     </div>
   );
 }

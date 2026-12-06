@@ -71,7 +71,8 @@ test.describe('nav shell', () => {
     await page.locator('#encargado-clave').fill(adminPassword);
     await page.getByRole('button', { name: 'Entrar como encargado' }).click();
     await expect(page.getByText(/Ajustes · Modo encargado:/)).toBeVisible();
-    await page.getByRole('link', { name: 'Usuarios' }).click();
+    await expect(page).toHaveURL(/\/ajustes\/productos\/?$/);
+    await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('link', { name: 'Usuarios' }).click();
     await expect(page).toHaveURL(/\/ajustes\/usuarios\/?$/);
     await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Oficina' })).toHaveCount(0);

@@ -44,9 +44,23 @@ export async function noteCountClosed(client, sessionId, adjustmentCount) {
   );
 }
 
+/** Active admins who opted into alerts (`receives_alerts`). notify_emails settings are unused. */
 async function recipientEmails() {
-  const { rows } = await pool.query(`SELECT notify_emails FROM app_settings WHERE id = 1`);
-  return (rows[0]?.notify_emails || []).map((email) => String(email).trim()).filter(Boolean);
+  const { rows } = await pool.query(
+    `SELECT email FROM users
+     WHERE role = 'admin' AND is_active = TRUE AND receives_alerts = TRUE
+     ORDER BY email ASC`,
+  );
+  return rows.map((row) => String(row.email).trim().toLowerCase()).filter(Boolean);
+}
+
+/** Madrid calendar weekday 0=Sun … 6=Sat — weekly full summary is always Sunday. */
+export function isMadridSummarySunday(at = new Date()) {
+  const weekday = new Intl.DateTimeFormat('en-US', {
+    timeZone: MADRID,
+    weekday: 'short',
+  }).format(at);
+  return weekday === 'Sun';
 }
 
 async function sendMail({ to, subject, text }) {

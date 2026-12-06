@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isMadridSummarySunday } from '../src/services/notifications.js';
 import { isProductDueToday, madridWeekday } from '../src/services/stock.js';
 
 describe('Europe/Madrid count day', () => {
@@ -17,5 +18,10 @@ describe('Europe/Madrid count day', () => {
       isProductDueToday({ countFrequency: 'weekly', countWeekday: 5 }, madridWeekday(at)),
     ).toBe(false);
     expect(isProductDueToday({ countFrequency: 'daily' }, madridWeekday(at))).toBe(true);
+  });
+
+  it('full email summary is fixed on Sunday Madrid', () => {
+    expect(isMadridSummarySunday(new Date('2026-12-05T23:30:00.000Z'))).toBe(true);
+    expect(isMadridSummarySunday(new Date('2026-12-04T23:30:00.000Z'))).toBe(false);
   });
 });

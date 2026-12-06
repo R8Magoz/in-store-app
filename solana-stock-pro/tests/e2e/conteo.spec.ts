@@ -194,12 +194,14 @@ test.describe('WP3 Conteo', () => {
   test('Ajustes → Usuarios stays in Ajustes layout', async ({ page }) => {
     await login(page, adminEmail, adminPassword);
     await page.goto('/ajustes');
+    await expect(page).toHaveURL(/\/ajustes\/productos\/?$/);
     await expect(page.getByText(/^Ajustes ·/)).toBeVisible();
-    await page.getByRole('link', { name: 'Usuarios' }).click();
+    await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('link', { name: 'Usuarios' }).click();
     await expect(page).toHaveURL(/\/ajustes\/usuarios\/?$/);
     await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Oficina' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '← Volver al conteo' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Ajustes' })).toBeVisible();
 
     for (const vp of viewports) {
       await shot(page, 'ajustes-usuarios', vp);

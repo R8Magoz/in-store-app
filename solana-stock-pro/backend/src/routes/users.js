@@ -23,7 +23,8 @@ function normalizeEmail(email) {
 async function getUserById(id) {
   const { rows } = await pool.query(
     `SELECT id, email, full_name AS "fullName", role, password_reset_required AS "passwordResetRequired",
-            is_active AS "isActive", last_login_at AS "lastLoginAt",
+            is_active AS "isActive", receives_alerts AS "receivesAlerts",
+            last_login_at AS "lastLoginAt",
             created_at AS "createdAt", created_by AS "createdBy"
      FROM users WHERE id = $1`,
     [id],
@@ -48,6 +49,7 @@ router.get('/', async (req, res, next) => {
       `SELECT id, email, full_name AS "fullName", role,
               password_reset_required AS "passwordResetRequired",
               is_active AS "isActive",
+              receives_alerts AS "receivesAlerts",
               last_login_at AS "lastLoginAt",
               created_at AS "createdAt",
               created_by AS "createdBy"
@@ -97,9 +99,10 @@ router.post('/', async (req, res, next) => {
     const hash = await argon2.hash(password, { type: argon2.argon2id });
 
     const { rows } = await pool.query(
-      `INSERT INTO users (full_name, email, password_hash, role, password_reset_required, is_active, created_by, updated_by)
-       VALUES ($1, $2, $3, $4, $5, true, $6, $6)
-       RETURNING id, full_name AS "fullName", email, role, password_reset_required AS "passwordResetRequired", is_active AS "isActive", created_at AS "createdAt"`,
+      `INSERT INTO users (full_name, email, password_hash, role, password_reset_required, is_active, receives_alerts, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, true, TRUE, $6, $6)
+       RETURNING id, full_name AS "fullName", email, role, password_reset_required AS "passwordResetRequired",
+                 is_active AS "isActive", receives_alerts AS "receivesAlerts", created_at AS "createdAt"`,
       [fullName, email, hash, role, passwordResetRequired, actorUserId(req)],
     );
 
@@ -143,7 +146,13 @@ router.patch('/:id', async (req, res, next) => {
       return res.status(403).json({ error: 'No puedes modificar este usuario' });
     }
 
-    const { role: newRole, isActive, fullName: bodyFullName, email: bodyEmail } = req.body || {};
+    const {
+      role: newRole,
+      isActive,
+      fullName: bodyFullName,
+      email: bodyEmail,
+      receivesAlerts,
+    } = req.body || {};
     const sets = [];
     const vals = [];
     let p = 1;
@@ -218,6 +227,11 @@ router.patch('/:id', async (req, res, next) => {
       vals.push(Boolean(isActive));
     }
 
+    if (receivesAlerts !== undefined) {
+      sets.push(`receives_alerts = $${p++}`);
+      vals.push(Boolean(receivesAlerts));
+    }
+
     if (sets.length === 0) {
       return res.status(400).json({ error: 'Nada que actualizar' });
     }
@@ -229,6 +243,7 @@ router.patch('/:id', async (req, res, next) => {
     vals.push(targetId);
     const sql = `UPDATE users SET ${sets.join(', ')} WHERE id = $${p} RETURNING id, full_name AS "fullName", email, role,
       password_reset_required AS "passwordResetRequired", is_active AS "isActive",
+      receives_alerts AS "receivesAlerts",
       session_version AS "sessionVersion"`;
 
     const { rows } = await pool.query(sql, vals);

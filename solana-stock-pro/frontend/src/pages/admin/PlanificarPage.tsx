@@ -150,16 +150,11 @@ export default function PlanificarPage() {
 
   return (
     <div className="space-y-4 max-w-5xl">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
-        <div>
-          <h1 className="text-2xl md:text-3xl text-text">Planificar pedido</h1>
-          <p className="text-sm text-text-muted mt-1 max-w-xl">
-            El sugerido cubre la diferencia hasta el mínimo, en el formato de compra del proveedor preferido.
-          </p>
-        </div>
-        <Link to="/ajustes/pedidos" className="text-sm font-semibold text-teja hover:underline underline-offset-2">
-          Historial de pedidos
-        </Link>
+      <div>
+        <h1 className="text-2xl md:text-3xl text-text">Resumen de pedido</h1>
+        <p className="text-sm text-text-muted mt-1 max-w-xl">
+          El sugerido cubre la diferencia hasta el mínimo, en el formato de compra del proveedor preferido.
+        </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

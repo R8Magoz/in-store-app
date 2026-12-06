@@ -23,6 +23,8 @@ export type User = {
 
 export type UserRow = User & {
   isActive?: boolean;
+  /** Admin-only: receive low-stock / count emails. Default true. */
+  receivesAlerts?: boolean;
   hasChangedInitialPassword?: boolean;
   createdAt?: string;
 };
@@ -72,8 +74,16 @@ export const usersApi = {
   list: () => api<{ users: UserRow[] }>('/api/users'),
   create: (body: { fullName: string; email: string; password: string; role: string }) =>
     api<{ user: UserRow }>('/api/users', { method: 'POST', body: JSON.stringify(body) }),
-  patch: (id: string, body: { fullName?: string; email?: string; role?: string; isActive?: boolean }) =>
-    api<{ user: UserRow }>(`/api/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  patch: (
+    id: string,
+    body: {
+      fullName?: string;
+      email?: string;
+      role?: string;
+      isActive?: boolean;
+      receivesAlerts?: boolean;
+    },
+  ) => api<{ user: UserRow }>(`/api/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   resetPassword: (id: string, newPassword: string) =>
     api<{ ok: boolean }>(`/api/users/${id}/reset-password`, {
       method: 'POST',
