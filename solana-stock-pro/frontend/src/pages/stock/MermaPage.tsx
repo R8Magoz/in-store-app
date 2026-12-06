@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { StockProduct } from '../../api/client';
-import { stockApi } from '../../api/client';
+import { stockApi, userFacingApiError} from '../../api/client';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 
@@ -29,7 +29,7 @@ export default function MermaPage({ basePath }: Props) {
       const { products: rows } = await stockApi.list();
       setProducts(rows);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudieron cargar productos');
+      setErr(userFacingApiError(e, 'No se pudieron cargar productos'));
     }
   }, []);
 
@@ -53,7 +53,7 @@ export default function MermaPage({ basePath }: Props) {
       setReasonText('');
       await load();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo registrar la merma');
+      setErr(userFacingApiError(e, 'No se pudo registrar la merma'));
     } finally {
       setSaving(false);
     }

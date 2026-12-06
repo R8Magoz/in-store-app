@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { CountLine, Employee, StockProduct } from '../../api/client';
-import { employeesApi, stockApi } from '../../api/client';
+import { employeesApi, stockApi, userFacingApiError} from '../../api/client';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { fmtQty, productsDueToday } from './conteoScope';
@@ -46,7 +46,7 @@ export default function ConteoRevisarPage() {
       setProducts(stockRes.products);
       setEmployees(empRes.employees.filter((e) => e.isActive));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo cargar la revisión');
+      setErr(userFacingApiError(e, 'No se pudo cargar la revisión'));
     } finally {
       setLoading(false);
     }
@@ -93,7 +93,7 @@ export default function ConteoRevisarPage() {
         revision: result.session.revision || 1,
       });
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo enviar el conteo');
+      setErr(userFacingApiError(e, 'No se pudo enviar el conteo'));
     } finally {
       setSubmitting(false);
     }
@@ -133,7 +133,7 @@ export default function ConteoRevisarPage() {
                 await stockApi.reopenSession(sessionId);
                 nav('/');
               } catch (e) {
-                setErr(e instanceof Error ? e.message : 'No se pudo reabrir');
+                setErr(userFacingApiError(e, 'No se pudo reabrir'));
               }
             }}
           >

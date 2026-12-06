@@ -71,15 +71,21 @@ function mapFamily(row) {
 }
 
 function mapSupplier(row) {
-  return {
+  const supplier = {
     id: row.id,
     name: row.name,
     contactName: row.contact_name,
     phone: row.phone,
+    whatsapp: row.whatsapp ?? null,
     email: row.email,
+    website: row.website ?? null,
     orderNotes: row.order_notes,
     isActive: row.is_active,
   };
+  if (row.product_count != null) {
+    supplier.productCount = Number(row.product_count) || 0;
+  }
+  return supplier;
 }
 
 function mapProductSupplier(row, { includePrice = true } = {}) {
@@ -574,15 +580,21 @@ router.get('/suppliers', requireAuth, async (req, res, next) => {
     const includeInactive = truthyQuery(req.query.inactive) && isAdmin(req);
     const q = String(req.query.q || '').trim();
     const params = [];
-    let sql = `SELECT id, name, contact_name, phone, email, order_notes, is_active
-               FROM suppliers WHERE 1=1`;
-    if (!includeInactive) sql += ` AND is_active = TRUE`;
+    let sql = `SELECT s.id, s.name, s.contact_name, s.phone, s.whatsapp, s.email, s.website,
+                      s.order_notes, s.is_active,
+                      (SELECT COUNT(*)::int
+                         FROM product_suppliers ps
+                         JOIN products p ON p.id = ps.product_id
+                        WHERE ps.supplier_id = s.id AND p.is_active = TRUE) AS product_count
+               FROM suppliers s WHERE 1=1`;
+    if (!includeInactive) sql += ` AND s.is_active = TRUE`;
     if (q) {
       params.push(`%${q}%`);
-      sql += ` AND (name ILIKE $${params.length} OR contact_name ILIKE $${params.length}
-                    OR email ILIKE $${params.length} OR phone ILIKE $${params.length})`;
+      sql += ` AND (s.name ILIKE $${params.length} OR s.contact_name ILIKE $${params.length}
+                    OR s.email ILIKE $${params.length} OR s.phone ILIKE $${params.length}
+                    OR s.whatsapp ILIKE $${params.length})`;
     }
-    sql += ` ORDER BY name ASC`;
+    sql += ` ORDER BY s.name ASC`;
     const { rows } = await pool.query(sql, params);
     res.json({ suppliers: rows.map(mapSupplier) });
   } catch (e) {
@@ -593,7 +605,7 @@ router.get('/suppliers', requireAuth, async (req, res, next) => {
 router.get('/suppliers/:id', requireAuth, async (req, res, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT id, name, contact_name, phone, email, order_notes, is_active
+      `SELECT id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active
        FROM suppliers WHERE id = $1`,
       [req.params.id],
     );
@@ -624,15 +636,20 @@ router.post('/suppliers', requireAuth, requireAdmin, async (req, res, next) => {
     const contactName =
       req.body?.contactName != null ? String(req.body.contactName).trim() || null : null;
     const phone = req.body?.phone != null ? String(req.body.phone).trim() || null : null;
+    const whatsapp =
+      req.body?.whatsapp != null ? String(req.body.whatsapp).trim() || null : null;
     const email = req.body?.email != null ? String(req.body.email).trim() || null : null;
+    const website =
+      req.body?.website != null ? String(req.body.website).trim() || null : null;
     const orderNotes =
       req.body?.orderNotes != null ? String(req.body.orderNotes).trim() || null : null;
 
     const { rows } = await pool.query(
-      `INSERT INTO suppliers (name, contact_name, phone, email, order_notes, created_by, updated_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $6)
-       RETURNING id, name, contact_name, phone, email, order_notes, is_active`,
-      [name, contactName, phone, email, orderNotes, actorUserId(req)],
+      `INSERT INTO suppliers (
+         name, contact_name, phone, whatsapp, email, website, order_notes, created_by, updated_by
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+       RETURNING id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active`,
+      [name, contactName, phone, whatsapp, email, website, orderNotes, actorUserId(req)],
     );
     await writeAudit({
       actorUserId: actorUserId(req),
@@ -666,10 +683,18 @@ router.patch('/suppliers/:id', requireAuth, requireAdmin, async (req, res, next)
       req.body?.phone !== undefined
         ? String(req.body.phone || '').trim() || null
         : existing[0].phone;
+    const whatsapp =
+      req.body?.whatsapp !== undefined
+        ? String(req.body.whatsapp || '').trim() || null
+        : existing[0].whatsapp;
     const email =
       req.body?.email !== undefined
         ? String(req.body.email || '').trim() || null
         : existing[0].email;
+    const website =
+      req.body?.website !== undefined
+        ? String(req.body.website || '').trim() || null
+        : existing[0].website;
     const orderNotes =
       req.body?.orderNotes !== undefined
         ? String(req.body.orderNotes || '').trim() || null
@@ -679,18 +704,29 @@ router.patch('/suppliers/:id', requireAuth, requireAdmin, async (req, res, next)
 
     const { rows } = await pool.query(
       `UPDATE suppliers
-       SET name = $1, contact_name = $2, phone = $3, email = $4, order_notes = $5,
-           is_active = $6, updated_at = now(), updated_by = $7
-       WHERE id = $8
-       RETURNING id, name, contact_name, phone, email, order_notes, is_active`,
-      [name, contactName, phone, email, orderNotes, isActive, actorUserId(req), req.params.id],
+       SET name = $1, contact_name = $2, phone = $3, whatsapp = $4, email = $5, website = $6,
+           order_notes = $7, is_active = $8, updated_at = now(), updated_by = $9
+       WHERE id = $10
+       RETURNING id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active`,
+      [
+        name,
+        contactName,
+        phone,
+        whatsapp,
+        email,
+        website,
+        orderNotes,
+        isActive,
+        actorUserId(req),
+        req.params.id,
+      ],
     );
     await writeAudit({
       actorUserId: actorUserId(req),
       action: ACTIONS.SUPPLIER_UPDATED,
       entityType: 'supplier',
       entityId: rows[0].id,
-      metadata: { name, isActive, unitWarn: unitCheck.warn || null },
+      metadata: { name, isActive },
       req,
     });
     res.json({ supplier: mapSupplier(rows[0]) });
@@ -705,7 +741,7 @@ router.delete('/suppliers/:id', requireAuth, requireAdmin, async (req, res, next
     const { rows } = await pool.query(
       `UPDATE suppliers SET is_active = FALSE, updated_at = now(), updated_by = $1
        WHERE id = $2 AND is_active = TRUE
-       RETURNING id, name, contact_name, phone, email, order_notes, is_active`,
+       RETURNING id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active`,
       [actorUserId(req), req.params.id],
     );
     if (!rows[0]) return res.status(404).json({ error: 'Proveedor no encontrado' });

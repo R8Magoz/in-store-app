@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import type { Employee } from '../../api/client';
-import { employeesApi } from '../../api/client';
+import { employeesApi, userFacingApiError} from '../../api/client';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 
@@ -19,7 +19,7 @@ export default function EmpleadosPage() {
       setEmployees(rows);
     } catch (e) {
       setEmployees([]);
-      setErr(e instanceof Error ? e.message : 'No se pudieron cargar los empleados');
+      setErr(userFacingApiError(e, 'No se pudieron cargar los empleados'));
     }
   }, []);
 
@@ -36,7 +36,7 @@ export default function EmpleadosPage() {
       setName('');
       await load();
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'No se pudo crear');
+      setErr(userFacingApiError(ex, 'No se pudo crear'));
     } finally {
       setBusy(false);
     }
@@ -50,7 +50,7 @@ export default function EmpleadosPage() {
       setEditingId(null);
       await load();
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'No se pudo renombrar');
+      setErr(userFacingApiError(ex, 'No se pudo renombrar'));
     } finally {
       setBusy(false);
     }
@@ -63,7 +63,7 @@ export default function EmpleadosPage() {
       await employeesApi.patch(id, { isActive });
       await load();
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'No se pudo actualizar');
+      setErr(userFacingApiError(ex, 'No se pudo actualizar'));
     } finally {
       setBusy(false);
     }

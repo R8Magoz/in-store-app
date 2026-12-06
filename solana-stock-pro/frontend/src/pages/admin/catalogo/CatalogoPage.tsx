@@ -1,3 +1,4 @@
+import { userFacingApiError } from '../../../api/client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Family, Product, ProductSupplierLink, Supplier, Unit } from '../../../api/client';
 import { catalogueApi } from '../../../api/client';
@@ -50,7 +51,7 @@ export default function CatalogoPage() {
       setSuppliers(s.suppliers);
       setProducts(p.products);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Error al cargar el catálogo');
+      setErr(userFacingApiError(e, 'Error al cargar el catálogo'));
     }
   }, [q, familyFilter, showInactive, tab]);
 
@@ -105,7 +106,7 @@ export default function CatalogoPage() {
       await reloadLists();
       setSelectedId(product.id);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo crear');
+      setErr(userFacingApiError(e, 'No se pudo crear'));
     }
   }
 
@@ -399,7 +400,7 @@ function ProductDetail({
       setEditing(false);
       setDirty(false);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo cargar');
+      setErr(userFacingApiError(e, 'No se pudo cargar'));
     }
   }, [productId]);
 
@@ -461,7 +462,7 @@ function ProductDetail({
       setDirty(false);
       onSaved();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Error al guardar');
+      setErr(userFacingApiError(e, 'Error al guardar'));
     } finally {
       setSaving(false);
     }
@@ -474,7 +475,7 @@ function ProductDetail({
       onSaved();
       onBack();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo desactivar');
+      setErr(userFacingApiError(e, 'No se pudo desactivar'));
     }
   }
 
@@ -931,7 +932,7 @@ function FamiliesTab({
       setDraft(null);
       await onChanged();
     } catch (e) {
-      onError(e instanceof Error ? e.message : 'Error al guardar familia');
+      onError(userFacingApiError(e, 'Error al guardar familia'));
     }
   }
 
@@ -940,7 +941,7 @@ function FamiliesTab({
       await catalogueApi.deleteFamily(id);
       await onChanged();
     } catch (e) {
-      onError(e instanceof Error ? e.message : 'Error al desactivar');
+      onError(userFacingApiError(e, 'Error al desactivar'));
     }
   }
 
@@ -957,7 +958,7 @@ function FamiliesTab({
       await catalogueApi.reorderFamilies(ids);
       await onChanged();
     } catch (e) {
-      onError(e instanceof Error ? e.message : 'Error al reordenar');
+      onError(userFacingApiError(e, 'Error al reordenar'));
     }
   }
 
@@ -1052,7 +1053,7 @@ function UnitsTab({
       setDraft(null);
       await onChanged();
     } catch (e) {
-      onError(e instanceof Error ? e.message : 'Error al guardar unidad');
+      onError(userFacingApiError(e, 'Error al guardar unidad'));
     }
   }
 
@@ -1069,7 +1070,7 @@ function UnitsTab({
       await catalogueApi.reorderUnits(ids);
       await onChanged();
     } catch (e) {
-      onError(e instanceof Error ? e.message : 'Error al reordenar');
+      onError(userFacingApiError(e, 'Error al reordenar'));
     }
   }
 
@@ -1142,7 +1143,7 @@ function UnitsTab({
                         await catalogueApi.deleteUnit(u.id);
                         await onChanged();
                       } catch (e) {
-                        onError(e instanceof Error ? e.message : 'Error');
+                        onError(userFacingApiError(e, 'Error'));
                       }
                     }}
                   >
@@ -1190,7 +1191,7 @@ function SuppliersTab({
       setDraft(null);
       await onChanged();
     } catch (e) {
-      onError(e instanceof Error ? e.message : 'Error al guardar proveedor');
+      onError(userFacingApiError(e, 'Error al guardar proveedor'));
     }
   }
 
@@ -1287,7 +1288,7 @@ function SuppliersTab({
                         await catalogueApi.deleteSupplier(s.id);
                         await onChanged();
                       } catch (e) {
-                        onError(e instanceof Error ? e.message : 'Error');
+                        onError(userFacingApiError(e, 'Error'));
                       }
                     }}
                   >

@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { authApi } from '../api/client';
+import { authApi, userFacingApiError} from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { SolanaButton } from '../components/SolanaButton';
 import { SolanaLogo } from '../components/SolanaLogo';
@@ -32,7 +32,7 @@ export default function ChangePasswordPage() {
       await refresh();
       nav('/', { replace: true });
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'Error');
+      setErr(userFacingApiError(ex, 'Error'));
     } finally {
       setBusy(false);
     }

@@ -1,23 +1,30 @@
 import { Router } from 'express';
-import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireAdmin } from '../middleware/roles.js';
-import { actorUserId } from '../middleware/elevation.js';
-import { ACTIONS, writeAudit } from '../services/audit.js';
 import {
   buildOrderPlan,
-  cancelOrder,
-  createOrder,
+  buildOrderResumen,
   getOrder,
   listOrders,
-  receiveOrder,
-  reopenOrder,
 } from '../services/orders.js';
 
 const router = Router();
 
+const PEDIDOS_DISABLED =
+  'Los pedidos están deshabilitados. Usa el resumen de pedido para copiar la lista al proveedor.';
+
 router.use(requireAuth, requireAdmin);
 
+router.get('/resumen', async (_req, res, next) => {
+  try {
+    const resumen = await buildOrderResumen();
+    res.json(resumen);
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Kept temporarily for compatibility; UI uses /resumen. */
 router.get('/plan', async (_req, res, next) => {
   try {
     const plan = await buildOrderPlan();
@@ -46,90 +53,20 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
-router.post('/', async (req, res, next) => {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const order = await createOrder(client, {
-      supplierId: req.body?.supplierId,
-      notes: req.body?.notes,
-      lines: req.body?.lines,
-      createdBy: actorUserId(req),
-    });
-    await client.query('COMMIT');
-    await writeAudit({
-      actorUserId: actorUserId(req),
-      action: ACTIONS.ORDER_CREATED,
-      entityType: 'purchase_order',
-      entityId: order.id,
-      metadata: { supplierId: order.supplierId, total: order.total, lineCount: order.lineCount },
-      req,
-    });
-    res.status(201).json({ order });
-  } catch (e) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      /* already aborted */
-    }
-    if (e.status) return res.status(e.status).json({ error: e.message });
-    next(e);
-  } finally {
-    client.release();
-  }
+router.post('/', (_req, res) => {
+  res.status(410).json({ error: PEDIDOS_DISABLED });
 });
 
-router.post('/:id/receive', async (req, res, next) => {
-  try {
-    const result = await receiveOrder(req.params.id, actorUserId(req));
-    await writeAudit({
-      actorUserId: actorUserId(req),
-      action: ACTIONS.ORDER_RECEIVED,
-      entityType: 'purchase_order',
-      entityId: req.params.id,
-      metadata: { movementCount: result.movements.length },
-      req,
-    });
-    res.json(result);
-  } catch (e) {
-    if (e.status) return res.status(e.status).json({ error: e.message });
-    next(e);
-  }
+router.post('/:id/receive', (_req, res) => {
+  res.status(410).json({ error: PEDIDOS_DISABLED });
 });
 
-router.post('/:id/reopen', async (req, res, next) => {
-  try {
-    const result = await reopenOrder(req.params.id, actorUserId(req));
-    await writeAudit({
-      actorUserId: actorUserId(req),
-      action: ACTIONS.ORDER_REOPENED,
-      entityType: 'purchase_order',
-      entityId: req.params.id,
-      metadata: { movementCount: result.movements.length },
-      req,
-    });
-    res.json(result);
-  } catch (e) {
-    if (e.status) return res.status(e.status).json({ error: e.message });
-    next(e);
-  }
+router.post('/:id/reopen', (_req, res) => {
+  res.status(410).json({ error: PEDIDOS_DISABLED });
 });
 
-router.post('/:id/cancel', async (req, res, next) => {
-  try {
-    const order = await cancelOrder(req.params.id, actorUserId(req));
-    await writeAudit({
-      actorUserId: actorUserId(req),
-      action: ACTIONS.ORDER_CANCELLED,
-      entityType: 'purchase_order',
-      entityId: order.id,
-      req,
-    });
-    res.json({ order });
-  } catch (e) {
-    if (e.status) return res.status(e.status).json({ error: e.message });
-    next(e);
-  }
+router.post('/:id/cancel', (_req, res) => {
+  res.status(410).json({ error: PEDIDOS_DISABLED });
 });
 
 export default router;

@@ -234,7 +234,7 @@ describe('Modo encargado elevation', () => {
     expect(audits[0]?.actor_user_id).toBe(admin.id);
   });
 
-  it('blocks elevated changes to the Tienda session account', async () => {
+  it('blocks elevated admin from mutating the Tienda user row via /users', async () => {
     const tienda = await insertUser(pool, {
       email: 'tienda-protect@example.com',
       password: 'TiendaPass12',
@@ -273,13 +273,53 @@ describe('Modo encargado elevation', () => {
     });
     expect(reset.status).toBe(403);
     expect(reset.body.error).toBe(msg);
+  });
 
-    const change = await agent.post('/api/auth/change-password').send({
+  it('Tienda change-password and logout require elevation (403 without)', async () => {
+    await insertUser(pool, {
+      email: 'tienda-gate@example.com',
+      password: 'TiendaPass12',
+      role: 'user',
+      passwordResetRequired: false,
+    });
+    await insertUser(pool, {
+      email: 'admin-gate@example.com',
+      password: 'AdminPass12',
+      role: 'admin',
+      passwordResetRequired: false,
+    });
+
+    const agent = request.agent(app);
+    await agent.post('/api/auth/login').send({
+      email: 'tienda-gate@example.com',
+      password: 'TiendaPass12',
+    });
+
+    const changeDenied = await agent.post('/api/auth/change-password').send({
       currentPassword: 'TiendaPass12',
       newPassword: 'NuevaClave99',
     });
-    expect(change.status).toBe(403);
-    expect(change.body.error).toBe(msg);
+    expect(changeDenied.status).toBe(403);
+    expect(changeDenied.body.error).toMatch(/modo encargado/i);
+
+    const logoutDenied = await agent.post('/api/auth/logout');
+    expect(logoutDenied.status).toBe(403);
+    expect(logoutDenied.body.error).toMatch(/modo encargado/i);
+
+    await agent.post('/api/auth/elevate').send({
+      email: 'admin-gate@example.com',
+      password: 'AdminPass12',
+    });
+
+    const changeOk = await agent.post('/api/auth/change-password').send({
+      currentPassword: 'TiendaPass12',
+      newPassword: 'NuevaClave99',
+    });
+    expect(changeOk.status).toBe(200);
+    expect(changeOk.body.user.elevated?.email).toBe('admin-gate@example.com');
+
+    const logoutOk = await agent.post('/api/auth/logout');
+    expect(logoutOk.status).toBe(200);
   });
 
   it('clears elevation when the elevated admin is deactivated', async () => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Unit } from '../../api/client';
-import { catalogueApi, settingsApi } from '../../api/client';
+import { catalogueApi, settingsApi, userFacingApiError} from '../../api/client';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 
@@ -25,7 +25,7 @@ export default function UnidadesPage() {
       setDefaultMinStock(String(settingsRes.settings.defaultMinStock ?? 0));
     } catch (e) {
       setUnits([]);
-      setErr(e instanceof Error ? e.message : 'No se pudo cargar');
+      setErr(userFacingApiError(e, 'No se pudo cargar'));
     }
   }, []);
 
@@ -75,7 +75,7 @@ export default function UnidadesPage() {
               setDefaultMinStock(String(settings.defaultMinStock ?? 0));
               setMsg('Mínimo por defecto guardado');
             } catch (e) {
-              setErr(e instanceof Error ? e.message : 'No se pudo guardar');
+              setErr(userFacingApiError(e, 'No se pudo guardar'));
             } finally {
               setBusy(false);
             }
@@ -106,7 +106,7 @@ export default function UnidadesPage() {
                       await catalogueApi.patchUnit(u.id, { isActive: false });
                       await load();
                     } catch (e) {
-                      setErr(e instanceof Error ? e.message : 'No se pudo desactivar');
+                      setErr(userFacingApiError(e, 'No se pudo desactivar'));
                     } finally {
                       setBusy(false);
                     }
@@ -133,7 +133,7 @@ export default function UnidadesPage() {
                 setUnitAbrev('');
                 await load();
               } catch (e) {
-                setErr(e instanceof Error ? e.message : 'No se pudo crear la unidad');
+                setErr(userFacingApiError(e, 'No se pudo crear la unidad'));
               } finally {
                 setBusy(false);
               }

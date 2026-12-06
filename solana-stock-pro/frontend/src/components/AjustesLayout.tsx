@@ -13,6 +13,7 @@ export const AJUSTES_NAV = [
   { to: '/ajustes/usuarios', label: 'Usuarios' },
   { to: '/ajustes/resumen', label: 'Resumen de pedido' },
   { to: '/ajustes/exportar', label: 'Exportar a Excel' },
+  { to: '/ajustes/clave', label: 'Contraseña' },
 ] as const;
 
 function remainingFromElevation(elevatedAt?: number, idleMs?: number) {
