@@ -11,6 +11,7 @@ import {
   effectiveRole,
   isValidRole,
 } from '../middleware/roles.js';
+import { actorUserId, elevationActive } from '../middleware/elevation.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 
 const router = Router();
@@ -99,12 +100,12 @@ router.post('/', async (req, res, next) => {
       `INSERT INTO users (full_name, email, password_hash, role, password_reset_required, is_active, created_by, updated_by)
        VALUES ($1, $2, $3, $4, $5, true, $6, $6)
        RETURNING id, full_name AS "fullName", email, role, password_reset_required AS "passwordResetRequired", is_active AS "isActive", created_at AS "createdAt"`,
-      [fullName, email, hash, role, passwordResetRequired, req.user.id],
+      [fullName, email, hash, role, passwordResetRequired, actorUserId(req)],
     );
 
     const created = rows[0];
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.USER_CREATED,
       entityId: created.id,
       metadata: {
@@ -154,6 +155,13 @@ router.patch('/:id', async (req, res, next) => {
     const self = targetId === req.user.id;
     const demoting = newRole !== undefined && target.role === ROLES.ADMIN && newRole !== ROLES.ADMIN;
     const deactivating = isActive !== undefined && isActive === false && target.isActive;
+
+    // Elevated on the Tienda tablet: do not change the shared account's role/active from here.
+    if (elevationActive(req.session) && self && (newRole !== undefined || isActive !== undefined)) {
+      return res.status(403).json({
+        error: 'Gestiona la cuenta Tienda desde una sesión de administrador.',
+      });
+    }
 
     if (wasActiveAdmin && !remainsActiveAdmin) {
       const others = await countOtherActiveAdmins(targetId);
@@ -217,7 +225,7 @@ router.patch('/:id', async (req, res, next) => {
     sets.push('session_version = session_version + 1');
     sets.push('updated_at = now()');
     sets.push(`updated_by = $${p++}`);
-    vals.push(req.user.id);
+    vals.push(actorUserId(req));
     vals.push(targetId);
     const sql = `UPDATE users SET ${sets.join(', ')} WHERE id = $${p} RETURNING id, full_name AS "fullName", email, role,
       password_reset_required AS "passwordResetRequired", is_active AS "isActive",
@@ -228,7 +236,7 @@ router.patch('/:id', async (req, res, next) => {
 
     if (bodyFullName !== undefined || bodyEmail !== undefined) {
       await writeAudit({
-        actorUserId: req.user.id,
+        actorUserId: actorUserId(req),
         action: ACTIONS.USER_UPDATED,
         entityId: targetId,
         metadata: {
@@ -241,7 +249,7 @@ router.patch('/:id', async (req, res, next) => {
 
     if (newRole !== undefined && newRole !== target.role) {
       await writeAudit({
-        actorUserId: req.user.id,
+        actorUserId: actorUserId(req),
         action: ACTIONS.ROLE_CHANGE,
         entityId: targetId,
         metadata: { from: target.role, to: newRole },
@@ -251,7 +259,7 @@ router.patch('/:id', async (req, res, next) => {
 
     if (isActive !== undefined && Boolean(isActive) !== target.isActive) {
       await writeAudit({
-        actorUserId: req.user.id,
+        actorUserId: actorUserId(req),
         action: isActive ? ACTIONS.USER_ACTIVATED : ACTIONS.USER_DEACTIVATED,
         entityId: targetId,
         metadata: { email: target.email },
@@ -314,18 +322,24 @@ router.post('/:id/reset-password', async (req, res, next) => {
       return res.status(403).json({ error: 'No puedes restablecer la contraseña de este usuario' });
     }
 
+    if (elevationActive(req.session) && targetId === req.user.id) {
+      return res.status(403).json({
+        error: 'Gestiona la cuenta Tienda desde una sesión de administrador.',
+      });
+    }
+
     const hash = await argon2.hash(newPassword, { type: argon2.argon2id });
 
     const { rows: rp } = await pool.query(
       `UPDATE users SET password_hash = $1, password_reset_required = $2,
          session_version = session_version + 1, updated_at = now(), updated_by = $3 WHERE id = $4
        RETURNING session_version AS "sessionVersion"`,
-      [hash, passwordResetRequired, req.user.id, targetId],
+      [hash, passwordResetRequired, actorUserId(req), targetId],
     );
     const newSv = rp[0]?.sessionVersion;
 
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.PASSWORD_RESET,
       entityId: targetId,
       metadata: {

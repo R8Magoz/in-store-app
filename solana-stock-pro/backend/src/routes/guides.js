@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { ROLES, requireAdmin } from '../middleware/roles.js';
+import { actorUserId } from '../middleware/elevation.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 import {
   ensureUniqueSlug,
@@ -60,10 +61,10 @@ router.post('/categories', requireAuth, requireAdmin, async (req, res, next) => 
       `INSERT INTO guide_categories (name, sort_order, created_by, updated_by)
        VALUES ($1, $2, $3, $3)
        RETURNING id, name, sort_order AS "sortOrder", is_active AS "isActive"`,
-      [name, sortOrder, req.user.id],
+      [name, sortOrder, actorUserId(req)],
     );
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.GUIDE_CATEGORY_CREATED,
       entityType: 'guide_category',
       entityId: rows[0].id,
@@ -129,7 +130,7 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
         req.body?.prepMinutes ?? null,
         req.body?.yieldQty ?? null,
         req.body?.yieldUnitId || null,
-        req.user.id,
+        actorUserId(req),
       ],
     );
     const id = rows[0].id;
@@ -138,11 +139,11 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
     await client.query(
       `INSERT INTO guide_steps (guide_id, step_number, instruction, created_by, updated_by)
        VALUES ($1, 1, $2, $3, $3)`,
-      [id, 'Describe el primer paso…', req.user.id],
+      [id, 'Describe el primer paso…', actorUserId(req)],
     );
 
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.GUIDE_CREATED,
       entityType: 'guide',
       entityId: id,
@@ -232,7 +233,7 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
         body.yieldUnitId || null,
         isPublished,
         nextVersion,
-        req.user.id,
+        actorUserId(req),
         id,
       ],
     );
@@ -256,7 +257,7 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
           ing.unitId || null,
           ing.notes ? String(ing.notes) : null,
           Number.isFinite(Number(ing.sortOrder)) ? Number(ing.sortOrder) : i,
-          req.user.id,
+          actorUserId(req),
         ],
       );
     }
@@ -279,7 +280,7 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
           st.tip ? String(st.tip) : null,
           st.videoId || null,
           st.timerSeconds ?? null,
-          req.user.id,
+          actorUserId(req),
         ],
       );
     }
@@ -291,12 +292,12 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
         `INSERT INTO guide_videos (guide_id, video_id, sort_order, created_by, updated_by)
          VALUES ($1,$2,$3,$4,$4)
          ON CONFLICT (guide_id, video_id) DO UPDATE SET sort_order = EXCLUDED.sort_order`,
-        [id, videoId, i, req.user.id],
+        [id, videoId, i, actorUserId(req)],
       );
     }
 
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.GUIDE_UPDATED,
       entityType: 'guide',
       entityId: id,
@@ -330,11 +331,11 @@ router.post('/:id/publish', requireAuth, requireAdmin, async (req, res, next) =>
       `UPDATE guides SET is_published = $1, edited_at = now(), updated_at = now(), updated_by = $2
        WHERE id = $3 AND is_active = TRUE
        RETURNING id, is_published AS "isPublished", version`,
-      [publish, req.user.id, req.params.id],
+      [publish, actorUserId(req), req.params.id],
     );
     if (!rows[0]) return res.status(404).json({ error: 'Guía no encontrada' });
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: publish ? ACTIONS.GUIDE_PUBLISHED : ACTIONS.GUIDE_UNPUBLISHED,
       entityType: 'guide',
       entityId: rows[0].id,
@@ -354,11 +355,11 @@ router.delete('/:id', requireAuth, requireAdmin, async (req, res, next) => {
       `UPDATE guides SET is_active = FALSE, is_published = FALSE, updated_at = now(), updated_by = $1
        WHERE id = $2 AND is_active = TRUE
        RETURNING id`,
-      [req.user.id, req.params.id],
+      [actorUserId(req), req.params.id],
     );
     if (!rows[0]) return res.status(404).json({ error: 'Guía no encontrada' });
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: actorUserId(req),
       action: ACTIONS.GUIDE_SOFT_DELETED,
       entityType: 'guide',
       entityId: rows[0].id,

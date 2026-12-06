@@ -6,7 +6,7 @@ Spanish-language stock app. Roles: `admin` | `user`. Shop chrome: **Conteo | His
 
 - **Backend**: Node (ESM) + Express + PostgreSQL + Argon2id sessions
 - **Frontend**: Vite + React + TypeScript + Tailwind (SOLANA tokens)
-- **Auth**: cookie session `solana.sid` — **90 days**, `rolling: true`. Tienda tablet stays signed in. Modo encargado stores `elevatedAdminId`/`elevatedAt` on the same session (10 min idle). `requireAdmin` accepts role admin or active elevation.
+- **Auth**: cookie session `solana.sid`, `rolling: true`. Tienda (`user`) **90 days**; admin login **14 days**. Modo encargado stores `elevatedAdminId`/`elevatedAt` on the same session (10 min idle; regenerates session id on elevate). Attribution uses `actorUserId(req)`. `requireAdmin` accepts role admin or elevation and re-checks the elevated admin is still active.
 
 ## Commands (from `solana-stock-pro/`)
 

@@ -178,4 +178,144 @@ describe('Modo encargado elevation', () => {
     expect(elevate.status).toBe(401);
     expect(elevate.body.error).toBe('Credenciales de encargado incorrectas');
   });
+
+  it('attributes product updates to the elevated admin, not Tienda', async () => {
+    const tienda = await insertUser(pool, {
+      email: 'tienda-attr@example.com',
+      password: 'TiendaPass12',
+      role: 'user',
+      passwordResetRequired: false,
+    });
+    const admin = await insertUser(pool, {
+      email: 'admin-attr@example.com',
+      password: 'AdminPass12',
+      role: 'admin',
+      passwordResetRequired: false,
+    });
+
+    const unit = await pool.query(
+      `INSERT INTO units (name, abrev, sort_order) VALUES ('Litros', 'L', 0) RETURNING id`,
+    );
+    const product = await pool.query(
+      `INSERT INTO products (name, unit_base_id, min_stock, target_stock, count_frequency)
+       VALUES ('Aceite test', $1, 1, 4, 'daily') RETURNING id`,
+      [unit.rows[0].id],
+    );
+
+    const agent = request.agent(app);
+    await agent.post('/api/auth/login').send({
+      email: 'tienda-attr@example.com',
+      password: 'TiendaPass12',
+    });
+    const elevate = await agent.post('/api/auth/elevate').send({
+      email: 'admin-attr@example.com',
+      password: 'AdminPass12',
+    });
+    expect(elevate.status).toBe(200);
+
+    const patch = await agent.patch(`/api/products/${product.rows[0].id}`).send({
+      minStock: 7,
+    });
+    expect(patch.status).toBe(200);
+
+    const { rows: products } = await pool.query(`SELECT updated_by, min_stock FROM products WHERE id = $1`, [
+      product.rows[0].id,
+    ]);
+    expect(Number(products[0].min_stock)).toBe(7);
+    expect(products[0].updated_by).toBe(admin.id);
+    expect(products[0].updated_by).not.toBe(tienda.id);
+
+    const { rows: audits } = await pool.query(
+      `SELECT actor_user_id FROM audit_logs
+       WHERE entity_id = $1 AND action = 'product_updated'
+       ORDER BY created_at DESC LIMIT 1`,
+      [product.rows[0].id],
+    );
+    expect(audits[0]?.actor_user_id).toBe(admin.id);
+  });
+
+  it('blocks elevated changes to the Tienda session account', async () => {
+    const tienda = await insertUser(pool, {
+      email: 'tienda-protect@example.com',
+      password: 'TiendaPass12',
+      role: 'user',
+      passwordResetRequired: false,
+    });
+    await insertUser(pool, {
+      email: 'admin-protect@example.com',
+      password: 'AdminPass12',
+      role: 'admin',
+      passwordResetRequired: false,
+    });
+
+    const agent = request.agent(app);
+    await agent.post('/api/auth/login').send({
+      email: 'tienda-protect@example.com',
+      password: 'TiendaPass12',
+    });
+    await agent.post('/api/auth/elevate').send({
+      email: 'admin-protect@example.com',
+      password: 'AdminPass12',
+    });
+
+    const msg = 'Gestiona la cuenta Tienda desde una sesión de administrador.';
+
+    const rolePatch = await agent.patch(`/api/users/${tienda.id}`).send({ role: 'admin' });
+    expect(rolePatch.status).toBe(403);
+    expect(rolePatch.body.error).toBe(msg);
+
+    const activePatch = await agent.patch(`/api/users/${tienda.id}`).send({ isActive: false });
+    expect(activePatch.status).toBe(403);
+    expect(activePatch.body.error).toBe(msg);
+
+    const reset = await agent.post(`/api/users/${tienda.id}/reset-password`).send({
+      newPassword: 'NuevaClave99',
+    });
+    expect(reset.status).toBe(403);
+    expect(reset.body.error).toBe(msg);
+
+    const change = await agent.post('/api/auth/change-password').send({
+      currentPassword: 'TiendaPass12',
+      newPassword: 'NuevaClave99',
+    });
+    expect(change.status).toBe(403);
+    expect(change.body.error).toBe(msg);
+  });
+
+  it('clears elevation when the elevated admin is deactivated', async () => {
+    await insertUser(pool, {
+      email: 'tienda-clear@example.com',
+      password: 'TiendaPass12',
+      role: 'user',
+      passwordResetRequired: false,
+    });
+    const admin = await insertUser(pool, {
+      email: 'admin-clear@example.com',
+      password: 'AdminPass12',
+      role: 'admin',
+      passwordResetRequired: false,
+    });
+    await insertUser(pool, {
+      email: 'admin-other@example.com',
+      password: 'AdminPass12',
+      role: 'admin',
+      passwordResetRequired: false,
+    });
+
+    const agent = request.agent(app);
+    await agent.post('/api/auth/login').send({
+      email: 'tienda-clear@example.com',
+      password: 'TiendaPass12',
+    });
+    await agent.post('/api/auth/elevate').send({
+      email: 'admin-clear@example.com',
+      password: 'AdminPass12',
+    });
+    expect((await agent.get('/api/users')).status).toBe(200);
+
+    await pool.query(`UPDATE users SET is_active = false WHERE id = $1`, [admin.id]);
+
+    const denied = await agent.get('/api/users');
+    expect(denied.status).toBe(403);
+  });
 });

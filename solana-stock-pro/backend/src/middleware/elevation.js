@@ -2,6 +2,16 @@
 
 export const ELEVATION_IDLE_MS = 10 * 60 * 1000;
 
+/** Tienda tablet (role user): long-lived rolling session. */
+export const TIENDA_SESSION_MS = 90 * 24 * 60 * 60 * 1000;
+
+/** Direct admin login: shorter rolling session. */
+export const ADMIN_SESSION_MS = 14 * 24 * 60 * 60 * 1000;
+
+export function sessionMaxAgeForRole(role) {
+  return role === 'admin' ? ADMIN_SESSION_MS : TIENDA_SESSION_MS;
+}
+
 export function clearElevation(session) {
   if (!session) return;
   delete session.elevatedAdminId;
@@ -26,4 +36,16 @@ export function elevationActive(session) {
     return false;
   }
   return true;
+}
+
+/**
+ * Who did this action: elevated admin when Modo encargado is active, else the session user.
+ * Use for created_by, updated_by, actorUserId and other attribution fields.
+ * Keep req.user.id for "whose session is this" checks.
+ */
+export function actorUserId(req) {
+  if (elevationActive(req.session) && req.session.elevatedAdminId) {
+    return req.session.elevatedAdminId;
+  }
+  return req.user.id;
 }

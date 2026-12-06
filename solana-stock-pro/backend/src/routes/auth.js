@@ -3,7 +3,13 @@ import argon2 from 'argon2';
 import { config } from '../config.js';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
-import { clearElevation, ELEVATION_IDLE_MS, touchElevation } from '../middleware/elevation.js';
+import {
+  clearElevation,
+  elevationActive,
+  ELEVATION_IDLE_MS,
+  sessionMaxAgeForRole,
+  touchElevation,
+} from '../middleware/elevation.js';
 import { loginRateLimiter } from '../middleware/rateLimit.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 
@@ -23,11 +29,12 @@ function sessionPayload(user) {
   };
 }
 
-async function regenerateSession(req, user) {
+async function regenerateSession(req, user, extra = {}) {
   return new Promise((resolve, reject) => {
     req.session.regenerate((err) => {
       if (err) return reject(err);
-      Object.assign(req.session, sessionPayload(user));
+      Object.assign(req.session, sessionPayload(user), extra);
+      req.session.cookie.maxAge = sessionMaxAgeForRole(user.role);
       req.session.save((e2) => (e2 ? reject(e2) : resolve()));
     });
   });
@@ -196,17 +203,24 @@ router.post('/elevate', requireAuth, loginRateLimiter, async (req, res, next) =>
       return res.status(401).json({ error: 'Credenciales de encargado incorrectas' });
     }
 
-    req.session.elevatedAdminId = row.id;
-    touchElevation(req.session);
-    await new Promise((resolve, reject) => {
-      req.session.save((err) => (err ? reject(err) : resolve()));
-    });
+    // Regenerate the session id; keep the Tienda login and attach elevation.
+    await regenerateSession(
+      req,
+      {
+        id: req.user.id,
+        email: req.user.email,
+        role: req.user.role,
+        password_reset_required: req.user.passwordResetRequired,
+        session_version: req.user.sessionVersion,
+      },
+      { elevatedAdminId: row.id, elevatedAt: Date.now() },
+    );
 
     await writeAudit({
-      actorUserId: req.user.id,
+      actorUserId: row.id,
       action: ACTIONS.LOGIN,
       entityId: row.id,
-      metadata: { success: true, mode: 'elevate', elevatedAdminId: row.id },
+      metadata: { success: true, mode: 'elevate', elevatedAdminId: row.id, tiendaUserId: req.user.id },
       req,
     });
 
@@ -255,6 +269,12 @@ router.post('/deelevate', requireAuth, async (req, res, next) => {
 
 router.post('/change-password', requireAuth, async (req, res, next) => {
   try {
+    if (elevationActive(req.session)) {
+      return res.status(403).json({
+        error: 'Gestiona la cuenta Tienda desde una sesión de administrador.',
+      });
+    }
+
     const currentPassword = req.body?.currentPassword;
     const newPassword = req.body?.newPassword;
     const minLen = config.passwordPolicy.minLength;
