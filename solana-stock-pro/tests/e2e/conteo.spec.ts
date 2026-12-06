@@ -116,6 +116,13 @@ test.describe('WP3 Conteo', () => {
     await expect(card).toBeVisible({ timeout: 15_000 });
     await card.scrollIntoViewIfNeeded();
 
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(150);
+    const pendingBox = await card.boundingBox();
+    expect(pendingBox, 'pending card should have a box at 1280').toBeTruthy();
+    // One-row layout at ≥900px: height must stay within a single control row (+ card padding).
+    expect(pendingBox!.height).toBeLessThanOrEqual(96);
+
     for (const vp of viewports) {
       await shot(page, 'pending-card', vp);
     }
@@ -134,7 +141,8 @@ test.describe('WP3 Conteo', () => {
 
     await expect(card.getByText(/Guardado/)).toBeVisible();
     await expect(card.getByText(/Registrado:\s*4/)).toBeVisible();
-    await expect(card.locator('span', { hasText: 'Mín.' })).toBeVisible();
+    // Bar marker (exact) — info line also contains "Mín. 6".
+    await expect(card.getByText('Mín.', { exact: true })).toBeVisible();
     await expect(card.getByText(/Bajo mínimo|OK/)).toBeVisible();
 
     for (const vp of viewports) {

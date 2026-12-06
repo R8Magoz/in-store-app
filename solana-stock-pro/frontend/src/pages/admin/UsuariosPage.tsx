@@ -228,9 +228,13 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
                     onChange={(e) => setIsActive(e.target.checked)}
                     disabled={!!editing && !!actor && editing.id === actor.id}
                     className="rounded border-border text-text focus:ring-teja disabled:cursor-not-allowed"
+                    style={{ accentColor: 'var(--color-teja)' }}
                   />
                   <span className="text-sm font-semibold text-text">Cuenta activa</span>
                 </label>
+                {editing && actor && editing.id === actor.id ? (
+                  <p className="mt-1 text-sm text-text-muted">No puedes desactivar tu propia cuenta</p>
+                ) : null}
               </div>
             )}
           </div>
@@ -241,6 +245,7 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
                 checked={receivesAlerts}
                 onChange={(e) => setReceivesAlerts(e.target.checked)}
                 className="rounded border-border text-text focus:ring-teja"
+                style={{ accentColor: 'var(--color-teja)' }}
               />
               <span className="text-sm font-semibold text-text">Recibe avisos por email</span>
             </label>

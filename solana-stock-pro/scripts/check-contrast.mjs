@@ -72,6 +72,7 @@ const pairDefs = [
   { name: 'approved text on bg', fg: 'color-approved-text', bg: 'color-approved-bg', min: 4.5, role: 'text' },
   { name: 'rejected text on bg', fg: 'color-rejected-text', bg: 'color-rejected-bg', min: 4.5, role: 'text' },
   { name: 'pending text on bg', fg: 'color-pending-text', bg: 'color-pending-bg', min: 4.5, role: 'text' },
+  { name: 'sal on azulejo-strong (segment selected)', fg: 'color-sal', bg: 'color-azulejo-strong', min: 4.5, role: 'text' },
   { name: 'teja on harina (forbid text)', fg: 'color-teja', bg: 'color-harina', min: 4.5, role: 'forbid-text' },
   { name: 'oliva on white (forbid text)', fg: 'color-oliva', bg: 'color-sal', min: 4.5, role: 'forbid-text' },
 ];

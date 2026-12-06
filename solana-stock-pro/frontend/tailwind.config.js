@@ -8,6 +8,7 @@ export default {
         azulejo: {
           DEFAULT: 'var(--color-azulejo)',
           hover: 'var(--color-azulejo-hover)',
+          strong: 'var(--color-azulejo-strong)',
         },
         teja: {
           DEFAULT: 'var(--color-teja)',

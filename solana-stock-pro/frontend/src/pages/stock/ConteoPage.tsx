@@ -6,11 +6,12 @@ import { stockApi } from '../../api/client';
 import { canAccessAdmin } from '../../auth/access';
 import { useAuth } from '../../auth/AuthContext';
 import { AlertStrip } from '../../components/Alerts';
+import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { NumberStepper } from '../../components/NumberStepper';
 import { ProductThumb } from '../../components/ProductThumb';
-import { StockBar } from '../../components/StockBar';
+import { StockBar, stockBarStatusLabel } from '../../components/StockBar';
 import { dequeueSave, enqueueSave, listQueued } from './conteoOfflineQueue';
 import { fmtQty, parseQty, productsDueToday } from './conteoScope';
 
@@ -353,15 +354,32 @@ export default function ConteoPage() {
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  function metaLine(product: StockProduct) {
+  function infoParts(product: StockProduct, valueForStatus: number | null) {
     const unit = product.unitAbrev || 'ud';
     const parts = [unit];
     if (product.lastCountedQty != null) {
       const when = relativeLastLabel(product.lastCountedAt);
       parts.push(`Último: ${fmtQty(product.lastCountedQty)} ${unit}${when ? ` (${when})` : ''}`);
     }
-    parts.push(`Mín. ${fmtQty(product.minStock)}`);
-    return parts.join(' · ');
+    if (product.minStock > 0) {
+      parts.push(`Mín. ${fmtQty(product.minStock)}`);
+    } else {
+      parts.push('Sin mínimo');
+    }
+    const status =
+      product.minStock > 0 && valueForStatus != null
+        ? stockBarStatusLabel(valueForStatus, product.minStock)
+        : null;
+    return { text: parts.join(' · '), status };
+  }
+
+  function StatusOnInfo({ status }: { status: string | null }) {
+    if (!status || status === 'Sin mínimo') return null;
+    return (
+      <Badge tone={status === 'OK' ? 'approved' : 'pending'} className="align-middle">
+        {status}
+      </Badge>
+    );
   }
 
   if (loading && products.length === 0) {
@@ -510,7 +528,10 @@ export default function ConteoPage() {
                     className="card"
                   >
                     {state === 'saved' && registered != null ? (
-                      <div className="flex flex-wrap items-center gap-3">
+                      (() => {
+                        const savedInfo = infoParts(product, registered);
+                        return (
+                      <div className="flex flex-wrap items-center gap-3 min-[900px]:flex-nowrap">
                         <div className="flex items-center gap-2 min-w-0 flex-1">
                           <Check className="shrink-0 text-approved-text" size={20} strokeWidth={2.25} aria-hidden="true" />
                           <div className="min-w-0">
@@ -518,8 +539,14 @@ export default function ConteoPage() {
                               <h2 className="text-base font-semibold text-text">{product.name}</h2>
                               <span className="text-sm font-semibold text-approved-text">Guardado</span>
                             </div>
-                            <p className="text-sm text-text-muted">
-                              Registrado: {fmtQty(registered)} {unit} · Mín. {fmtQty(product.minStock)}
+                            <p className="text-sm text-text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <span>
+                                Registrado: {fmtQty(registered)} {unit}
+                                {product.minStock > 0
+                                  ? ` · Mín. ${fmtQty(product.minStock)}`
+                                  : ' · Sin mínimo'}
+                              </span>
+                              <StatusOnInfo status={savedInfo.status} />
                             </p>
                           </div>
                         </div>
@@ -528,7 +555,7 @@ export default function ConteoPage() {
                         </div>
                         <button
                           type="button"
-                          className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link underline-offset-2 hover:underline"
+                          className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link underline-offset-2 hover:underline shrink-0"
                           onClick={() => {
                             setDrafts((prev) => ({ ...prev, [product.id]: '' }));
                             setLines((prev) => ({
@@ -540,40 +567,48 @@ export default function ConteoPage() {
                           Editar
                         </button>
                       </div>
+                        );
+                      })()
                     ) : (
                       (() => {
                         const typed = draft.trim() !== '' ? parseQty(draft) : null;
-                        const barActual =
-                          typed != null ? typed : product.lastCountedQty != null ? Number(product.lastCountedQty) : 0;
+                        const barActual: number | null =
+                          typed != null
+                            ? typed
+                            : product.lastCountedQty != null
+                              ? Number(product.lastCountedQty)
+                              : null;
+                        const info = infoParts(product, barActual);
                         return (
-                      <div className="flex flex-col gap-2 min-[600px]:gap-3">
-                        <div className="flex gap-3 min-w-0 items-start">
-                          <button
-                            type="button"
-                            className="shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-teja relative"
-                            onClick={() => setPhotoProduct(product)}
-                            aria-label={`Ver foto de ${product.name}`}
-                          >
-                            <ProductThumb
-                              name={product.name}
-                              imgUrl={product.imgUrl}
-                              colorToken={product.familyColorToken}
-                            />
-                            {isAdmin && !product.imgUrl ? (
-                              <span className="absolute -bottom-1 -right-1 rounded bg-sal border border-border px-1 text-[10px] font-bold text-text-faint">
-                                Sin foto
-                              </span>
-                            ) : null}
-                          </button>
-                          <div className="min-w-0 flex-1">
-                            <h2 className="text-base font-semibold text-text">{product.name}</h2>
-                            <p className="text-sm text-text-muted">{metaLine(product)}</p>
-                          </div>
+                      <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:gap-3">
+                        <button
+                          type="button"
+                          className="shrink-0 self-start rounded-lg focus-visible:ring-2 focus-visible:ring-teja relative"
+                          onClick={() => setPhotoProduct(product)}
+                          aria-label={`Ver foto de ${product.name}`}
+                        >
+                          <ProductThumb
+                            name={product.name}
+                            imgUrl={product.imgUrl}
+                            colorToken={product.familyColorToken}
+                          />
+                          {isAdmin && !product.imgUrl ? (
+                            <span className="absolute -bottom-1 -right-1 rounded bg-sal border border-border px-1 text-[10px] font-bold text-text-faint">
+                              Sin foto
+                            </span>
+                          ) : null}
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <h2 className="text-base font-semibold text-text">{product.name}</h2>
+                          <p className="text-sm text-text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span>{info.text}</span>
+                            <StatusOnInfo status={info.status} />
+                          </p>
                         </div>
-                        <div className="max-w-xs">
+                        <div className="w-full max-w-xs min-[900px]:w-44 min-[900px]:max-w-none min-[900px]:shrink-0">
                           <StockBar actual={barActual} minimo={product.minStock} unidad={unit} />
                         </div>
-                        <div className="flex flex-nowrap items-end gap-2 min-[600px]:flex-wrap">
+                        <div className="flex flex-nowrap items-center gap-2 shrink-0">
                           <NumberStepper
                             id={`conteo-${product.id}`}
                             label="Cantidad"
@@ -602,7 +637,7 @@ export default function ConteoPage() {
                             Guardar
                           </Button>
                           {state === 'pending' ? (
-                            <span className="text-sm font-semibold text-pending-text basis-full min-[600px]:basis-auto">
+                            <span className="text-sm font-semibold text-pending-text whitespace-nowrap">
                               Pendiente de enviar
                             </span>
                           ) : null}

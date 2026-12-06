@@ -39,6 +39,8 @@
   --color-oliva: #a6b57e;
   --color-azulejo: #6974b7;
   --color-azulejo-hover: #5662a3;
+  /* Selected segmented control fill; white text must clear WCAG AA 4.5:1 */
+  --color-azulejo-strong: #4f5a96;
   --color-teja: #bc575d;
   --color-teja-hover: #a34a50;
   --color-link: #9a474c; /* darker teja for text links; fills stay --color-teja */
