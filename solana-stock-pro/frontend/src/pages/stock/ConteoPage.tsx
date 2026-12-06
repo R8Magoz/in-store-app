@@ -1,32 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import type { CountLine, CountSession, StockProduct } from '../../api/client';
+import { useBlocker, useNavigate } from 'react-router-dom';
+import type { CountSession, StockProduct } from '../../api/client';
 import { stockApi } from '../../api/client';
+import { canAccessAdmin } from '../../auth/access';
 import { useAuth } from '../../auth/AuthContext';
-import { SolanaButton } from '../../components/SolanaButton';
 import { AlertStrip } from '../../components/Alerts';
+import { Button } from '../../components/Button';
+import { Dialog } from '../../components/Dialog';
+import { NumberStepper } from '../../components/NumberStepper';
+import { StockBar } from '../../components/StockBar';
 import { tokenSwatch } from '../admin/catalogo/colorTokens';
-
-type Props = { basePath?: string };
-type Chip = 'daily' | 'weekly' | 'all';
+import { dequeueSave, enqueueSave, listQueued } from './conteoOfflineQueue';
+import { fmtQty, parseQty, productsDueToday } from './conteoScope';
 
 type LineMeta = {
   countedQty: number;
   reviewed: boolean;
 };
 
-function parseQty(raw: string): number | null {
-  const n = Number(String(raw).trim().replace(',', '.'));
-  if (!Number.isFinite(n) || n < 0) return null;
-  return Math.round(n * 1000) / 1000;
-}
-
-function fmtNum(n: number) {
-  return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(n);
-}
+type RowState = 'empty' | 'dirty' | 'pending' | 'saved' | 'error';
 
 function fechaOperativa(iso: string) {
   return new Date(iso).toLocaleDateString('es-ES', {
+    timeZone: 'Europe/Madrid',
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -36,9 +32,13 @@ function fechaOperativa(iso: string) {
 
 function sameLocalDay(iso?: string | null) {
   if (!iso) return false;
-  const d = new Date(iso);
-  const now = new Date();
-  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  return fmt.format(new Date(iso)) === fmt.format(new Date());
 }
 
 function stepOf(product: StockProduct) {
@@ -46,32 +46,37 @@ function stepOf(product: StockProduct) {
   return unit === 'ud' || unit === 'u' ? 1 : 0.1;
 }
 
-function notable(line: CountLine, product?: StockProduct) {
-  const expected = Number(line.expectedQty ?? product?.quantity ?? 0);
-  const counted = Number(line.countedQty);
-  const diff = counted - expected;
-  const big = Math.abs(diff) / Math.max(Math.abs(expected), 1) >= 0.2;
-  const underMin = (product?.minStock ?? 0) > 0 && counted < (product?.minStock ?? 0);
-  return big || underMin;
-}
-
-export default function ConteoPage({ basePath }: Props = {}) {
+export default function ConteoPage() {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = canAccessAdmin(user);
+  const nav = useNavigate();
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<CountSession | null>(null);
   const [closed, setClosed] = useState<CountSession | null>(null);
   const [products, setProducts] = useState<StockProduct[]>([]);
   const [lines, setLines] = useState<Record<string, LineMeta>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [pendingIds, setPendingIds] = useState<Record<string, true>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [photoProduct, setPhotoProduct] = useState<StockProduct | null>(null);
   const [err, setErr] = useState('');
-  const [chip, setChip] = useState<Chip>('daily');
+  const [offlineCount, setOfflineCount] = useState(0);
+  const [leaveOpen, setLeaveOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const [review, setReview] = useState<CountLine[] | null>(null);
-  const [partial, setPartial] = useState(false);
-  const [closing, setClosing] = useState(false);
   const loadGen = useRef(0);
+  const syncing = useRef(false);
+
+  const due = useMemo(() => productsDueToday(products), [products]);
+
+  const refreshQueueBadge = useCallback((sessionId?: string | null) => {
+    setOfflineCount(listQueued(sessionId || undefined).length);
+    const pending: Record<string, true> = {};
+    for (const item of listQueued(sessionId || undefined)) {
+      pending[item.productId] = true;
+    }
+    setPendingIds(pending);
+  }, []);
 
   const load = useCallback(async () => {
     const gen = ++loadGen.current;
@@ -108,35 +113,98 @@ export default function ConteoPage({ basePath }: Props = {}) {
       if (gen !== loadGen.current) return;
       setLines(next);
       setDrafts({});
+      setErrors({});
+      refreshQueueBadge(open?.id);
     } catch (e) {
       if (gen !== loadGen.current) return;
       setErr(e instanceof Error ? e.message : 'No se pudo cargar el conteo');
     } finally {
       if (gen === loadGen.current) setLoading(false);
     }
-  }, []);
+  }, [refreshQueueBadge]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const scoped = useMemo(() => {
-    return products.filter((p) => {
-      const freq = p.countFrequency === 'weekly' ? 'weekly' : 'daily';
-      if (chip === 'all') return true;
-      return freq === chip;
-    });
-  }, [products, chip]);
+  const flushQueue = useCallback(async () => {
+    if (!session || syncing.current || !navigator.onLine) return;
+    const queued = listQueued(session.id);
+    if (queued.length === 0) return;
+    syncing.current = true;
+    try {
+      for (const item of queued) {
+        try {
+          const { line } = await stockApi.saveLine(session.id, {
+            productId: item.productId,
+            countedQty: item.countedQty,
+            reviewed: true,
+          });
+          dequeueSave(session.id, item.productId);
+          setLines((prev) => ({
+            ...prev,
+            [item.productId]: { countedQty: line.countedQty, reviewed: true },
+          }));
+          setDrafts((prev) => {
+            const next = { ...prev };
+            delete next[item.productId];
+            return next;
+          });
+          setErrors((prev) => {
+            const next = { ...prev };
+            delete next[item.productId];
+            return next;
+          });
+        } catch {
+          // leave in queue
+        }
+      }
+    } finally {
+      syncing.current = false;
+      refreshQueueBadge(session.id);
+    }
+  }, [session, refreshQueueBadge]);
 
-  const reviewedCount = scoped.filter((p) => lines[p.id]?.reviewed).length;
-  const total = scoped.length;
-  const pct = total > 0 ? Math.round((reviewedCount / total) * 100) : 0;
-  const chipDone = total > 0 && reviewedCount === total;
+  useEffect(() => {
+    function onOnline() {
+      void flushQueue();
+    }
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [flushQueue]);
+
+  useEffect(() => {
+    void flushQueue();
+  }, [flushQueue]);
+
+  const reviewedCount = due.filter((p) => lines[p.id]?.reviewed || pendingIds[p.id]).length;
+  const savedCount = due.filter((p) => lines[p.id]?.reviewed).length;
+  const total = due.length;
+  const allSaved = total > 0 && savedCount === total;
+  const pct = total > 0 ? Math.round((savedCount / total) * 100) : 0;
   const operatingDate = session?.startedAt || closed?.closedAt || new Date().toISOString();
+
+  const unsavedTyped = useMemo(() => {
+    return due.filter((p) => {
+      const draft = drafts[p.id];
+      if (draft == null || draft.trim() === '') return false;
+      if (lines[p.id]?.reviewed && String(lines[p.id].countedQty) === draft.trim()) return false;
+      return true;
+    }).length;
+  }, [due, drafts, lines]);
+
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    if (unsavedTyped === 0) return false;
+    return currentLocation.pathname !== nextLocation.pathname;
+  });
+
+  useEffect(() => {
+    if (blocker.state === 'blocked') setLeaveOpen(true);
+  }, [blocker.state]);
 
   const groups = useMemo(() => {
     const map = new Map<string, { id: string; name: string; color: string | null; products: StockProduct[] }>();
-    for (const product of scoped) {
+    for (const product of due) {
       const id = product.familyId || 'sin-familia';
       if (!map.has(id)) {
         map.set(id, {
@@ -148,35 +216,48 @@ export default function ConteoPage({ basePath }: Props = {}) {
       }
       map.get(id)!.products.push(product);
     }
-    const list = [...map.values()];
-    for (const group of list) {
-      group.products.sort((a, b) => {
-        const ap = lines[a.id]?.reviewed ? 1 : 0;
-        const bp = lines[b.id]?.reviewed ? 1 : 0;
-        if (ap !== bp) return ap - bp;
-        return a.name.localeCompare(b.name, 'es');
-      });
-    }
-    list.sort((a, b) => {
-      const ap = a.products.some((p) => !lines[p.id]?.reviewed) ? 0 : 1;
-      const bp = b.products.some((p) => !lines[p.id]?.reviewed) ? 0 : 1;
-      if (ap !== bp) return ap - bp;
-      return a.name.localeCompare(b.name, 'es');
-    });
-    return list;
-  }, [scoped, lines]);
+    return [...map.values()];
+  }, [due]);
 
-  async function saveQty(product: StockProduct, qty: number) {
+  function rowState(productId: string): RowState {
+    if (pendingIds[productId]) return 'pending';
+    if (errors[productId]) return 'error';
+    if (lines[productId]?.reviewed) return 'saved';
+    const draft = drafts[productId];
+    if (draft != null && draft.trim() !== '') return 'dirty';
+    return 'empty';
+  }
+
+  async function guardar(product: StockProduct) {
     if (!session) return;
+    const raw = drafts[product.id] ?? '';
+    const parsed = parseQty(raw);
+    if (parsed == null) {
+      setErrors((prev) => ({ ...prev, [product.id]: 'Introduce un número positivo' }));
+      return;
+    }
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next[product.id];
+      return next;
+    });
     setSavingId(product.id);
     setErr('');
-    setPartial(false);
+
+    if (!navigator.onLine) {
+      enqueueSave({ sessionId: session.id, productId: product.id, countedQty: parsed });
+      refreshQueueBadge(session.id);
+      setSavingId(null);
+      return;
+    }
+
     try {
       const { line } = await stockApi.saveLine(session.id, {
         productId: product.id,
-        countedQty: qty,
+        countedQty: parsed,
         reviewed: true,
       });
+      dequeueSave(session.id, product.id);
       setLines((prev) => ({
         ...prev,
         [product.id]: { countedQty: line.countedQty, reviewed: true },
@@ -186,105 +267,44 @@ export default function ConteoPage({ basePath }: Props = {}) {
         delete next[product.id];
         return next;
       });
+      refreshQueueBadge(session.id);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Error al guardar');
+      if (!navigator.onLine) {
+        enqueueSave({ sessionId: session.id, productId: product.id, countedQty: parsed });
+        refreshQueueBadge(session.id);
+      } else {
+        setErrors((prev) => ({
+          ...prev,
+          [product.id]: e instanceof Error ? e.message : 'Error al guardar',
+        }));
+      }
     } finally {
       setSavingId(null);
     }
-  }
-
-  function currentQty(product: StockProduct) {
-    const raw = drafts[product.id];
-    if (raw != null && raw.trim() !== '') {
-      const parsed = parseQty(raw);
-      if (parsed != null) return parsed;
-    }
-    if (lines[product.id]) return lines[product.id].countedQty;
-    return product.lastCountedQty ?? product.quantity;
   }
 
   function onStep(product: StockProduct, direction: 1 | -1) {
-    const next = Math.max(0, Math.round((currentQty(product) + direction * stepOf(product)) * 1000) / 1000);
+    const raw = drafts[product.id];
+    const base =
+      raw != null && raw.trim() !== ''
+        ? parseQty(raw) ?? 0
+        : lines[product.id]?.reviewed
+          ? lines[product.id].countedQty
+          : 0;
+    const next = Math.max(0, Math.round((base + direction * stepOf(product)) * 1000) / 1000);
     setDrafts((prev) => ({ ...prev, [product.id]: String(next) }));
-    void saveQty(product, next);
+    setErrors((prev) => {
+      const n = { ...prev };
+      delete n[product.id];
+      return n;
+    });
   }
 
-  function onBlur(product: StockProduct, raw: string) {
-    if (!session || raw.trim() === '') return;
-    const parsed = parseQty(raw);
-    if (parsed == null) {
-      setErr('La cantidad contada no es válida');
-      return;
-    }
-    void saveQty(product, parsed);
-  }
-
-  async function reabrir(product: StockProduct) {
-    if (!session) return;
-    const meta = lines[product.id];
-    if (!meta) return;
-    setSavingId(product.id);
-    setErr('');
-    try {
-      const { line } = await stockApi.saveLine(session.id, {
-        productId: product.id,
-        countedQty: meta.countedQty,
-        reviewed: false,
-      });
-      setLines((prev) => ({
-        ...prev,
-        [product.id]: { countedQty: line.countedQty, reviewed: false },
-      }));
-      setDrafts((prev) => ({ ...prev, [product.id]: String(line.countedQty) }));
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo reabrir la línea');
-    } finally {
-      setSavingId(null);
-    }
-  }
-
-  async function openReview(asPartial: boolean) {
-    if (!session) return;
-    setErr('');
-    try {
-      const detail = await stockApi.getSession(session.id);
-      const byId = new Map(products.map((p) => [p.id, p]));
-      const flagged = detail.lines.filter((line) => line.reviewed && notable(line, byId.get(line.productId)));
-      setPartial(asPartial);
-      setReview(flagged);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo preparar el cierre');
-    }
-  }
-
-  function onTerminar() {
-    if (!session) return;
-    if (!chipDone) {
-      setErr('Faltan productos por revisar y confirmar');
-      setPartial(true);
-      return;
-    }
-    void openReview(false);
-  }
-
-  async function confirmClose() {
-    if (!session) return;
-    setClosing(true);
-    setErr('');
-    try {
-      await stockApi.closeSession(session.id, {
-        frequency: chip === 'all' ? 'all' : chip,
-        allowPartial: partial || !chipDone,
-      });
-      setReview(null);
-      setPartial(false);
-      setLoading(true);
-      await load();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'No se pudo cerrar el conteo');
-    } finally {
-      setClosing(false);
-    }
+  function goNextPending() {
+    const next = due.find((p) => !lines[p.id]?.reviewed && !pendingIds[p.id]);
+    if (!next) return;
+    const el = document.querySelector(`[data-product-id="${next.id}"]`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   if (loading && products.length === 0) {
@@ -292,54 +312,6 @@ export default function ConteoPage({ basePath }: Props = {}) {
       <div className="space-y-3" aria-busy="true" aria-label="Cargando conteo">
         <div className="h-24 rounded-xl bg-sal animate-pulse" />
         <div className="h-28 rounded-xl bg-sal animate-pulse" />
-        <div className="h-28 rounded-xl bg-sal animate-pulse" />
-      </div>
-    );
-  }
-
-  if (review) {
-    return (
-      <div className="space-y-4 pb-8">
-        <h1 className="text-2xl text-text">Revisar cierre</h1>
-        <p className="text-base text-text-muted">
-          Solo los productos que se alejan del stock o quedan bajo mínimo. El resto se guarda igual.
-        </p>
-        {err && (
-          <p className="text-base text-rejected-text" role="alert">
-            {err}
-          </p>
-        )}
-        {review.length === 0 ? (
-          <p className="card text-base text-text-muted">Ningún producto se aleja del stock ni queda bajo mínimo.</p>
-        ) : (
-          <ul className="space-y-2">
-            {review.map((line) => {
-              const diff = Number(line.diff ?? Number(line.countedQty) - Number(line.expectedQty ?? 0));
-              return (
-                <li key={line.productId} className="card flex items-center justify-between gap-3">
-                  <div>
-                    <p className="font-semibold text-text">{line.productName}</p>
-                    <p className="text-sm text-text-muted">
-                      Esperado {fmtNum(Number(line.expectedQty ?? 0))} · Contado {fmtNum(line.countedQty)}
-                    </p>
-                  </div>
-                  <p className="text-lg font-bold text-text">
-                    {diff > 0 ? '+' : ''}
-                    {fmtNum(diff)}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <div className="flex flex-col sm:flex-row gap-2">
-          <SolanaButton type="button" variant="secondary" className="!min-h-12" onClick={() => setReview(null)}>
-            Volver
-          </SolanaButton>
-          <SolanaButton type="button" className="!min-h-12" onClick={confirmClose} disabled={closing}>
-            {closing ? 'Cerrando…' : 'Confirmar cierre'}
-          </SolanaButton>
-        </div>
       </div>
     );
   }
@@ -349,56 +321,75 @@ export default function ConteoPage({ basePath }: Props = {}) {
   return (
     <div className="space-y-4 pb-28 md:pb-24">
       <div>
-        {basePath ? (
-          <Link to={basePath} className="text-base font-semibold text-teja hover:underline">
-            ← Stock
-          </Link>
-        ) : null}
         <h1 className="text-2xl text-text">Conteo del día</h1>
         <AlertStrip />
         <p className="text-base text-text capitalize">{fechaOperativa(operatingDate)}</p>
       </div>
 
-      <div className="rounded-xl border border-border bg-sal px-3 py-3">
-        <p className="text-base text-text">
-          <span className="font-bold">{reviewedCount}</span> de {total} contados
+      {offlineCount > 0 ? (
+        <p className="rounded-xl border border-pending-text/40 bg-pending-bg px-3 py-2 text-sm font-semibold text-pending-text" role="status">
+          Sin conexión: {offlineCount} cambios pendientes
         </p>
-        <div className="mt-2 h-2 w-full rounded-full bg-harina border border-border overflow-hidden" aria-hidden>
+      ) : null}
+
+      <div className="rounded-xl border border-border bg-sal px-3 py-3 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-base text-text">
+            <span className="font-bold">{savedCount}</span> de {total} contados
+            {reviewedCount > savedCount ? (
+              <span className="text-sm text-pending-text"> · {reviewedCount - savedCount} pendientes de enviar</span>
+            ) : null}
+          </p>
+          <button
+            type="button"
+            className="min-h-[var(--target-min)] px-3 rounded-xl border border-border text-sm font-semibold text-text"
+            onClick={goNextPending}
+            disabled={allSaved || total === 0}
+          >
+            Ir al siguiente pendiente
+          </button>
+        </div>
+        <div
+          className="h-2 w-full rounded-full bg-harina border border-border overflow-hidden"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={savedCount}
+          aria-label="Progreso del conteo"
+        >
           <div className="h-full bg-azulejo" style={{ width: `${pct}%` }} />
         </div>
         {showClosedBanner && (
-          <div className="mt-3 rounded-lg border border-border bg-approved-bg px-3 py-2 text-approved-text">
-            <p className="font-bold">Sesión cerrada</p>
+          <div className="rounded-lg border border-border bg-approved-bg px-3 py-2 text-approved-text space-y-2">
+            <p className="font-bold">Sesión enviada</p>
             <p className="text-sm">
+              {closed.countedByName ? `Por ${closed.countedByName}. ` : null}
               Finalizada el{' '}
-              {new Date(closed.closedAt as string).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}
+              {new Date(closed.closedAt as string).toLocaleString('es-ES', {
+                timeZone: 'Europe/Madrid',
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              })}
             </p>
+            {(isAdmin || sameLocalDay(closed.closedAt)) && (
+              <Button
+                variant="secondary"
+                onClick={async () => {
+                  setErr('');
+                  try {
+                    await stockApi.reopenSession(closed.id);
+                    setLoading(true);
+                    await load();
+                  } catch (e) {
+                    setErr(e instanceof Error ? e.message : 'No se pudo reabrir');
+                  }
+                }}
+              >
+                Corregir conteo
+              </Button>
+            )}
           </div>
         )}
-      </div>
-
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Qué contar">
-        {(
-          [
-            ['daily', 'Hoy'],
-            ['weekly', 'Semana'],
-            ['all', 'Todo'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => {
-              setChip(id);
-              setPartial(false);
-            }}
-            className={`min-h-12 px-4 rounded-full text-base font-semibold border ${
-              chip === id ? 'bg-teja text-sal border-teja' : 'bg-sal text-text border-border'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
       </div>
 
       {err && (
@@ -406,19 +397,9 @@ export default function ConteoPage({ basePath }: Props = {}) {
           {err}
         </p>
       )}
-      {partial && isAdmin && (
-        <div className="card space-y-3">
-          <p className="text-base text-text">Puedes cerrar el conteo aunque queden productos de esta vista.</p>
-          <SolanaButton type="button" className="!min-h-12" onClick={() => openReview(true)}>
-            Cerrar igualmente
-          </SolanaButton>
-        </div>
-      )}
 
       {!session && (
-        <SolanaButton
-          type="button"
-          className="!min-h-12"
+        <Button
           onClick={async () => {
             setErr('');
             try {
@@ -431,10 +412,10 @@ export default function ConteoPage({ basePath }: Props = {}) {
           }}
         >
           Empezar conteo
-        </SolanaButton>
+        </Button>
       )}
 
-      {groups.length === 0 && <p className="card text-base text-text-muted">No hay productos en esta vista.</p>}
+      {groups.length === 0 && <p className="card text-base text-text-muted">No hay productos para contar hoy.</p>}
 
       {groups.map((group) => {
         const closedGroup = collapsed[group.id] === true;
@@ -443,7 +424,7 @@ export default function ConteoPage({ basePath }: Props = {}) {
           <section key={group.id} className="space-y-2">
             <button
               type="button"
-              className="w-full min-h-12 flex items-center justify-between gap-3 text-left"
+              className="w-full min-h-[var(--target-min)] flex items-center justify-between gap-3 text-left"
               aria-expanded={!closedGroup}
               onClick={() => setCollapsed((prev) => ({ ...prev, [group.id]: !closedGroup }))}
             >
@@ -452,81 +433,105 @@ export default function ConteoPage({ basePath }: Props = {}) {
             </button>
             {!closedGroup &&
               group.products.map((product) => {
+                const state = rowState(product.id);
                 const meta = lines[product.id];
-                const counted = meta?.reviewed === true;
-                const shown = drafts[product.id] ?? (meta ? String(meta.countedQty) : '');
+                const draft = drafts[product.id] ?? '';
+                const unit = product.unitAbrev || 'ud';
+                const registered = meta?.reviewed ? meta.countedQty : null;
                 return (
-                  <article key={product.id} data-name={product.name} className="card flex gap-3 items-center">
-                    {product.imgUrl ? (
-                      <img src={product.imgUrl} alt="" className="w-14 h-14 rounded-lg object-cover shrink-0" />
-                    ) : (
-                      <span
-                        className={`w-14 h-14 rounded-lg shrink-0 inline-flex items-center justify-center text-xl font-bold ${tokenSwatch(product.familyColorToken)} ${
-                          product.familyColorToken === 'sol' || product.familyColorToken === 'harina' ? 'text-text' : 'text-sal'
-                        }`}
+                  <article
+                    key={product.id}
+                    data-product-id={product.id}
+                    data-name={product.name}
+                    className="card space-y-3"
+                  >
+                    <div className="flex gap-3">
+                      <button
+                        type="button"
+                        className="shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-teja"
+                        onClick={() => setPhotoProduct(product)}
+                        aria-label={`Ver foto de ${product.name}`}
                       >
-                        {product.name.slice(0, 1).toUpperCase()}
-                      </span>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h2 className="text-base font-semibold text-text truncate">{product.name}</h2>
-                          <p className="text-sm text-text-muted">
-                            {product.unitAbrev || 'ud'}
-                            {' · '}
-                            {product.lastCountedQty == null
-                              ? 'Sin conteo previo'
-                              : `Último conteo ${fmtNum(product.lastCountedQty)}`}
-                          </p>
-                        </div>
-                        {counted && <span className="text-sm font-bold text-approved-text shrink-0">Contado</span>}
+                        {product.imgUrl ? (
+                          <img src={product.imgUrl} alt="" className="w-16 h-16 rounded-lg object-cover" />
+                        ) : (
+                          <span
+                            className={`w-16 h-16 rounded-lg inline-flex items-center justify-center text-xl font-bold ${tokenSwatch(product.familyColorToken)} ${
+                              product.familyColorToken === 'sol' || product.familyColorToken === 'harina'
+                                ? 'text-text'
+                                : 'text-sal'
+                            }`}
+                          >
+                            {product.name.slice(0, 1).toUpperCase()}
+                          </span>
+                        )}
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <h2 className="text-base font-semibold text-text">{product.name}</h2>
+                        <p className="text-sm text-text-muted">{unit}</p>
+                        {isAdmin && !product.imgUrl ? (
+                          <p className="text-sm text-text-faint">Sin foto</p>
+                        ) : null}
                       </div>
-                      {counted ? (
-                        <div className="mt-2 flex items-center justify-between gap-2">
-                          <p className="text-2xl font-bold text-text">{fmtNum(meta.countedQty)}</p>
-                          <button
-                            type="button"
-                            className="min-h-12 px-3 rounded-lg border border-border text-base font-semibold text-text"
-                            onClick={() => reabrir(product)}
-                            disabled={savingId === product.id}
-                          >
-                            Reabrir
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="mt-2 flex items-center gap-2">
-                          <button
-                            type="button"
-                            className="min-h-12 min-w-12 rounded-lg border border-border bg-sal text-2xl font-bold text-text"
-                            aria-label={`Restar ${product.name}`}
-                            onClick={() => onStep(product, -1)}
-                            disabled={!session || savingId === product.id}
-                          >
-                            −
-                          </button>
-                          <input
-                            inputMode="decimal"
-                            aria-label={`Cantidad de ${product.name}`}
-                            className="inp text-center text-2xl font-bold min-h-12"
-                            value={shown}
-                            placeholder="0"
-                            disabled={!session}
-                            onChange={(e) => setDrafts((prev) => ({ ...prev, [product.id]: e.target.value }))}
-                            onBlur={(e) => onBlur(product, e.currentTarget.value)}
-                          />
-                          <button
-                            type="button"
-                            className="min-h-12 min-w-12 rounded-lg border border-border bg-sal text-2xl font-bold text-text"
-                            aria-label={`Sumar ${product.name}`}
-                            onClick={() => onStep(product, 1)}
-                            disabled={!session || savingId === product.id}
-                          >
-                            +
-                          </button>
-                        </div>
-                      )}
                     </div>
+
+                    {state === 'saved' && registered != null ? (
+                      <div className="space-y-2">
+                        <p className="text-base text-text">
+                          Registrado: {fmtQty(registered)} {unit} · Mínimo: {fmtQty(product.minStock)}
+                        </p>
+                        <StockBar actual={registered} minimo={product.minStock} unidad={unit} />
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setDrafts((prev) => ({ ...prev, [product.id]: String(registered) }));
+                            setLines((prev) => ({
+                              ...prev,
+                              [product.id]: { countedQty: registered, reviewed: false },
+                            }));
+                          }}
+                        >
+                          Editar
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <NumberStepper
+                          id={`conteo-${product.id}`}
+                          label="Cantidad"
+                          value={draft}
+                          unit={unit}
+                          disabled={!session || savingId === product.id}
+                          error={errors[product.id]}
+                          onChange={(v) => {
+                            setDrafts((prev) => ({ ...prev, [product.id]: v }));
+                            setErrors((prev) => {
+                              const next = { ...prev };
+                              delete next[product.id];
+                              return next;
+                            });
+                          }}
+                          onStep={(d) => onStep(product, d)}
+                        />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            onClick={() => void guardar(product)}
+                            disabled={!session || savingId === product.id}
+                            loading={savingId === product.id}
+                          >
+                            Guardar
+                          </Button>
+                          {state === 'pending' ? (
+                            <span className="text-sm font-semibold text-pending-text">Pendiente de enviar</span>
+                          ) : null}
+                          {state === 'error' ? (
+                            <Button variant="secondary" onClick={() => void guardar(product)}>
+                              Reintentar
+                            </Button>
+                          ) : null}
+                        </div>
+                      </div>
+                    )}
                   </article>
                 );
               })}
@@ -534,18 +539,56 @@ export default function ConteoPage({ basePath }: Props = {}) {
         );
       })}
 
-      <div className="fixed inset-x-0 bottom-4 z-20 px-4 pointer-events-none">
-        <div className="mx-auto max-w-6xl pointer-events-auto">
-          <SolanaButton
-            type="button"
-            className="w-full !min-h-12"
-            onClick={onTerminar}
-            disabled={!session || closing || total === 0 || (!chipDone && !isAdmin)}
+      <div className="fixed inset-x-0 bottom-[calc(var(--target-min)+1.25rem)] z-20 px-4 pointer-events-none md:bottom-4">
+        <div className="mx-auto max-w-6xl pointer-events-auto pb-2">
+          <Button
+            className="w-full"
+            disabled={!session || !allSaved || total === 0}
+            onClick={() => nav('/conteo/revisar')}
           >
-            Terminar conteo
-          </SolanaButton>
+            Revisar y enviar
+          </Button>
         </div>
       </div>
+
+      <Dialog
+        open={Boolean(photoProduct)}
+        title={photoProduct?.name || 'Foto'}
+        onClose={() => setPhotoProduct(null)}
+        secondaryAction={{ label: 'Cerrar', onClick: () => setPhotoProduct(null) }}
+      >
+        {photoProduct?.imgUrl ? (
+          <img src={photoProduct.imgUrl} alt="" className="w-full max-h-[70vh] object-contain rounded-xl" />
+        ) : (
+          <p className="text-base text-text-muted">Sin foto</p>
+        )}
+      </Dialog>
+
+      <Dialog
+        open={leaveOpen}
+        title={`Tienes ${unsavedTyped} productos sin guardar`}
+        onClose={() => {
+          setLeaveOpen(false);
+          if (blocker.state === 'blocked') blocker.reset();
+        }}
+        secondaryAction={{
+          label: 'Seguir contando',
+          onClick: () => {
+            setLeaveOpen(false);
+            if (blocker.state === 'blocked') blocker.reset();
+          },
+        }}
+        primaryAction={{
+          label: 'Salir sin guardar',
+          onClick: () => {
+            setLeaveOpen(false);
+            if (blocker.state === 'blocked') blocker.proceed();
+          },
+        }}
+        destructive
+      >
+        <p className="text-base text-text-muted">Los valores tecleados que no hayas guardado se perderán.</p>
+      </Dialog>
     </div>
   );
 }

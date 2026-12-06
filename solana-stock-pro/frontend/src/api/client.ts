@@ -418,6 +418,8 @@ export type StockProduct = {
   minStock: number;
   imgUrl?: string | null;
   countFrequency?: 'daily' | 'weekly';
+  countWeekday?: number | null;
+  countOrder?: number;
   quantity: number;
   lastCountedQty?: number | null;
   lastMovementAt?: string | null;
@@ -451,6 +453,11 @@ export type CountSession = {
   closedByName?: string | null;
   lineCount?: number;
   alertCount?: number;
+  submittedAt?: string | null;
+  emailDueAt?: string | null;
+  revision?: number;
+  countedByName?: string | null;
+  countedByEmployeeId?: string | null;
 };
 
 export type CountLine = {
@@ -519,6 +526,21 @@ export const stockApi = {
     api<{ sessionId: string; movements: StockMovement[] }>(`/api/stock/counts/sessions/${id}/close`, {
       method: 'POST',
       body: JSON.stringify(body || {}),
+    }),
+  submitSession: (id: string, body: { employeeId: string }) =>
+    api<{
+      session: CountSession;
+      movements: StockMovement[];
+      corrections: Array<{ productId: string; oldQty: number; newQty: number; employeeName?: string }>;
+      firstSubmit: boolean;
+    }>(`/api/stock/counts/sessions/${id}/submit`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  reopenSession: (id: string) =>
+    api<{ session: CountSession }>(`/api/stock/counts/sessions/${id}/reopen`, {
+      method: 'POST',
+      body: '{}',
     }),
   cancelSession: (id: string) =>
     api<{ session: CountSession }>(`/api/stock/counts/sessions/${id}/cancel`, {

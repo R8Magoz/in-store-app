@@ -2,12 +2,10 @@ import { Router } from 'express';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { actorUserId } from '../middleware/elevation.js';
-import { requireAdmin } from '../middleware/roles.js';
+import { effectiveRole, requireAdmin, ROLES } from '../middleware/roles.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 
 const router = Router();
-
-router.use(requireAuth, requireAdmin);
 
 function mapEmployee(row) {
   return {
@@ -19,9 +17,13 @@ function mapEmployee(row) {
   };
 }
 
-router.get('/', async (req, res, next) => {
+/** Active employees: any signed-in user (Conteo needs the name dropdown). */
+router.get('/', requireAuth, async (req, res, next) => {
   try {
     const includeInactive = req.query.inactive === '1' || req.query.inactive === 'true';
+    if (includeInactive && effectiveRole(req) !== ROLES.ADMIN) {
+      return res.status(403).json({ error: 'Solo un administrador puede ver empleados inactivos' });
+    }
     const { rows } = await pool.query(
       `SELECT id, name, is_active, created_at, updated_at
        FROM employees
@@ -35,7 +37,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.post('/', async (req, res, next) => {
+router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
   try {
     const name = String(req.body?.name || '').trim();
     if (!name) {
@@ -64,7 +66,7 @@ router.post('/', async (req, res, next) => {
   }
 });
 
-router.patch('/:id', async (req, res, next) => {
+router.patch('/:id', requireAuth, requireAdmin, async (req, res, next) => {
   try {
     const { rows: existingRows } = await pool.query(
       `SELECT id, name, is_active FROM employees WHERE id = $1`,

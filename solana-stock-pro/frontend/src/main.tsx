@@ -16,6 +16,7 @@ import ProductosPage from './pages/tienda/ProductosPage';
 import StockPage from './pages/stock/StockPage';
 import MermaPage from './pages/stock/MermaPage';
 import ConteoPage from './pages/stock/ConteoPage';
+import ConteoRevisarPage from './pages/stock/ConteoRevisarPage';
 import CountHistoryPage from './pages/stock/CountHistoryPage';
 import GuidesListPage from './pages/guides/GuidesListPage';
 import GuideDetailPage from './pages/guides/GuideDetailPage';
@@ -129,6 +130,7 @@ const router = createBrowserRouter([
                 element: <StoreLayout />,
                 children: [
                   { index: true, element: <ConteoPage /> },
+                  { path: 'conteo/revisar', element: <ConteoRevisarPage /> },
                   { path: 'historial', element: <CountHistoryPage /> },
                   { path: 'recetas', element: <GuidesListPage basePath="/recetas" /> },
                   { path: 'recetas/:idOrSlug', element: <GuideDetailPage basePath="/recetas" /> },

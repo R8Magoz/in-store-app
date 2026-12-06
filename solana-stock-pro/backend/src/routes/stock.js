@@ -11,6 +11,8 @@ import {
   getStock,
   insertMovement,
   listStockProducts,
+  reopenCountSession,
+  submitCountSession,
 } from '../services/stock.js';
 
 const router = Router();
@@ -138,6 +140,9 @@ router.get('/counts/sessions', requireAuth, async (req, res, next) => {
     const params = [];
     let sql = `SELECT cs.id, cs.status, cs.started_at AS "startedAt", cs.closed_at AS "closedAt",
                       cs.notes, cs.started_by AS "startedBy", cs.closed_by AS "closedBy",
+                      cs.submitted_at AS "submittedAt", cs.email_due_at AS "emailDueAt",
+                      cs.revision, cs.counted_by_name AS "countedByName",
+                      cs.counted_by_employee_id AS "countedByEmployeeId",
                       u.full_name AS "startedByName",
                       closer.full_name AS "closedByName",
                       (SELECT COUNT(*)::int FROM count_lines cl WHERE cl.session_id = cs.id AND cl.reviewed = TRUE) AS "lineCount",
@@ -164,7 +169,10 @@ router.get('/counts/sessions', requireAuth, async (req, res, next) => {
 router.get('/counts/sessions/open', requireAuth, async (_req, res, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT id, status, started_at AS "startedAt", notes, started_by AS "startedBy"
+      `SELECT id, status, started_at AS "startedAt", notes, started_by AS "startedBy",
+              submitted_at AS "submittedAt", email_due_at AS "emailDueAt", revision,
+              counted_by_name AS "countedByName",
+              counted_by_employee_id AS "countedByEmployeeId"
        FROM count_sessions WHERE status = 'abierto' LIMIT 1`,
     );
     res.json({ session: rows[0] || null });
@@ -177,7 +185,10 @@ router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
   try {
     const { rows: sessions } = await pool.query(
       `SELECT id, status, started_at AS "startedAt", closed_at AS "closedAt",
-              notes, started_by AS "startedBy", closed_by AS "closedBy"
+              notes, started_by AS "startedBy", closed_by AS "closedBy",
+              submitted_at AS "submittedAt", email_due_at AS "emailDueAt", revision,
+              counted_by_name AS "countedByName",
+              counted_by_employee_id AS "countedByEmployeeId"
        FROM count_sessions WHERE id = $1`,
       [req.params.id],
     );
@@ -330,6 +341,43 @@ router.post('/counts/sessions/:id/close', requireAuth, async (req, res, next) =>
       entityId: req.params.id,
       metadata: { movementCount: result.movements.length },
       req,
+    });
+    res.json(result);
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    next(e);
+  }
+});
+
+router.post('/counts/sessions/:id/submit', requireAuth, async (req, res, next) => {
+  try {
+    const employeeId = req.body?.employeeId ? String(req.body.employeeId) : null;
+    const result = await submitCountSession(req.params.id, actorUserId(req), { employeeId });
+    deliverPendingEmails().catch((err) => console.error('No se pudo avisar del conteo', err));
+    await writeAudit({
+      actorUserId: actorUserId(req),
+      action: ACTIONS.COUNT_SESSION_CLOSED,
+      entityType: 'count_session',
+      entityId: req.params.id,
+      metadata: {
+        movementCount: result.movements.length,
+        correctionCount: result.corrections.length,
+        firstSubmit: result.firstSubmit,
+        countedByName: result.session.countedByName,
+      },
+      req,
+    });
+    res.json(result);
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    next(e);
+  }
+});
+
+router.post('/counts/sessions/:id/reopen', requireAuth, async (req, res, next) => {
+  try {
+    const result = await reopenCountSession(req.params.id, actorUserId(req), {
+      isAdmin: effectiveRole(req) === 'admin',
     });
     res.json(result);
   } catch (e) {

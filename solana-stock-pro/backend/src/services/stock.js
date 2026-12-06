@@ -99,6 +99,8 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
                     p.min_stock::float8 AS "minStock",
                     p.img_url AS "imgUrl",
                     p.count_frequency AS "countFrequency",
+                    p.count_weekday AS "countWeekday",
+                    p.count_order AS "countOrder",
                     COALESCE(ps.quantity, 0)::float8 AS quantity,
                     lastc.counted_qty AS "lastCountedQty",
                     ps.last_movement_at AS "lastMovementAt",
@@ -133,12 +135,45 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
     params.push(familyId);
     sql += ` AND p.family_id = $${params.length}`;
   }
-  sql += ` ORDER BY f.sort_order ASC NULLS LAST, p.name ASC`;
+  sql += ` ORDER BY p.count_order ASC, f.sort_order ASC NULLS LAST, p.name ASC`;
   const { rows } = await pool.query(sql, params);
   return rows.map((r) => ({
     ...r,
+    countWeekday: r.countWeekday != null ? Number(r.countWeekday) : null,
+    countOrder: r.countOrder != null ? Number(r.countOrder) : 0,
     status: stockStatus(r.quantity, r.minStock),
   }));
+}
+
+/** Madrid calendar weekday 0=Sun … 6=Sat (matches products.count_weekday). */
+export function madridWeekday(at = new Date()) {
+  const weekday = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Madrid',
+    weekday: 'short',
+  }).format(at);
+  const map = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  return map[weekday] ?? 0;
+}
+
+export function isProductDueToday(product, weekday = madridWeekday()) {
+  const freq = product.countFrequency === 'weekly' ? 'weekly' : 'daily';
+  if (freq === 'daily') return true;
+  return Number(product.countWeekday) === Number(weekday);
+}
+
+function dueTodaySql(sessionParam, weekdayParam) {
+  return `SELECT p.id
+          FROM products p
+          WHERE p.is_active = TRUE
+            AND (
+              p.count_frequency = 'daily'
+              OR (p.count_frequency = 'weekly' AND p.count_weekday = ${weekdayParam})
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM count_lines cl
+              WHERE cl.session_id = ${sessionParam} AND cl.product_id = p.id AND cl.reviewed = TRUE
+            )
+          LIMIT 1`;
 }
 
 /**
@@ -147,11 +182,13 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
 export async function closeCountSession(sessionId, actorUserId, options = {}) {
   const frequency = options.frequency === 'daily' || options.frequency === 'weekly' ? options.frequency : 'all';
   const allowPartial = options.allowPartial === true;
+  const dueToday = options.dueToday === true;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const { rows: sessions } = await client.query(
-      `SELECT id, status FROM count_sessions WHERE id = $1 FOR UPDATE`,
+      `SELECT id, status, revision, submitted_at
+       FROM count_sessions WHERE id = $1 FOR UPDATE`,
       [sessionId],
     );
     if (!sessions[0]) {
@@ -162,25 +199,33 @@ export async function closeCountSession(sessionId, actorUserId, options = {}) {
     }
 
     if (!allowPartial) {
-      const params = [sessionId];
-      let freqSql = '';
-      if (frequency !== 'all') {
-        params.push(frequency);
-        freqSql = ` AND p.count_frequency = $${params.length}`;
-      }
-      const { rows: pending } = await client.query(
-        `SELECT p.id
-         FROM products p
-         WHERE p.is_active = TRUE${freqSql}
-           AND NOT EXISTS (
-             SELECT 1 FROM count_lines cl
-             WHERE cl.session_id = $1 AND cl.product_id = p.id AND cl.reviewed = TRUE
-           )
-         LIMIT 1`,
-        params,
-      );
-      if (pending.length > 0) {
-        throw Object.assign(new Error('Faltan productos por revisar y confirmar'), { status: 400 });
+      if (dueToday) {
+        const weekday = madridWeekday();
+        const { rows: pending } = await client.query(dueTodaySql('$1', '$2'), [sessionId, weekday]);
+        if (pending.length > 0) {
+          throw Object.assign(new Error('Faltan productos por revisar y confirmar'), { status: 400 });
+        }
+      } else {
+        const params = [sessionId];
+        let freqSql = '';
+        if (frequency !== 'all') {
+          params.push(frequency);
+          freqSql = ` AND p.count_frequency = $${params.length}`;
+        }
+        const { rows: pending } = await client.query(
+          `SELECT p.id
+           FROM products p
+           WHERE p.is_active = TRUE${freqSql}
+             AND NOT EXISTS (
+               SELECT 1 FROM count_lines cl
+               WHERE cl.session_id = $1 AND cl.product_id = p.id AND cl.reviewed = TRUE
+             )
+           LIMIT 1`,
+          params,
+        );
+        if (pending.length > 0) {
+          throw Object.assign(new Error('Faltan productos por revisar y confirmar'), { status: 400 });
+        }
       }
     }
 
@@ -244,4 +289,221 @@ export async function cancelCountSession(sessionId, actorUserId) {
     throw Object.assign(new Error('Sesión de conteo no encontrada o ya cerrada'), { status: 409 });
   }
   return rows[0];
+}
+
+function sameMadridDay(isoA, isoB = new Date()) {
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  return fmt.format(new Date(isoA)) === fmt.format(new Date(isoB));
+}
+
+/**
+ * First submit closes the ledger and stamps employee name snapshot.
+ * Later submits (after reopen) write count_corrections + delta movements.
+ */
+export async function submitCountSession(sessionId, actorUserId, { employeeId }) {
+  if (!employeeId) {
+    throw Object.assign(new Error('Elige quién ha hecho el conteo'), { status: 400 });
+  }
+  const { rows: empRows } = await pool.query(
+    `SELECT id, name, is_active FROM employees WHERE id = $1`,
+    [employeeId],
+  );
+  const employee = empRows[0];
+  if (!employee || !employee.is_active) {
+    throw Object.assign(new Error('Empleado no válido'), { status: 400 });
+  }
+
+  const { rows: sessionRows } = await pool.query(
+    `SELECT id, status, submitted_at, revision
+     FROM count_sessions WHERE id = $1`,
+    [sessionId],
+  );
+  const session = sessionRows[0];
+  if (!session) {
+    throw Object.assign(new Error('Sesión de conteo no encontrada'), { status: 404 });
+  }
+  if (session.status !== 'abierto') {
+    throw Object.assign(new Error('La sesión de conteo no está abierta'), { status: 409 });
+  }
+
+  const firstSubmit = !session.submitted_at;
+
+  if (firstSubmit) {
+    const result = await closeCountSession(sessionId, actorUserId, { dueToday: true });
+    const { rows } = await pool.query(
+      `UPDATE count_sessions
+       SET counted_by_employee_id = $1,
+           counted_by_name = $2,
+           submitted_at = now(),
+           email_due_at = now() + interval '15 minutes',
+           email_sent_at = NULL,
+           email_sent_revision = NULL,
+           revision = revision + 1
+       WHERE id = $3
+       RETURNING id, status, revision, submitted_at AS "submittedAt",
+                 email_due_at AS "emailDueAt", counted_by_name AS "countedByName",
+                 counted_by_employee_id AS "countedByEmployeeId"`,
+      [employeeId, employee.name, sessionId],
+    );
+    await pool.query(
+      `UPDATE count_lines
+       SET submitted_qty = counted_qty
+       WHERE session_id = $1 AND reviewed = TRUE`,
+      [sessionId],
+    );
+    return {
+      session: rows[0],
+      movements: result.movements,
+      corrections: [],
+      firstSubmit: true,
+    };
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: locked } = await client.query(
+      `SELECT id, status, revision FROM count_sessions WHERE id = $1 FOR UPDATE`,
+      [sessionId],
+    );
+    if (!locked[0] || locked[0].status !== 'abierto') {
+      throw Object.assign(new Error('La sesión de conteo no está abierta'), { status: 409 });
+    }
+
+    const weekday = madridWeekday();
+    const { rows: pending } = await client.query(dueTodaySql('$1', '$2'), [sessionId, weekday]);
+    if (pending.length > 0) {
+      throw Object.assign(new Error('Faltan productos por revisar y confirmar'), { status: 400 });
+    }
+
+    const { rows: lines } = await client.query(
+      `SELECT product_id AS "productId",
+              counted_qty::float8 AS "countedQty",
+              submitted_qty::float8 AS "submittedQty"
+       FROM count_lines
+       WHERE session_id = $1 AND reviewed = TRUE`,
+      [sessionId],
+    );
+
+    const corrections = [];
+    const movements = [];
+    for (const line of lines) {
+      const newQty = Number(line.countedQty);
+      const oldQty = line.submittedQty != null ? Number(line.submittedQty) : newQty;
+      if (oldQty === newQty) continue;
+
+      const { rows: corrRows } = await client.query(
+        `INSERT INTO count_corrections (
+           session_id, product_id, old_qty, new_qty, employee_id, employee_name, created_by
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING id, product_id AS "productId", old_qty::float8 AS "oldQty",
+                   new_qty::float8 AS "newQty", employee_name AS "employeeName"`,
+        [sessionId, line.productId, oldQty, newQty, employeeId, employee.name, actorUserId],
+      );
+      corrections.push(corrRows[0]);
+
+      const delta = newQty - oldQty;
+      if (delta !== 0) {
+        const mov = await insertMovement(client, {
+          productId: line.productId,
+          quantity: delta,
+          type: 'conteo_ajuste',
+          reason: 'Corrección de conteo',
+          refType: 'count_session',
+          refId: sessionId,
+          createdBy: actorUserId,
+        });
+        movements.push(mov);
+      }
+
+      await client.query(
+        `UPDATE count_lines SET submitted_qty = $1 WHERE session_id = $2 AND product_id = $3`,
+        [newQty, sessionId, line.productId],
+      );
+    }
+
+    const { rows } = await client.query(
+      `UPDATE count_sessions
+       SET status = 'cerrado',
+           closed_by = $1,
+           closed_at = now(),
+           counted_by_employee_id = $2,
+           counted_by_name = $3,
+           submitted_at = now(),
+           email_due_at = now() + interval '15 minutes',
+           email_sent_at = NULL,
+           email_sent_revision = NULL,
+           revision = revision + 1
+       WHERE id = $4
+       RETURNING id, status, revision, submitted_at AS "submittedAt",
+                 email_due_at AS "emailDueAt", counted_by_name AS "countedByName",
+                 counted_by_employee_id AS "countedByEmployeeId"`,
+      [actorUserId, employeeId, employee.name, sessionId],
+    );
+
+    await noteCountClosed(client, sessionId, movements.length);
+    await client.query('COMMIT');
+    return { session: rows[0], movements, corrections, firstSubmit: false };
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+export async function reopenCountSession(sessionId, actorUserId, { isAdmin = false } = {}) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: sessions } = await client.query(
+      `SELECT id, status, closed_at, submitted_at
+       FROM count_sessions WHERE id = $1 FOR UPDATE`,
+      [sessionId],
+    );
+    const session = sessions[0];
+    if (!session) {
+      throw Object.assign(new Error('Sesión de conteo no encontrada'), { status: 404 });
+    }
+    if (session.status !== 'cerrado') {
+      throw Object.assign(new Error('Solo se puede reabrir un conteo cerrado'), { status: 409 });
+    }
+    if (!session.closed_at || (!isAdmin && !sameMadridDay(session.closed_at))) {
+      throw Object.assign(
+        new Error('Solo un administrador puede reabrir un conteo de otro día'),
+        { status: 403 },
+      );
+    }
+
+    const { rows: openRows } = await client.query(
+      `SELECT id FROM count_sessions WHERE status = 'abierto' LIMIT 1`,
+    );
+    if (openRows[0]) {
+      throw Object.assign(new Error('Ya hay una sesión de conteo abierta'), { status: 409 });
+    }
+
+    const { rows } = await client.query(
+      `UPDATE count_sessions
+       SET status = 'abierto', closed_at = NULL, closed_by = NULL
+       WHERE id = $1
+       RETURNING id, status, started_at AS "startedAt", closed_at AS "closedAt",
+                 submitted_at AS "submittedAt", revision,
+                 counted_by_name AS "countedByName",
+                 counted_by_employee_id AS "countedByEmployeeId",
+                 email_due_at AS "emailDueAt"`,
+      [sessionId],
+    );
+    await client.query('COMMIT');
+    return { session: rows[0] };
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
 }

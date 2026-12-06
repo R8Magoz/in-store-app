@@ -1,0 +1,165 @@
+import { expect, test, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const adminEmail = (
+  process.env.INITIAL_ADMIN_EMAIL ||
+  process.env.E2E_ADMIN_EMAIL ||
+  'admin@solana.local'
+).trim();
+const adminPassword =
+  process.env.E2E_ADMIN_PASSWORD ||
+  process.env.INITIAL_ADMIN_PASSWORD ||
+  'AdminTemp01';
+const userEmail = (process.env.E2E_USER_EMAIL || 'user@solana.local').trim();
+const userPassword = process.env.E2E_USER_PASSWORD || 'UserTemp01ab';
+
+const shotsDir = fs.existsSync('/opt/cursor/artifacts')
+  ? '/opt/cursor/artifacts/screenshots'
+  : path.join(process.cwd(), 'artifacts/screenshots');
+
+async function login(page: Page, email: string, password: string) {
+  await page.goto('/login');
+  await page.locator('input[type="email"]').fill(email);
+  await page.locator('input[type="password"]').fill(password);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page).not.toHaveURL(/\/login/);
+}
+
+async function shot(page: Page, name: string, size: { width: number; height: number }) {
+  fs.mkdirSync(shotsDir, { recursive: true });
+  await page.setViewportSize(size);
+  await page.waitForTimeout(200);
+  await page.screenshot({
+    path: path.join(shotsDir, `conteo-${name}-${size.width}x${size.height}.png`),
+    fullPage: true,
+  });
+}
+
+test.describe('WP3 Conteo', () => {
+  test('+5 −1 Guardar = 4 with min marker; unsaved dialog; submit name', async ({ page }) => {
+    test.setTimeout(120_000);
+
+    await login(page, adminEmail, adminPassword);
+
+    const openRes = await page.request.get('/api/stock/counts/sessions/open');
+    const openBody = await openRes.json();
+    if (openBody.session?.id) {
+      await page.request.post(`/api/stock/counts/sessions/${openBody.session.id}/cancel`);
+    }
+
+    const units = await page.request.get('/api/units');
+    let unitId = (await units.json()).units?.[0]?.id as string | undefined;
+    if (!unitId) {
+      const createdUnit = await page.request.post('/api/units', {
+        data: { name: 'Cajas E2E', abrev: 'ud' },
+      });
+      unitId = (await createdUnit.json()).unit.id;
+    } else {
+      // Prefer an "ud" unit when present
+      const list = (await units.json()).units as { id: string; abrev?: string }[];
+      unitId = list.find((u) => (u.abrev || '').toLowerCase() === 'ud')?.id || unitId;
+    }
+
+    const productName = `E2E Conteo Step ${Date.now()}`;
+    const created = await page.request.post('/api/products', {
+      data: {
+        name: productName,
+        unitBaseId: unitId,
+        minStock: 6,
+        countFrequency: 'daily',
+        countOrder: 0,
+      },
+    });
+    expect(created.ok()).toBeTruthy();
+    const productId = (await created.json()).product.id as string;
+
+    await page.request.post('/api/stock/movements', {
+      data: { productId, type: 'inicial', quantity: 10, reason: 'E2E seed' },
+    });
+
+    const emp = await page.request.post('/api/employees', {
+      data: { name: `E2E Contador ${Date.now()}` },
+    });
+    expect(emp.ok()).toBeTruthy();
+
+    // Keep only this product due today for a fast full submit later
+    await page.request.patch(`/api/products/${productId}`, { data: { isActive: true } });
+
+    await page.getByRole('banner').getByRole('button', { name: 'Salir' }).click();
+    await login(page, userEmail, userPassword);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
+
+    const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
+    if (await startBtn.isVisible()) await startBtn.click();
+
+    const card = page.locator('article').filter({ has: page.getByRole('heading', { name: productName }) });
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await card.scrollIntoViewIfNeeded();
+
+    const plus = card.getByRole('button', { name: /Sumar/i });
+    const minus = card.getByRole('button', { name: /Restar/i });
+    for (let i = 0; i < 5; i++) await plus.click();
+    await minus.click();
+    await expect(card.locator('input[inputmode="decimal"]')).toHaveValue('4');
+
+    const saved = page.waitForResponse(
+      (res) => res.url().includes('/lines') && res.request().method() === 'PUT' && res.ok(),
+    );
+    await card.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await saved;
+
+    await expect(card.getByText(/Registrado:\s*4/)).toBeVisible();
+    await expect(card.getByText('Mín.')).toBeVisible();
+    await expect(card.getByText(/Bajo mínimo|OK/)).toBeVisible();
+
+    await shot(page, 'guardado', { width: 375, height: 812 });
+    await shot(page, 'guardado', { width: 768, height: 1024 });
+    await shot(page, 'guardado', { width: 1024, height: 768 });
+    await shot(page, 'guardado', { width: 1280, height: 900 });
+
+    // Unsaved leave dialog
+    await card.getByRole('button', { name: 'Editar', exact: true }).click();
+    await plus.click();
+    await page.getByRole('link', { name: 'Historial' }).click();
+    await expect(page.getByRole('heading', { name: /productos sin guardar/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Seguir contando', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
+
+    // Finish remaining due products via API so Revisar works
+    const sessionRes = await page.request.get('/api/stock/counts/sessions/open');
+    const sessionId = (await sessionRes.json()).session.id as string;
+    const stockRes = await page.request.get('/api/stock');
+    const stockBody = await stockRes.json();
+    const detailRes = await page.request.get(`/api/stock/counts/sessions/${sessionId}`);
+    const reviewed = new Set(
+      ((await detailRes.json()).lines as { productId: string; reviewed?: boolean }[])
+        .filter((l) => l.reviewed)
+        .map((l) => l.productId),
+    );
+    const weekday = new Date().toLocaleString('en-US', { timeZone: 'Europe/Madrid', weekday: 'short' });
+    const map: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    const dow = map[weekday] ?? 0;
+    for (const product of stockBody.products as {
+      id: string;
+      quantity: number;
+      countFrequency?: string;
+      countWeekday?: number | null;
+    }[]) {
+      const due =
+        product.countFrequency !== 'weekly' || Number(product.countWeekday) === dow;
+      if (!due || reviewed.has(product.id)) continue;
+      const savedLine = await page.request.put(`/api/stock/counts/sessions/${sessionId}/lines`, {
+        data: { productId: product.id, countedQty: product.quantity, reviewed: true },
+      });
+      expect(savedLine.ok()).toBeTruthy();
+    }
+
+    await page.goto('/conteo/revisar');
+    await expect(page.getByRole('heading', { name: 'Revisar y enviar' })).toBeVisible();
+    await page.locator('#conteo-empleado').selectOption({ index: 1 });
+    await page.getByRole('button', { name: 'Enviar' }).click();
+    await expect(page.getByRole('heading', { name: 'Conteo enviado' })).toBeVisible();
+  });
+});
