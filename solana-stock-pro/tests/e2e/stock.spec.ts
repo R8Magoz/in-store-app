@@ -94,7 +94,7 @@ test.describe('stock ledger e2e', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
     await expect(page.getByText(/de \d+ contados/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Terminar conteo' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Revisar y enviar' })).toBeDisabled();
 
     const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
     if (await startBtn.isVisible()) {
@@ -113,31 +113,28 @@ test.describe('stock ledger e2e', () => {
       const card = cardByName(names[i]);
       const input = card.locator('input[inputmode="decimal"]');
       await card.scrollIntoViewIfNeeded();
+      await input.fill(String(3 + i));
       const saved = page.waitForResponse(
         (res) => res.url().includes('/lines') && res.request().method() === 'PUT' && res.ok(),
       );
-      await input.fill(String(3 + i));
-      await input.blur();
+      await card.getByRole('button', { name: 'Guardar' }).click();
       await saved;
-      await expect(card.getByRole('button', { name: 'Reabrir' })).toBeVisible();
+      await expect(card.getByText(/Registrado:/)).toBeVisible();
     }
 
     const first = cardByName(names[0]);
-    await first.getByRole('button', { name: 'Reabrir' }).click();
+    await first.getByRole('button', { name: 'Editar' }).click();
     await expect(first.locator('input[inputmode="decimal"]')).toBeEnabled();
     await first.locator('input[inputmode="decimal"]').fill('3');
-    await first.locator('input[inputmode="decimal"]').blur();
-    await expect(first.getByRole('button', { name: 'Reabrir' })).toBeVisible();
+    const savedAgain = page.waitForResponse(
+      (res) => res.url().includes('/lines') && res.request().method() === 'PUT' && res.ok(),
+    );
+    await first.getByRole('button', { name: 'Guardar' }).click();
+    await savedAgain;
+    await expect(first.getByText(/Registrado:\s*3/)).toBeVisible();
 
     await shot(page, 'conteo', 375);
     await shot(page, 'conteo', 1280);
-
-    await logout(page);
-    await login(page, adminEmail, adminPassword);
-    await expect(page).toHaveURL(/\/$/);
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Terminar conteo' }).click();
-    await expect(page.getByText('Faltan productos por revisar y confirmar')).toBeVisible();
 
     const stockRes = await page.request.get('/api/stock');
     const stockBody = await stockRes.json();
@@ -149,24 +146,44 @@ test.describe('stock ledger e2e', () => {
         .filter((l) => l.reviewed)
         .map((l) => l.productId),
     );
-    for (const product of stockBody.products as { id: string; quantity: number }[]) {
-      if (reviewed.has(product.id)) continue;
+    const weekday = new Date().toLocaleString('en-US', { timeZone: 'Europe/Madrid', weekday: 'short' });
+    const dowMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    const dow = dowMap[weekday] ?? 0;
+    for (const product of stockBody.products as {
+      id: string;
+      quantity: number;
+      countFrequency?: string;
+      countWeekday?: number | null;
+    }[]) {
+      const due = product.countFrequency !== 'weekly' || Number(product.countWeekday) === dow;
+      if (!due || reviewed.has(product.id)) continue;
       const saved = await page.request.put(`/api/stock/counts/sessions/${sessionId}/lines`, {
         data: { productId: product.id, countedQty: product.quantity, reviewed: true },
       });
       expect(saved.ok()).toBeTruthy();
     }
 
-    await page.reload();
-    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
-    await page.getByRole('button', { name: 'Terminar conteo' }).click();
-    await expect(page.getByRole('heading', { name: 'Revisar cierre' })).toBeVisible();
+    const empList = await page.request.get('/api/employees');
+    let employeeId = ((await empList.json()).employees as { id: string }[])[0]?.id;
+    if (!employeeId) {
+      await logout(page);
+      await login(page, adminEmail, adminPassword);
+      const createdEmp = await page.request.post('/api/employees', { data: { name: `E2E Stock ${Date.now()}` } });
+      employeeId = (await createdEmp.json()).employee.id;
+      await logout(page);
+      await login(page, userEmail, userPassword);
+    }
+
+    await page.goto('/conteo/revisar');
+    await expect(page.getByRole('heading', { name: 'Revisar y enviar' })).toBeVisible();
     await shot(page, 'close-review', 1280);
     await shot(page, 'close-review', 375);
-    await page.getByRole('button', { name: 'Confirmar cierre' }).click();
-    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
-    await expect(page.getByText('Sesión cerrada')).toBeVisible();
+    await page.locator('#conteo-empleado').selectOption(employeeId);
+    await page.getByRole('button', { name: 'Enviar' }).click();
+    await expect(page.getByRole('heading', { name: 'Conteo enviado' })).toBeVisible();
 
+    await logout(page);
+    await login(page, adminEmail, adminPassword);
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/admin/stock');
     await page.getByLabel('Buscar producto').fill(names[0]);
