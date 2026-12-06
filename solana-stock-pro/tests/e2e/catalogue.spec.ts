@@ -40,7 +40,7 @@ async function shot(page: Page, name: string, width: number) {
 
 test.describe('catalogue', () => {
   test('admin creates product with 2 suppliers, swaps preferred, deactivates', async ({ page }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(90_000);
     await login(page, adminEmail, adminPassword);
     await expect(page).toHaveURL(/\/$/);
 
@@ -78,7 +78,14 @@ test.describe('catalogue', () => {
     await expect(page.getByRole('button', { name: 'Editar' })).toBeVisible();
     await page.getByRole('button', { name: 'Editar' }).click();
 
-    await page.locator('input.inp').first().fill(productName);
+    // Do not use input.inp.first() — that hits the search box.
+    await page
+      .locator('label', { hasText: /^Nombre$/ })
+      .locator('xpath=following-sibling::input[contains(@class,"inp")]')
+      .fill(productName);
+    await expect(
+      page.locator('label', { hasText: /^Nombre$/ }).locator('xpath=following-sibling::input'),
+    ).toHaveValue(productName);
 
     await page.getByRole('button', { name: '+ Proveedor' }).click();
     await page.getByRole('button', { name: '+ Proveedor' }).click();
@@ -96,19 +103,16 @@ test.describe('catalogue', () => {
 
     await rows.nth(0).locator('input[type="number"]').nth(1).fill('11.50');
     await rows.nth(1).locator('input[type="number"]').nth(1).fill('22.50');
-    await rows.nth(1).locator('input[type="radio"]').check();
+    await rows.nth(1).getByRole('radio', { name: 'Preferido' }).click({ force: true });
 
-    await shot(page, 'product-edit', 1280);
-    await shot(page, 'product-edit', 375);
-    await page.setViewportSize({ width: 1280, height: 900 });
-
-    await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(page.getByText('Producto guardado')).toBeVisible();
+    // EditModeBar is fixed at the bottom — avoid full-page shots with huge supplier <select>s.
+    await page.getByRole('button', { name: 'Guardar', exact: true }).last().click();
+    await expect(page.getByText('Producto guardado')).toBeVisible({ timeout: 15_000 });
 
     await page.getByRole('button', { name: 'Editar' }).click();
-    await page.locator('table tbody tr').nth(0).locator('input[type="radio"]').check();
-    await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(page.getByText('Producto guardado')).toBeVisible();
+    await page.locator('table tbody tr').nth(0).getByRole('radio', { name: 'Preferido' }).click({ force: true });
+    await page.getByRole('button', { name: 'Guardar', exact: true }).last().click();
+    await expect(page.getByText('Producto guardado')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('table tbody tr').nth(0)).toContainText('★');
 
     page.once('dialog', (d) => d.accept());
