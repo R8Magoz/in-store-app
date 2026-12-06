@@ -20,7 +20,6 @@ type Draft = {
   unitBaseId: string;
   familyId: string;
   minStock: string;
-  targetStock: string;
   countFrequency: 'daily' | 'weekly';
   countWeekday: string;
   supplierId: string;
@@ -35,7 +34,6 @@ const emptyDraft = (): Draft => ({
   unitBaseId: '',
   familyId: '',
   minStock: '0',
-  targetStock: '0',
   countFrequency: 'daily',
   countWeekday: '0',
   supplierId: '',
@@ -103,7 +101,6 @@ export default function ProductosPage() {
         unitBaseId: product.unitBaseId || '',
         familyId: product.familyId || '',
         minStock: String(product.minStock ?? 0),
-        targetStock: String(product.targetStock ?? 0),
         countFrequency: product.countFrequency === 'weekly' ? 'weekly' : 'daily',
         countWeekday: String(product.countWeekday ?? 0),
         supplierId: preferred?.supplierId || '',
@@ -147,7 +144,6 @@ export default function ProductosPage() {
         unitBaseId: draft.unitBaseId || null,
         familyId: draft.familyId || null,
         minStock: Number(draft.minStock),
-        targetStock: Number(draft.targetStock),
         countFrequency: draft.countFrequency,
         countWeekday: draft.countFrequency === 'weekly' ? Number(draft.countWeekday) : null,
         imgUrl: draft.imgUrl,
@@ -206,7 +202,7 @@ export default function ProductosPage() {
         <div>
           <h1 className="text-2xl text-text">Productos</h1>
           <p className="text-base text-text-muted mt-1">
-            Unidad de conteo, mínimo, máximo, frecuencia y orden de recorrido.
+            Unidad de conteo, mínimo, frecuencia y orden de recorrido.
           </p>
         </div>
         <Button type="button" onClick={openNew}>
@@ -216,7 +212,7 @@ export default function ProductosPage() {
 
       <p className="text-sm text-text-muted">
         Si la unidad es incorrecta y ya hay movimientos: crea un producto nuevo con la unidad
-        correcta, copia mínimos/máximo/proveedor y desactiva el antiguo. No reescribimos el
+        correcta, copia mínimos/proveedor y desactiva el antiguo. No reescribimos el
         historial.
       </p>
 
@@ -331,24 +327,14 @@ export default function ProductosPage() {
             ))}
           </Field>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Field
-              id="producto-min"
-              label="Mínimo"
-              type="number"
-              inputMode="decimal"
-              value={draft.minStock}
-              onChange={(e) => setDraft((d) => ({ ...d, minStock: e.target.value }))}
-            />
-            <Field
-              id="producto-max"
-              label="Máximo"
-              type="number"
-              inputMode="decimal"
-              value={draft.targetStock}
-              onChange={(e) => setDraft((d) => ({ ...d, targetStock: e.target.value }))}
-            />
-          </div>
+          <Field
+            id="producto-min"
+            label="Mínimo"
+            type="number"
+            inputMode="decimal"
+            value={draft.minStock}
+            onChange={(e) => setDraft((d) => ({ ...d, minStock: e.target.value }))}
+          />
 
           <Field
             id="producto-freq"

@@ -80,13 +80,11 @@ export async function insertMovement(
   return rows[0];
 }
 
-function stockStatus(quantity, minStock, targetStock) {
+function stockStatus(quantity, minStock) {
   const q = Number(quantity) || 0;
   const min = Number(minStock) || 0;
-  const target = Number(targetStock) || 0;
   if (q <= 0) return 'sin_stock';
   if (q < min) return 'bajo_minimo';
-  if (target > 0 && q > target) return 'sobre_objetivo';
   return 'ok';
 }
 
@@ -98,7 +96,7 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
   let sql = `SELECT p.id, p.name, p.family_id AS "familyId", f.name AS "familyName",
                     f.color_token AS "familyColorToken",
                     p.unit_base_id AS "unitBaseId", u.name AS "unitName", u.abrev AS "unitAbrev",
-                    p.min_stock::float8 AS "minStock", p.target_stock::float8 AS "targetStock",
+                    p.min_stock::float8 AS "minStock",
                     p.img_url AS "imgUrl",
                     p.count_frequency AS "countFrequency",
                     COALESCE(ps.quantity, 0)::float8 AS quantity,
@@ -139,7 +137,7 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
   const { rows } = await pool.query(sql, params);
   return rows.map((r) => ({
     ...r,
-    status: stockStatus(r.quantity, r.minStock, r.targetStock),
+    status: stockStatus(r.quantity, r.minStock),
   }));
 }
 

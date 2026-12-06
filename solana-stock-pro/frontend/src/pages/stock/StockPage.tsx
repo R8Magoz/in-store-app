@@ -224,7 +224,6 @@ export default function StockPage({ basePath }: Props) {
             ['sin_stock', 'Sin stock'],
             ['bajo_minimo', 'Bajo mínimo'],
             ['ok', 'OK'],
-            ['sobre_objetivo', 'Sobre objetivo'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -259,7 +258,7 @@ export default function StockPage({ basePath }: Props) {
                   <span className="flex-1 min-w-0">
                     <span className="block font-semibold text-text truncate">{p.name}</span>
                     <span className="block text-xs text-text-muted">
-                      {p.familyName || 'Sin familia'} · mín {p.minStock} · obj {p.targetStock}
+                      {p.familyName || 'Sin familia'} · mín {p.minStock}
                     </span>
                   </span>
                   <span className="text-right shrink-0">
@@ -271,7 +270,7 @@ export default function StockPage({ basePath }: Props) {
                     </span>
                   </span>
                 </span>
-                <StockBar actual={p.quantity} minimo={p.minStock} objetivo={p.targetStock} unidad={p.unitAbrev || ''} />
+                <StockBar actual={p.quantity} minimo={p.minStock} unidad={p.unitAbrev || ''} />
               </button>
             </li>
           );

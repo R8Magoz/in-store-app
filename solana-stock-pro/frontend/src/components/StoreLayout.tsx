@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { BookOpen, Clock, List, Settings } from 'lucide-react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '../api/client';
 import { canAccessAdmin } from '../auth/access';
@@ -23,58 +24,9 @@ const adminNav: AdminItem[] = [
   { to: '/admin/ajustes', label: 'Ajustes tienda' },
 ];
 
-function IconList() {
-  return (
-    <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
-      <path
-        d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function IconClock() {
-  return (
-    <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
-      <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M12 8v5l3 2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function IconBook() {
-  return (
-    <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
-      <path
-        d="M6 4h9a3 3 0 0 1 3 3v13H8a2 2 0 0 0-2 2V4z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-      <path d="M6 19a2 2 0 0 1 2-2h10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function IconGear() {
-  return (
-    <svg viewBox="0 0 24 24" className="w-5 h-5" aria-hidden="true">
-      <path
-        d="M10.2 3.6h3.6l.4 2.1 1.9.8 1.9-1.1 2.5 2.5-1.1 1.9.8 1.9 2.1.4v3.6l-2.1.4-.8 1.9 1.1 1.9-2.5 2.5-1.9-1.1-1.9.8-.4 2.1h-3.6l-.4-2.1-1.9-.8-1.9 1.1-2.5-2.5 1.1-1.9-.8-1.9L3.6 13.8v-3.6l2.1-.4.8-1.9-1.1-1.9 2.5-2.5 1.9 1.1 1.9-.8.4-2.1z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
-    </svg>
-  );
-}
+const ICON_STROKE = 1.75;
+const ICON_TAB = 18;
+const ICON_GEAR = 22;
 
 function sectionClass(isActive: boolean) {
   const tone = isActive
@@ -125,9 +77,22 @@ export function StoreLayout() {
   }
 
   const tabs = [
-    { to: '/', end: true, label: 'Conteo', icon: <IconList /> },
-    { to: '/historial', label: 'Historial', icon: <IconClock /> },
-    { to: '/recetas', label: 'Recetas', icon: <IconBook /> },
+    {
+      to: '/',
+      end: true,
+      label: 'Conteo',
+      icon: <List size={ICON_TAB} strokeWidth={ICON_STROKE} aria-hidden="true" />,
+    },
+    {
+      to: '/historial',
+      label: 'Historial',
+      icon: <Clock size={ICON_TAB} strokeWidth={ICON_STROKE} aria-hidden="true" />,
+    },
+    {
+      to: '/recetas',
+      label: 'Recetas',
+      icon: <BookOpen size={ICON_TAB} strokeWidth={ICON_STROKE} aria-hidden="true" />,
+    },
   ];
 
   return (
@@ -151,7 +116,7 @@ export function StoreLayout() {
             >
               {({ isActive }) => (
                 <>
-                  <IconGear />
+                  <Settings size={ICON_GEAR} strokeWidth={ICON_STROKE} aria-hidden="true" />
                   {isActive ? (
                     <span aria-hidden="true" className="absolute inset-x-2 bottom-1 h-0.5 rounded-full bg-sal" />
                   ) : null}

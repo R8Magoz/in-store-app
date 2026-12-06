@@ -40,10 +40,22 @@ describe('WP2 catalogue + employees', () => {
       countFrequency: 'weekly',
       countWeekday: 2,
       minStock: 1,
-      targetStock: 5,
     });
     expect(ok.status).toBe(201);
     expect(ok.body.product.countWeekday).toBe(2);
+    expect(ok.body.product.targetStock).toBeUndefined();
+  });
+
+  it('rejects non-image product photo uploads', async () => {
+    const agent = await loginAdmin('wp2-photo@example.com');
+    const res = await agent
+      .post('/api/products/photo')
+      .attach('photo', Buffer.from('%PDF-1.4 fake'), {
+        filename: 'doc.pdf',
+        contentType: 'application/pdf',
+      });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Solo se aceptan fotos (JPG, PNG, WebP o HEIC).');
   });
 
   it('blocks unit change when movements exist and AUTH_TEST_MODE is off', async () => {

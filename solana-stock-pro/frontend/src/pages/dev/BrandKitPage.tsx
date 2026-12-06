@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BookOpen, Clock, List, Settings } from 'lucide-react';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
@@ -12,6 +13,10 @@ import { SolanaLogo } from '../../components/SolanaLogo';
 import { TabBar } from '../../components/TabBar';
 import { Toast } from '../../components/Toast';
 
+const ICON_STROKE = 1.75;
+const ICON_TAB = 18;
+const ICON_GEAR = 22;
+
 const swatches: { name: string; cls: string; note: string }[] = [
   { name: 'oliva', cls: 'bg-oliva', note: 'Acento positivo' },
   { name: 'azulejo', cls: 'bg-azulejo', note: 'Secundario / info' },
@@ -24,14 +29,6 @@ const swatches: { name: string; cls: string; note: string }[] = [
   { name: 'text-muted', cls: 'bg-text-muted', note: 'Secundario' },
   { name: 'text-faint', cls: 'bg-text-faint', note: 'Metadatos' },
 ];
-
-function IconList() {
-  return (
-    <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
-      <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 export default function BrandKitPage() {
   const [qty, setQty] = useState('2');
@@ -161,9 +158,27 @@ export default function BrandKitPage() {
         <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-4xl border-t border-border bg-sal">
           <TabBar
             items={[
-              { to: '/dev/marca', end: true, label: 'Conteo', icon: <IconList /> },
-              { to: '/historial', label: 'Historial', icon: <IconList /> },
-              { to: '/recetas', label: 'Recetas', icon: <IconList /> },
+              {
+                to: '/dev/marca',
+                end: true,
+                label: 'Conteo',
+                icon: <List size={ICON_TAB} strokeWidth={ICON_STROKE} aria-hidden="true" />,
+              },
+              {
+                to: '/historial',
+                label: 'Historial',
+                icon: <Clock size={ICON_TAB} strokeWidth={ICON_STROKE} aria-hidden="true" />,
+              },
+              {
+                to: '/recetas',
+                label: 'Recetas',
+                icon: <BookOpen size={ICON_TAB} strokeWidth={ICON_STROKE} aria-hidden="true" />,
+              },
+              {
+                to: '/ajustes',
+                label: 'Ajustes',
+                icon: <Settings size={ICON_GEAR} strokeWidth={ICON_STROKE} aria-hidden="true" />,
+              },
             ]}
           />
         </div>

@@ -155,7 +155,6 @@ export type ProductHit = {
   countWeekday?: number | null;
   countOrder?: number;
   minStock?: number;
-  targetStock?: number;
   notes?: string | null;
   isActive?: boolean;
   hasMovements?: boolean;
@@ -417,7 +416,6 @@ export type StockProduct = {
   unitName?: string | null;
   unitAbrev?: string | null;
   minStock: number;
-  targetStock: number;
   imgUrl?: string | null;
   countFrequency?: 'daily' | 'weekly';
   quantity: number;
@@ -539,7 +537,6 @@ export type PlanLine = {
   unitAbrev?: string | null;
   quantity: number;
   minStock: number;
-  targetStock: number;
   level: OrderLevel;
   supplierSku?: string | null;
   purchaseFormat?: string | null;

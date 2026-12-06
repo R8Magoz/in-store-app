@@ -154,7 +154,7 @@ export default function PlanificarPage() {
         <div>
           <h1 className="text-2xl md:text-3xl text-text">Planificar pedido</h1>
           <p className="text-sm text-text-muted mt-1 max-w-xl">
-            El sugerido cubre la diferencia hasta el objetivo, en el formato de compra del proveedor preferido.
+            El sugerido cubre la diferencia hasta el mínimo, en el formato de compra del proveedor preferido.
           </p>
         </div>
         <Link to="/admin/log-pedidos" className="text-sm font-semibold text-teja hover:underline underline-offset-2">
@@ -281,8 +281,8 @@ function PlanRow({
         </div>
         <p className="text-xs text-text-muted mt-1">
           Act {fmtQty(line.quantity)}
-          {line.unitAbrev ? ` ${line.unitAbrev}` : ''} · mín {fmtQty(line.minStock)} · obj{' '}
-          {fmtQty(line.targetStock)} · {line.purchaseFormat || '—'}
+          {line.unitAbrev ? ` ${line.unitAbrev}` : ''} · mín {fmtQty(line.minStock)} ·{' '}
+          {line.purchaseFormat || '—'}
         </p>
         <p className="text-xs text-text-faint mt-0.5">SKU {line.supplierSku || '—'}</p>
       </div>

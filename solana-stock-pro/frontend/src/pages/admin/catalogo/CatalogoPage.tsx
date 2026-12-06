@@ -99,7 +99,6 @@ export default function CatalogoPage() {
         unitBaseId: firstUnit || null,
         familyId: familyFilter || families[0]?.id || null,
         minStock: 0,
-        targetStock: 0,
         suppliers: [],
       });
       setToast('Producto creado');
@@ -267,9 +266,7 @@ function ProductsList({
               <span className="block font-semibold text-text truncate">{p.name}</span>
               <span className="block text-xs text-text-muted">
                 {[p.familyName, p.unitAbrev].filter(Boolean).join(' · ') || 'Sin familia'}
-                {p.minStock != null || p.targetStock != null
-                  ? ` · mín ${p.minStock ?? 0} / obj ${p.targetStock ?? 0}`
-                  : ''}
+                {p.minStock != null ? ` · mín ${p.minStock ?? 0}` : ''}
                 {!p.isActive ? ' · Inactivo' : ''}
               </span>
             </span>
@@ -290,7 +287,6 @@ type ProductDraft = {
   familyId: string;
   unitBaseId: string;
   minStock: number | null;
-  targetStock: number | null;
   imgUrl: string;
   countFrequency: 'daily' | 'weekly';
   notes: string;
@@ -444,7 +440,6 @@ function ProductDetail({
         familyId: draft.familyId || null,
         unitBaseId: draft.unitBaseId || null,
         minStock: draft.minStock ?? 0,
-        targetStock: draft.targetStock ?? 0,
         imgUrl: draft.imgUrl.trim() || null,
         countFrequency: draft.countFrequency,
         notes: draft.notes.trim() || null,
@@ -595,18 +590,6 @@ function ProductDetail({
                 editing={editing}
                 value={draft.minStock}
                 onChange={(v) => touch((d) => ({ ...d, minStock: v }))}
-                min={0}
-                step={0.001}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wide text-text-muted mb-1">
-                Stock objetivo
-              </label>
-              <EditableNumber
-                editing={editing}
-                value={draft.targetStock}
-                onChange={(v) => touch((d) => ({ ...d, targetStock: v }))}
                 min={0}
                 step={0.001}
               />
@@ -911,7 +894,6 @@ function toDraft(p: Product): ProductDraft {
     familyId: p.familyId || '',
     unitBaseId: p.unitBaseId || '',
     minStock: p.minStock ?? 0,
-    targetStock: p.targetStock ?? 0,
     imgUrl: p.imgUrl || '',
     countFrequency: p.countFrequency === 'weekly' ? 'weekly' : 'daily',
     notes: p.notes || '',

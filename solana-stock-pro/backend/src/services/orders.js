@@ -82,7 +82,7 @@ export async function buildOrderPlan() {
             ps.conversion_to_base::float8 AS conversion_to_base,
             ps.purchase_multiple::float8 AS purchase_multiple,
             p.id AS product_id, p.name AS product_name, p.img_url,
-            p.min_stock::float8 AS min_stock, p.target_stock::float8 AS target_stock,
+            p.min_stock::float8 AS min_stock,
             u.abrev AS unit_abrev
      FROM product_suppliers ps
      JOIN suppliers s ON s.id = ps.supplier_id AND s.is_active = TRUE
@@ -111,8 +111,9 @@ export async function buildOrderPlan() {
       });
     }
     const quantity = qtyByProduct[row.product_id] ?? 0;
-    const target = Number(row.target_stock) || 0;
-    const shortfallBase = Math.max(0, target - quantity);
+    const minStock = Number(row.min_stock) || 0;
+    // Shortfall to minimum (target_stock unused). Never negative.
+    const shortfallBase = Math.max(0, minStock - quantity);
     const suggestedQty = suggestedPurchaseQty(
       shortfallBase,
       row.conversion_to_base,
@@ -125,8 +126,7 @@ export async function buildOrderPlan() {
       imgUrl: row.img_url,
       unitAbrev: row.unit_abrev,
       quantity,
-      minStock: Number(row.min_stock) || 0,
-      targetStock: target,
+      minStock,
       level: stockLevel(quantity, row.min_stock),
       supplierSku: row.supplier_sku,
       purchaseFormat: row.purchase_format,
