@@ -32,6 +32,8 @@ export const config = {
       : process.env.DATABASE_URL,
   sessionSecret: process.env.SESSION_SECRET,
   proxySharedSecret: process.env.PROXY_SHARED_SECRET || null,
+  /** Worker/cron only — never the Pages proxy secret. */
+  cronSharedSecret: process.env.CRON_SHARED_SECRET || null,
   cookieSecure: process.env.COOKIE_SECURE === 'true' || (isProd && process.env.COOKIE_SECURE !== 'false'),
   trustProxy: process.env.TRUST_PROXY === 'true' || isProd,
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
@@ -39,6 +41,13 @@ export const config = {
   initialAdminPassword,
   authTestMode,
   cloudinaryUrl: process.env.CLOUDINARY_URL || null,
+  mailFrom: process.env.MAIL_FROM || null,
+  /**
+   * Real outbound mail. Default off until the sender domain is verified.
+   * Only `true` (string) enables delivery; mock/tests can still set MAIL_PROVIDER=mock
+   * together with this flag.
+   */
+  emailSendingEnabled: process.env.EMAIL_SENDING_ENABLED === 'true',
   passwordPolicy: {
     minLength: authTestMode ? 4 : 10,
     defaultPassword: authTestMode ? '0000' : null,

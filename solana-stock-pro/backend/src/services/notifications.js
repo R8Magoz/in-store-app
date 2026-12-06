@@ -64,29 +64,18 @@ export function isMadridSummarySunday(at = new Date()) {
 }
 
 async function sendMail({ to, subject, text }) {
-  const key = process.env.RESEND_API_KEY;
-  const from = process.env.MAIL_FROM;
-  if (!key || !from || to.length === 0) return false;
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${key}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ from, to, subject, text }),
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => '');
-    console.error('No se pudo enviar el correo', res.status, detail.slice(0, 300));
-    return false;
-  }
-  return true;
+  const { sendMail: send } = await import('./mail.js');
+  const result = await send({ to, subject, text });
+  return result.ok;
 }
 
 /** One email per closed count, and at most one low-stock digest per Madrid day. */
 export async function deliverPendingEmails() {
   const to = await recipientEmails();
-  if (to.length === 0 || !process.env.RESEND_API_KEY || !process.env.MAIL_FROM) return;
+  if (to.length === 0) return;
+  // Respect the same kill-switch as count emails (default off until domain verified).
+  const { isEmailDeliveryEnabled } = await import('./mail.js');
+  if (!isEmailDeliveryEnabled()) return;
 
   const { rows: counts } = await pool.query(
     `SELECT n.id, n.body

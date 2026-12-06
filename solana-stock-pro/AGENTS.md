@@ -6,6 +6,8 @@ Spanish-language stock app. Roles: `admin` | `user`. Shop chrome: sticky header 
 
 **Reserved E2E names:** when `NODE_ENV=production` or `DATABASE_URL` points at Render (`*.render.com` / `dpg-*`), creating/updating employees or products whose name starts with `E2E` returns `400 Nombre reservado para pruebas`. Local/CI test DBs remain allowed.
 
+**Email (WP5):** recipients = active admins with `receives_alerts`. `EMAIL_SENDING_ENABLED` defaults **false** — cron still builds + marks processed (`email_log` status `skipped`), logs `Email no enviado (envío desactivado)`, no provider call. Preview: `GET /api/settings/email-preview` + Ajustes → Vista previa del aviso. `POST /api/internal/process-emails` auth = `CRON_SHARED_SECRET` (`X-Cron-Secret`) — **not** `PROXY_SHARED_SECRET`. Pages Function returns 404 for `/api/internal/*`. **Do not deploy** `workers/email-cron/` yet (README has later steps). `AUTH_TEST_MODE` stays on until production cutover.
+
 ## Stack
 
 - **Backend**: Node (ESM) + Express + PostgreSQL + Argon2id sessions

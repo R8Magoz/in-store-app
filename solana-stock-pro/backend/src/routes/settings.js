@@ -4,6 +4,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { ROLES, effectiveRole, requireAdmin } from '../middleware/roles.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 import { actorUserId } from '../middleware/elevation.js';
+import { previewLatestCountEmails } from '../services/countEmails.js';
 
 const router = Router();
 
@@ -116,6 +117,16 @@ router.patch('/', requireAuth, requireAdmin, async (req, res, next) => {
     });
 
     res.json({ settings: mapSettings(rows[0], { includeNotifyEmails: true }) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Admin-only: rendered count emails for the latest closed session (no send). */
+router.get('/email-preview', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const preview = await previewLatestCountEmails();
+    res.json(preview);
   } catch (e) {
     next(e);
   }

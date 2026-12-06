@@ -461,10 +461,33 @@ export const employeesApi = {
     api<{ employee: Employee }>(`/api/employees/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
 };
 
+export type EmailPreviewPart = {
+  subject: string;
+  text: string;
+  html: string;
+  kind: string;
+};
+
+export type EmailPreview = {
+  sendingEnabled: boolean;
+  note: string;
+  recipients: string[];
+  session: {
+    id: string;
+    revision: number;
+    countedByName?: string | null;
+    submittedAt?: string | null;
+    closedAt?: string | null;
+  } | null;
+  weekday: EmailPreviewPart | null;
+  sunday: EmailPreviewPart | null;
+};
+
 export const settingsApi = {
   get: () => api<{ settings: AppSettings }>('/api/settings'),
   patch: (body: Partial<AppSettings> & { storeName?: string; allowedVideoHosts?: string[] }) =>
     api<{ settings: AppSettings }>('/api/settings', { method: 'PATCH', body: JSON.stringify(body) }),
+  emailPreview: () => api<EmailPreview>('/api/settings/email-preview'),
 };
 
 export type StockStatus = 'sin_stock' | 'bajo_minimo' | 'ok' | 'sobre_objetivo';
