@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { StockProduct } from '../../api/client';
 import { stockApi } from '../../api/client';
-import { SolanaButton } from '../../components/SolanaButton';
+import { Button } from '../../components/Button';
+import { Field } from '../../components/Field';
 
 type Props = { basePath: string };
 
@@ -63,20 +64,21 @@ export default function MermaPage({ basePath }: Props) {
   return (
     <div className="space-y-5 max-w-lg">
       <div>
-        <Link to={basePath} className="text-sm font-semibold text-teja hover:underline">
+        <Link to={basePath} className="text-base font-semibold text-link hover:underline">
           ← Stock
         </Link>
         <h1 className="text-2xl md:text-3xl text-text mt-2">Registrar merma</h1>
-        <p className="text-sm text-text-muted mt-1">Descuenta stock con un motivo obligatorio.</p>
+        <p className="text-base text-text-muted mt-1">Descuenta stock con un motivo obligatorio.</p>
       </div>
 
-      {toast && <p className="text-sm text-approved-text">{toast}</p>}
-      {err && <p className="text-sm text-rejected-text">{err}</p>}
+      {toast && <p className="text-base text-approved-text">{toast}</p>}
+      {err && <p className="text-base text-rejected-text">{err}</p>}
 
-      <div className="space-y-3 rounded-xl border border-border bg-sal p-4 shadow-card">
-        <label className="block text-xs font-bold uppercase tracking-wide text-text-muted">Producto</label>
-        <select
-          className="inp text-base"
+      <div className="card space-y-3">
+        <Field
+          id="merma-producto"
+          as="select"
+          label="Producto"
           value={productId}
           onChange={(e) => setProductId(e.target.value)}
         >
@@ -86,23 +88,21 @@ export default function MermaPage({ basePath }: Props) {
               {p.name} ({p.quantity} {p.unitAbrev || ''})
             </option>
           ))}
-        </select>
+        </Field>
 
-        <label className="block text-xs font-bold uppercase tracking-wide text-text-muted">
-          Cantidad {selected ? `(${selected.unitAbrev || 'ud'})` : ''}
-        </label>
-        <input
-          className="inp !text-[16px] min-h-[48px]"
-          style={{ fontSize: '16px' }}
+        <Field
+          id="merma-cantidad"
+          label={selected ? `Cantidad (${selected.unitAbrev || 'ud'})` : 'Cantidad'}
           inputMode="decimal"
-          placeholder="0"
           value={qty}
+          unit={selected?.unitAbrev || undefined}
           onChange={(e) => setQty(e.target.value)}
         />
 
-        <label className="block text-xs font-bold uppercase tracking-wide text-text-muted">Motivo</label>
-        <select
-          className="inp text-base"
+        <Field
+          id="merma-motivo"
+          as="select"
+          label="Motivo"
           value={reason}
           onChange={(e) => setReason(e.target.value as typeof reason)}
         >
@@ -111,20 +111,20 @@ export default function MermaPage({ basePath }: Props) {
               {r.label}
             </option>
           ))}
-        </select>
+        </Field>
 
         {reason === 'otro' && (
-          <input
-            className="inp text-base"
-            placeholder="Describe el motivo"
+          <Field
+            id="merma-motivo-texto"
+            label="Describe el motivo"
             value={reasonText}
             onChange={(e) => setReasonText(e.target.value)}
           />
         )}
 
-        <SolanaButton type="button" onClick={submit} disabled={saving || !productId}>
-          {saving ? 'Guardando…' : 'Registrar merma'}
-        </SolanaButton>
+        <Button type="button" onClick={submit} loading={saving} disabled={!productId}>
+          Registrar merma
+        </Button>
       </div>
     </div>
   );
