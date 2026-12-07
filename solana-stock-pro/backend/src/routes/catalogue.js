@@ -833,8 +833,7 @@ router.post('/suppliers/:id/merge', requireAuth, requireAdmin, async (req, res, 
     }
 
     const { rows: links } = await client.query(
-      `SELECT product_id, purchase_format, conversion_to_base, purchase_price, purchase_multiple,
-              is_preferred, supplier_sku
+      `SELECT product_id, is_preferred
        FROM product_suppliers WHERE supplier_id = $1`,
       [sourceId],
     );
