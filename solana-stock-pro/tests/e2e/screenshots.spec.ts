@@ -89,10 +89,19 @@ async function shot(
 async function ensureOpenSession(page: Page) {
   const openRes = await page.request.get('/api/stock/counts/sessions/open');
   const openBody = await openRes.json();
-  if (!openBody.session?.id) {
-    const started = await page.request.post('/api/stock/counts/sessions', { data: {} });
-    expect(started.ok()).toBeTruthy();
+  if (openBody.session?.id) return openBody.session.id as string;
+  const started = await page.request.post('/api/stock/counts/sessions', { data: {} });
+  if (started.ok()) {
+    return ((await started.json()).session?.id as string) || null;
   }
+  // ConteoPage may auto-start on / after login — treat 409 as success and re-read.
+  if (started.status() === 409) {
+    const again = await (await page.request.get('/api/stock/counts/sessions/open')).json();
+    expect(again.session?.id).toBeTruthy();
+    return again.session.id as string;
+  }
+  const body = await started.text();
+  throw new Error(`No se pudo abrir sesión de conteo (${started.status()}): ${body}`);
 }
 
 async function fillAllDueViaApi(page: Page, overrides: Record<string, number> = {}) {
