@@ -399,7 +399,7 @@ test('design review screenshot set', async ({ page, context }) => {
     await unitSelect.selectOption({ index: 2 });
   }
   await expect(
-    page.getByText(/unidad antigua|unidad correcta|no se puede cambiar|movimientos/i),
+    page.getByRole('alert').filter({ hasText: /unidad|movimientos/i }).first(),
   ).toBeVisible({ timeout: 5_000 });
   await shot(page, '07-ajustes-productos', 'unit-change-warning', {
     note: 'Unit-change warning on product with movements',
