@@ -181,6 +181,11 @@ export async function seedScreenshotData(connectionString) {
         `SELECT id FROM product_suppliers WHERE product_id = $1 AND supplier_id = $2`,
         [p.id, primarySupplier.id],
       );
+      await pool.query(
+        `UPDATE product_suppliers SET is_preferred = FALSE, updated_at = now()
+         WHERE product_id = $1 AND is_preferred = TRUE AND supplier_id <> $2`,
+        [p.id, primarySupplier.id],
+      );
       if (existing.rowCount) {
         await pool.query(
           `UPDATE product_suppliers
@@ -190,10 +195,6 @@ export async function seedScreenshotData(connectionString) {
           [p.id, primarySupplier.id, format, conversion],
         );
       } else {
-        await pool.query(
-          `UPDATE product_suppliers SET is_preferred = FALSE WHERE product_id = $1 AND is_preferred = TRUE`,
-          [p.id],
-        );
         await pool.query(
           `INSERT INTO product_suppliers (
              product_id, supplier_id, purchase_format, conversion_to_base, purchase_multiple, is_preferred
