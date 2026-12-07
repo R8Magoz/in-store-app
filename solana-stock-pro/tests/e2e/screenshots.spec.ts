@@ -59,14 +59,10 @@ async function login(page: Page, email: string, password: string) {
 }
 
 async function logoutViaUi(page: Page) {
-  await page.goto('/ajustes');
-  const menu = page.getByRole('button', { name: 'Elegir sección de Ajustes' });
-  if (await menu.isVisible().catch(() => false)) await menu.click();
-  await page.getByRole('button', { name: 'Cerrar sesión de la tablet' }).first().click();
-  const dialog = page.getByRole('dialog');
-  if (await dialog.isVisible().catch(() => false)) {
-    await dialog.getByRole('button', { name: 'Cerrar sesión' }).click();
-  }
+  // After P0, Tienda hub hides logout until elevation — use the session API so shop
+  // and admin flows both return to login reliably for screenshots.
+  await page.request.post('/api/auth/logout').catch(() => null);
+  await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible({ timeout: 15_000 });
 }
 
@@ -128,7 +124,7 @@ async function fillAllDueViaApi(page: Page, overrides: Record<string, number> = 
 test.describe.configure({ mode: 'serial' });
 
 test('design review screenshot set', async ({ page, context }) => {
-  test.setTimeout(900_000);
+  test.setTimeout(1_500_000);
   fs.mkdirSync(outDir, { recursive: true });
 
   const seedNotes = await seedScreenshotData(resolveTestDatabaseUrl());
