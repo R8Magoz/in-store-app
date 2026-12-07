@@ -36,29 +36,43 @@ async function shot(page: Page, name: string, size: { width: number; height: num
   });
 }
 
+/** Closed/submitted sessions leave inputs disabled until Empezar/Corregir. */
+async function ensureEditableConteo(page: Page) {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 30_000 });
+  const start = page.getByRole('button', { name: 'Empezar conteo', exact: true });
+  const correct = page.getByRole('button', { name: 'Corregir conteo', exact: true });
+  if (await start.isVisible().catch(() => false)) {
+    await start.click();
+  } else if (await correct.isVisible().catch(() => false)) {
+    await correct.click();
+  }
+  const editable = page.locator('article input[inputmode="decimal"]:not([disabled])').first();
+  if (!(await editable.isVisible().catch(() => false))) {
+    const listo = page.getByRole('button', { name: /Listo/ }).first();
+    if (await listo.isVisible().catch(() => false)) {
+      await listo.click();
+      const edit = page.getByRole('button', { name: 'Editar', exact: true }).first();
+      await expect(edit).toBeVisible({ timeout: 10_000 });
+      await edit.click();
+    }
+  }
+  await expect(page.locator('article input[inputmode="decimal"]:not([disabled])').first()).toBeVisible({
+    timeout: 15_000,
+  });
+}
+
 test.describe('design review P1', () => {
   test('Conteo stays active on Revisar; Dialog safe action is primary', async ({ page }) => {
+    test.setTimeout(60_000);
     await login(page, userEmail, userPassword);
     await page.goto('/conteo/revisar');
     const conteo = page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Conteo' });
     await expect(conteo).toHaveClass(/bg-azulejo-strong/);
     await shot(page, '10-conteo-active-revisar', { width: 375, height: 812 });
 
-    await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 30_000 });
-    // Open a saved card for edit so we can trigger the unsaved leave Dialog.
-    const listo = page.getByRole('button', { name: /Listo/ }).first();
-    await expect(listo).toBeVisible({ timeout: 15_000 });
-    await listo.click();
-    const edit = page.getByRole('button', { name: 'Editar', exact: true }).first();
-    await expect(edit).toBeVisible({ timeout: 10_000 });
-    await edit.click();
-    const input = page
-      .locator('article')
-      .filter({ has: page.getByRole('button', { name: 'Guardar' }) })
-      .locator('input[inputmode="decimal"]')
-      .first();
-    await expect(input).toBeVisible({ timeout: 10_000 });
+    await ensureEditableConteo(page);
+    const input = page.locator('article input[inputmode="decimal"]:not([disabled])').first();
     await input.fill('999');
     await page.getByRole('link', { name: 'Historial' }).click();
     const dialog = page.getByRole('dialog');
@@ -150,19 +164,15 @@ test.describe('design review P1', () => {
     test.setTimeout(60_000);
     await login(page, userEmail, userPassword);
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 30_000 });
-    const listo = page.getByRole('button', { name: /Listo/ }).first();
-    await expect(listo).toBeVisible({ timeout: 10_000 });
-    await listo.click();
-    const edit = page.getByRole('button', { name: 'Editar', exact: true }).first();
-    await expect(edit).toBeVisible({ timeout: 10_000 });
-    await edit.click();
-    const card = page.locator('article').filter({ has: page.getByRole('button', { name: 'Guardar' }) }).first();
+    await ensureEditableConteo(page);
+    const card = page
+      .locator('article')
+      .filter({ has: page.locator('input[inputmode="decimal"]:not([disabled])') })
+      .first();
     await expect(card).toBeVisible({ timeout: 10_000 });
-    await expect(card.getByRole('button', { name: 'Guardar' })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Guardar', exact: true })).toBeEnabled();
     await expect(card.getByRole('button', { name: /Restar|−/ })).toBeVisible();
-    const box = await card.getByRole('button', { name: 'Guardar' }).boundingBox();
+    const box = await card.getByRole('button', { name: 'Guardar', exact: true }).boundingBox();
     const minus = await card.getByRole('button', { name: /Restar|−/ }).boundingBox();
     expect(box && minus).toBeTruthy();
     if (box && minus) {

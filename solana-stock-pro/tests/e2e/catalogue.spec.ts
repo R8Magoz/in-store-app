@@ -67,7 +67,8 @@ test.describe('catalogue via Productos', () => {
     await page.goto('/ajustes/unidades');
     await expect(page.getByRole('heading', { name: 'Unidades y familias', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Mínimo por defecto' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Familias' })).toBeVisible();
+    // exact: avoid matching h1 “Unidades y familias”
+    await expect(page.getByRole('heading', { name: 'Familias', exact: true })).toBeVisible();
   });
 
   test('admin Ajustes tienda redirected; Unidades keeps default min', async ({ page }) => {
