@@ -59,9 +59,9 @@ async function login(page: Page, email: string, password: string) {
 }
 
 async function logoutViaUi(page: Page) {
-  // After P0, Tienda hub hides logout until elevation — use the session API so shop
-  // and admin flows both return to login reliably for screenshots.
+  // After P0, Tienda hub hides logout until elevation — clear the session cookie explicitly.
   await page.request.post('/api/auth/logout').catch(() => null);
+  await page.context().clearCookies();
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible({ timeout: 15_000 });
 }
