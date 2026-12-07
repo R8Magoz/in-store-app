@@ -204,7 +204,13 @@ test('design review screenshot set', async ({ page, context }) => {
   await targetCard.locator('input[inputmode="decimal"]').fill('4');
   await targetCard.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(targetCard.getByText('Guardado')).toBeVisible({ timeout: 8_000 });
-  await shot(page, '02-conteo', 'saved-card', { note: 'Saved product card', fullPage: false });
+  await expect(targetCard.getByRole('button', { name: 'Editar', exact: true })).toBeVisible();
+  await targetCard.scrollIntoViewIfNeeded();
+  await shot(page, '02-conteo', 'saved-card', {
+    note: 'Saved product card (Editar on name line)',
+    clip: targetCard,
+    fullPage: false,
+  });
 
   // Offline banner with 2 pending
   await page.context().setOffline(true);
