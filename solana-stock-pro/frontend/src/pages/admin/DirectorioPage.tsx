@@ -3,6 +3,7 @@ import type { Supplier } from '../../api/client';
 import { catalogueApi, userFacingApiError} from '../../api/client';
 import { Button } from '../../components/Button';
 import { CompulsoryDaysPicker } from '../../components/CompulsoryDaysPicker';
+import { TIME_OPTIONS } from '../../lib/emailDiario';
 import { Dialog } from '../../components/Dialog';
 import { Field } from '../../components/Field';
 import { Toast } from '../../components/Toast';
@@ -335,12 +336,18 @@ export default function DirectorioPage() {
           </Field>
           <Field
             id="prov-hora-limite"
+            as="select"
             label="Hora límite"
-            type="time"
             hint="Hora de Madrid. Por defecto, 12:00."
             value={draft.cutoffTime}
             onChange={(e) => setDraft({ ...draft, cutoffTime: e.target.value })}
-          />
+          >
+            {(TIME_OPTIONS.includes(draft.cutoffTime) ? TIME_OPTIONS : [draft.cutoffTime, ...TIME_OPTIONS]).map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </Field>
           <Field
             id="prov-como"
             as="select"

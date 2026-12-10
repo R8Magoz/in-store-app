@@ -86,6 +86,11 @@ test.describe('Panel', () => {
     await done.getByRole('button', { name: 'Deshacer' }).click();
     await expect(block).toBeVisible();
     await expect(done).toHaveCount(0);
+
+    // On a 375px phone the header (Panel, Conteo, Historial) and the page fit without sideways scroll.
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(block).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   });
 
   test('the figure cards keep one size with 0, 3 and 60 products, at 375px and 1280px', async ({ page }) => {

@@ -47,7 +47,7 @@ export function FigureCards({ figures, active, onToggle }: Props) {
                 </>
               )}
             </span>
-            <span className="text-sm text-text-muted truncate w-full">
+            <span className="text-sm text-text-muted line-clamp-2 w-full">
               {f.explanation}
               {f.status === 'en_rotura' ? ' Pulsa para filtrar la lista.' : ''}
             </span>
