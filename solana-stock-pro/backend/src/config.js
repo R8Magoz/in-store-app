@@ -5,13 +5,12 @@ dotenv.config();
 const isProd = process.env.NODE_ENV === 'production';
 const authTestMode = process.env.AUTH_TEST_MODE === 'true';
 
+// No defaults: the initial admin comes only from env (Render: sync: false secrets).
 const initialAdminEmail =
-  process.env.INITIAL_ADMIN_EMAIL ||
-  process.env.INITIAL_SUPER_ADMIN_EMAIL ||
-  'r8magoz@gmail.com';
+  process.env.INITIAL_ADMIN_EMAIL || process.env.INITIAL_SUPER_ADMIN_EMAIL || null;
 
 const initialAdminPassword =
-  process.env.INITIAL_ADMIN_PASSWORD || process.env.INITIAL_SUPER_ADMIN_PASSWORD;
+  process.env.INITIAL_ADMIN_PASSWORD || process.env.INITIAL_SUPER_ADMIN_PASSWORD || null;
 
 if (!process.env.INITIAL_ADMIN_EMAIL && process.env.INITIAL_SUPER_ADMIN_EMAIL) {
   console.warn(
