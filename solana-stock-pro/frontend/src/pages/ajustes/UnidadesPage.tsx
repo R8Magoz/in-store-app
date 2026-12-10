@@ -202,7 +202,8 @@ export default function UnidadesPage() {
               className="flex flex-wrap items-center gap-2 px-3 py-2 min-h-[var(--target-min)]"
               data-unit-abrev={u.abrev}
             >
-              <span className="flex-1 text-sm font-semibold text-text">
+              {/* Phone: name on its own line, then the step control and Desactivar. */}
+              <span className="w-full sm:w-auto sm:flex-1 text-sm font-semibold text-text">
                 {u.name} ({u.abrev})
                 {u.isActive === false ? ' · inactiva' : ''}
               </span>

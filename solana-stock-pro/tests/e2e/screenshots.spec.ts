@@ -1003,6 +1003,8 @@ test('design review screenshot set', async ({ page, context }) => {
         await plus.click();
         await plus.click();
         await expect(card.getByRole('textbox', { name: 'Cantidad' })).toHaveValue('1,5');
+        // The fixed bottom bar would cover the card's stepper in an element capture on a phone.
+        await page.addStyleTag({ content: '[data-conteo-bar] { visibility: hidden; }' });
         await shot(page, '18-paso-conteo', 'kg-tres-pulsaciones', {
           clip: card,
           note: 'Conteo card, kg product: + pressed three times from empty gives "1,5" (step 0,5 from the unit)',
