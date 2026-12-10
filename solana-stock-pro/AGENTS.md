@@ -18,10 +18,12 @@ Spanish-language stock app. Roles: `admin` | `user`. Shop chrome: sticky header 
 
 ```bash
 npm run check          # typecheck + frontend build + backend syntax check
-cd backend && npm run migrate && npm run seed && npm run dev
+cd backend && npm run migrate && npm run bootstrap-admin && npm run seed && npm run dev
 cd frontend && npm run dev    # Vite; proxies /api
 cd frontend && npm run build
 ```
+
+**The seed never runs automatically; live data is edited only in the app.** Render `startCommand` runs `migrate && bootstrap-admin && start` only. `npm run seed` is first-run-only (empty catalogue) or `npm run seed -- --force-insert-missing` (insert missing rows by `source_key` / name — never updates existing name, family, unit, minimum, `is_active`, supplier links or notes). `bootstrap-admin` creates the admin only if that email does not exist.
 
 Env: `DATABASE_URL`, `SESSION_SECRET`, `CORS_ORIGIN`, `INITIAL_ADMIN_*`, `VITE_API_BASE`.
 

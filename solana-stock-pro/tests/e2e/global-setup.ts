@@ -21,8 +21,8 @@ export default async function globalSetup() {
     stdio: 'inherit',
     env,
   });
-  // Catalogue seed (idempotent) so Escopinyes/planificar fixtures exist after Vitest truncates.
-  execFileSync(process.execPath, [path.join(root, 'backend/src/seed.js')], {
+  // Insert-only catalogue seed: fills missing menu rows, never overwrites live edits.
+  execFileSync(process.execPath, [path.join(root, 'backend/src/seed.js'), '--force-insert-missing'], {
     cwd: path.join(root, 'backend'),
     stdio: 'inherit',
     env,

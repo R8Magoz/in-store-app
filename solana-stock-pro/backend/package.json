@@ -8,6 +8,7 @@
     "dev": "node --watch src/index.js",
     "migrate": "node src/migrate.js",
     "seed": "node src/seed.js",
+    "bootstrap-admin": "node src/bootstrapAdmin.js",
     "test": "vitest run"
   },
   "dependencies": {

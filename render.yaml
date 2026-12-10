@@ -13,7 +13,9 @@ services:
     plan: free
     rootDir: solana-stock-pro/backend
     buildCommand: npm ci
-    startCommand: npm run migrate && npm run seed && npm start
+    # Seed never runs on start — live catalogue is edited only in the app.
+    # bootstrap-admin is safe: creates the admin only if that email does not exist.
+    startCommand: npm run migrate && npm run bootstrap-admin && npm start
     healthCheckPath: /api/health
     envVars:
       - key: DATABASE_URL

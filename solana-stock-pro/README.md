@@ -27,9 +27,12 @@ cp .env.example .env
 # Edita .env: DATABASE_URL, SESSION_SECRET (≥32 chars), INITIAL_ADMIN_PASSWORD (≥10 chars)
 npm install
 npm run migrate
-npm run seed
+npm run bootstrap-admin   # crea el admin solo si no existe
+npm run seed              # solo si el catálogo está vacío (menú v4 insert-only)
 npm run dev
 ```
+
+**El seed nunca se ejecuta automáticamente; los datos en vivo solo se editan en la app.** En despliegues, `startCommand` hace `migrate && bootstrap-admin && start` (sin seed). Para rellenar filas faltantes sin tocar las existentes: `npm run seed -- --force-insert-missing`.
 
 3. **Frontend** (otra terminal)
 
@@ -52,7 +55,7 @@ Staging gratuito en las cuentas de Marc: **frontend en Cloudflare Pages**, **API
 1. Abre [Render Dashboard](https://dashboard.render.com/) → **New** → **Blueprint**.
 2. Conecta el repo `R8Magoz/test1` (o `in-store-app`) y selecciona la rama con el `render.yaml` en la **raíz del repo**.
 3. Apply. Se crean `solana-stock-db` (Postgres 16, free) y `solana-stock-api` (Node free, `rootDir` = `solana-stock-pro/backend`).
-4. Espera el primer deploy (`migrate && seed && start`). Health: `https://<servicio>.onrender.com/api/health` → `{ ok, db, testMode }`.
+4. Espera el primer deploy (`migrate && bootstrap-admin && start`). El seed **no** corre al arrancar. Si la base está vacía y necesitas el menú v4, ejecuta `npm run seed` una vez en un shell del servicio (o `npm run seed -- --force-insert-missing`). Health: `https://<servicio>.onrender.com/api/health` → `{ ok, db, testMode }`.
 5. En el servicio web → **Environment**, copia el valor generado de **`PROXY_SHARED_SECRET`** (lo necesitas en Pages). Anota también la URL pública del servicio = `API_ORIGIN`.
 
 Variables ya definidas en el Blueprint (no hace falta inventarlas):
@@ -91,7 +94,7 @@ Variables ya definidas en el Blueprint (no hace falta inventarlas):
 
 1. En Render: borra el database `solana-stock-db` (y, si hace falta, el servicio web).
 2. Vuelve a sincronizar el **Blueprint** (o New Blueprint otra vez) → se crea DB + servicio nuevos.
-3. El `startCommand` vuelve a ejecutar `migrate && seed` → datos de prueba y admin `0000`.
+3. El `startCommand` vuelve a ejecutar `migrate && bootstrap-admin` (admin solo si no existe). El catálogo **no** se siembra solo: en base nueva corre `npm run seed` una vez a mano.
 4. Actualiza `API_ORIGIN` en Pages si la URL del servicio cambió; el `PROXY_SHARED_SECRET` regenerado hay que copiarlo de nuevo.
 
 ### Producción (resumen)
@@ -162,7 +165,7 @@ AUTH_TEST_MODE=true
 NODE_ENV=development
 ```
 
-Luego `npm run migrate && npm run seed`. El seed deja dos cuentas con contraseña **`0000`** y sin cambio forzado:
+Luego `npm run migrate && npm run bootstrap-admin && npm run seed`. Con `AUTH_TEST_MODE=true` el admin usa contraseña **`0000`** (y puedes crear la cuenta Tienda a mano). Cuentas habituales de prueba:
 
 | Rol | Email | Contraseña |
 |-----|--------|------------|

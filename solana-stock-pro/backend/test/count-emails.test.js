@@ -106,12 +106,13 @@ describe('WP5 count emails', () => {
     });
     expect(submit.status).toBe(200);
 
-    // Force due now (fake clock).
-    await pool.query(`UPDATE count_sessions SET email_due_at = now() - interval '1 minute' WHERE id = $1`, [
-      sessionId,
-    ]);
-
+    // Force due relative to the fake clock (not wall-clock), or sessions look future-dated.
     const wednesday = new Date('2026-12-09T12:00:00.000Z'); // Wed Madrid
+    await pool.query(
+      `UPDATE count_sessions SET email_due_at = $2::timestamptz - interval '1 minute' WHERE id = $1`,
+      [sessionId, wednesday.toISOString()],
+    );
+
     const first = await processDueCountEmails({ now: wednesday });
     expect(first.processed).toBeGreaterThanOrEqual(1);
     expect(getMockMailbox().length).toBeGreaterThanOrEqual(1);
@@ -205,10 +206,11 @@ describe('WP5 count emails', () => {
     await agent.post(`/api/stock/counts/sessions/${sessionId}/submit`).send({
       employeeId: emp.rows[0].id,
     });
-    await pool.query(`UPDATE count_sessions SET email_due_at = now() - interval '1 minute' WHERE id = $1`, [
-      sessionId,
-    ]);
     const wednesday = new Date('2026-12-09T12:00:00.000Z');
+    await pool.query(
+      `UPDATE count_sessions SET email_due_at = $2::timestamptz - interval '1 minute' WHERE id = $1`,
+      [sessionId, wednesday.toISOString()],
+    );
     await processDueCountEmails({ now: wednesday });
     resetMockMailbox();
 
@@ -224,9 +226,10 @@ describe('WP5 count emails', () => {
     await agent.post(`/api/stock/counts/sessions/${sessionId}/submit`).send({
       employeeId: emp.rows[0].id,
     });
-    await pool.query(`UPDATE count_sessions SET email_due_at = now() - interval '1 minute' WHERE id = $1`, [
-      sessionId,
-    ]);
+    await pool.query(
+      `UPDATE count_sessions SET email_due_at = $2::timestamptz - interval '1 minute' WHERE id = $1`,
+      [sessionId, wednesday.toISOString()],
+    );
     await processDueCountEmails({ now: wednesday });
     const corr = getMockMailbox().find((m) => /Corrección/i.test(m.subject));
     expect(corr).toBeTruthy();
@@ -251,11 +254,12 @@ describe('WP5 count emails', () => {
     await agent.post(`/api/stock/counts/sessions/${sessionId}/submit`).send({
       employeeId: emp.rows[0].id,
     });
-    await pool.query(`UPDATE count_sessions SET email_due_at = now() - interval '1 minute' WHERE id = $1`, [
-      sessionId,
-    ]);
-
     const wednesday = new Date('2026-12-09T12:00:00.000Z');
+    await pool.query(
+      `UPDATE count_sessions SET email_due_at = $2::timestamptz - interval '1 minute' WHERE id = $1`,
+      [sessionId, wednesday.toISOString()],
+    );
+
     const first = await processDueCountEmails({ now: wednesday });
     expect(first.processed).toBeGreaterThanOrEqual(1);
     expect(first.results.some((r) => r.skipped)).toBe(true);

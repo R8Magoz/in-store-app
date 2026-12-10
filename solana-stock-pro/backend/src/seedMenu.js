@@ -7,15 +7,6 @@ const menu = JSON.parse(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'content/menu-v4.json'), 'utf8'),
 );
 
-const PROTO_PRODUCTS = [
-  'Harina de Almendra Ecológica',
-  'Café en Grano (Tueste Oscuro)',
-  'Cajas de Empaque (Medianas)',
-];
-const PROTO_SUPPLIERS = ['Distribuciones Mediterráneo', 'Finca Los Olivos'];
-const PROTO_FAMILIES = ['Secos', 'Líquidos', 'Café', 'Empaque'];
-const PROTO_GUIDE = 'pita-ejemplo-borrador';
-
 /** Ingredient name (normalized) → product name, or null when it must stay free text. */
 const ALIASES = {
   aove: 'Aceite de oliva virgen extra',
@@ -84,15 +75,16 @@ function norm(value) {
     .trim();
 }
 
-async function upsertByName(table, name, insertSql, insertParams, updateSql, updateParams) {
+/**
+ * Insert-only lookup: return existing id by name, or insert and return new id.
+ * Never updates name, is_active, notes, or any other column of an existing row.
+ */
+async function insertIfMissingByName(table, name, insertSql, insertParams) {
   const existing = await pool.query(
     `SELECT id FROM ${table} WHERE lower(trim(name)) = lower(trim($1))`,
     [name],
   );
-  if (existing.rows[0]) {
-    if (updateSql) await pool.query(updateSql, [...updateParams, existing.rows[0].id]);
-    return existing.rows[0].id;
-  }
+  if (existing.rows[0]) return existing.rows[0].id;
   const { rows } = await pool.query(insertSql, insertParams);
   return rows[0].id;
 }
@@ -100,14 +92,11 @@ async function upsertByName(table, name, insertSql, insertParams, updateSql, upd
 async function seedCatalogue(actorId) {
   const familyIds = {};
   for (const f of menu.families) {
-    const id = await upsertByName(
+    const id = await insertIfMissingByName(
       'families',
       f.name,
       `INSERT INTO families (name, color_token, sort_order, created_by, updated_by)
        VALUES ($1, $2, $3, $4, $4) RETURNING id`,
-      [f.name, f.colorToken, f.sortOrder, actorId],
-      `UPDATE families SET name = $1, color_token = $2, sort_order = $3, is_active = TRUE,
-         updated_at = now(), updated_by = $4 WHERE id = $5`,
       [f.name, f.colorToken, f.sortOrder, actorId],
     );
     familyIds[f.name] = id;
@@ -122,15 +111,12 @@ async function seedCatalogue(actorId) {
     { name: 'Mililitros', abrev: 'ml', sortOrder: 4 },
   ];
   for (const u of units) {
-    const id = await upsertByName(
+    const id = await insertIfMissingByName(
       'units',
       u.name,
       `INSERT INTO units (name, abrev, sort_order, created_by, updated_by)
        VALUES ($1, $2, $3, $4, $4) RETURNING id`,
       [u.name, u.abrev, u.sortOrder, actorId],
-      `UPDATE units SET abrev = $1, sort_order = $2, is_active = TRUE,
-         updated_at = now(), updated_by = $3 WHERE id = $4`,
-      [u.abrev, u.sortOrder, actorId],
     );
     unitIds[u.abrev] = id;
     unitIds[u.name] = id;
@@ -138,133 +124,63 @@ async function seedCatalogue(actorId) {
 
   const supplierIds = {};
   for (const s of menu.suppliers) {
-    const id = await upsertByName(
+    const id = await insertIfMissingByName(
       'suppliers',
       s.name,
       `INSERT INTO suppliers (name, order_notes, created_by, updated_by)
        VALUES ($1, $2, $3, $3) RETURNING id`,
       [s.name, s.orderNotes, actorId],
-      `UPDATE suppliers SET order_notes = $1, is_active = TRUE, updated_at = now(), updated_by = $2
-       WHERE id = $3`,
-      [s.orderNotes, actorId],
     );
     supplierIds[s.name] = id;
   }
 
   const productIds = {};
+  let insertedProducts = 0;
+  let skippedProducts = 0;
   for (const p of menu.products) {
     const sourceKey = norm(p.name);
-    const touched = await pool.query(
-      `SELECT id, edited_at, source_key FROM products
+    const existing = await pool.query(
+      `SELECT id, source_key FROM products
        WHERE source_key = $1
           OR (source_key IS NULL AND lower(trim(name)) = lower(trim($2)))
-       ORDER BY (source_key = $1) DESC
+       ORDER BY (source_key = $1) DESC NULLS LAST
        LIMIT 1`,
       [sourceKey, p.name],
     );
-    if (touched.rows[0]?.edited_at) {
-      if (!touched.rows[0].source_key) {
-        await pool.query(`UPDATE products SET source_key = $1 WHERE id = $2 AND source_key IS NULL`, [
-          sourceKey,
-          touched.rows[0].id,
-        ]);
-      }
-      productIds[sourceKey] = touched.rows[0].id;
+    if (existing.rows[0]) {
+      // Existing row: never touch name, family, unit, minimum, is_active, suppliers or notes.
+      productIds[sourceKey] = existing.rows[0].id;
+      skippedProducts += 1;
       continue;
     }
+
     const familyId = familyIds[p.family] || null;
     const unitBaseId = unitIds[p.unit] || null;
-    const productId = await upsertByName(
-      'products',
-      p.name,
+    const { rows } = await pool.query(
       `INSERT INTO products (
-         name, family_id, unit_base_id, min_stock, target_stock, created_by, updated_by
-       ) VALUES ($1, $2, $3, 0, 0, $4, $4) RETURNING id`,
-      [p.name, familyId, unitBaseId, actorId],
-      `UPDATE products SET name = $1, family_id = $2, unit_base_id = $3, is_active = TRUE,
-         updated_at = now(), updated_by = $4 WHERE id = $5`,
-      [p.name, familyId, unitBaseId, actorId],
+         name, family_id, unit_base_id, min_stock, target_stock, source_key, created_by, updated_by
+       ) VALUES ($1, $2, $3, 0, 0, $4, $5, $5) RETURNING id`,
+      [p.name, familyId, unitBaseId, sourceKey, actorId],
     );
-    productIds[norm(p.name)] = productId;
-    await pool.query(`UPDATE products SET source_key = $1 WHERE id = $2 AND source_key IS NULL`, [
-      norm(p.name),
-      productId,
-    ]);
+    const productId = rows[0].id;
+    productIds[sourceKey] = productId;
+    insertedProducts += 1;
 
     if (!p.supplier) continue;
     const supplierId = supplierIds[p.supplier];
     if (!supplierId) continue;
     await pool.query(
-      `DELETE FROM product_suppliers
-       WHERE product_id = $1
-         AND supplier_id IN (
-           SELECT id FROM suppliers WHERE lower(trim(name)) = ANY($2::text[])
-         )`,
-      [productId, PROTO_SUPPLIERS.map((name) => name.toLowerCase())],
-    );
-    await pool.query(
-      `UPDATE product_suppliers SET is_preferred = FALSE, updated_at = now(), updated_by = $2
-       WHERE product_id = $1 AND supplier_id <> $3 AND is_preferred = TRUE`,
-      [productId, actorId, supplierId],
-    );
-    const link = await pool.query(
-      `SELECT id FROM product_suppliers WHERE product_id = $1 AND supplier_id = $2`,
-      [productId, supplierId],
-    );
-    if (link.rows[0]) {
-      await pool.query(
-        `UPDATE product_suppliers SET
-           purchase_format = $1, purchase_unit_id = $2, conversion_to_base = $3,
-           price = $4, purchase_multiple = 1, is_preferred = TRUE,
-           updated_at = now(), updated_by = $5
-         WHERE id = $6`,
-        [p.purchaseFormat, unitBaseId, p.packQty, p.price, actorId, link.rows[0].id],
-      );
-      continue;
-    }
-    await pool.query(
       `INSERT INTO product_suppliers (
          product_id, supplier_id, purchase_format, purchase_unit_id,
          conversion_to_base, price, purchase_multiple, is_preferred, created_by, updated_by
        ) VALUES ($1,$2,$3,$4,$5,$6,1,TRUE,$7,$7)`,
-      [
-        productId,
-        supplierId,
-        p.purchaseFormat,
-        unitBaseId,
-        p.packQty,
-        p.price,
-        actorId,
-      ],
+      [productId, supplierId, p.purchaseFormat, unitBaseId, p.packQty, p.price, actorId],
     );
   }
 
-  await pool.query(
-    `UPDATE products SET is_active = FALSE, updated_at = now(), updated_by = $2
-     WHERE lower(trim(name)) = ANY($1::text[])`,
-    [PROTO_PRODUCTS.map((n) => n.toLowerCase()), actorId],
+  console.log(
+    `Catálogo v4: ${menu.products.length} en menú (${insertedProducts} insertados, ${skippedProducts} ya existían)`,
   );
-  // Escopinyes removed from menu-v4; keep row soft-inactive so seed never reactivates it.
-  await pool.query(
-    `UPDATE products SET is_active = FALSE, updated_at = now(), updated_by = $1
-     WHERE lower(trim(name)) = lower('Escopinyes al natural')`,
-    [actorId],
-  );
-  await pool.query(
-    `UPDATE suppliers SET is_active = FALSE, updated_at = now(), updated_by = $2
-     WHERE lower(trim(name)) = ANY($1::text[])`,
-    [PROTO_SUPPLIERS.map((n) => n.toLowerCase()), actorId],
-  );
-  await pool.query(
-    `UPDATE families SET is_active = FALSE, updated_at = now(), updated_by = $2
-     WHERE lower(trim(name)) = ANY($1::text[])
-       AND NOT EXISTS (
-         SELECT 1 FROM products p WHERE p.family_id = families.id AND p.is_active = TRUE
-       )`,
-    [PROTO_FAMILIES.map((n) => n.toLowerCase()), actorId],
-  );
-
-  console.log('Catálogo v4:', menu.products.length, 'productos');
   return { productIds, unitIds };
 }
 
@@ -301,50 +217,38 @@ async function seedGuides(actorId, productIds, unitIds) {
   });
   for (let i = 0; i < categories.length; i++) {
     const name = categories[i];
-    const id = await upsertByName(
+    const id = await insertIfMissingByName(
       'guide_categories',
       name,
       `INSERT INTO guide_categories (name, sort_order, created_by, updated_by)
        VALUES ($1, $2, $3, $3) RETURNING id`,
       [name, i + 1, actorId],
-      `UPDATE guide_categories SET sort_order = $1, is_active = TRUE, updated_at = now(), updated_by = $2
-       WHERE id = $3`,
-      [i + 1, actorId],
     );
     catIds[name] = id;
   }
 
+  let insertedGuides = 0;
+  let skippedGuides = 0;
   for (const guide of menu.guides) {
+    const existing = await pool.query(`SELECT id FROM guides WHERE slug = $1`, [guide.slug]);
+    if (existing.rows[0]) {
+      // Existing recipe: never overwrite title, ingredients, steps, or is_active.
+      skippedGuides += 1;
+      continue;
+    }
+
     const batch = asBatch(guide);
     const yieldUnitId = batch.yieldUnit ? unitIds[batch.yieldUnit] || null : null;
-    const existing = await pool.query(
-      `SELECT id, edited_at FROM guides WHERE slug = $1`,
-      [guide.slug],
+    const { rows } = await pool.query(
+      `INSERT INTO guides (
+         type, title, slug, category_id, summary, yield_qty, yield_unit_id,
+         is_published, version, created_by, updated_by
+       ) VALUES ('receta', $1, $2, $3, $4, $5, $6, FALSE, 1, $7, $7)
+       RETURNING id`,
+      [guide.title, guide.slug, catIds[guide.category], batch.summary, batch.yieldQty, yieldUnitId, actorId],
     );
-    if (existing.rows[0]?.edited_at) continue;
-    let guideId = existing.rows[0]?.id;
-    if (guideId) {
-      await pool.query(
-        `UPDATE guides SET
-           type = 'receta', title = $1, category_id = $2, summary = $3,
-           yield_qty = $4, yield_unit_id = $5, is_published = FALSE, is_active = TRUE,
-           updated_at = now(), updated_by = $6
-         WHERE id = $7 AND edited_at IS NULL`,
-        [guide.title, catIds[guide.category], batch.summary, batch.yieldQty, yieldUnitId, actorId, guideId],
-      );
-      await pool.query(`DELETE FROM guide_ingredients WHERE guide_id = $1`, [guideId]);
-      await pool.query(`DELETE FROM guide_steps WHERE guide_id = $1`, [guideId]);
-    } else {
-      const { rows } = await pool.query(
-        `INSERT INTO guides (
-           type, title, slug, category_id, summary, yield_qty, yield_unit_id,
-           is_published, version, created_by, updated_by
-         ) VALUES ('receta', $1, $2, $3, $4, $5, $6, FALSE, 1, $7, $7)
-         RETURNING id`,
-        [guide.title, guide.slug, catIds[guide.category], batch.summary, batch.yieldQty, yieldUnitId, actorId],
-      );
-      guideId = rows[0].id;
-    }
+    const guideId = rows[0].id;
+    insertedGuides += 1;
 
     for (let i = 0; i < guide.ingredients.length; i++) {
       const ing = guide.ingredients[i];
@@ -376,20 +280,15 @@ async function seedGuides(actorId, productIds, unitIds) {
     }
   }
 
-  await pool.query(
-    `UPDATE guides SET is_active = FALSE, is_published = FALSE, updated_at = now(), updated_by = $2
-     WHERE slug = $1`,
-    [PROTO_GUIDE, actorId],
+  console.log(
+    `Recetas v4: ${menu.guides.length} en menú (${insertedGuides} insertadas, ${skippedGuides} ya existían)`,
   );
-  // Keep Picoteo rows but never re-activate on seed (removed from menu-v4.json).
-  await pool.query(
-    `UPDATE guides SET is_active = FALSE, is_published = FALSE, updated_at = now(), updated_by = $1
-     WHERE slug = 'picoteo-solana-2-personas'`,
-    [actorId],
-  );
-  console.log('Recetas v4:', menu.guides.length);
 }
 
+/**
+ * Insert-only catalogue + guides seed.
+ * Never updates name, family, unit, minimum, is_active, supplier links or notes of existing rows.
+ */
 export async function seedMenuContent(actorId) {
   const { productIds, unitIds } = await seedCatalogue(actorId);
   await seedGuides(actorId, productIds, unitIds);
