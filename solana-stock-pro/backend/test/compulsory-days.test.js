@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
-import { buildCountEmailRows, renderCountEmail } from '../src/services/countEmails.js';
+import { buildCountEmailContent } from '../src/services/dailyEmail.js';
 import { insertMovement, madridIsoWeekday } from '../src/services/stock.js';
 import { insertUser } from './helpers/users.js';
 
@@ -201,24 +201,11 @@ describe('compulsory days per product', () => {
     expect(new Date(line.registeredAt).toISOString()).toBe(new Date(older[0].started_at).toISOString());
     expect(lines.find((l) => l.productId === daily)).toBeUndefined();
 
-    // The email for today's count shows the older value with its date.
-    const rows = await buildCountEmailRows(today[0].id, { fullSummary: false });
-    const row = rows.find((r) => r.productId === weekly);
-    expect(row.registrado).toBe(4);
-    const { rows: sess } = await pool.query(
-      `SELECT started_at, submitted_at, closed_at FROM count_sessions WHERE id = $1`,
-      [today[0].id],
-    );
-    const rendered = renderCountEmail({
-      session: {
-        startedAt: sess[0].started_at,
-        submittedAt: sess[0].submitted_at,
-        closedAt: sess[0].closed_at,
-        revision: 1,
-      },
-      rows,
-      fullSummary: false,
-    });
-    expect(rendered.text).toMatch(/Harina registrada antes \(registrado el \S+ \d+\)/);
+    // The daily email for today's count uses the older registered value: En rotura.
+    const content = await buildCountEmailContent(today[0].id);
+    const row = content.review.enRotura.find((r) => r.product === 'Harina registrada antes');
+    expect(row).toBeTruthy();
+    expect(row.stock).toMatch(/^4\b/);
+    expect(content.totals.counted).toBe(1);
   });
 });

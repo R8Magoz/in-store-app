@@ -25,3 +25,23 @@ export function stockStatus(quantity, minStock, maxStock = null) {
   if (min > 0 && q <= min * (1 + CASI_MINIMO_MARGIN) + 1e-9) return 'casi_minimo';
   return 'ok';
 }
+
+/**
+ * Status colours for emails (email clients need literal colours). Same values as the
+ * frontend tokens --color-status-* and --color-flag (docs/BRAND.md, "Stock statuses").
+ */
+export const STOCK_STATUS_COLOURS = {
+  en_rotura: '#B42318',
+  casi_minimo: '#876A00',
+  encima_maximo: '#C2410C',
+  ok: '#065F46',
+};
+export const VALOR_INUSUAL_COLOUR = '#4E5596';
+
+/** "Valor inusual": under a third, or over three times, the previous registered value. */
+export function isValorInusual(counted, previous) {
+  if (previous == null || !(Number(previous) > 0)) return false;
+  const c = Number(counted) || 0;
+  const p = Number(previous);
+  return c < p / 3 || c > p * 3;
+}

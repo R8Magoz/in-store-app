@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { resolveTestDatabaseUrl } from './test-db.mjs';
 import { seedScreenshotData } from './screenshots-seed.mjs';
 
+/** Test-only cron secret; playwright.config.ts gives the E2E API the same value. */
+const E2E_CRON_SECRET = 'e2e-cron-secret-not-a-real-secret-32chars';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const reviewDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Europe/Amsterdam',
@@ -806,6 +808,85 @@ test('design review screenshot set', async ({ page, context }) => {
     note: 'Nuevo usuario, rol administrador (min 10, required in test mode)',
   });
   await newUserDialog.getByRole('button', { name: 'Cancelar' }).click();
+
+  // ── 19 Email diario (admin session): sample recipients, one built email (delivery off) ─
+  {
+    const allDays = (value: string | null) =>
+      Object.fromEntries(['1', '2', '3', '4', '5', '6', '7'].map((k) => [k, value]));
+    await page.request.put('/api/settings/daily-email', {
+      data: { enabled: true, recipients: ['sergio@solana.example', 'marc@solana.example'], times: allDays('22:00') },
+    });
+    // Plant a sent count from an hour ago (Ana): some products below the minimum, some near it.
+    {
+      const pg = await import('pg');
+      const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
+      const { rows } = await pool.query(
+        `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, email_due_at, counted_by_name, revision)
+         VALUES ('cerrado', now() - interval '90 minutes', now() - interval '60 minutes',
+                 now() - interval '60 minutes', now() - interval '45 minutes', 'Ana', 1)
+         RETURNING id`,
+      );
+      await pool.query(
+        `INSERT INTO count_lines (session_id, product_id, counted_qty, submitted_qty, reviewed, reviewed_at)
+         SELECT $1, p.id, q.qty, q.qty, TRUE, now()
+         FROM (
+           SELECT p.id,
+                  CASE WHEN row_number() OVER (ORDER BY p.name) <= 6 THEN floor(p.min_stock / 2)
+                       WHEN row_number() OVER (ORDER BY p.name) <= 10 THEN p.min_stock * 1.1
+                       ELSE p.min_stock * 2 + 1 END AS qty
+           FROM products p WHERE p.is_active = TRUE AND p.min_stock > 0
+         ) q JOIN products p ON p.id = q.id`,
+        [rows[0].id],
+      );
+      await pool.end();
+    }
+    // Build the email through the cron endpoint with a clock one day ahead (test mode only).
+    const built = await page.request.post('/api/internal/process-emails', {
+      headers: { 'X-Cron-Secret': process.env.CRON_SHARED_SECRET || E2E_CRON_SECRET },
+      data: { now: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() },
+    });
+    const builtBody = await built.json().catch(() => null);
+    if (!built.ok() || !builtBody?.counts?.processed) {
+      gaps.push(`19-email-diario: process-emails ${built.status()} ${JSON.stringify(builtBody)}`);
+    }
+    await page.request.put('/api/settings/daily-email', {
+      data: {
+        enabled: true,
+        recipients: ['sergio@solana.example', 'marc@solana.example'],
+        times: { ...allDays('22:00'), 7: null },
+      },
+    });
+
+    await page.goto('/ajustes/email-diario');
+    await expect(page.getByRole('heading', { name: 'Email diario', level: 1 })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('destinatario').first()).toBeVisible({ timeout: 15_000 });
+    await shot(page, '19-email-diario', 'ajustes', {
+      note: 'Ajustes, Email diario: switch, Destinatarios, Hora de envío (domingo Sin email), Últimos envíos',
+    });
+
+    const firstVer = page.getByTestId('ultimos-envios').getByRole('button', { name: /^Ver el email/ }).first();
+    if (await firstVer.isVisible().catch(() => false)) {
+      await firstVer.click();
+      await expect(page.getByTestId('email-snapshot')).toBeVisible({ timeout: 10_000 });
+      await shot(page, '19-email-diario', 'ver-copia', {
+        fullPage: false,
+        note: 'Ver: the stored copy of the email, exactly as built',
+      });
+      await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
+
+      // The email itself at full size, from the stored snapshot.
+      const list = await (await page.request.get('/api/settings/daily-email/envios')).json();
+      const snap = await (await page.request.get(`/api/settings/daily-email/envios/${list.envios[0].id}`)).json();
+      const emailPage = await page.context().newPage();
+      await emailPage.setContent(snap.envio.snapshot.html, { waitUntil: 'load' });
+      await shot(emailPage, '19-email-diario', 'email', {
+        note: `Email diario as built (sample data from the screenshot run). Subject: ${snap.envio.snapshot.subject}`,
+      });
+      await emailPage.close();
+    } else {
+      gaps.push('19-email-diario ver-copia: no email in Últimos envíos');
+    }
+  }
 
   // ── 12 Resumen ──────────────────────────────────────────────────────────
   await page.goto('/ajustes/resumen');

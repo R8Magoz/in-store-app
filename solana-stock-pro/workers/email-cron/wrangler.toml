@@ -8,5 +8,5 @@ compatibility_date = "2024-11-01"
 #   CRON_SHARED_SECRET  same value as Render CRON_SHARED_SECRET (not the Pages proxy secret)
 
 [triggers]
-# Every 5 minutes; the Worker itself no-ops outside 07:00–23:00 Europe/Madrid.
+# Every 5 minutes, all day; the backend decides what is due from the daily email settings.
 crons = ["*/5 * * * *"]

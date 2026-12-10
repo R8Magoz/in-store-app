@@ -408,6 +408,50 @@
     background: var(--alpha-teja-07);
   }
 
+  /* On/off switch (Ajustes, Email diario): a native checkbox with role="switch". */
+  .switch {
+    appearance: none;
+    position: relative;
+    flex-shrink: 0;
+    width: 52px;
+    height: 32px;
+    border-radius: 999px;
+    background: var(--color-border);
+    cursor: pointer;
+    transition: background var(--motion-duration-micro) var(--motion-ease-standard);
+  }
+
+  .switch::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    background: var(--color-sal);
+    box-shadow: var(--elevation-card);
+    transition: transform var(--motion-duration-micro) var(--motion-ease-standard);
+  }
+
+  .switch:checked {
+    background: var(--color-azulejo-strong);
+  }
+
+  .switch:checked::after {
+    transform: translateX(20px);
+  }
+
+  /* Stored copy of an email in its dialog: tall enough to read, scrolls inside. */
+  .email-snapshot {
+    display: block;
+    width: 100%;
+    height: 60vh;
+    border: 1px solid var(--color-border-light);
+    border-radius: var(--radius-control);
+    background: var(--color-harina);
+  }
+
   .btn-ghost {
     background: transparent;
     color: var(--color-text);

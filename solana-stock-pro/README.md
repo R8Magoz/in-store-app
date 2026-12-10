@@ -174,36 +174,53 @@ Si algo falla:
 | `RESEND_API_KEY` | backend | Clave Resend (solo se usa si `EMAIL_SENDING_ENABLED=true`) |
 | `MAIL_FROM` | backend | Remitente verificado en Resend (dominio en hold → dejar envío desactivado) |
 | `MAIL_PROVIDER` | backend | `mock` (tests) o `resend` |
-| `EMAIL_SENDING_ENABLED` | backend | **`true` para enviar de verdad.** Default / ausente = `false`: el cron construye el email, lo marca procesado y **no llama al proveedor**; log `Email no enviado (envío desactivado)` |
+| `EMAIL_SENDING_ENABLED` | backend | **`true` para enviar de verdad.** Default / ausente = `false`: el cron construye el email, lo guarda y **no llama al proveedor**; log `Email no enviado (envío desactivado)` |
+| `APP_URL` | backend | Opcional. Dirección de la app para el botón "Abrir el panel" del email; por defecto, el primer valor de `CORS_ORIGIN` |
 
 `INITIAL_SUPER_ADMIN_EMAIL` / `INITIAL_SUPER_ADMIN_PASSWORD` siguen admitidos como alias deprecados (aviso en consola).
 
-## Email (envío desactivado hasta verificar el dominio)
+## Email diario
 
-Mientras el dominio remitente esté en hold:
+Se configura en **Ajustes, Email diario** (solo admins): interruptor "Enviar el email diario", destinatarios (hasta 10, se guardan en `app_settings.notify_emails`) y hora de envío por día de la semana (pasos de 15 minutos, hora de Madrid, o "Sin email"). Por defecto, 22:00 todos los días.
 
-1. Deja **`EMAIL_SENDING_ENABLED` sin definir o en `false`** en Render.
-2. El scheduler / `POST /api/internal/process-emails` sigue construyendo cada aviso, escribe `email_log` con `status=skipped` y marca `email_sent_revision` para no reintentar.
-3. En **Ajustes → Vista previa del aviso** los admins ven el HTML del último conteo (día normal y resumen de domingo) con la nota *Los emails están desactivados; esto es lo que se enviaría*.
-4. Cuando Resend acepte el dominio: pon `MAIL_FROM`, `RESEND_API_KEY` y `EMAIL_SENDING_ENABLED=true`.
+- Un conteo enviado antes de la hora del día sale a esa hora, con el último conteo enviado.
+- Un conteo enviado después de la hora sale 15 minutos después.
+- Una corrección de un conteo ya enviado sale 15 minutos después de la corrección.
+- Si a la hora no hay ningún conteo enviado, sale un aviso corto: "Hoy no se ha enviado el conteo" (uno al día), con el conteo abierto si lo hay.
+- Días "Sin email" o interruptor apagado: no se envía nada.
 
-## Email cron (Cloudflare Worker) — **no desplegar aún**
+Cada email construido (enviado, solo registrado con el envío apagado, o fallido) guarda una copia completa en `email_log.snapshot`. Se ve en **Ajustes, Email diario, Últimos envíos** con "Ver".
 
-El código del Worker está en `workers/email-cron/`. **No lo despliegues** hasta que el envío real esté listo y revisado. Pasos para más adelante:
+El cron llama a `POST /api/internal/process-emails` (header `X-Cron-Secret` = `CRON_SHARED_SECRET`) cada 5 minutos, todo el día; el backend decide qué toca según los ajustes. El proxy de Pages **no** reenvía `/api/internal/*` (404). El botón "Abrir el panel" y el logo usan `APP_URL` (si no está, el primer valor de `CORS_ORIGIN`).
 
-El API expone `POST /api/internal/process-emails` (header `X-Cron-Secret` = `CRON_SHARED_SECRET`). El proxy de Pages **no** reenvía `/api/internal/*` (404). Procesa conteos con `email_due_at` vencido (15 min tras enviar/corregir), idempotente con `email_sent_revision` (se conserva al reenviar para marcar correcciones). Destinatarios: admins activos con **Recibe avisos por email**. Domingos (Europe/Madrid) = resumen completo; resto = solo bajo mínimo. Columnas: Producto | Registrado | Mínimo | Faltan para el mínimo | Proveedor.
+Con `EMAIL_SENDING_ENABLED` sin definir o en `false`, el backend construye y guarda cada email (`email_log.status = skipped`) y **no llama a Resend**; en el log aparece `Email no enviado (envío desactivado)`.
 
-Worker: cron cada 5 minutos; **solo actúa 07:00–23:00 Europe/Madrid**. Si el API responde 5xx/timeout, **reintenta una vez a los 60 s**.
+## Activar el envío de emails
 
-```bash
-# Más adelante — no ejecutar todavía
-cd workers/email-cron
-npx wrangler secret put API_ORIGIN         # https://<api>.onrender.com
-npx wrangler secret put CRON_SHARED_SECRET # mismo valor que Render (distinto del proxy)
-npx wrangler deploy
-```
+Pasos para Marc, en este orden. Ningún secreto va en el repositorio.
 
-Cold start: el primer ping tras dormir Render puede tardar ~1 min; el reintento de 60 s cubre ese caso. Con `EMAIL_SENDING_ENABLED` apagado (o sin `RESEND_API_KEY` / `MAIL_FROM`) el backend **no llama a Resend**.
+1. **Resend.** Crea una cuenta en resend.com, añade el dominio remitente (por ejemplo `solana.cafe`) y copia en tu DNS los registros que te da Resend. Espera a que el dominio salga como verificado. Crea una API key con permiso de envío.
+2. **Render**, servicio `solana-stock-api`, **Environment**:
+   - `RESEND_API_KEY`: la clave del paso 1.
+   - `MAIL_FROM`: el remitente, en el dominio verificado, por ejemplo `Solana tienda <avisos@solana.cafe>`.
+   - `CRON_SHARED_SECRET`: un valor largo y aleatorio (32 caracteres o más), distinto de `PROXY_SHARED_SECRET`. Guárdalo; lo necesitas en el paso 3.
+   - `APP_URL` (opcional): la dirección de la app, por ejemplo `https://solana-stock.pages.dev`.
+   - Deja `EMAIL_SENDING_ENABLED` para el paso 5.
+   Guarda; Render reinicia el servicio.
+3. **Worker del cron** (Cloudflare), desde tu ordenador:
+   ```bash
+   cd solana-stock-pro/workers/email-cron
+   npx wrangler login
+   npx wrangler secret put API_ORIGIN          # https://<api>.onrender.com
+   npx wrangler secret put CRON_SHARED_SECRET  # el mismo valor que en Render
+   npx wrangler deploy
+   ```
+   Desde ahora el Worker llama al API cada 5 minutos. Con el envío todavía apagado, los emails solo quedan registrados.
+4. **Comprobar sin enviar.** En **Ajustes, Email diario**, pon tu email como único destinatario y una hora cercana, y guarda. Envía un conteo antes de esa hora. Unos minutos después de la hora, en **Últimos envíos** aparece una fila "Solo registrado, envío desactivado"; ábrela con "Ver" y revisa el contenido. En Cloudflare, **Workers, solana-stock-email-cron, Logs**, cada llamada debe devolver `ok: true`.
+5. **Primer envío real.** En Render añade `EMAIL_SENDING_ENABLED=true` y guarda. Repite la prueba del paso 4: la fila debe decir "Enviado a 1 destinatario" y el email debe llegar (revisa también la carpeta de spam). Si dice "No se pudo enviar", el error está en Render, **Logs** (`No se pudo enviar el correo`) y en el panel de Resend.
+6. Cuando el email llegue bien, añade el resto de destinatarios y deja las horas definitivas.
+
+Para pararlo en cualquier momento: el interruptor de Ajustes (no se envía nada), o `EMAIL_SENDING_ENABLED=false` en Render (solo se registra).
 
 ## Modo prueba
 

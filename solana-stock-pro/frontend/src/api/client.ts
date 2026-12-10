@@ -503,33 +503,60 @@ export const employeesApi = {
     api<{ employee: Employee }>(`/api/employees/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
 };
 
-export type EmailPreviewPart = {
-  subject: string;
-  text: string;
-  html: string;
-  kind: string;
+/** ISO weekday "1" (lunes) to "7" (domingo): "HH:MM" Madrid time, or null for "Sin email". */
+export type DailyEmailTimes = Record<string, string | null>;
+
+export type DailyEmailSettings = {
+  enabled: boolean;
+  recipients: string[];
+  times: DailyEmailTimes;
 };
 
-export type EmailPreview = {
-  sendingEnabled: boolean;
-  note: string;
+export type DailyEmailEnvio = {
+  id: string;
+  kind: 'count_summary' | 'count_correction' | 'no_count' | string;
+  status: 'sent' | 'skipped' | 'failed';
+  /** a_la_hora | tarde | correccion | sin_conteo */
+  reason: string | null;
   recipients: string[];
-  session: {
-    id: string;
-    revision: number;
-    countedByName?: string | null;
-    submittedAt?: string | null;
-    closedAt?: string | null;
-  } | null;
-  weekday: EmailPreviewPart | null;
-  sunday: EmailPreviewPart | null;
+  subject: string;
+  createdAt: string;
+  /** When the email was built (the cron's time). */
+  builtAt: string;
+  day: string | null;
+};
+
+export type DailyEmailSnapshot = {
+  id: string;
+  status: DailyEmailEnvio['status'];
+  createdAt: string;
+  snapshot: {
+    subject: string;
+    recipients: string[];
+    builtAt: string;
+    html: string;
+    text: string;
+    kind: string;
+    reason: string | null;
+  };
+};
+
+export const dailyEmailApi = {
+  get: () => api<{ dailyEmail: DailyEmailSettings }>('/api/settings/daily-email'),
+  save: (body: DailyEmailSettings) =>
+    api<{ dailyEmail: DailyEmailSettings }>('/api/settings/daily-email', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  envios: () => api<{ envios: DailyEmailEnvio[] }>('/api/settings/daily-email/envios'),
+  envio: (id: string) =>
+    api<{ envio: DailyEmailSnapshot }>(`/api/settings/daily-email/envios/${encodeURIComponent(id)}`),
 };
 
 export const settingsApi = {
   get: () => api<{ settings: AppSettings }>('/api/settings'),
   patch: (body: Partial<AppSettings> & { storeName?: string; allowedVideoHosts?: string[] }) =>
     api<{ settings: AppSettings }>('/api/settings', { method: 'PATCH', body: JSON.stringify(body) }),
-  emailPreview: () => api<EmailPreview>('/api/settings/email-preview'),
 };
 
 /** Shared rule: lib/stockLevel.ts (frontend) and services/stockLevel.js (API). */

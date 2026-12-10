@@ -12,6 +12,7 @@ export const AJUSTES_NAV = [
   { to: '/ajustes/empleados', label: 'Empleados' },
   { to: '/ajustes/proveedores', label: 'Proveedores' },
   { to: '/ajustes/usuarios', label: 'Usuarios' },
+  { to: '/ajustes/email-diario', label: 'Email diario' },
   { to: '/ajustes/resumen', label: 'Resumen de pedido' },
   { to: '/ajustes/exportar', label: 'Exportar a Excel' },
   { to: '/ajustes/clave', label: 'Contraseña' },

@@ -19,6 +19,8 @@ const e2eEnv = {
   DATABASE_URL_TEST: testDbUrl,
   TEST_DATABASE_URL: testDbUrl,
   AUTH_TEST_MODE: 'true',
+  // Test-only value (tests/e2e/screenshots.spec.ts builds a daily email through the cron route).
+  CRON_SHARED_SECRET: process.env.CRON_SHARED_SECRET || 'e2e-cron-secret-not-a-real-secret-32chars',
   PORT: process.env.PORT || '4000',
   CORS_ORIGIN: webBase,
 };
