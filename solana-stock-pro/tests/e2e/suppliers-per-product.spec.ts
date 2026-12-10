@@ -80,6 +80,8 @@ test.describe('Proveedor por producto', () => {
     await page.goto('/ajustes/productos');
     await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible();
     await expect(sinProveedorButton(page)).toBeVisible();
+    // The count is only meaningful once the list has loaded.
+    await expect(page.locator(`li[data-product-name="${names[2]}"]`)).toBeVisible({ timeout: 15_000 });
     const before = await sinProveedorCount(page);
     expect(before).toBeGreaterThanOrEqual(3);
 

@@ -504,6 +504,8 @@
   .conteo-info-supplier {
     flex: 1 1 0;
     min-width: 0;
+    /* Cancels the row's column gap so the empty box never needs room of its own. */
+    margin-left: -0.5rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -523,6 +525,7 @@
   .conteo-info-supplier > span {
     flex: none;
     white-space: nowrap;
+    padding-left: 0.5rem;
   }
 
   /* App header logo: no padding, 36px tall (32px below 640px), keeps its aspect ratio. */
