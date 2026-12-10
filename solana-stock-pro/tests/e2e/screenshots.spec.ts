@@ -330,8 +330,8 @@ test('design review screenshot set', async ({ page, context }) => {
   await page.evaluate(() => sessionStorage.removeItem('solana.conteo.oldSessionAccepted'));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Conteo sin enviar' })).toBeVisible({ timeout: 20_000 });
-  await shot(page, '04-conteo-sin-enviar', 'aviso', {
-    note: 'Open count from a previous day: notice with Empezar el conteo de hoy / Enviar el del …',
+  await shot(page, '02-conteo', 'aviso-sesion-anterior', {
+    note: 'Open count from a previous day: full-page notice (Empezar el conteo de hoy / Enviar el del …)',
   });
   // "Enviar el del …" opens Revisar; back on Conteo the old session keeps its own title.
   await page.getByRole('button', { name: /^Enviar el del / }).click();
@@ -339,7 +339,7 @@ test('design review screenshot set', async ({ page, context }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /^Conteo del (?!día)/ })).toBeVisible({ timeout: 20_000 });
   await shot(page, '02-conteo', 'sesion-anterior', {
-    note: 'Inside an old session: title "Conteo del <día>", header date is today',
+    note: 'Inside an old session: title "Conteo del <día>", subtitle "Sin enviar · hoy es <hoy>"',
     fullPage: false,
   });
   // Back to the notice, then "Empezar el conteo de hoy".
@@ -353,6 +353,48 @@ test('design review screenshot set', async ({ page, context }) => {
     fullPage: false,
   });
   // Restore the earlier state (today's count already sent) for the rest of the flow.
+  {
+    const pg = await import('pg');
+    const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
+    await pool.query(`UPDATE count_sessions SET status = 'cancelado' WHERE status = 'abierto'`);
+    await pool.end();
+  }
+
+  // ── 04c Sent, reopened and left open overnight: confirmation Dialog ─────
+  let reopenedId = '';
+  {
+    const pg = await import('pg');
+    const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
+    const { rows } = await pool.query(
+      `INSERT INTO count_sessions (status, started_at, submitted_at, revision, email_due_at,
+                                   email_sent_at, email_sent_revision, counted_by_name)
+       VALUES ('abierto', now() - interval '1 day', now() - interval '23 hours', 1,
+               now() - interval '23 hours', now() - interval '22 hours', 1, 'Ana García')
+       RETURNING id`,
+    );
+    reopenedId = rows[0].id;
+    await pool.query(
+      `INSERT INTO count_lines (session_id, product_id, counted_qty, submitted_qty, reviewed, reviewed_at)
+       SELECT $1, p.id,
+              CASE p.name WHEN 'Harina de fuerza' THEN 4 WHEN 'Sal' THEN 3 ELSE 2 END,
+              2, TRUE, now()
+       FROM products p WHERE p.name IN ('Harina de fuerza', 'Sal', 'Azúcar')`,
+      [reopenedId],
+    );
+    await pool.end();
+  }
+  await page.evaluate(() => sessionStorage.removeItem('solana.conteo.oldSessionAccepted'));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Conteo sin enviar' })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Empezar el conteo de hoy' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible({ timeout: 8_000 });
+  await expect(page.getByText(/Se descartarán 2 correcciones sin enviar/)).toBeVisible();
+  await shot(page, '02-conteo', 'dialog-descartar-correcciones', {
+    note: 'Reopened count from a previous day: confirm discarding unsent corrections',
+    fullPage: false,
+  });
+  await page.getByRole('button', { name: 'Descartar y empezar el de hoy' }).click();
+  await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 20_000 });
   {
     const pg = await import('pg');
     const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
@@ -393,6 +435,34 @@ test('design review screenshot set', async ({ page, context }) => {
     });
   } else {
     gaps.push('05-historial detail: no sessions in list');
+  }
+
+  // Reopened count closed back as sent: "Correcciones no enviadas" (shop view, then admin view).
+  if (reopenedId) {
+    const reopenedCard = page.locator(`li[data-session-id="${reopenedId}"]`);
+    await reopenedCard.getByRole('button').first().click();
+    await expect(reopenedCard.getByRole('heading', { name: 'Correcciones no enviadas' })).toBeVisible({
+      timeout: 10_000,
+    });
+    await reopenedCard.getByRole('heading', { name: 'Correcciones no enviadas' }).scrollIntoViewIfNeeded();
+    await shot(page, '05-historial', 'correcciones-no-enviadas', {
+      note: 'Historial: Correcciones no enviadas (shop view, no apply button)',
+      fullPage: false,
+    });
+    await logoutViaUi(page);
+    await login(page, adminEmail, adminPassword);
+    await page.goto('/historial');
+    await expect(page.getByRole('heading', { name: 'Historial' })).toBeVisible({ timeout: 15_000 });
+    const adminCard = page.locator(`li[data-session-id="${reopenedId}"]`);
+    await adminCard.getByRole('button').first().click();
+    await expect(adminCard.getByRole('button', { name: 'Aplicar corrección' }).first()).toBeVisible({
+      timeout: 10_000,
+    });
+    await adminCard.getByRole('heading', { name: 'Correcciones no enviadas' }).scrollIntoViewIfNeeded();
+    await shot(page, '05-historial', 'correcciones-no-enviadas-admin', {
+      note: 'Historial: Correcciones no enviadas with Aplicar corrección (admin)',
+      fullPage: false,
+    });
   }
 
   // Empty historial: cancel all cerrado
