@@ -93,7 +93,7 @@ jobs:
           echo "E2E level: $level ${specs:+(plus $specs)}"
           {
             echo "### E2E level: \`$level\`"
-            [ -n "$specs" ] && echo "Changed spec files also run: \`$specs\`"
+            if [ -n "$specs" ]; then echo "Changed spec files also run: \`$specs\`"; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/setup-node@v4
