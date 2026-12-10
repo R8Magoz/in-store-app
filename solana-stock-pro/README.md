@@ -106,6 +106,52 @@ Variables ya definidas en el Blueprint (no hace falta inventarlas):
 - `TRUST_PROXY=true` si hay reverse proxy.
 - **Staging:** deja `VITE_API_BASE` vacío; el Pages Function hace de proxy.
 
+## Lista de productos aprobada (diciembre 2026): aplicar en Render desde Windows
+
+El script `scripts/apply-catalogue-2026-12.mjs` cambia el catálogo de la base de Render (desactiva, renombra y crea productos, familias, proveedores y días obligatorios). Por defecto **solo simula**: lee la base, imprime una tabla con todos los cambios y no escribe nada. Con `--apply` hace todos los cambios en una sola transacción: si algo falla, no cambia nada. Se puede repetir sin riesgo: la segunda vez dice «ningún cambio: ya aplicado».
+
+1. **Node 20.** En PowerShell, `node -v` debe mostrar `v20...`. Si no, instala Node 20 LTS desde nodejs.org.
+2. **Código actualizado.** En la carpeta del repo, con el PR ya fusionado: `git checkout main` y `git pull`.
+3. **Carpeta correcta.** Abre PowerShell en la carpeta `solana-stock-pro` (la que tiene `package.json` y la carpeta `scripts`), por ejemplo:
+   ```powershell
+   cd C:\Users\TU_USUARIO\in-store-app\solana-stock-pro
+   ```
+4. **Dependencias (solo la primera vez).** El script usa `pg` y `dotenv` de esta carpeta (`solana-stock-pro`), así que el `npm ci` va aquí; no hace falta en `backend`:
+   ```powershell
+   npm ci
+   ```
+5. **URL de la base.** En Render: Dashboard, base `solana-stock-db`, botón **Connect**, **External Database URL**, copiar. No uses la Internal: solo funciona dentro de Render.
+6. **Variable en esta ventana de PowerShell** (solo dura mientras la ventana está abierta). Render exige SSL para conexiones desde fuera: añade `?sslmode=require` al final de la URL (o `&sslmode=require` si la URL ya tiene un `?`):
+   ```powershell
+   $env:DATABASE_URL = "postgresql://USUARIO:CLAVE@HOST.frankfurt-postgres.render.com/BASE?sslmode=require"
+   ```
+   Pega la URL copiada en lugar del ejemplo. No la pegues en chats, issues ni commits. Si `backend\.env` tiene otra `DATABASE_URL`, manda la de la ventana.
+7. **Simulación (no escribe nada):**
+   ```powershell
+   node scripts/apply-catalogue-2026-12.mjs | Tee-Object -FilePath catalogo-simulacion.txt
+   ```
+   Comprueba:
+   - la línea `Base de datos:` muestra el host de Render (`...render.com`), no `127.0.0.1` ni `localhost`;
+   - la tabla de cambios (renombrados, desactivados, creados, días obligatorios);
+   - la línea `Activos después: 72 (esperado 72). Obligatorios a diario: 28 (esperado 28). Borrados: 0`;
+   - las «Notas» al final, si hay.
+8. **Aplicar** (solo si la simulación es correcta):
+   ```powershell
+   node scripts/apply-catalogue-2026-12.mjs --apply
+   ```
+   Al final debe decir `Aplicado.`
+9. **Comprobar.** Vuelve a lanzar la simulación del paso 7: debe decir `ningún cambio: ya aplicado`. En la app, Ajustes, Productos: 72 activos.
+10. **Cerrar.** Borra la variable y cierra la ventana:
+    ```powershell
+    Remove-Item Env:DATABASE_URL
+    ```
+
+Si algo falla:
+- `DATABASE_URL es obligatorio`: la variable no está en esta ventana; repite el paso 6.
+- Errores de SSL o de certificado: falta `sslmode=require` en la URL.
+- `ECONNREFUSED`, `ENOTFOUND` o tiempo de espera: es la URL Internal o la base está suspendida; usa la External y revisa en Render que la base esté activa.
+- `Cannot find module 'pg'`: no estás en `solana-stock-pro` o falta el paso 4.
+
 ## Variables de entorno
 
 | Variable | Dónde | Descripción |

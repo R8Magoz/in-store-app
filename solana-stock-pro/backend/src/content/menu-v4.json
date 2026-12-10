@@ -1,5 +1,5 @@
 {
-  "source": "Ingeniería de menú v4",
+  "source": "Ingeniería de menú v4 · lista aprobada 2026-12",
   "families": [
     {
       "name": "Despensa seca",
@@ -22,12 +22,7 @@
       "sortOrder": 3
     },
     {
-      "name": "Conservas",
-      "colorToken": "azulejo",
-      "sortOrder": 4
-    },
-    {
-      "name": "Aceites y vinagre",
+      "name": "Aceitunas, aceites y vinagre",
       "colorToken": "oliva",
       "sortOrder": 5
     },
@@ -37,7 +32,7 @@
       "sortOrder": 6
     },
     {
-      "name": "Empaque",
+      "name": "Envases",
       "colorToken": "azulejo",
       "sortOrder": 7
     },
@@ -45,6 +40,16 @@
       "name": "Bebidas",
       "colorToken": "azulejo",
       "sortOrder": 8
+    },
+    {
+      "name": "Café",
+      "colorToken": "teja",
+      "sortOrder": 9
+    },
+    {
+      "name": "Elaboraciones compradas",
+      "colorToken": "sol",
+      "sortOrder": 10
     }
   ],
   "suppliers": [
@@ -167,6 +172,14 @@
     {
       "name": "Zam Zam Lhifa / Aljawda",
       "orderNotes": "Candidato del libro de menú v4. El precio es el benchmark; todavía no hay tarifa cerrada."
+    },
+    {
+      "name": "Oxfam Intermón",
+      "orderNotes": "Café de comercio justo."
+    },
+    {
+      "name": "Nomad Coffee",
+      "orderNotes": "Café de especialidad."
     }
   ],
   "products": [
@@ -178,17 +191,10 @@
       "purchaseFormat": "Saco 25 kg",
       "packQty": 25.0,
       "price": 28.0,
-      "supplier": "Harinera Vilafranquina (Vilafranca, ~20 km)"
-    },
-    {
-      "name": "Levadura fresca",
-      "family": "Despensa seca",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Bloque 500 g",
-      "packQty": 0.5,
-      "price": 3.2,
-      "supplier": "Panadería mayorista"
+      "supplier": "Harinera Vilafranquina (Vilafranca, ~20 km)",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Pan de masa madre",
@@ -198,7 +204,16 @@
       "purchaseFormat": "Barra 400 g",
       "packQty": 0.4,
       "price": 2.8,
-      "supplier": "Obrador local"
+      "supplier": "Obrador local",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
       "name": "Garbanzo seco",
@@ -208,37 +223,55 @@
       "purchaseFormat": "Saco 5 kg",
       "packQty": 5.0,
       "price": 13.5,
-      "supplier": "B-Grup (Vilanova)"
+      "supplier": "B-Grup (Vilanova)",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Almendras, nueces y avellanas",
+      "name": "Frutos secos (almendra, nuez, avellana)",
       "family": "Despensa seca",
       "unit": "Kilogramos",
       "unitAbrev": "kg",
       "purchaseFormat": "Mix 5 kg",
       "packQty": 5.0,
       "price": 45.0,
-      "supplier": "Frutos secos mayorista"
+      "supplier": "Frutos secos mayorista",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Pistacho de Bronte D.O.P.",
+      "name": "Pistacho de Bronte",
       "family": "Despensa seca",
       "unit": "Kilogramos",
       "unitAbrev": "kg",
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
       "price": 38.0,
-      "supplier": "Mammafiore / Negrini"
+      "supplier": "Mammafiore / Negrini",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Burrata de leche de búfala",
+      "name": "Burrata de búfala",
       "family": "Lácteos",
       "unit": "Kilogramos",
       "unitAbrev": "kg",
       "purchaseFormat": "Unidad 125 g",
       "packQty": 0.125,
       "price": 3.8,
-      "supplier": "Mammafiore / La Dispensa BCN"
+      "supplier": "Mammafiore / La Dispensa BCN",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
       "name": "Stracciatella",
@@ -248,7 +281,16 @@
       "purchaseFormat": "Bandeja 500 g",
       "packQty": 0.5,
       "price": 14.5,
-      "supplier": "Mammafiore"
+      "supplier": "Mammafiore",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
       "name": "Yogur griego",
@@ -258,57 +300,54 @@
       "purchaseFormat": "Cubo 5 kg",
       "packQty": 5.0,
       "price": 18.0,
-      "supplier": "El Pastoret / distribuidor lácteo"
+      "supplier": "El Pastoret / distribuidor lácteo",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
-      "name": "Mantequilla A.O.P.",
-      "family": "Lácteos",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Bloque 500 g",
-      "packQty": 0.5,
-      "price": 6.5,
-      "supplier": "Distribuidor repostería"
-    },
-    {
-      "name": "Pechuga de pollo",
-      "family": "Proteína",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Caja 5 kg",
-      "packQty": 5.0,
-      "price": 25.5,
-      "supplier": "Makro / B-Grup"
-    },
-    {
-      "name": "Ternera (corte magro)",
-      "family": "Proteína",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Caja 5 kg",
-      "packQty": 5.0,
-      "price": 65.0,
-      "supplier": "Tacisa (Terrassa) / carnicería mayorista"
-    },
-    {
-      "name": "Mortadella di Bologna I.G.P.",
+      "name": "Mortadella di Bologna IGP",
       "family": "Proteína",
       "unit": "Kilogramos",
       "unitAbrev": "kg",
       "purchaseFormat": "Pieza 3 kg",
       "packQty": 3.0,
       "price": 45.0,
-      "supplier": "Mammafiore / Negrini"
+      "supplier": "Mammafiore / Negrini",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
-      "name": "Espinacas frescas",
+      "name": "Espinacas",
       "family": "Frescos",
       "unit": "Kilogramos",
       "unitAbrev": "kg",
       "purchaseFormat": "Caja 3 kg",
       "packQty": 3.0,
       "price": 10.8,
-      "supplier": "Asentador Mercabarna / B-Grup"
+      "supplier": "Asentador Mercabarna / B-Grup",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
       "name": "Pepino",
@@ -318,7 +357,16 @@
       "purchaseFormat": "Caja 5 kg",
       "packQty": 5.0,
       "price": 8.0,
-      "supplier": "Asentador Mercabarna / B-Grup"
+      "supplier": "Asentador Mercabarna / B-Grup",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
       "name": "Rúcula",
@@ -328,7 +376,16 @@
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
       "price": 4.5,
-      "supplier": "Asentador Mercabarna"
+      "supplier": "Asentador Mercabarna",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
       "name": "Cebolla morada",
@@ -338,27 +395,16 @@
       "purchaseFormat": "Saco 5 kg",
       "packQty": 5.0,
       "price": 7.25,
-      "supplier": "Asentador Mercabarna / B-Grup"
-    },
-    {
-      "name": "Cebolla (blanca)",
-      "family": "Frescos",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Saco 10 kg",
-      "packQty": 10.0,
-      "price": 8.0,
-      "supplier": "Asentador Mercabarna"
-    },
-    {
-      "name": "Tomate (para asar / semi-secar)",
-      "family": "Frescos",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Caja 5 kg",
-      "packQty": 5.0,
-      "price": 11.0,
-      "supplier": "Asentador Mercabarna / B-Grup"
+      "supplier": "Asentador Mercabarna / B-Grup",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
       "name": "Tomàquet de penjar",
@@ -368,77 +414,42 @@
       "purchaseFormat": "Ristra 2 kg",
       "packQty": 2.0,
       "price": 8.4,
-      "supplier": "Productor DO Catalunya / Mercabarna"
-    },
-    {
-      "name": "Berenjena",
-      "family": "Frescos",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Caja 5 kg",
-      "packQty": 5.0,
-      "price": 14.05,
-      "supplier": "Asentador Mercabarna / B-Grup"
-    },
-    {
-      "name": "Pimiento rojo",
-      "family": "Frescos",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Caja 5 kg",
-      "packQty": 5.0,
-      "price": 13.0,
-      "supplier": "Asentador Mercabarna / B-Grup"
-    },
-    {
-      "name": "Anchoas del Cantábrico",
-      "family": "Conservas",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Lata 500 g",
-      "packQty": 0.5,
-      "price": 28.0,
-      "supplier": "Conservera / distribuidor premium"
-    },
-    {
-      "name": "Boquerones en vinagre",
-      "family": "Conservas",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Tarro 1 kg",
-      "packQty": 1.0,
-      "price": 14.0,
-      "supplier": "Conservera / distribuidor premium"
-    },
-    {
-      "name": "Mejillones en escabeche",
-      "family": "Conservas",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Lata 500 g",
-      "packQty": 0.5,
-      "price": 12.0,
-      "supplier": "Conservera / distribuidor premium"
+      "supplier": "Productor DO Catalunya / Mercabarna",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
       "name": "Aceituna negra",
-      "family": "Conservas",
+      "family": "Aceitunas, aceites y vinagre",
       "unit": "Kilogramos",
       "unitAbrev": "kg",
       "purchaseFormat": "Cubo 3 kg",
       "packQty": 3.0,
       "price": 12.0,
-      "supplier": "B-Grup / GM Cash"
+      "supplier": "B-Grup / GM Cash",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Aceituna verde",
-      "family": "Conservas",
+      "family": "Aceitunas, aceites y vinagre",
       "unit": "Kilogramos",
       "unitAbrev": "kg",
       "purchaseFormat": "Cubo 5 kg",
       "packQty": 5.0,
       "price": 18.0,
-      "supplier": "B-Grup / GM Cash"
+      "supplier": "B-Grup / GM Cash",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Boniato",
@@ -448,7 +459,16 @@
       "purchaseFormat": "Saco 10 kg",
       "packQty": 10.0,
       "price": 9.0,
-      "supplier": "Asentador Mercabarna"
+      "supplier": "Asentador Mercabarna",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
       "name": "Patata",
@@ -458,57 +478,86 @@
       "purchaseFormat": "Saco 25 kg",
       "packQty": 25.0,
       "price": 15.0,
-      "supplier": "Asentador Mercabarna"
+      "supplier": "Asentador Mercabarna",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
-      "name": "Perejil fresco",
+      "name": "Perejil",
       "family": "Frescos",
       "unit": "Kilogramos",
       "unitAbrev": "kg",
       "purchaseFormat": "Manojo 100 g",
       "packQty": 0.1,
       "price": 0.8,
-      "supplier": "Asentador Mercabarna"
+      "supplier": "Asentador Mercabarna",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
-      "name": "Cilantro fresco",
+      "name": "Cilantro",
       "family": "Frescos",
       "unit": "Kilogramos",
       "unitAbrev": "kg",
       "purchaseFormat": "Manojo 100 g",
       "packQty": 0.1,
       "price": 0.9,
-      "supplier": "Asentador Mercabarna"
+      "supplier": "Asentador Mercabarna",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
-      "name": "Menta fresca",
+      "name": "Menta",
       "family": "Frescos",
       "unit": "Kilogramos",
       "unitAbrev": "kg",
       "purchaseFormat": "Manojo 100 g",
       "packQty": 0.1,
       "price": 1.0,
-      "supplier": "Asentador Mercabarna"
+      "supplier": "Asentador Mercabarna",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
-      "name": "Guindilla verde fresca",
+      "name": "Guindilla verde",
       "family": "Frescos",
       "unit": "Kilogramos",
       "unitAbrev": "kg",
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
       "price": 4.5,
-      "supplier": "Asentador Mercabarna"
-    },
-    {
-      "name": "Guindilla roja seca / ñora",
-      "family": "Despensa seca",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Bolsa 500 g",
-      "packQty": 0.5,
-      "price": 9.0,
-      "supplier": "Zam Zam Lhifa (Tarragona) / Aljawda"
+      "supplier": "Asentador Mercabarna",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Fresa deshidratada",
@@ -518,7 +567,10 @@
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
       "price": 14.0,
-      "supplier": "Distribuidor repostería"
+      "supplier": "Distribuidor repostería",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Granada (arilo)",
@@ -528,7 +580,16 @@
       "purchaseFormat": "Bandeja 1 kg",
       "packQty": 1.0,
       "price": 11.0,
-      "supplier": "IV gama / DOP Granada Mollar de Elche"
+      "supplier": "IV gama / DOP Granada Mollar de Elche",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
       "name": "Limón",
@@ -538,7 +599,16 @@
       "purchaseFormat": "Caja 5 kg",
       "packQty": 5.0,
       "price": 7.15,
-      "supplier": "Asentador Mercabarna"
+      "supplier": "Asentador Mercabarna",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
       "name": "Miel",
@@ -548,7 +618,10 @@
       "purchaseFormat": "Cubo 5 kg",
       "packQty": 5.0,
       "price": 32.0,
-      "supplier": "Productor local / B-Grup"
+      "supplier": "Productor local / B-Grup",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Sal",
@@ -558,7 +631,10 @@
       "purchaseFormat": "Saco 10 kg",
       "packQty": 10.0,
       "price": 3.0,
-      "supplier": "GM Cash / B-Grup"
+      "supplier": "GM Cash / B-Grup",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Azúcar",
@@ -568,17 +644,10 @@
       "purchaseFormat": "Saco 10 kg",
       "packQty": 10.0,
       "price": 9.0,
-      "supplier": "GM Cash / B-Grup"
-    },
-    {
-      "name": "Azúcar moreno",
-      "family": "Despensa seca",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Saco 5 kg",
-      "packQty": 5.0,
-      "price": 8.5,
-      "supplier": "GM Cash / B-Grup"
+      "supplier": "GM Cash / B-Grup",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Avena",
@@ -588,7 +657,10 @@
       "purchaseFormat": "Saco 5 kg",
       "packQty": 5.0,
       "price": 9.0,
-      "supplier": "GM Cash / B-Grup"
+      "supplier": "GM Cash / B-Grup",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Comino molido",
@@ -598,17 +670,10 @@
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
       "price": 8.0,
-      "supplier": "Zam Zam Lhifa / Aljawda"
-    },
-    {
-      "name": "Pimentón ahumado",
-      "family": "Despensa seca",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Bolsa 500 g",
-      "packQty": 0.5,
-      "price": 7.0,
-      "supplier": "Zam Zam Lhifa / Aljawda"
+      "supplier": "Zam Zam Lhifa / Aljawda",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Cilantro molido",
@@ -618,17 +683,23 @@
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
       "price": 7.5,
-      "supplier": "Zam Zam Lhifa / Aljawda"
+      "supplier": "Zam Zam Lhifa / Aljawda",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Bicarbonato sódico",
+      "name": "Bicarbonato",
       "family": "Despensa seca",
       "unit": "Kilogramos",
       "unitAbrev": "kg",
       "purchaseFormat": "Bolsa 1 kg",
       "packQty": 1.0,
       "price": 3.5,
-      "supplier": "Distribuidor panadería"
+      "supplier": "Distribuidor panadería",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Pimienta negra",
@@ -638,7 +709,10 @@
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
       "price": 14.0,
-      "supplier": "Zam Zam Lhifa / Aljawda"
+      "supplier": "Zam Zam Lhifa / Aljawda",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Cardamomo molido",
@@ -648,7 +722,10 @@
       "purchaseFormat": "Bolsa 250 g",
       "packQty": 0.25,
       "price": 16.0,
-      "supplier": "Zam Zam Lhifa / Aljawda"
+      "supplier": "Zam Zam Lhifa / Aljawda",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Za'atar",
@@ -658,37 +735,36 @@
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
       "price": 11.0,
-      "supplier": "Libanofoods (Sant Joan Despí)"
+      "supplier": "Libanofoods (Sant Joan Despí)",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Canela en polvo",
+      "name": "Canela",
       "family": "Despensa seca",
       "unit": "Kilogramos",
       "unitAbrev": "kg",
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
       "price": 9.0,
-      "supplier": "Zam Zam Lhifa / Aljawda"
+      "supplier": "Zam Zam Lhifa / Aljawda",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Especias suaves (mix pimentón/comino)",
+      "name": "Especias suaves (boniato)",
       "family": "Despensa seca",
       "unit": "Kilogramos",
       "unitAbrev": "kg",
       "purchaseFormat": "Mix 500 g",
       "packQty": 0.5,
       "price": 7.5,
-      "supplier": "Zam Zam Lhifa / Aljawda"
-    },
-    {
-      "name": "Especias shawarma (mix)",
-      "family": "Despensa seca",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Mix 500 g",
-      "packQty": 0.5,
-      "price": 12.0,
-      "supplier": "Zam Zam Lhifa / Aljawda"
+      "supplier": "Zam Zam Lhifa / Aljawda",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Sésamo tostado",
@@ -698,37 +774,49 @@
       "purchaseFormat": "Bolsa 1 kg",
       "packQty": 1.0,
       "price": 9.0,
-      "supplier": "Libanofoods"
+      "supplier": "Libanofoods",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Aceite de oliva virgen extra",
-      "family": "Aceites y vinagre",
+      "family": "Aceitunas, aceites y vinagre",
       "unit": "Litros",
       "unitAbrev": "L",
       "purchaseFormat": "Bidón 5 L",
       "packQty": 5.0,
       "price": 27.5,
-      "supplier": "Almazara catalana / B-Grup"
+      "supplier": "Almazara catalana / B-Grup",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Aceite para freír",
-      "family": "Aceites y vinagre",
+      "family": "Aceitunas, aceites y vinagre",
       "unit": "Litros",
       "unitAbrev": "L",
       "purchaseFormat": "Bidón 15 L",
       "packQty": 15.0,
       "price": 35.0,
-      "supplier": "GM Cash / B-Grup"
+      "supplier": "GM Cash / B-Grup",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Vinagre",
-      "family": "Aceites y vinagre",
+      "family": "Aceitunas, aceites y vinagre",
       "unit": "Litros",
       "unitAbrev": "L",
       "purchaseFormat": "Botella 5 L",
       "packQty": 5.0,
       "price": 7.5,
-      "supplier": "GM Cash / B-Grup"
+      "supplier": "GM Cash / B-Grup",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "Ajo",
@@ -738,97 +826,100 @@
       "purchaseFormat": "Malla 3 kg",
       "packQty": 3.0,
       "price": 14.6,
-      "supplier": "Asentador Mercabarna"
+      "supplier": "Asentador Mercabarna",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Tahini (pasta pura)",
+      "name": "Tahini",
       "family": "Despensa seca",
       "unit": "Kilogramos",
       "unitAbrev": "kg",
       "purchaseFormat": "Cubo 3 kg",
       "packQty": 3.0,
       "price": 24.0,
-      "supplier": "Libanofoods (fabricante en Sant Joan Despí)"
+      "supplier": "Libanofoods (fabricante en Sant Joan Despí)",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Harina floja",
-      "family": "Despensa seca",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Saco 25 kg",
-      "packQty": 25.0,
-      "price": 25.0,
-      "supplier": "Harinera Vilafranquina"
-    },
-    {
-      "name": "Huevos",
-      "family": "Frescos",
-      "unit": "Unidades",
-      "unitAbrev": "ud",
-      "purchaseFormat": "Bandeja 30 unidades",
-      "packQty": 30.0,
-      "price": 4.8,
-      "supplier": "Productor local / B-Grup"
-    },
-    {
-      "name": "Chocolate negro 70%",
-      "family": "Despensa seca",
-      "unit": "Kilogramos",
-      "unitAbrev": "kg",
-      "purchaseFormat": "Bloque 5 kg",
-      "packQty": 5.0,
-      "price": 32.0,
-      "supplier": "Distribuidor repostería"
-    },
-    {
-      "name": "Croissant (unidad)",
+      "name": "Croissant",
       "family": "Bollería y pan",
       "unit": "Unidades",
       "unitAbrev": "ud",
       "purchaseFormat": "Unidad",
       "packQty": 1.0,
       "price": 0.7,
-      "supplier": "Obrador local (Enrich, Ballbeni)"
+      "supplier": "Obrador local (Enrich, Ballbeni)",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
-      "name": "Pain au chocolat (unidad)",
+      "name": "Pain au chocolat",
       "family": "Bollería y pan",
       "unit": "Unidades",
       "unitAbrev": "ud",
       "purchaseFormat": "Unidad",
       "packQty": 1.0,
       "price": 0.8,
-      "supplier": "Obrador local (Enrich, Ballbeni)"
+      "supplier": "Obrador local (Enrich, Ballbeni)",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
-      "name": "Packaging — pita / bocadillo",
-      "family": "Empaque",
+      "name": "Envase pita",
+      "family": "Envases",
       "unit": "Unidades",
       "unitAbrev": "ud",
       "purchaseFormat": "Por unidad servida",
       "packQty": 1.0,
       "price": 0.22,
-      "supplier": "Distribuidor de envases"
+      "supplier": "Distribuidor de envases",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Packaging — bowl / snack",
-      "family": "Empaque",
+      "name": "Envase bowl y snack",
+      "family": "Envases",
       "unit": "Unidades",
       "unitAbrev": "ud",
       "purchaseFormat": "Por unidad servida",
       "packQty": 1.0,
       "price": 0.3,
-      "supplier": "Distribuidor de envases"
+      "supplier": "Distribuidor de envases",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Packaging — bollería / postre",
-      "family": "Empaque",
+      "name": "Envase bollería y postre",
+      "family": "Envases",
       "unit": "Unidades",
       "unitAbrev": "ud",
       "purchaseFormat": "Por unidad servida",
       "packQty": 1.0,
       "price": 0.1,
-      "supplier": "Distribuidor de envases"
+      "supplier": "Distribuidor de envases",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "fritz-kola original",
@@ -838,17 +929,23 @@
       "purchaseFormat": null,
       "packQty": null,
       "price": null,
-      "supplier": null
+      "supplier": null,
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "fritz-kola sin azúcar / superzero",
+      "name": "fritz-kola superzero",
       "family": "Bebidas",
       "unit": "Unidades",
       "unitAbrev": "ud",
       "purchaseFormat": null,
       "packQty": null,
       "price": null,
-      "supplier": null
+      "supplier": null,
+      "compulsoryDays": [
+        1
+      ]
     },
     {
       "name": "fritz-limo naranja",
@@ -858,127 +955,277 @@
       "purchaseFormat": null,
       "packQty": null,
       "price": null,
-      "supplier": null
+      "supplier": null,
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Vichy Catalán con gas",
+      "name": "Vichy Catalán",
       "family": "Bebidas",
       "unit": "Unidades",
       "unitAbrev": "ud",
       "purchaseFormat": null,
       "packQty": null,
       "price": null,
-      "supplier": null
+      "supplier": null,
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Sidra Solana",
+      "name": "Cerveza",
       "family": "Bebidas",
       "unit": "Unidades",
       "unitAbrev": "ud",
       "purchaseFormat": null,
       "packQty": null,
       "price": null,
-      "supplier": null
+      "supplier": null,
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Té in house: Moroccan Mint",
-      "family": "Bebidas",
-      "unit": "Unidades",
-      "unitAbrev": "ud",
+      "name": "Café Tierra Madre",
+      "family": "Café",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
       "purchaseFormat": null,
-      "packQty": null,
-      "price": null,
-      "supplier": null
+      "packQty": 1,
+      "price": 0,
+      "supplier": "Oxfam Intermón",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Té in house: Hibisco & cítrico/especias",
-      "family": "Bebidas",
-      "unit": "Unidades",
-      "unitAbrev": "ud",
+      "name": "Café Entre Ríos",
+      "family": "Café",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
       "purchaseFormat": null,
-      "packQty": null,
-      "price": null,
-      "supplier": null
+      "packQty": 1,
+      "price": 0,
+      "supplier": "Nomad Coffee",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Vermut Negre d'Aixeta",
-      "family": "Bebidas",
-      "unit": "Unidades",
-      "unitAbrev": "ud",
+      "name": "Café descafeinado",
+      "family": "Café",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
       "purchaseFormat": null,
-      "packQty": null,
-      "price": null,
-      "supplier": null
+      "packQty": 1,
+      "price": 0,
+      "supplier": "Oxfam Intermón",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Vermut Blanc d'Aixeta",
-      "family": "Bebidas",
-      "unit": "Unidades",
-      "unitAbrev": "ud",
-      "purchaseFormat": null,
-      "packQty": null,
-      "price": null,
-      "supplier": null
+      "name": "Leche entera",
+      "family": "Café",
+      "unit": "Litros",
+      "unitAbrev": "L",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
-      "name": "Cervesa",
-      "family": "Bebidas",
-      "unit": "Unidades",
-      "unitAbrev": "ud",
-      "purchaseFormat": null,
-      "packQty": null,
-      "price": null,
-      "supplier": null
+      "name": "Bebida de avena",
+      "family": "Café",
+      "unit": "Litros",
+      "unitAbrev": "L",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
-      "name": "Espresso",
-      "family": "Bebidas",
-      "unit": "Unidades",
-      "unitAbrev": "ud",
-      "purchaseFormat": null,
-      "packQty": null,
-      "price": null,
-      "supplier": null
+      "name": "Bebida de soja",
+      "family": "Café",
+      "unit": "Litros",
+      "unitAbrev": "L",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     },
     {
-      "name": "Cortado",
+      "name": "Vermut",
       "family": "Bebidas",
-      "unit": "Unidades",
-      "unitAbrev": "ud",
-      "purchaseFormat": null,
-      "packQty": null,
-      "price": null,
-      "supplier": null
+      "unit": "Botellas",
+      "unitAbrev": "botella",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Café con leche",
+      "name": "Té verde",
       "family": "Bebidas",
-      "unit": "Unidades",
-      "unitAbrev": "ud",
-      "purchaseFormat": null,
-      "packQty": null,
-      "price": null,
-      "supplier": null
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Americano",
+      "name": "Hibisco seco",
       "family": "Bebidas",
-      "unit": "Unidades",
-      "unitAbrev": "ud",
-      "purchaseFormat": null,
-      "packQty": null,
-      "price": null,
-      "supplier": null
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "compulsoryDays": [
+        1
+      ]
     },
     {
-      "name": "Descafeinado",
-      "family": "Bebidas",
+      "name": "Falafel",
+      "family": "Elaboraciones compradas",
       "unit": "Unidades",
       "unitAbrev": "ud",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "name": "Pollo marinado shawarma",
+      "family": "Elaboraciones compradas",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "name": "Ternera marinada en harissa",
+      "family": "Elaboraciones compradas",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "name": "Escalivada",
+      "family": "Elaboraciones compradas",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "name": "Harissa Solana",
+      "family": "Elaboraciones compradas",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "compulsoryDays": [
+        1
+      ]
+    },
+    {
+      "name": "Tomate semiseco",
+      "family": "Elaboraciones compradas",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "compulsoryDays": [
+        1
+      ]
+    },
+    {
+      "name": "Cuadrado de chocolate y tahini",
+      "family": "Elaboraciones compradas",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "name": "Tomate",
+      "family": "Frescos",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
       "purchaseFormat": null,
-      "packQty": null,
-      "price": null,
-      "supplier": null
+      "packQty": 1,
+      "price": 0,
+      "supplier": "Asentador Mercabarna",
+      "compulsoryDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "name": "Dátiles",
+      "family": "Despensa seca",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
+      "compulsoryDays": [
+        1
+      ]
+    },
+    {
+      "name": "Vaso de café para llevar con tapa",
+      "family": "Envases",
+      "unit": "Unidades",
+      "unitAbrev": "ud",
+      "compulsoryDays": [
+        1
+      ]
     }
   ],
   "guides": [

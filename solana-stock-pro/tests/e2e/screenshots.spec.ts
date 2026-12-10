@@ -293,9 +293,9 @@ test('design review screenshot set', async ({ page, context }) => {
 
   // All saved → button enabled
   await fillAllDueViaApi(page, {
-    Huevos: 2,
+    Croissant: 2,
     'Harina de fuerza': 4,
-    'Levadura fresca': 2,
+    'Stracciatella': 2,
   });
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Revisar y enviar' })).toBeEnabled({ timeout: 15_000 });
@@ -315,7 +315,7 @@ test('design review screenshot set', async ({ page, context }) => {
     await page.request.post(`/api/stock/counts/sessions/${openNow.session.id}/cancel`);
   }
   await ensureOpenSession(page);
-  await fillAllDueViaApi(page, { 'Harina de fuerza': 1, 'Aceite de oliva virgen extra': 1, Huevos: 0 });
+  await fillAllDueViaApi(page, { 'Harina de fuerza': 1, 'Aceite de oliva virgen extra': 1, Croissant: 0 });
 
   await page.goto('/conteo/revisar');
   await expect(page.getByRole('heading', { name: 'Revisar y enviar' })).toBeVisible({ timeout: 15_000 });
