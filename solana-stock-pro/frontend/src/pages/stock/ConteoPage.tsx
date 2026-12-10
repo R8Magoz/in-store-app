@@ -823,7 +823,7 @@ export default function ConteoPage() {
                           <div className="min-w-0 flex-1 space-y-1">
                             <h2 className={`text-base font-semibold leading-tight ${nameClass}`}>{product.name}</h2>
                             <p
-                              className="text-sm text-text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5"
+                              className="conteo-info text-sm text-text-muted flex flex-wrap items-center gap-x-2"
                               data-testid="conteo-info"
                             >
                               <span>{info.text}</span>
