@@ -137,7 +137,7 @@ export default function UnidadesPage() {
                 {u.isActive === false ? ' · inactiva' : ''}
               </span>
               {u.isActive !== false ? (
-                <Button type="button" variant="ghost" onClick={() => setDeactivateTarget({ kind: 'unit', item: u })}>
+                <Button type="button" variant="danger" onClick={() => setDeactivateTarget({ kind: 'unit', item: u })}>
                   Desactivar
                 </Button>
               ) : null}
@@ -185,7 +185,7 @@ export default function UnidadesPage() {
               {f.isActive !== false ? (
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="danger"
                   onClick={() => setDeactivateTarget({ kind: 'family', item: f })}
                 >
                   Desactivar
