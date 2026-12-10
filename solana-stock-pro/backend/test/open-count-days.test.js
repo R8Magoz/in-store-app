@@ -66,6 +66,8 @@ describe('count session left open from a previous day', () => {
       role: 'admin',
       passwordResetRequired: false,
     });
+    // Test tables are truncated between tests (products cascade), so seed one due product.
+    await seedProduct('Diario open-days', 'daily');
     const old = await openSessionDaysAgo(1);
 
     // 1. Notice data: the open session is flagged as from a previous day.
@@ -75,7 +77,7 @@ describe('count session left open from a previous day', () => {
     expect(open.body.session.isPreviousDay).toBe(true);
     expect(open.body.session.sessionDate).toBe(madridDayKey(old.started_at));
     expect(open.body.session.sessionDate < madridDayKey()).toBe(true);
-    expect(open.body.session.dueCount).toBeGreaterThan(0);
+    expect(open.body.session.dueCount).toBe(1);
     expect(open.body.session.reviewedCount).toBe(0);
 
     // 2. "Empezar el conteo de hoy".
