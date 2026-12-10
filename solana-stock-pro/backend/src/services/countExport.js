@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import { compulsoryDaysText } from './compulsoryDays.js';
 import { pool } from '../db.js';
 import { getStock } from './stock.js';
 
@@ -171,7 +172,7 @@ export async function buildCountsWorkbook(range) {
 
   const { rows: products } = await pool.query(
     `SELECT p.id, p.name, p.min_stock::float8 AS min_stock, p.is_active,
-            p.count_frequency, p.count_order,
+            p.compulsory_days, p.count_order,
             f.name AS family_name, u.abrev AS unit_abrev
      FROM products p
      LEFT JOIN families f ON f.id = p.family_id
@@ -190,7 +191,7 @@ export async function buildCountsWorkbook(range) {
     { header: 'Unidad', key: 'unit', width: 10 },
     { header: 'Stock', key: 'stock', width: 10 },
     { header: 'Mínimo', key: 'min', width: 10 },
-    { header: 'Frecuencia', key: 'freq', width: 12 },
+    { header: 'Días obligatorios', key: 'freq', width: 34 },
     { header: 'Activo', key: 'active', width: 10 },
     { header: 'Orden', key: 'order', width: 10 },
   ];
@@ -202,7 +203,7 @@ export async function buildCountsWorkbook(range) {
       unit: p.unit_abrev || '',
       stock: Number(qtyById[p.id] ?? 0),
       min: Number(p.min_stock),
-      freq: p.count_frequency,
+      freq: compulsoryDaysText(p.compulsory_days),
       active: p.is_active ? 'sí' : 'no',
       order: p.count_order,
     });

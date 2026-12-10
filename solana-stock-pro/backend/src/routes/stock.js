@@ -160,7 +160,13 @@ router.get('/counts/sessions', requireAuth, async (req, res, next) => {
                         WHERE cl.session_id = cs.id AND cl.reviewed = TRUE
                           AND p.min_stock > 0 AND cl.counted_qty < p.min_stock) AS "belowMinCount",
                       (SELECT COUNT(*)::int FROM count_corrections cc
-                        WHERE cc.session_id = cs.id) AS "correctionCount"
+                        WHERE cc.session_id = cs.id) AS "correctionCount",
+                      -- Optional products saved in this count (from the snapshot; NULL for older counts).
+                      CASE WHEN cs.compulsory_product_ids IS NULL THEN NULL ELSE
+                        (SELECT COUNT(*)::int FROM count_lines cl
+                          WHERE cl.session_id = cs.id AND cl.reviewed = TRUE
+                            AND NOT (cl.product_id = ANY (cs.compulsory_product_ids)))
+                      END AS "optionalCount"
                FROM count_sessions cs
                LEFT JOIN users u ON u.id = cs.started_by
                LEFT JOIN users closer ON closer.id = cs.closed_by
@@ -215,7 +221,8 @@ router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
               notes, started_by AS "startedBy", closed_by AS "closedBy",
               submitted_at AS "submittedAt", email_due_at AS "emailDueAt", revision,
               counted_by_name AS "countedByName",
-              counted_by_employee_id AS "countedByEmployeeId"
+              counted_by_employee_id AS "countedByEmployeeId",
+              compulsory_product_ids AS "compulsoryProductIds"
        FROM count_sessions WHERE id = $1`,
       [req.params.id],
     );
@@ -274,10 +281,13 @@ router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
       const live = Number(stockById[l.productId] ?? 0);
       const expectedQty = l.expectedQtyStored != null ? Number(l.expectedQtyStored) : live;
       const { expectedQtyStored: _stored, ...rest } = l;
+      // Compulsory per the snapshot taken when the count was sent (null while still open).
+      const snapshot = sessions[0].compulsoryProductIds;
       return {
         ...rest,
         expectedQty,
         diff: Number(l.countedQty) - expectedQty,
+        compulsory: Array.isArray(snapshot) ? snapshot.includes(l.productId) : null,
       };
     });
 
@@ -385,9 +395,7 @@ router.post('/counts/sessions/:id/close', requireAuth, async (req, res, next) =>
     if (allowPartial && effectiveRole(req) !== 'admin') {
       return res.status(403).json({ error: 'Solo un administrador puede cerrar un conteo incompleto' });
     }
-    const rawFrequency = req.body?.frequency;
-    const frequency = rawFrequency === 'daily' || rawFrequency === 'weekly' || rawFrequency === 'all' ? rawFrequency : 'all';
-    const result = await closeCountSession(req.params.id, actorUserId(req), { frequency, allowPartial });
+    const result = await closeCountSession(req.params.id, actorUserId(req), { allowPartial });
     deliverPendingEmails().catch((err) => console.error('No se pudo avisar del conteo', err));
     await writeAudit({
       actorUserId: actorUserId(req),

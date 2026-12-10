@@ -21,29 +21,76 @@ async function loginAdmin(email = 'wp2-admin@example.com') {
 }
 
 describe('WP2 catalogue + employees', () => {
-  it('requires countWeekday for weekly products', async () => {
+  it('compulsory days: defaults to every day, validates ISO weekdays, updates', async () => {
     const agent = await loginAdmin('wp2-week@example.com');
     const unit = await pool.query(
       `INSERT INTO units (name, abrev, sort_order) VALUES ('Kg', 'kg', 0) RETURNING id`,
     );
-    const res = await agent.post('/api/products').send({
-      name: 'Harina semanal',
+    const daily = await agent.post('/api/products').send({
+      name: 'Harina diaria',
       unitBaseId: unit.rows[0].id,
-      countFrequency: 'weekly',
     });
-    expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/día de la semana/i);
+    expect(daily.status).toBe(201);
+    expect(daily.body.product.compulsoryDays).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(daily.body.product.countFrequency).toBeUndefined();
+
+    for (const bad of [[0], [8], ['x'], 'lunes']) {
+      const res = await agent.post('/api/products').send({
+        name: 'Harina mala',
+        unitBaseId: unit.rows[0].id,
+        compulsoryDays: bad,
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('Los días obligatorios no son válidos');
+    }
 
     const ok = await agent.post('/api/products').send({
-      name: 'Harina semanal',
+      name: 'Harina lunes y jueves',
       unitBaseId: unit.rows[0].id,
-      countFrequency: 'weekly',
-      countWeekday: 2,
+      compulsoryDays: [4, 1, 4],
       minStock: 1,
     });
     expect(ok.status).toBe(201);
-    expect(ok.body.product.countWeekday).toBe(2);
+    expect(ok.body.product.compulsoryDays).toEqual([1, 4]);
     expect(ok.body.product.targetStock).toBeUndefined();
+
+    const none = await agent
+      .patch(`/api/products/${ok.body.product.id}`)
+      .send({ compulsoryDays: [] });
+    expect(none.status).toBe(200);
+    expect(none.body.product.compulsoryDays).toEqual([]);
+  });
+
+  it('bulk compulsory days returns previous values for undo', async () => {
+    const agent = await loginAdmin('wp2-bulk@example.com');
+    const unit = await pool.query(
+      `INSERT INTO units (name, abrev, sort_order) VALUES ('Ud bulk', 'ud', 0) RETURNING id`,
+    );
+    const a = await agent.post('/api/products').send({ name: 'Bulk A', unitBaseId: unit.rows[0].id });
+    const b = await agent
+      .post('/api/products')
+      .send({ name: 'Bulk B', unitBaseId: unit.rows[0].id, compulsoryDays: [3] });
+    const ids = [a.body.product.id, b.body.product.id];
+
+    const res = await agent.post('/api/products/compulsory-days').send({ productIds: ids, compulsoryDays: [1, 5] });
+    expect(res.status).toBe(200);
+    expect(res.body.updated).toBe(2);
+    const prev = Object.fromEntries(res.body.previous.map((p) => [p.productId, p.compulsoryDays]));
+    expect(prev[ids[0]]).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(prev[ids[1]]).toEqual([3]);
+    const { rows } = await pool.query(`SELECT compulsory_days FROM products WHERE id = ANY($1::uuid[])`, [ids]);
+    for (const r of rows) expect(r.compulsory_days.map(Number)).toEqual([1, 5]);
+
+    // Undo restores per-product values.
+    const undo = await agent.post('/api/products/compulsory-days').send({ items: res.body.previous });
+    expect(undo.status).toBe(200);
+    const { rows: after } = await pool.query(
+      `SELECT id, compulsory_days FROM products WHERE id = ANY($1::uuid[])`,
+      [ids],
+    );
+    const byId = Object.fromEntries(after.map((r) => [r.id, r.compulsory_days.map(Number)]));
+    expect(byId[ids[0]]).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(byId[ids[1]]).toEqual([3]);
   });
 
   it('rejects non-image product photo uploads', async () => {
@@ -98,12 +145,10 @@ describe('WP2 catalogue + employees', () => {
     const a = await agent.post('/api/products').send({
       name: 'Orden A',
       unitBaseId: unit.rows[0].id,
-      countFrequency: 'daily',
     });
     const b = await agent.post('/api/products').send({
       name: 'Orden B',
       unitBaseId: unit.rows[0].id,
-      countFrequency: 'daily',
     });
     expect(a.status).toBe(201);
     expect(b.status).toBe(201);

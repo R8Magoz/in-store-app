@@ -6,12 +6,7 @@ import { actorUserId } from '../middleware/elevation.js';
 import { ROLES, effectiveRole, requireAdmin } from '../middleware/roles.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 import { uploadProductPhoto } from '../services/cloudinaryUpload.js';
-import {
-  checkUnitChange,
-  parseCountFrequency,
-  parseCountOrder,
-  parseCountWeekday,
-} from '../services/productFields.js';
+import { checkUnitChange, parseCountOrder } from '../services/productFields.js';
 import { assertAllowedEntityName } from '../services/reservedTestNames.js';
 
 const router = Router();
@@ -40,9 +35,24 @@ function truthyQuery(v) {
   return v === '1' || v === 'true' || v === 'yes';
 }
 
-function parseFrequency(value, fallback) {
-  return parseCountFrequency(value, fallback);
+/**
+ * Compulsory ISO weekdays (1 = lunes ... 7 = domingo). undefined = not sent;
+ * null = invalid; otherwise a sorted, de-duplicated array (empty = always optional).
+ */
+function parseCompulsoryDays(value) {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) return null;
+  const days = new Set();
+  for (const v of value) {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1 || n > 7) return null;
+    days.add(n);
+  }
+  return [...days].sort((a, b) => a - b);
 }
+
+const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
+const COMPULSORY_DAYS_ERROR = 'Los días obligatorios no son válidos';
 
 function parseNum(v, { allowNull = false } = {}) {
   if (v === undefined || v === null || v === '') return allowNull ? null : NaN;
@@ -137,7 +147,7 @@ function mapProduct(row, { includeAdminFields = false } = {}) {
     unitName: row.unit_name ?? undefined,
     unitAbrev: row.unit_abrev ?? undefined,
     imgUrl: row.img_url,
-    countFrequency: row.count_frequency === 'weekly' ? 'weekly' : 'daily',
+    compulsoryDays: (row.compulsory_days || []).map(Number),
     familyId: row.family_id,
     familyName: row.family_name ?? undefined,
     familyColorToken: row.family_color_token ?? undefined,
@@ -147,7 +157,6 @@ function mapProduct(row, { includeAdminFields = false } = {}) {
     product.minStock = row.min_stock != null ? Number(row.min_stock) : 0;
     // target_stock kept in DB but unused / not exposed to the frontend
     product.notes = row.notes;
-    product.countWeekday = row.count_weekday != null ? Number(row.count_weekday) : null;
     product.countOrder = row.count_order != null ? Number(row.count_order) : 0;
     product.hasMovements = Boolean(row.has_movements);
   }
@@ -157,7 +166,7 @@ function mapProduct(row, { includeAdminFields = false } = {}) {
 async function loadProductRow(client, id) {
   const { rows } = await client.query(
     `SELECT p.id, p.name, p.unit_base_id, p.img_url, p.family_id, p.min_stock, p.target_stock,
-            p.notes, p.is_active, p.count_frequency, p.count_weekday, p.count_order,
+            p.notes, p.is_active, p.compulsory_days, p.count_order,
             u.name AS unit_name, u.abrev AS unit_abrev,
             f.name AS family_name, f.color_token AS family_color_token,
             EXISTS (SELECT 1 FROM stock_movements sm WHERE sm.product_id = p.id) AS has_movements
@@ -961,8 +970,8 @@ router.get('/products', requireAuth, async (req, res, next) => {
 
     const params = [];
     let sql = `SELECT p.id, p.name, p.unit_base_id, p.img_url, p.family_id, p.min_stock,
-                      p.target_stock, p.notes, p.is_active, p.count_frequency,
-                      p.count_weekday, p.count_order,
+                      p.target_stock, p.notes, p.is_active, p.compulsory_days,
+                      p.count_order,
                       u.name AS unit_name, u.abrev AS unit_abrev,
                       f.name AS family_name, f.color_token AS family_color_token,
                       EXISTS (SELECT 1 FROM stock_movements sm WHERE sm.product_id = p.id) AS has_movements
@@ -1074,6 +1083,71 @@ router.get('/products/:id', requireAuth, async (req, res, next) => {
   }
 });
 
+/**
+ * Bulk "Días obligatorios…": { productIds, compulsoryDays } sets the same days on several
+ * products; { items: [{ productId, compulsoryDays }] } restores per-product values (undo).
+ * Returns the previous values so the client can undo.
+ */
+router.post('/products/compulsory-days', requireAuth, requireAdmin, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    let items;
+    if (Array.isArray(req.body?.items)) {
+      items = req.body.items.map((it) => ({
+        productId: it?.productId,
+        days: parseCompulsoryDays(it?.compulsoryDays),
+      }));
+    } else {
+      const days = parseCompulsoryDays(req.body?.compulsoryDays);
+      const ids = Array.isArray(req.body?.productIds) ? req.body.productIds : [];
+      items = ids.map((productId) => ({ productId, days }));
+    }
+    if (items.length === 0) {
+      return res.status(400).json({ error: 'Elige al menos un producto' });
+    }
+    if (items.some((it) => !it.productId || !Array.isArray(it.days))) {
+      return res.status(400).json({ error: COMPULSORY_DAYS_ERROR });
+    }
+
+    await client.query('BEGIN');
+    const ids = items.map((it) => it.productId);
+    const { rows: before } = await client.query(
+      `SELECT id, compulsory_days FROM products WHERE id = ANY ($1::uuid[]) FOR UPDATE`,
+      [ids],
+    );
+    if (before.length !== new Set(ids).size) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Producto no encontrado' });
+    }
+    for (const it of items) {
+      await client.query(
+        `UPDATE products SET compulsory_days = $1, edited_at = now(), updated_at = now(), updated_by = $2
+         WHERE id = $3`,
+        [it.days, actorUserId(req), it.productId],
+      );
+    }
+    await writeAudit({
+      actorUserId: actorUserId(req),
+      action: ACTIONS.PRODUCT_UPDATED,
+      entityType: 'product',
+      entityId: null,
+      metadata: { bulkCompulsoryDays: items.map((it) => ({ productId: it.productId, days: it.days })) },
+      req,
+    });
+    await client.query('COMMIT');
+    res.json({
+      updated: items.length,
+      previous: before.map((r) => ({ productId: r.id, compulsoryDays: (r.compulsory_days || []).map(Number) })),
+    });
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (e.code === '22P02') return res.status(400).json({ error: 'Producto no válido' });
+    next(e);
+  } finally {
+    client.release();
+  }
+});
+
 router.post('/products', requireAuth, requireAdmin, async (req, res, next) => {
   const client = await pool.connect();
   try {
@@ -1085,10 +1159,9 @@ router.post('/products', requireAuth, requireAdmin, async (req, res, next) => {
     const unitBaseId = req.body?.unitBaseId || null;
     const familyId = req.body?.familyId || null;
     const imgUrl = req.body?.imgUrl != null ? String(req.body.imgUrl).trim() || null : null;
-    const countFrequency = parseFrequency(req.body?.countFrequency, 'daily');
-    if (!countFrequency) return res.status(400).json({ error: 'La frecuencia de conteo no es válida' });
-    const weekdayParsed = parseCountWeekday(countFrequency, req.body?.countWeekday);
-    if (!weekdayParsed.ok) return res.status(400).json({ error: weekdayParsed.error });
+    const parsedDays = parseCompulsoryDays(req.body?.compulsoryDays);
+    if (parsedDays === null) return res.status(400).json({ error: COMPULSORY_DAYS_ERROR });
+    const compulsoryDays = parsedDays === undefined ? ALL_DAYS : parsedDays;
     const countOrder = parseCountOrder(req.body?.countOrder, 0);
     if (countOrder === null) return res.status(400).json({ error: 'El orden de recorrido no es válido' });
     const notes = req.body?.notes != null ? String(req.body.notes).trim() || null : null;
@@ -1100,8 +1173,8 @@ router.post('/products', requireAuth, requireAdmin, async (req, res, next) => {
     const { rows } = await client.query(
       `INSERT INTO products (
          name, unit_base_id, family_id, img_url, min_stock, target_stock, notes,
-         count_frequency, count_weekday, count_order, created_by, updated_by
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11)
+         compulsory_days, count_order, created_by, updated_by
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10)
        RETURNING id`,
       [
         name,
@@ -1111,8 +1184,7 @@ router.post('/products', requireAuth, requireAdmin, async (req, res, next) => {
         minStock,
         targetStock,
         notes,
-        countFrequency,
-        weekdayParsed.weekday,
+        compulsoryDays,
         countOrder,
         actorUserId(req),
       ],
@@ -1186,18 +1258,13 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
     const targetStock = Number(existing.target_stock) || 0; // unused; do not accept from client
     const isActive =
       req.body?.isActive !== undefined ? Boolean(req.body.isActive) : existing.is_active;
-    const countFrequency = parseFrequency(req.body?.countFrequency, existing.count_frequency || 'daily');
-    if (!countFrequency) {
+    const parsedDays = parseCompulsoryDays(req.body?.compulsoryDays);
+    if (parsedDays === null) {
       await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'La frecuencia de conteo no es válida' });
+      return res.status(400).json({ error: COMPULSORY_DAYS_ERROR });
     }
-
-    const weekdaySource = req.body?.countWeekday !== undefined ? req.body.countWeekday : existing.count_weekday;
-    const weekdayParsed = parseCountWeekday(countFrequency, weekdaySource);
-    if (!weekdayParsed.ok) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: weekdayParsed.error });
-    }
+    const compulsoryDays =
+      parsedDays === undefined ? (existing.compulsory_days || []).map(Number) : parsedDays;
     const countOrder = parseCountOrder(
       req.body?.countOrder !== undefined ? req.body.countOrder : existing.count_order,
       existing.count_order ?? 0,
@@ -1221,9 +1288,9 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
       `UPDATE products
        SET name = $1, unit_base_id = $2, family_id = $3, img_url = $4,
            min_stock = $5, target_stock = $6, notes = $7, is_active = $8,
-           count_frequency = $9, count_weekday = $10, count_order = $11,
-           edited_at = now(), updated_at = now(), updated_by = $12
-       WHERE id = $13`,
+           compulsory_days = $9, count_order = $10,
+           edited_at = now(), updated_at = now(), updated_by = $11
+       WHERE id = $12`,
       [
         name,
         unitBaseId,
@@ -1233,8 +1300,7 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
         targetStock,
         notes,
         isActive,
-        countFrequency,
-        weekdayParsed.weekday,
+        compulsoryDays,
         countOrder,
         actorUserId(req),
         req.params.id,
@@ -1308,18 +1374,13 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
     const targetStock = Number(existing.target_stock) || 0; // unused; do not accept from client
     const isActive =
       req.body?.isActive !== undefined ? Boolean(req.body.isActive) : existing.is_active;
-    const countFrequency = parseFrequency(req.body?.countFrequency, existing.count_frequency || 'daily');
-    if (!countFrequency) {
+    const parsedDays = parseCompulsoryDays(req.body?.compulsoryDays);
+    if (parsedDays === null) {
       await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'La frecuencia de conteo no es válida' });
+      return res.status(400).json({ error: COMPULSORY_DAYS_ERROR });
     }
-
-    const weekdaySource = req.body?.countWeekday !== undefined ? req.body.countWeekday : existing.count_weekday;
-    const weekdayParsed = parseCountWeekday(countFrequency, weekdaySource);
-    if (!weekdayParsed.ok) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: weekdayParsed.error });
-    }
+    const compulsoryDays =
+      parsedDays === undefined ? (existing.compulsory_days || []).map(Number) : parsedDays;
     const countOrder = parseCountOrder(
       req.body?.countOrder !== undefined ? req.body.countOrder : existing.count_order,
       existing.count_order ?? 0,
@@ -1343,9 +1404,9 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
       `UPDATE products
        SET name = $1, unit_base_id = $2, family_id = $3, img_url = $4,
            min_stock = $5, target_stock = $6, notes = $7, is_active = $8,
-           count_frequency = $9, count_weekday = $10, count_order = $11,
-           edited_at = now(), updated_at = now(), updated_by = $12
-       WHERE id = $13`,
+           compulsory_days = $9, count_order = $10,
+           edited_at = now(), updated_at = now(), updated_by = $11
+       WHERE id = $12`,
       [
         name,
         unitBaseId,
@@ -1355,8 +1416,7 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
         targetStock,
         notes,
         isActive,
-        countFrequency,
-        weekdayParsed.weekday,
+        compulsoryDays,
         countOrder,
         actorUserId(req),
         req.params.id,
