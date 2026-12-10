@@ -60,4 +60,4 @@ Use `logo.png` only. Place on **sal**, **sol**, or **oliva** backgrounds only. N
 
 ## Shell
 
-Three shop tabs: **Conteo**, **Historial**, **Recetas**. Ajustes (gear) is for admin work and Modo encargado on the Tienda tablet. Office destinations (Productos, Empleados, Usuarios, Notificaciones, Resumen, Export) open from Ajustes. There is no clock-in.
+Two shop tabs: **Conteo** and **Historial** (segmented control in the header). Recetas is no longer in the app (removed from navigation and routes). Ajustes (gear) is for admin work and Modo encargado on the Tienda tablet. Office destinations (Productos, Empleados, Usuarios, Notificaciones, Resumen, Export) open from Ajustes. There is no clock-in.
