@@ -16,6 +16,8 @@ import {
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** menu-v4.json as it was before the approved list (81 products). */
 const previousMenu = JSON.parse(fs.readFileSync(path.join(here, 'fixtures', 'menu-v4-2026-11.json'), 'utf8'));
+/** menu-v4.json as it is now (the approved list). */
+const currentMenu = JSON.parse(fs.readFileSync(path.join(here, '..', 'src', 'content', 'menu-v4.json'), 'utf8'));
 
 async function idOf(name) {
   const { rows } = await pool.query(`SELECT id FROM products WHERE name = $1`, [name]);
@@ -44,7 +46,7 @@ describe('approved product list 2026-12 (scripts/apply-catalogue-2026-12.mjs)', 
     await seedCatalogue(null, previousMenu);
     expect(await scalar(`SELECT COUNT(*) FROM products`)).toBe(81);
 
-    // History on products that get deactivated, renamed and a unit change.
+    // History on products that get deactivated, renamed and one that stays as is.
     const levadura = await idOf('Levadura fresca');
     const croissant = await idOf('Croissant (unidad)');
     const pan = await idOf('Pan de masa madre');
@@ -113,11 +115,12 @@ describe('approved product list 2026-12 (scripts/apply-catalogue-2026-12.mjs)', 
     // Renames keep the row; source_key follows the new name.
     const { rows: renamed } = await pool.query(`SELECT name, source_key, is_active FROM products WHERE id = $1`, [croissant]);
     expect(renamed[0]).toEqual({ name: 'Croissant', source_key: 'croissant', is_active: true });
+    // Pan de masa madre keeps its row and stays in kg.
     const { rows: panRow } = await pool.query(
-      `SELECT u.abrev FROM products p JOIN units u ON u.id = p.unit_base_id WHERE p.id = $1`,
+      `SELECT p.name, u.abrev FROM products p JOIN units u ON u.id = p.unit_base_id WHERE p.id = $1`,
       [pan],
     );
-    expect(panRow[0].abrev).toBe('barra');
+    expect(panRow[0]).toEqual({ name: 'Pan de masa madre', abrev: 'kg' });
     const { rows: lev } = await pool.query(`SELECT is_active FROM products WHERE id = $1`, [levadura]);
     expect(lev[0].is_active).toBe(false);
 
@@ -137,6 +140,15 @@ describe('approved product list 2026-12 (scripts/apply-catalogue-2026-12.mjs)', 
     expect(famByName['Aceitunas, aceites y vinagre']).toBe(true);
     expect(famByName['Aceites y vinagre']).toBeUndefined();
     expect(famByName['Café']).toBe(true);
+    expect(famByName['Envases']).toBe(true);
+    expect(famByName['Empaque']).toBeUndefined();
+    expect(
+      await scalar(
+        `SELECT COUNT(*) FROM products p JOIN families f ON f.id = p.family_id
+         WHERE p.name IN ('Vaso de café para llevar con tapa', 'Envase pita') AND f.name = 'Envases'`,
+      ),
+    ).toBe(2);
+    expect(await scalar(`SELECT COUNT(*) FROM products WHERE is_active AND family_id IS NULL`)).toBe(0);
     expect(famByName['Elaboraciones compradas']).toBe(true);
     expect(
       await scalar(
@@ -163,8 +175,19 @@ describe('approved product list 2026-12 (scripts/apply-catalogue-2026-12.mjs)', 
   });
 
   it('menu-v4.json alone gives the same list on an empty database', async () => {
+    // Every product's family is declared in the file.
+    const declared = new Set(currentMenu.families.map((f) => f.name));
+    expect(currentMenu.products.filter((p) => !declared.has(p.family)).map((p) => p.name)).toEqual([]);
+
     await pool.query(`TRUNCATE products, families, units, suppliers RESTART IDENTITY CASCADE`);
     await seedCatalogue(null);
+    // No active product without a family, and each one sits in the family the file says.
+    expect(await scalar(`SELECT COUNT(*) FROM products WHERE is_active AND family_id IS NULL`)).toBe(0);
+    const { rows: seeded } = await pool.query(
+      `SELECT p.name, f.name AS family FROM products p LEFT JOIN families f ON f.id = p.family_id WHERE p.is_active`,
+    );
+    const familyOf = Object.fromEntries(seeded.map((r) => [r.name, r.family]));
+    for (const p of currentMenu.products) expect(familyOf[p.name]).toBe(p.family);
     expect(await scalar(`SELECT COUNT(*) FROM products WHERE is_active`)).toBe(72);
     expect(
       await scalar(`SELECT COUNT(*) FROM products WHERE is_active AND cardinality(compulsory_days) = 7`),
