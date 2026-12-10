@@ -535,7 +535,7 @@ export type StockMovement = {
 
 export type CountSession = {
   id: string;
-  status: 'abierto' | 'cerrado' | 'cancelado';
+  status: 'abierto' | 'cerrado' | 'cancelado' | 'abandonado';
   startedAt: string;
   closedAt?: string | null;
   notes?: string | null;
@@ -551,6 +551,13 @@ export type CountSession = {
   revision?: number;
   countedByName?: string | null;
   countedByEmployeeId?: string | null;
+  /** Open session only: Madrid day of the session (YYYY-MM-DD). */
+  sessionDate?: string;
+  /** Open session only: started on an earlier Madrid day than today. */
+  isPreviousDay?: boolean;
+  /** Open session only: products due on the session's day, and how many are confirmed. */
+  dueCount?: number;
+  reviewedCount?: number;
 };
 
 export type CountLine = {
@@ -643,6 +650,12 @@ export const stockApi = {
     }>(`/api/stock/counts/sessions/${id}/submit`, {
       method: 'POST',
       body: JSON.stringify(body),
+    }),
+  /** "Empezar el conteo de hoy": closes an old open session as abandonado and starts today's. */
+  abandonSession: (id: string) =>
+    api<{ abandoned: CountSession; session: CountSession }>(`/api/stock/counts/sessions/${id}/abandon`, {
+      method: 'POST',
+      body: '{}',
     }),
   reopenSession: (id: string) =>
     api<{ session: CountSession }>(`/api/stock/counts/sessions/${id}/reopen`, {

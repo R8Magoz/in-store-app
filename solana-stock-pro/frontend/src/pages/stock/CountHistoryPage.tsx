@@ -64,7 +64,7 @@ export default function CountHistoryPage() {
   const load = useCallback(async () => {
     setErr('');
     try {
-      const { sessions: rows } = await stockApi.listSessions('cerrado');
+      const { sessions: rows } = await stockApi.listSessions('cerrado,abandonado');
       setSessions(rows);
     } catch (e) {
       setSessions([]);
@@ -141,8 +141,12 @@ export default function CountHistoryPage() {
           const detail = details[session.id];
           const below = session.belowMinCount ?? 0;
           const corrected = (session.revision ?? 0) > 1 || (session.correctionCount ?? 0) > 0;
-          const canCorregir = isAdmin || sameLocalDay(session.closedAt || session.submittedAt);
-          const whenIso = session.submittedAt || session.closedAt || session.startedAt;
+          const abandoned = session.status === 'abandonado';
+          const canCorregir = !abandoned && (isAdmin || sameLocalDay(session.closedAt || session.submittedAt));
+          // An abandoned count belongs to the day it was started, not the day it was dropped.
+          const whenIso = abandoned
+            ? session.startedAt
+            : session.submittedAt || session.closedAt || session.startedAt;
 
           const belowLines =
             detail?.lines.filter(
@@ -162,6 +166,7 @@ export default function CountHistoryPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-base font-semibold text-text">{fechaOperativaConHora(whenIso)}</p>
                   {corrected ? <Badge tone="pending">Corregido</Badge> : null}
+                  {abandoned ? <Badge tone="neutral">Abandonado</Badge> : null}
                 </div>
                 <p className="text-sm text-text-muted mt-1">
                   {session.countedByName || 'Sin nombre'}
@@ -176,6 +181,30 @@ export default function CountHistoryPage() {
 
               {openRow && detail ? (
                 <div className="border-t border-border-light px-4 py-3 space-y-5">
+                  {abandoned ? (
+                    <section className="space-y-2" aria-label="Conteo abandonado">
+                      <p className="text-base text-text">
+                        No se envió: no cambió el stock y no se mandó ningún aviso.
+                      </p>
+                      {detail.lines.filter((l) => l.reviewed).length === 0 ? (
+                        <p className="text-base text-text-muted">No se contó ningún producto.</p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {detail.lines
+                            .filter((l) => l.reviewed)
+                            .map((line) => (
+                              <li key={line.productId} className="text-base text-text-muted">
+                                {line.productName}:{' '}
+                                <span className="tabular-nums whitespace-nowrap">
+                                  {qtyText(line.countedQty, line.unitAbrev || '')}
+                                </span>
+                              </li>
+                            ))}
+                        </ul>
+                      )}
+                    </section>
+                  ) : (
+                  <>
                   {/* 1. Bajo mínimo */}
                   <section className="space-y-2" aria-label="Bajo mínimo">
                     <h2 className="text-base font-bold text-text">Bajo mínimo</h2>
@@ -350,6 +379,8 @@ export default function CountHistoryPage() {
                     ) : null}
                   </section>
 
+                  </>
+                  )}
                   {canCorregir ? (
                     <Button
                       variant="secondary"

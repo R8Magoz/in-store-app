@@ -12,6 +12,29 @@ export function fechaOperativa(iso: string, at = new Date(iso)) {
   }).format(at);
 }
 
+/** Weekday name in Europe/Madrid, lowercase (e.g. "sábado"). */
+export function diaSemana(iso: string, at = new Date(iso)) {
+  return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long' }).format(at);
+}
+
+/** Day without year or comma, Europe/Madrid (e.g. "sábado 5 de diciembre"). */
+export function fechaCorta(iso: string, at = new Date(iso)) {
+  const parts = new Intl.DateTimeFormat('es-ES', {
+    timeZone: 'Europe/Madrid',
+    day: 'numeric',
+    month: 'long',
+  }).formatToParts(at);
+  const day = parts.find((p) => p.type === 'day')?.value ?? '';
+  const month = parts.find((p) => p.type === 'month')?.value ?? '';
+  return `${diaSemana(iso, at)} ${day} de ${month}`;
+}
+
+/** True when `iso` falls on an earlier Europe/Madrid calendar day than `now`. */
+export function isPreviousMadridDay(iso?: string | null, now = new Date()) {
+  if (!iso) return false;
+  return madridDayKey(iso) < madridDayKey(null, now);
+}
+
 /** Clock time in Europe/Madrid, 24h (e.g. "23:24"). */
 export function horaOperativa(iso: string, at = new Date(iso)) {
   return new Intl.DateTimeFormat('es-ES', {

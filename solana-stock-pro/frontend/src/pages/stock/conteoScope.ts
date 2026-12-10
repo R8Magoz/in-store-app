@@ -25,7 +25,14 @@ export function isProductDueToday(product: StockProduct, weekday = madridWeekday
 }
 
 export function productsDueToday(products: StockProduct[]): StockProduct[] {
-  const weekday = madridWeekday();
+  return productsDueOn(products, madridWeekday());
+}
+
+/**
+ * Products due on a given Madrid weekday. A count session uses its own start day
+ * (`madridWeekday(new Date(session.startedAt))`), not today.
+ */
+export function productsDueOn(products: StockProduct[], weekday: number): StockProduct[] {
   return products
     .filter((p) => isProductDueToday(p, weekday))
     .slice()
