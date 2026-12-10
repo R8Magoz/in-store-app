@@ -48,6 +48,10 @@ export default defineConfig({
   use: {
     baseURL: webBase,
     trace: 'on-first-retry',
+    // A stuck action or navigation fails in seconds with its own message, instead of
+    // waiting silently for the 3-minute test timeout.
+    actionTimeout: 20_000,
+    navigationTimeout: 30_000,
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [

@@ -72,6 +72,11 @@ test.describe('WP3 Conteo offline queue', () => {
       startBtn.or(page.locator('article input[inputmode="decimal"]:not([disabled])')).first(),
     ).toBeVisible({ timeout: 20_000 });
     if (await startBtn.isVisible()) await startBtn.click();
+    // Wait for the count to be open (enabled fields) before going on: the click starts the
+    // session asynchronously, and going offline or typing too early hung the test (#56).
+    await expect(page.locator('article input[inputmode="decimal"]:not([disabled])').first()).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(page.locator(`article[data-name="${names[0]}"]`)).toBeVisible({ timeout: 15_000 });
 
     const sessionRes = await page.request.get('/api/stock/counts/sessions/open');

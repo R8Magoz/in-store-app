@@ -102,6 +102,11 @@ async function assertPersistsAndMatchesConteo(
     startBtn.or(page.locator('article input[inputmode="decimal"]:not([disabled])')).first(),
   ).toBeVisible({ timeout: 20_000 });
   if (await startBtn.isVisible()) await startBtn.click();
+  // Wait for the count to be open (enabled fields) before going on: the click starts the
+  // session asynchronously, and going offline or typing too early hung the test (#56).
+  await expect(page.locator('article input[inputmode="decimal"]:not([disabled])').first()).toBeVisible({
+    timeout: 20_000,
+  });
   await expect.poll(async () => {
     const order = await namesInConteoFamily(page, familyName);
     return order.filter((n) => n === first || n === second);

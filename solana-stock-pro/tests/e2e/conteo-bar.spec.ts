@@ -63,6 +63,11 @@ test.describe('Conteo bottom bar and optional products', () => {
       startBtn.or(page.locator('article input[inputmode="decimal"]:not([disabled])')).first(),
     ).toBeVisible({ timeout: 20_000 });
     if (await startBtn.isVisible().catch(() => false)) await startBtn.click();
+    // Wait for the count to be open (enabled fields) before going on: the click starts the
+    // session asynchronously, and going offline or typing too early hung the test (#56).
+    await expect(page.locator('article input[inputmode="decimal"]:not([disabled])').first()).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(page.locator('article[data-name]').first()).toBeVisible({ timeout: 20_000 });
 
     // No "Siguiente pendiente"; the bar shows the remaining compulsory count.
