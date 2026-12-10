@@ -317,7 +317,9 @@ export default function CountHistoryPage() {
                               <p className="text-base text-text min-[1024px]:contents">
                                 <span className="font-semibold">{c.productName}</span>
                                 <span className="min-[1024px]:hidden text-text-muted">
-                                  {`: de ${fmtNum(c.oldQty)} a ${qtyText(c.newQty, unit)} · ${c.employeeName || 'Sin nombre'} · ${when}`}
+                                  {': '}
+                                  <span className="whitespace-nowrap">{`de ${fmtNum(c.oldQty)} a ${qtyText(c.newQty, unit)}`}</span>
+                                  {` · ${c.employeeName || 'Sin nombre'} · ${when}`}
                                 </span>
                               </p>
                               <span className="hidden min-[1024px]:contents">
@@ -392,9 +394,10 @@ export default function CountHistoryPage() {
                               <p className="text-base text-text min-[1024px]:contents">
                                 <span className="font-bold">{line.productName}</span>
                                 <span className="min-[1024px]:hidden text-text-muted tabular-nums">
-                                  {` · de ${fmtNum(prev)} a `}
-                                  {qtyText(cur, unit)}
-                                  {` · ${signedDiff(diff, unit)}`}
+                                  {' · '}
+                                  <span className="whitespace-nowrap" data-testid="cambio-valor">{`de ${fmtNum(prev)} a ${qtyText(cur, unit)}`}</span>
+                                  {' · '}
+                                  <span className="whitespace-nowrap" data-testid="cambio-diferencia">{signedDiff(diff, unit)}</span>
                                 </span>
                               </p>
                               <span className="hidden min-[1024px]:contents">

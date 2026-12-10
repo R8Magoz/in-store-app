@@ -1013,15 +1013,15 @@ export default function ConteoPage() {
                 setCollapsed((prev) => ({ ...prev, [group.id]: !closedGroup }));
               }}
             >
-              <span className="text-lg font-semibold text-text">{group.name}</span>
-              <span className="text-base text-text-muted inline-flex items-center gap-1.5">
+              <span className="min-w-0 text-lg font-semibold text-text">{group.name}</span>
+              <span className="shrink-0 whitespace-nowrap text-base text-text-muted inline-flex items-center gap-1.5">
                 {familyDone ? (
                   <>
                     <Check className="text-approved-text" size={18} strokeWidth={2.25} aria-hidden="true" />
                     Listo
                   </>
                 ) : (
-                  <span className="tabular-nums">
+                  <span className="tabular-nums whitespace-nowrap" data-testid="family-counter">
                     {compulsorySaved} de {compulsoryTotal}
                   </span>
                 )}
