@@ -1,9 +1,24 @@
 name: CI
 
+# Levels (see CLAUDE.md, "How we work"):
+# - Draft PR: npm run check, backend tests, e2e tagged @smoke plus the e2e spec files the PR adds or changes.
+# - PR ready for review, and main: the full e2e suite.
+# - A PR that only touches docs/**, *.md or .github/** (other than ci.yml): no e2e.
+# A new push cancels the older run on the same branch, except on main.
+
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+  actions: read
 
 defaults:
   run:
@@ -43,6 +58,43 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Decide e2e level
+        id: scope
+        working-directory: ${{ github.workspace }}
+        env:
+          EVENT: ${{ github.event_name }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          level=full
+          specs=""
+          if [ "$EVENT" = "pull_request" ]; then
+            changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+            echo "Changed files:"; printf '%s\n' "$changed" | sed 's/^/  /'
+            # Files that cannot change what the e2e suite tests.
+            code=$(printf '%s\n' "$changed" | grep -v -E '^(solana-stock-pro/)?docs/|\.md$|^\.github/' || true)
+            ci_changed=$(printf '%s\n' "$changed" | grep -E '^\.github/workflows/ci\.yml$' || true)
+            if [ -z "$code" ] && [ -z "$ci_changed" ]; then
+              level=skip
+            elif [ "$DRAFT" = "true" ]; then
+              level=smoke
+              specs=$(printf '%s\n' "$changed" \
+                | grep -E '^solana-stock-pro/tests/e2e/.+\.spec\.ts$' \
+                | grep -v 'screenshots\.spec\.ts$' \
+                | while read -r f; do [ -f "$f" ] && printf '%s ' "${f#solana-stock-pro/}"; done || true)
+            fi
+          fi
+          echo "level=$level" >> "$GITHUB_OUTPUT"
+          echo "specs=$specs" >> "$GITHUB_OUTPUT"
+          echo "E2E level: $level ${specs:+(plus $specs)}"
+          {
+            echo "### E2E level: \`$level\`"
+            if [ -n "$specs" ]; then echo "Changed spec files also run: \`$specs\`"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/setup-node@v4
         with:
@@ -71,7 +123,7 @@ jobs:
         run: npm ci
         working-directory: solana-stock-pro/frontend
 
-      - name: Migrate and seed (app DB — not used by tests)
+      - name: Migrate and seed (app DB, not used by tests)
         run: |
           npm run migrate
           npm run seed
@@ -99,21 +151,63 @@ jobs:
 
       # Vitest may leave an incomplete catalogue; insert-only re-seed before Playwright.
       - name: Re-seed isolated test DB for E2E
+        if: steps.scope.outputs.level != 'skip'
         run: npm run seed -- --force-insert-missing
         working-directory: solana-stock-pro/backend
         env:
           DATABASE_URL: ${{ env.DATABASE_URL_TEST }}
 
+      - name: Playwright version
+        id: pw
+        if: steps.scope.outputs.level != 'skip'
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browser
+        id: pw-cache
+        if: steps.scope.outputs.level != 'skip'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+
       - name: Install Playwright browser
+        if: steps.scope.outputs.level != 'skip' && steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
 
-      - name: Playwright E2E
+      - name: Install Playwright system dependencies (browser cached)
+        if: steps.scope.outputs.level != 'skip' && steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      # The frontend was built by `npm run check`; E2E_FRONTEND=preview serves that bundle.
+      - name: Playwright E2E (smoke)
+        if: steps.scope.outputs.level == 'smoke'
+        run: npm run test:e2e:smoke
+        env:
+          E2E_FRONTEND: preview
+          E2E_API_BASE: http://127.0.0.1:4000
+
+      - name: Playwright E2E (spec files changed by this PR)
+        if: steps.scope.outputs.level == 'smoke' && steps.scope.outputs.specs != ''
+        run: npx playwright test ${{ steps.scope.outputs.specs }}
+        env:
+          E2E_FRONTEND: preview
+          E2E_API_BASE: http://127.0.0.1:4000
+
+      - name: Playwright E2E (full)
+        if: steps.scope.outputs.level == 'full'
         run: npm run test:e2e
         env:
-          DATABASE_URL_TEST: ${{ env.DATABASE_URL_TEST }}
-          TEST_DATABASE_URL: ${{ env.DATABASE_URL_TEST }}
+          E2E_FRONTEND: preview
           # Guard: API is localhost; Playwright webServer forces DATABASE_URL=test DB.
           E2E_API_BASE: http://127.0.0.1:4000
+
+      # Also after a run whose failures passed on retry ("flaky"), so the cause stays visible.
+      - name: Print failure context
+        if: always() && steps.scope.outputs.level != 'skip'
+        run: |
+          for f in $(find test-results -name error-context.md 2>/dev/null | head -5); do
+            echo "::group::$f"; cat "$f"; echo "::endgroup::"
+          done
 
       - name: Upload Playwright report
         if: failure()
@@ -122,3 +216,23 @@ jobs:
           name: playwright-report
           path: solana-stock-pro/playwright-report/
           retention-days: 7
+
+      - name: Step timings
+        if: always()
+        working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs" \
+            --jq '.jobs[] | select(.name == "ci") | .steps[]
+                  | select(.started_at != null and .completed_at != null)
+                  | [.name, .conclusion, ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601))]
+                  | @tsv' > timings.tsv || true
+          {
+            echo "### Step timings"
+            echo ""
+            echo "| Step | Result | Seconds |"
+            echo "| --- | --- | ---: |"
+            awk -F'\t' '{ printf "| %s | %s | %d |\n", $1, $2, $3; total += $3 } END { printf "| **Total (finished steps)** | | **%d** |\n", total }' timings.tsv
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat timings.tsv

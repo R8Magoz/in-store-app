@@ -19,7 +19,12 @@ const shotsDir = fs.existsSync('/opt/cursor/artifacts')
   : path.join(process.cwd(), 'artifacts/screenshots');
 
 async function login(page: Page, email: string, password: string) {
-  await page.goto('/login');
+  // Issue #56: leave the app first. Otherwise the page still open on Conteo reacts to the
+  // cleared session cookie (401, client redirect to /login) while page.goto('/login') runs,
+  // and the two navigations race; the goto could wait for a load that never came.
+  await page.goto('about:blank');
+  await page.goto('/login', { timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible({ timeout: 20_000 });
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole('button', { name: 'Entrar' }).click();
@@ -50,7 +55,7 @@ test.describe('WP3 Conteo', () => {
     expect(stockBarStatusLabel(5, 6)).toBe('Bajo mínimo');
   });
 
-  test('+5 −1 Guardar = 4 with min marker; progress strip; unsaved dialog; submit name', async ({
+  test('+5 −1 Guardar = 4 with min marker; progress strip; unsaved dialog; submit name', { tag: '@smoke' }, async ({
     page,
   }) => {
     test.setTimeout(180_000);
@@ -98,6 +103,7 @@ test.describe('WP3 Conteo', () => {
 
     await page.request.patch(`/api/products/${productId}`, { data: { isActive: true } });
 
+    await page.goto('about:blank'); // see login(): no live app page while the session changes
     await page.context().clearCookies();
     await login(page, userEmail, userPassword);
     await page.goto('/');

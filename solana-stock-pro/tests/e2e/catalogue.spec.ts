@@ -38,7 +38,7 @@ async function shot(page: Page, name: string, size: { width: number; height: num
 }
 
 test.describe('catalogue via Productos', () => {
-  test('admin manages product under Productos; units under Unidades', async ({ page }) => {
+  test('admin manages product under Productos; units under Unidades', { tag: '@smoke' }, async ({ page }) => {
     test.setTimeout(90_000);
     await login(page, adminEmail, adminPassword);
     await expect(page).toHaveURL(/\/$/);
@@ -79,7 +79,7 @@ test.describe('catalogue via Productos', () => {
     await expect(page.getByRole('heading', { name: 'Mínimo por defecto' })).toBeVisible();
   });
 
-  test('tienda without elevation cannot open productos', async ({ page }) => {
+  test('tienda without elevation cannot open productos', { tag: '@smoke' }, async ({ page }) => {
     await login(page, userEmail, userPassword);
     await expect(page).toHaveURL(/\/$/);
     await page.goto('/ajustes/productos');

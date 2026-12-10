@@ -100,7 +100,8 @@ const router = createBrowserRouter([
     element: <Shell />,
     children: [
       { path: '/login', element: <LoginGate /> },
-      ...(import.meta.env.DEV
+      // Dev server, or the e2e build (VITE_DEV_ROUTES=1); never the production build.
+      ...(import.meta.env.DEV || import.meta.env.VITE_DEV_ROUTES === '1'
         ? [{ path: '/dev/marca', element: <BrandKitPage /> }]
         : []),
       {

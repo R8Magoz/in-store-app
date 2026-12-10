@@ -66,7 +66,7 @@ async function fillDueLines(page: Page, sessionId: string, overrides: Record<str
 }
 
 test.describe('WP4 Historial + Excel', () => {
-  test('historial detail sections + export range downloads valid xlsx', async ({ page }) => {
+  test('historial detail sections + export range downloads valid xlsx', { tag: '@smoke' }, async ({ page }) => {
     test.setTimeout(240_000);
     await login(page, adminEmail, adminPassword);
 

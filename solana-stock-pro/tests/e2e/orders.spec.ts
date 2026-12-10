@@ -51,6 +51,9 @@ test('admin sees resumen de pedido from latest closed count', async ({ page }) =
 
   const empty = page.getByText(/Nada por debajo del mínimo en el último conteo/);
   const copyBtn = page.getByRole('button', { name: 'Copiar lista' });
+  // Issue #50: the heading renders before /api/orders/resumen answers. Wait for the
+  // loaded state (list or empty copy) instead of reading it on the first frame.
+  await expect(copyBtn.or(empty).first()).toBeVisible({ timeout: 15_000 });
   const hasCopy = (await copyBtn.count()) > 0;
   const hasEmpty = await empty.isVisible().catch(() => false);
   expect(hasCopy || hasEmpty).toBeTruthy();
