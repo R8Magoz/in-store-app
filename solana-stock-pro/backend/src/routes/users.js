@@ -14,6 +14,18 @@ import {
 import { actorUserId, elevationActive } from '../middleware/elevation.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 
+/** Admins always need a real password, also in test mode (no 0000 default). */
+const ADMIN_MIN_PASSWORD_LENGTH = 10;
+const ADMIN_PASSWORD_ERROR = 'Los administradores necesitan una contraseña de al menos 10 caracteres';
+
+function isBlank(v) {
+  return v === undefined || v === null || String(v) === '';
+}
+
+function isValidAdminPassword(v) {
+  return !isBlank(v) && String(v).length >= ADMIN_MIN_PASSWORD_LENGTH;
+}
+
 const router = Router();
 
 function normalizeEmail(email) {
@@ -72,16 +84,18 @@ router.post('/', async (req, res, next) => {
     const email = normalizeEmail(req.body?.email);
     const role = req.body?.role;
     let password = req.body?.password;
-    let passwordResetRequired = true;
-    const usedTestDefault =
-      config.authTestMode && (password === undefined || password === null || String(password) === '');
+    // Always forced: the first login must set a new password (test default included).
+    const passwordResetRequired = true;
+    const usedTestDefault = role === 'user' && config.authTestMode && isBlank(password);
     if (usedTestDefault) {
       password = config.passwordPolicy.defaultPassword;
-      passwordResetRequired = false;
     }
 
     if (!fullName) {
       return res.status(400).json({ error: 'El nombre es obligatorio' });
+    }
+    if (role === 'admin' && !isValidAdminPassword(password)) {
+      return res.status(400).json({ error: ADMIN_PASSWORD_ERROR });
     }
     if (!email || !password || !role) {
       return res.status(400).json({ error: 'Email, contraseña temporal y rol son obligatorios' });
@@ -312,13 +326,20 @@ router.post('/:id/reset-password', async (req, res, next) => {
   try {
     const targetId = req.params.id;
     let newPassword = req.body?.newPassword;
-    let passwordResetRequired = true;
-    const usedTestDefault =
-      config.authTestMode &&
-      (newPassword === undefined || newPassword === null || String(newPassword) === '');
+    // Always forced: the next login must set a new password (test default included).
+    const passwordResetRequired = true;
+
+    const target = await getUserById(targetId);
+    if (!target) {
+      return res.status(404).json({ error: 'Usuario no encontrado' });
+    }
+
+    const usedTestDefault = target.role === 'user' && config.authTestMode && isBlank(newPassword);
     if (usedTestDefault) {
       newPassword = config.passwordPolicy.defaultPassword;
-      passwordResetRequired = false;
+    }
+    if (target.role === 'admin' && !isValidAdminPassword(newPassword)) {
+      return res.status(400).json({ error: ADMIN_PASSWORD_ERROR });
     }
 
     const minLen = config.passwordPolicy.minLength;
@@ -326,11 +347,6 @@ router.post('/:id/reset-password', async (req, res, next) => {
       return res.status(400).json({
         error: `La nueva contraseña temporal debe tener al menos ${minLen} caracteres`,
       });
-    }
-
-    const target = await getUserById(targetId);
-    if (!target) {
-      return res.status(404).json({ error: 'Usuario no encontrado' });
     }
 
     if (!canManageTargetRole(effectiveRole(req), target.role)) {
