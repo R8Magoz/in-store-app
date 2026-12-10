@@ -11,6 +11,13 @@ import { Dialog } from '../../components/Dialog';
 import { NumberStepper } from '../../components/NumberStepper';
 import { ProductThumb } from '../../components/ProductThumb';
 import { StockBar } from '../../components/StockBar';
+import {
+  STOCK_LEVEL_LABEL,
+  STOCK_LEVEL_TEXT_CLASS,
+  VALOR_INUSUAL_CLASS,
+  isValorInusual,
+  stockLevel,
+} from '../../lib/stockLevel';
 import { CountFigures } from './CountFigures';
 import {
   dequeueSave,
@@ -79,18 +86,39 @@ function SupplierLine({ product }: { product: StockProduct }) {
   );
 }
 
-/** Stock bar plus "Por debajo del mínimo" as plain warning text when the value is under the minimum. */
-function BarWithState({ product, unit, value }: { product: StockProduct; unit: string; value: number | null }) {
-  const below = product.minStock > 0 && value != null && value < product.minStock;
-  if (!(product.minStock > 0) || value == null) return null;
+/** Stock bar plus the status of the value as plain coloured text (shared rule, lib/stockLevel.ts). */
+function BarWithState({
+  product,
+  unit,
+  value,
+  entered = false,
+}: {
+  product: StockProduct;
+  unit: string;
+  value: number | null;
+  /** True when value is the one entered now (typed or saved), not "Antes". */
+  entered?: boolean;
+}) {
+  const max = product.maxStock ?? null;
+  const flag = entered && value != null && isValorInusual(value, product.lastCountedQty);
+  const hasBar = value != null && (product.minStock > 0 || max != null);
+  if (!hasBar && !flag) return null;
+  const level = value != null ? stockLevel(value, product.minStock, max) : 'ok';
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      <div className="w-full max-w-xs">
-        <StockBar actual={value} minimo={product.minStock} unidad={unit} />
-      </div>
-      {below ? (
-        <p className="text-sm font-semibold text-pending-text" data-testid="conteo-estado">
-          Por debajo del mínimo
+      {hasBar ? (
+        <div className="w-full max-w-xs">
+          <StockBar actual={value} minimo={product.minStock} maximo={max} unidad={unit} />
+        </div>
+      ) : null}
+      {level !== 'ok' ? (
+        <p className={`text-sm font-semibold ${STOCK_LEVEL_TEXT_CLASS[level]}`} data-testid="conteo-estado">
+          {STOCK_LEVEL_LABEL[level]}
+        </p>
+      ) : null}
+      {flag ? (
+        <p className={`text-sm font-semibold ${VALOR_INUSUAL_CLASS}`} data-testid="conteo-inusual">
+          Valor inusual
         </p>
       ) : null}
     </div>
@@ -728,7 +756,7 @@ export default function ConteoPage() {
                             Editar
                           </button>
                         </div>
-                        <BarWithState product={product} unit={unit} value={registered} />
+                        <BarWithState product={product} unit={unit} value={registered} entered />
                       </div>
                     ) : (
                       (() => {
@@ -780,7 +808,7 @@ export default function ConteoPage() {
                             <CountFigures product={product} unit={unit} />
                           </div>
                         </div>
-                        <BarWithState product={product} unit={unit} value={barActual} />
+                        <BarWithState product={product} unit={unit} value={barActual} entered={typed != null} />
                         <div className="count-controls" data-testid="conteo-controles">
                           <NumberStepper
                             id={`conteo-${product.id}`}

@@ -228,7 +228,7 @@ test('design review screenshot set', async ({ page, context }) => {
   if (await harina.count()) {
     await harina.scrollIntoViewIfNeeded();
     await shot(page, '02-conteo', 'pending-ultimo-bar', {
-      note: 'Card: Antes and Mínimo pairs, bar with "Por debajo del mínimo" as plain text, field labelled Ahora',
+      note: 'Card: Antes and Mínimo pairs, bar in the status colour with "En rotura" as plain text, field labelled Ahora',
       fullPage: false,
     });
   } else {
@@ -369,8 +369,8 @@ test('design review screenshot set', async ({ page, context }) => {
   await shot(page, '03-revisar-enviar', 'name-chosen', {
     note: 'Revisar: Ana García selected (check + teja border)',
   });
-  if (await page.getByText(/Valor inusual|Bajo mínimo|Revisa estos productos/i).first().isVisible().catch(() => false)) {
-    await shot(page, '03-revisar-enviar', 'unusual-value', { note: 'Revisar flagged list (bajo mínimo / inusual)' });
+  if (await page.getByText(/Valor inusual|En rotura|Revisa estos productos/i).first().isVisible().catch(() => false)) {
+    await shot(page, '03-revisar-enviar', 'unusual-value', { note: 'Revisar flagged list: statuses in their colours, Valor inusual in the accent colour' });
     const antesRow = page.locator('li').filter({ hasText: 'Valor inusual' }).first();
     if (await antesRow.isVisible().catch(() => false)) {
       await shot(page, '16-cabecera-textos', 'revisar-antes', {

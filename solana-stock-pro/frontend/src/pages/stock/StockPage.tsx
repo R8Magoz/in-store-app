@@ -222,8 +222,9 @@ export default function StockPage({ basePath }: Props) {
         {(
           [
             ['', 'Todos'],
-            ['sin_stock', 'Sin stock'],
-            ['bajo_minimo', 'Bajo mínimo'],
+            ['en_rotura', 'En rotura'],
+            ['casi_minimo', 'Casi en el mínimo'],
+            ['encima_maximo', 'Por encima del máximo'],
             ['ok', 'OK'],
           ] as const
         ).map(([id, label]) => (
@@ -271,7 +272,7 @@ export default function StockPage({ basePath }: Props) {
                     </span>
                   </span>
                 </span>
-                <StockBar actual={p.quantity} minimo={p.minStock} unidad={p.unitAbrev || ''} />
+                <StockBar actual={p.quantity} minimo={p.minStock} maximo={p.maxStock} unidad={p.unitAbrev || ''} />
               </button>
             </li>
           );

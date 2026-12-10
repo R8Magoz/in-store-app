@@ -1,3 +1,4 @@
+import { STOCK_LEVEL_LABEL, STOCK_LEVEL_TEXT_CLASS, VALOR_INUSUAL_CLASS, isValorInusual, stockLevel, type StockLevel } from '../../lib/stockLevel';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -51,6 +52,68 @@ function QtyCell({
 }
 
 type Detail = { lines: CountLine[]; corrections: CountCorrection[]; discarded: DiscardedCorrection[] };
+
+/**
+ * One status section of a count: En rotura (with Faltan), Casi en el mínimo, or Por encima del
+ * máximo (with Sobran). Words and colours from lib/stockLevel.ts.
+ */
+function StatusSection({ level, lines }: { level: Exclude<StockLevel, 'ok'>; lines: CountLine[] }) {
+  const isMax = level === 'encima_maximo';
+  const limitLabel = isMax ? 'Máximo' : 'Mínimo';
+  const gapLabel = level === 'en_rotura' ? 'Faltan' : isMax ? 'Sobran' : null;
+  const cols = gapLabel ? 'min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]' : 'min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(0,1fr))]';
+  return (
+    <section className="space-y-2" aria-label={STOCK_LEVEL_LABEL[level]}>
+      <h2 className={`text-base font-bold ${STOCK_LEVEL_TEXT_CLASS[level]}`}>{STOCK_LEVEL_LABEL[level]}</h2>
+      {lines.length === 0 ? (
+        <p className="text-base text-text-muted">Ninguno.</p>
+      ) : (
+        <ul className="space-y-2">
+          <li className={`hidden min-[1024px]:grid ${cols} min-[1024px]:gap-3 text-sm text-text-muted`}>
+            <span>Producto</span>
+            <span>Registrado</span>
+            <span>{limitLabel}</span>
+            {gapLabel ? <span>{gapLabel}</span> : null}
+          </li>
+          {lines.map((line) => {
+            const unit = line.unitAbrev || '';
+            const counted = Number(line.countedQty);
+            const limit = isMax ? Number(line.maxStock ?? 0) : Number(line.minStock ?? 0);
+            const gap = level === 'en_rotura' ? Math.max(0, limit - counted) : isMax ? Math.max(0, counted - limit) : 0;
+            return (
+              <li
+                key={line.productId}
+                className={`grid grid-cols-1 gap-1 ${cols} min-[1024px]:gap-3 min-[1024px]:items-baseline`}
+              >
+                <p className="text-base text-text min-[1024px]:contents">
+                  <span className="font-bold">{line.productName}</span>
+                  <span className="min-[1024px]:hidden flex flex-wrap gap-x-4 text-text-muted tabular-nums">
+                    <span>{`Registrado ${qtyText(counted, unit)}`}</span>
+                    <span>{`${limitLabel} ${qtyText(limit, unit)}`}</span>
+                    {gapLabel && gap > 0 ? <span>{`${gapLabel} ${qtyText(gap, unit)}`}</span> : null}
+                  </span>
+                </p>
+                <span className="hidden min-[1024px]:contents">
+                  <QtyCell label="Registrado" emphasize>
+                    {qtyText(counted, unit)}
+                  </QtyCell>
+                  <QtyCell label={limitLabel} emphasize>
+                    {qtyText(limit, unit)}
+                  </QtyCell>
+                  {gapLabel ? (
+                    <QtyCell label={gapLabel} emphasize>
+                      {qtyText(gap, unit)}
+                    </QtyCell>
+                  ) : null}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 export default function CountHistoryPage() {
   const { user } = useAuth();
@@ -177,10 +240,11 @@ export default function CountHistoryPage() {
             ? session.startedAt
             : session.submittedAt || session.closedAt || session.startedAt;
 
-          const belowLines =
-            detail?.lines.filter(
-              (l) => Number(l.minStock ?? 0) > 0 && Number(l.countedQty) < Number(l.minStock),
-            ) || [];
+          const levelOf = (l: CountLine) =>
+            stockLevel(Number(l.countedQty), Number(l.minStock ?? 0), l.maxStock ?? null);
+          const belowLines = detail?.lines.filter((l) => levelOf(l) === 'en_rotura') || [];
+          const casiLines = detail?.lines.filter((l) => levelOf(l) === 'casi_minimo') || [];
+          const encimaLines = detail?.lines.filter((l) => levelOf(l) === 'encima_maximo') || [];
           const changedLines = detail?.lines.filter((l) => Number(l.diff ?? 0) !== 0) || [];
           const unchangedLines = detail?.lines.filter((l) => Number(l.diff ?? 0) === 0) || [];
 
@@ -204,7 +268,7 @@ export default function CountHistoryPage() {
                       ? '1 producto'
                       : `${session.lineCount ?? 0} productos`}
                   </span>
-                  <span>{below === 1 ? '1 bajo mínimo' : `${below} bajo mínimo`}</span>
+                  <span>{below === 1 ? '1 en rotura' : `${below} en rotura`}</span>
                   {(session.optionalCount ?? 0) > 0 ? (
                     <span>{session.optionalCount === 1 ? '1 opcional' : `${session.optionalCount} opcionales`}</span>
                   ) : null}
@@ -237,52 +301,10 @@ export default function CountHistoryPage() {
                     </section>
                   ) : (
                   <>
-                  {/* 1. Bajo mínimo */}
-                  <section className="space-y-2" aria-label="Bajo mínimo">
-                    <h2 className="text-base font-bold text-text">Bajo mínimo</h2>
-                    {belowLines.length === 0 ? (
-                      <p className="text-base text-text-muted">Ninguno.</p>
-                    ) : (
-                      <ul className="space-y-2">
-                        <li className="hidden min-[1024px]:grid min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] min-[1024px]:gap-3 text-sm text-text-muted">
-                          <span>Producto</span>
-                          <span>Registrado</span>
-                          <span>Mínimo</span>
-                          <span>Faltan</span>
-                        </li>
-                        {belowLines.map((line) => {
-                          const unit = line.unitAbrev || '';
-                          const faltan = Math.max(0, Number(line.minStock ?? 0) - Number(line.countedQty));
-                          return (
-                            <li
-                              key={line.productId}
-                              className="grid grid-cols-1 gap-1 min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] min-[1024px]:gap-3 min-[1024px]:items-baseline"
-                            >
-                              <p className="text-base text-text min-[1024px]:contents">
-                                <span className="font-bold">{line.productName}</span>
-                                <span className="min-[1024px]:hidden flex flex-wrap gap-x-4 text-text-muted tabular-nums">
-                                  <span>{`Registrado ${qtyText(line.countedQty, unit)}`}</span>
-                                  <span>{`Mínimo ${qtyText(Number(line.minStock ?? 0), unit)}`}</span>
-                                  {faltan > 0 ? <span>{`Faltan ${qtyText(faltan, unit)}`}</span> : null}
-                                </span>
-                              </p>
-                              <span className="hidden min-[1024px]:contents">
-                                <QtyCell label="Registrado" emphasize>
-                                  {qtyText(line.countedQty, unit)}
-                                </QtyCell>
-                                <QtyCell label="Mínimo" emphasize>
-                                  {qtyText(Number(line.minStock ?? 0), unit)}
-                                </QtyCell>
-                                <QtyCell label="Faltan" emphasize>
-                                  {qtyText(faltan, unit)}
-                                </QtyCell>
-                              </span>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </section>
+                  {/* 1. Statuses: En rotura always; Casi en el mínimo and Por encima del máximo when they have products. */}
+                  <StatusSection level="en_rotura" lines={belowLines} />
+                  {casiLines.length > 0 ? <StatusSection level="casi_minimo" lines={casiLines} /> : null}
+                  {encimaLines.length > 0 ? <StatusSection level="encima_maximo" lines={encimaLines} /> : null}
 
                   {/* 2. Correcciones */}
                   <section className="space-y-2" aria-label="Correcciones">
@@ -393,7 +415,12 @@ export default function CountHistoryPage() {
                               className="grid grid-cols-1 gap-1 min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] min-[1024px]:gap-3 min-[1024px]:items-baseline"
                             >
                               <p className="text-base text-text min-[1024px]:contents">
-                                <span className="font-bold">{line.productName}</span>
+                                <span className="font-bold">
+                                  {line.productName}
+                                  {isValorInusual(cur, prev) ? (
+                                    <span className={`ml-2 text-sm font-semibold ${VALOR_INUSUAL_CLASS}`}>Valor inusual</span>
+                                  ) : null}
+                                </span>
                                 {/* One change per line: "Harina de fuerza, de 4 a 8 kg", then the difference. */}
                                 <span className="min-[1024px]:hidden text-text-muted tabular-nums">
                                   {', '}

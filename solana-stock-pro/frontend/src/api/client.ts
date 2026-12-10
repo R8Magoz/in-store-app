@@ -218,6 +218,8 @@ export type ProductHit = {
   countFrequency?: 'daily' | 'weekly';
   countOrder?: number;
   minStock?: number;
+  /** Optional maximum ("lo que cabe en tienda"); null when not set. */
+  maxStock?: number | null;
   notes?: string | null;
   isActive?: boolean;
   hasMovements?: boolean;
@@ -530,7 +532,8 @@ export const settingsApi = {
   emailPreview: () => api<EmailPreview>('/api/settings/email-preview'),
 };
 
-export type StockStatus = 'sin_stock' | 'bajo_minimo' | 'ok' | 'sobre_objetivo';
+/** Shared rule: lib/stockLevel.ts (frontend) and services/stockLevel.js (API). */
+export type StockStatus = 'en_rotura' | 'casi_minimo' | 'encima_maximo' | 'ok';
 
 export type StockProduct = {
   id: string;
@@ -544,6 +547,8 @@ export type StockProduct = {
   /** Step of + and − on Conteo for the product's unit: 1 or 0.5. */
   unitCountStep?: number;
   minStock: number;
+  /** Optional maximum ("lo que cabe en tienda"); null when not set. */
+  maxStock?: number | null;
   imgUrl?: string | null;
   /** ISO weekdays (1 = lunes ... 7 = domingo) on which the product is compulsory. */
   compulsoryDays?: number[];
@@ -629,6 +634,7 @@ export type CountLine = {
   familyName?: string | null;
   unitAbrev?: string | null;
   minStock?: number;
+  maxStock?: number | null;
   countedQty: number;
   expectedQty?: number;
   diff?: number;

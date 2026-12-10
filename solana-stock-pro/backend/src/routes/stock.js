@@ -233,6 +233,7 @@ router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
               p.family_id AS "familyId", f.name AS "familyName",
               u.abrev AS "unitAbrev",
               p.min_stock::float8 AS "minStock",
+              p.max_stock::float8 AS "maxStock",
               cl.counted_qty::float8 AS "countedQty",
               cl.note, cl.counted_at AS "countedAt",
               cl.reviewed,

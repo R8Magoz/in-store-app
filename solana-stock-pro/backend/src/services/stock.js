@@ -1,3 +1,4 @@
+import { stockStatus } from './stockLevel.js';
 import { pool } from '../db.js';
 import { noteCountClosed, noteLowStock } from './notifications.js';
 
@@ -80,13 +81,6 @@ export async function insertMovement(
   return rows[0];
 }
 
-function stockStatus(quantity, minStock) {
-  const q = Number(quantity) || 0;
-  const min = Number(minStock) || 0;
-  if (q <= 0) return 'sin_stock';
-  if (q < min) return 'bajo_minimo';
-  return 'ok';
-}
 
 /**
  * List active products with derived stock and badge status.
@@ -98,6 +92,7 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
                     p.unit_base_id AS "unitBaseId", u.name AS "unitName", u.abrev AS "unitAbrev",
                     COALESCE(u.count_step, 1)::float8 AS "unitCountStep",
                     p.min_stock::float8 AS "minStock",
+                    p.max_stock::float8 AS "maxStock",
                     p.img_url AS "imgUrl",
                     p.compulsory_days AS "compulsoryDays",
                     p.count_order AS "countOrder",
@@ -142,7 +137,7 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
     ...r,
     compulsoryDays: (r.compulsoryDays || []).map(Number),
     countOrder: r.countOrder != null ? Number(r.countOrder) : 0,
-    status: stockStatus(r.quantity, r.minStock),
+    status: stockStatus(r.quantity, r.minStock, r.maxStock),
   }));
 }
 

@@ -1,3 +1,4 @@
+import { stockStatus } from './stockLevel.js';
 import { pool } from '../db.js';
 import { getStock, insertMovement, latestRegisteredCte } from './stock.js';
 
@@ -175,6 +176,8 @@ export async function buildOrderResumen() {
       registrado,
       registeredAt: row.registered_at,
       minStock,
+      // Lines here are En rotura by the SQL filter (counted < minimum), the shared rule.
+      status: stockStatus(registrado, minStock),
       shortfallBase,
       faltan,
       purchaseFormat: row.purchase_format || null,

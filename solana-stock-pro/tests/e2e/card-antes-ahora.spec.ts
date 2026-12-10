@@ -109,7 +109,7 @@ test.describe('Tarjeta de Conteo: Antes y Ahora', () => {
       await expect(a.getByRole('textbox', { name: 'Ahora' })).toBeVisible();
       await expect(a.locator('label', { hasText: 'Ahora' })).toBeVisible();
       // Nothing entered yet: the state follows Antes (8 below 10).
-      await expect(a.getByTestId('conteo-estado')).toHaveText('Por debajo del mínimo');
+      await expect(a.getByTestId('conteo-estado')).toHaveText('En rotura');
       await expect(a).not.toContainText(/\b(hoy|ayer)\b/i);
       await expect(a).not.toContainText('·');
       await expectNoPills(a);
@@ -128,7 +128,7 @@ test.describe('Tarjeta de Conteo: Antes y Ahora', () => {
     const row = page.locator('li').filter({ hasText: `Tarjeta con mínimo ${stamp}` }).first();
     await expect(row.getByTestId('conteo-antes')).toHaveText('8 kg');
     await expect(row.getByTestId('conteo-ahora')).toHaveText('2 kg');
-    await expect(row.getByText('Por debajo del mínimo', { exact: true })).toBeVisible();
+    await expect(row.getByText('En rotura', { exact: true })).toBeVisible();
     await expect(row.getByText('Valor inusual', { exact: true })).toBeVisible();
     await expectNoPills(row);
   });

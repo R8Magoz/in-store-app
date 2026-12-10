@@ -41,6 +41,12 @@ export default {
           text: 'var(--color-pending-text)',
         },
         danger: 'var(--color-danger)',
+        status: {
+          rotura: 'var(--color-status-rotura)',
+          casi: 'var(--color-status-casi)',
+          maximo: 'var(--color-status-maximo)',
+        },
+        flag: 'var(--color-flag)',
         'alpha-teja': {
           4: 'var(--alpha-teja-04)',
           7: 'var(--alpha-teja-07)',

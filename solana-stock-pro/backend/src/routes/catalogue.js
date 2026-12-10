@@ -71,6 +71,18 @@ function mapUnit(row) {
   };
 }
 
+const INVALID = Symbol('invalid');
+const MAX_STOCK_ERROR = 'El máximo tiene que ser un número';
+const MAX_ABOVE_MIN_ERROR = 'El máximo tiene que ser mayor que el mínimo';
+
+/** undefined = not sent; null = empty (no maximum); INVALID; otherwise a number. */
+function parseMaxStock(raw) {
+  if (raw === undefined) return undefined;
+  if (raw === null || String(raw).trim() === '') return null;
+  const n = Number(String(raw).replace(',', '.'));
+  return Number.isFinite(n) && n >= 0 ? n : INVALID;
+}
+
 const COUNT_STEPS = new Set([0.5, 1]);
 const COUNT_STEP_ERROR = 'El paso de + y − debe ser 1 o 0,5';
 
@@ -167,6 +179,7 @@ function mapProduct(row, { includeAdminFields = false } = {}) {
   };
   if (includeAdminFields) {
     product.minStock = row.min_stock != null ? Number(row.min_stock) : 0;
+    product.maxStock = row.max_stock != null ? Number(row.max_stock) : null;
     // target_stock kept in DB but unused / not exposed to the frontend
     product.notes = row.notes;
     product.countOrder = row.count_order != null ? Number(row.count_order) : 0;
@@ -179,7 +192,7 @@ function mapProduct(row, { includeAdminFields = false } = {}) {
 
 async function loadProductRow(client, id) {
   const { rows } = await client.query(
-    `SELECT p.id, p.name, p.unit_base_id, p.img_url, p.family_id, p.min_stock, p.target_stock,
+    `SELECT p.id, p.name, p.unit_base_id, p.img_url, p.family_id, p.min_stock, p.max_stock, p.target_stock,
             p.notes, p.is_active, p.compulsory_days, p.count_order,
             u.name AS unit_name, u.abrev AS unit_abrev, u.count_step AS unit_count_step,
             f.name AS family_name, f.color_token AS family_color_token,
@@ -1018,7 +1031,7 @@ router.get('/products', requireAuth, async (req, res, next) => {
         : 200;
 
     const params = [];
-    let sql = `SELECT p.id, p.name, p.unit_base_id, p.img_url, p.family_id, p.min_stock,
+    let sql = `SELECT p.id, p.name, p.unit_base_id, p.img_url, p.family_id, p.min_stock, p.max_stock,
                       p.target_stock, p.notes, p.is_active, p.compulsory_days,
                       p.count_order,
                       u.name AS unit_name, u.abrev AS unit_abrev, u.count_step AS unit_count_step,
@@ -1321,13 +1334,16 @@ router.post('/products', requireAuth, requireAdmin, async (req, res, next) => {
     const minStock = parseNum(req.body?.minStock ?? 0);
     const targetStock = 0; // column retained; unused in product UI
     if (!(minStock >= 0)) return res.status(400).json({ error: 'El stock mínimo no puede ser negativo' });
+    const maxStock = parseMaxStock(req.body?.maxStock);
+    if (maxStock === INVALID) return res.status(400).json({ error: MAX_STOCK_ERROR });
+    if (maxStock != null && !(maxStock > minStock)) return res.status(400).json({ error: MAX_ABOVE_MIN_ERROR });
 
     await client.query('BEGIN');
     const { rows } = await client.query(
       `INSERT INTO products (
          name, unit_base_id, family_id, img_url, min_stock, target_stock, notes,
-         compulsory_days, count_order, created_by, updated_by
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10)
+         compulsory_days, count_order, max_stock, created_by, updated_by
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11)
        RETURNING id`,
       [
         name,
@@ -1339,6 +1355,7 @@ router.post('/products', requireAuth, requireAdmin, async (req, res, next) => {
         notes,
         compulsoryDays,
         countOrder,
+        maxStock,
         actorUserId(req),
       ],
     );
@@ -1437,13 +1454,25 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'El stock mínimo no puede ser negativo' });
     }
+    // maxStock: undefined keeps the stored value, null or "" clears it.
+    const parsedMax = parseMaxStock(req.body?.maxStock);
+    if (parsedMax === INVALID) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: MAX_STOCK_ERROR });
+    }
+    const maxStock =
+      parsedMax === undefined ? (existing.max_stock != null ? Number(existing.max_stock) : null) : parsedMax;
+    if (maxStock != null && !(maxStock > minStock)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: MAX_ABOVE_MIN_ERROR });
+    }
     await client.query(
       `UPDATE products
        SET name = $1, unit_base_id = $2, family_id = $3, img_url = $4,
            min_stock = $5, target_stock = $6, notes = $7, is_active = $8,
-           compulsory_days = $9, count_order = $10,
-           edited_at = now(), updated_at = now(), updated_by = $11
-       WHERE id = $12`,
+           compulsory_days = $9, count_order = $10, max_stock = $11,
+           edited_at = now(), updated_at = now(), updated_by = $12
+       WHERE id = $13`,
       [
         name,
         unitBaseId,
@@ -1455,6 +1484,7 @@ router.put('/products/:id', requireAuth, requireAdmin, async (req, res, next) =>
         isActive,
         compulsoryDays,
         countOrder,
+        maxStock,
         actorUserId(req),
         req.params.id,
       ],
@@ -1553,13 +1583,25 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'El stock mínimo no puede ser negativo' });
     }
+    // maxStock: undefined keeps the stored value, null or "" clears it.
+    const parsedMax = parseMaxStock(req.body?.maxStock);
+    if (parsedMax === INVALID) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: MAX_STOCK_ERROR });
+    }
+    const maxStock =
+      parsedMax === undefined ? (existing.max_stock != null ? Number(existing.max_stock) : null) : parsedMax;
+    if (maxStock != null && !(maxStock > minStock)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: MAX_ABOVE_MIN_ERROR });
+    }
     await client.query(
       `UPDATE products
        SET name = $1, unit_base_id = $2, family_id = $3, img_url = $4,
            min_stock = $5, target_stock = $6, notes = $7, is_active = $8,
-           compulsory_days = $9, count_order = $10,
-           edited_at = now(), updated_at = now(), updated_by = $11
-       WHERE id = $12`,
+           compulsory_days = $9, count_order = $10, max_stock = $11,
+           edited_at = now(), updated_at = now(), updated_by = $12
+       WHERE id = $13`,
       [
         name,
         unitBaseId,
@@ -1571,6 +1613,7 @@ router.patch('/products/:id', requireAuth, requireAdmin, async (req, res, next) 
         isActive,
         compulsoryDays,
         countOrder,
+        maxStock,
         actorUserId(req),
         req.params.id,
       ],

@@ -1,3 +1,4 @@
+import { stockStatus } from './stockLevel.js';
 import { pool } from '../db.js';
 import { isMadridSummarySunday } from './notifications.js';
 import { suggestedPurchaseQty } from './orders.js';
@@ -49,6 +50,7 @@ export async function buildCountEmailRows(sessionId, opts = {}) {
   const { rows } = await pool.query(
     `WITH ${latestRegisteredCte('$1')}
      SELECT p.id AS product_id, p.name AS product_name, p.min_stock::float8 AS min_stock,
+            p.max_stock::float8 AS max_stock,
             u.abrev AS unit_abrev,
             latest.counted_qty::float8 AS counted_qty,
             latest.count_started_at AS registered_at,
@@ -79,7 +81,9 @@ export async function buildCountEmailRows(sessionId, opts = {}) {
       row.conversion_to_base,
       row.purchase_multiple,
     );
-    const below = minimo > 0 && registrado < minimo;
+    // Same rule as the app (services/stockLevel.js): "below" means En rotura.
+    const status = stockStatus(registrado, minimo, row.max_stock);
+    const below = status === 'en_rotura';
     return {
       productId: row.product_id,
       productName: row.product_name,
@@ -90,6 +94,7 @@ export async function buildCountEmailRows(sessionId, opts = {}) {
       faltan,
       supplierName: row.supplier_name || 'Sin proveedor',
       below,
+      status,
     };
   });
 
