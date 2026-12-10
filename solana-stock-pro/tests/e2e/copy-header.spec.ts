@@ -10,6 +10,23 @@ const adminPassword =
   process.env.INITIAL_ADMIN_PASSWORD ||
   'AdminTemp01';
 
+const userEmail = (process.env.E2E_USER_EMAIL || 'user@solana.local').trim();
+const userPassword = process.env.E2E_USER_PASSWORD || 'UserTemp01ab';
+
+/** Fails if the element breaks over more than one line (its height equals one line height). */
+async function expectOneLine(locator: Locator, label: string) {
+  await expect(locator).toBeVisible();
+  const m = await locator.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    const lineHeight = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
+    // An inline element with children has one rect per fragment; count distinct line tops instead.
+    const tops = new Set(Array.from(el.getClientRects(), (r) => Math.round(r.top)));
+    return { height: el.getBoundingClientRect().height, lineHeight, lines: tops.size };
+  });
+  expect(m.lines, `${label}: lines`).toBe(1);
+  expect(m.height, `${label}: height ${m.height} vs line height ${m.lineHeight}`).toBeLessThanOrEqual(m.lineHeight + 1);
+}
+
 const SIZES = [
   { width: 1280, height: 800 },
   { width: 375, height: 812 },
@@ -135,6 +152,8 @@ test.describe('Reglas de texto y cabecera', () => {
     await expect(cambios).toBeVisible();
     const cambioRow = cambios.locator('li').filter({ hasText: `Copia cambio ${stamp}` }).first();
     await expect(cambioRow).toContainText('de 12 a 2 kg');
+    await expectOneLine(cambioRow.getByTestId('cambio-valor'), 'Cambios value');
+    await expectOneLine(cambioRow.getByTestId('cambio-diferencia'), 'Cambios difference');
   });
 
   test('Ajustes title is plain text and the session menu says "Cerrar sesión"', async ({ page }) => {
@@ -187,6 +206,11 @@ test.describe('Reglas de texto y cabecera', () => {
       expect(Math.round(gear.width)).toBe(44);
       expect(Math.round(gear.height)).toBe(44);
       expect(Math.round(logo.height)).toBe(size.width < 640 ? 32 : 36);
+      if (size.width === 375) {
+        const counter = page.getByTestId('family-counter').first();
+        await expect(counter).toHaveText(/^\d+ de \d+$/);
+        await expectOneLine(counter, 'family counter');
+      }
     }
   });
 
@@ -207,5 +231,26 @@ test.describe('Reglas de texto y cabecera', () => {
         `volver.right vs content.right at ${size.width}px`,
       ).toBeLessThanOrEqual(1);
     }
+  });
+
+  test('Modo encargado: the time left stays on one line at 375px', async ({ page }) => {
+    await page.goto('/login');
+    await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible({ timeout: 20_000 });
+    await page.locator('input[type="email"]').fill(userEmail);
+    await page.locator('input[type="password"]').fill(userPassword);
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page).not.toHaveURL(/\/login/);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/ajustes');
+    await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible({ timeout: 15_000 });
+    await page.locator('#encargado-email').fill(adminEmail);
+    await page.locator('#encargado-clave').fill(adminPassword);
+    await page.getByRole('button', { name: 'Entrar como encargado' }).click();
+    await expect(page).toHaveURL(/\/ajustes\/productos/, { timeout: 15_000 });
+    const remaining = page.getByTestId('encargado-remaining');
+    await expect(remaining).toHaveText(/^(\d+ min|expira ya)$/);
+    await expectOneLine(remaining, 'N min');
+    // The name and the time stay together: only "Modo encargado:" may end a line.
+    await expectOneLine(remaining.locator('xpath=..'), 'name and time');
   });
 });
