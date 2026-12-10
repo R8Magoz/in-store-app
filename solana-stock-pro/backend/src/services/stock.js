@@ -358,11 +358,31 @@ export async function sessionDueProgress(sessionId, startedAt, client = pool) {
 }
 
 /**
+ * Unsent corrections of a sent-then-reopened session: confirmed lines whose value differs
+ * from what was last sent. Ordered by product name.
+ */
+export async function listUnsentCorrections(sessionId, client = pool) {
+  const { rows } = await client.query(
+    `SELECT cl.product_id AS "productId", p.name AS "productName", u.abrev AS "unitAbrev",
+            cl.submitted_qty::float8 AS "sentQty", cl.counted_qty::float8 AS "newQty"
+     FROM count_lines cl
+     JOIN products p ON p.id = cl.product_id
+     LEFT JOIN units u ON u.id = p.unit_base_id
+     WHERE cl.session_id = $1
+       AND cl.submitted_qty IS NOT NULL
+       AND cl.counted_qty <> cl.submitted_qty
+     ORDER BY p.name ASC`,
+    [sessionId],
+  );
+  return rows;
+}
+
+/**
  * "Empezar el conteo de hoy": close an open session from a previous Madrid day as
  * 'abandonado' (no movements, no email: email_due_at stays NULL) and start today's
  * session, in one transaction.
  */
-export async function abandonAndStartToday(sessionId, actorUserId) {
+export async function abandonAndStartToday(sessionId, actorUserId, { discardCorrections = false } = {}) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -380,21 +400,57 @@ export async function abandonAndStartToday(sessionId, actorUserId) {
     if (!isFromPreviousMadridDay(old.started_at)) {
       throw Object.assign(new Error('Este conteo es de hoy: sigue con él'), { status: 409 });
     }
+    let previous;
+    let discarded = [];
     if (old.submitted_at) {
-      // Reopened after a send: its stock was already applied. Not ours to discard here.
-      throw Object.assign(
-        new Error('Este conteo ya se envió y está reabierto. Envía las correcciones o pide ayuda a un encargado.'),
-        { status: 409 },
+      // Sent, then reopened for corrections and left open: close it back as sent with the
+      // values that were sent. Unsent corrections are stored (Historial), never emailed.
+      if (!discardCorrections) {
+        throw Object.assign(
+          new Error('Confirma que quieres descartar las correcciones sin enviar'),
+          { status: 409 },
+        );
+      }
+      discarded = await listUnsentCorrections(sessionId, client);
+      for (const c of discarded) {
+        await client.query(
+          `INSERT INTO count_discarded_corrections
+             (session_id, product_id, sent_qty, discarded_qty, created_by, updated_by)
+           VALUES ($1, $2, $3, $4, $5, $5)`,
+          [sessionId, c.productId, c.sentQty, c.newQty, actorUserId],
+        );
+      }
+      await client.query(
+        `UPDATE count_lines
+         SET counted_qty = submitted_qty, reviewed = TRUE,
+             reviewed_at = COALESCE(reviewed_at, now()), reopened_at = NULL
+         WHERE session_id = $1 AND submitted_qty IS NOT NULL`,
+        [sessionId],
       );
+      // Lines added after the reopen were never sent: drop them.
+      await client.query(
+        `DELETE FROM count_lines WHERE session_id = $1 AND submitted_qty IS NULL`,
+        [sessionId],
+      );
+      // Revision and email fields stay as they were, so nothing new is emailed.
+      const { rows } = await client.query(
+        `UPDATE count_sessions
+         SET status = 'cerrado', closed_by = $1, closed_at = submitted_at
+         WHERE id = $2
+         RETURNING id, status, started_at AS "startedAt", closed_at AS "closedAt"`,
+        [actorUserId, sessionId],
+      );
+      previous = rows[0];
+    } else {
+      const { rows } = await client.query(
+        `UPDATE count_sessions
+         SET status = 'abandonado', closed_by = $1, closed_at = now(), email_due_at = NULL
+         WHERE id = $2
+         RETURNING id, status, started_at AS "startedAt", closed_at AS "closedAt"`,
+        [actorUserId, sessionId],
+      );
+      previous = rows[0];
     }
-
-    const { rows: abandonedRows } = await client.query(
-      `UPDATE count_sessions
-       SET status = 'abandonado', closed_by = $1, closed_at = now(), email_due_at = NULL
-       WHERE id = $2
-       RETURNING id, status, started_at AS "startedAt", closed_at AS "closedAt"`,
-      [actorUserId, sessionId],
-    );
     const { rows: startedRows } = await client.query(
       `INSERT INTO count_sessions (started_by)
        VALUES ($1)
@@ -402,7 +458,87 @@ export async function abandonAndStartToday(sessionId, actorUserId) {
       [actorUserId],
     );
     await client.query('COMMIT');
-    return { abandoned: abandonedRows[0], session: startedRows[0] };
+    return { previous, discarded, session: startedRows[0] };
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Admin "Aplicar corrección" from Historial: applies one discarded correction to a sent
+ * count as a normal correction (count_corrections row + delta movement). No email.
+ */
+export async function applyDiscardedCorrection(sessionId, correctionId, actorUserId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: sessions } = await client.query(
+      `SELECT id, status FROM count_sessions WHERE id = $1 FOR UPDATE`,
+      [sessionId],
+    );
+    if (!sessions[0]) {
+      throw Object.assign(new Error('Sesión de conteo no encontrada'), { status: 404 });
+    }
+    if (sessions[0].status !== 'cerrado') {
+      throw Object.assign(new Error('Solo se puede aplicar en un conteo enviado'), { status: 409 });
+    }
+    const { rows: found } = await client.query(
+      `SELECT id, product_id, sent_qty::float8 AS sent_qty, discarded_qty::float8 AS discarded_qty, applied_at
+       FROM count_discarded_corrections WHERE id = $1 AND session_id = $2 FOR UPDATE`,
+      [correctionId, sessionId],
+    );
+    const dc = found[0];
+    if (!dc) {
+      throw Object.assign(new Error('Corrección no encontrada'), { status: 404 });
+    }
+    if (dc.applied_at) {
+      throw Object.assign(new Error('Esta corrección ya está aplicada'), { status: 409 });
+    }
+    const { rows: lineRows } = await client.query(
+      `SELECT submitted_qty::float8 AS submitted_qty FROM count_lines
+       WHERE session_id = $1 AND product_id = $2 FOR UPDATE`,
+      [sessionId, dc.product_id],
+    );
+    if (!lineRows[0] || Number(lineRows[0].submitted_qty) !== Number(dc.sent_qty)) {
+      throw Object.assign(new Error('El valor enviado ha cambiado: revisa el conteo'), { status: 409 });
+    }
+    const { rows: actor } = await client.query(`SELECT full_name FROM users WHERE id = $1`, [actorUserId]);
+
+    const { rows: corr } = await client.query(
+      `INSERT INTO count_corrections (session_id, product_id, old_qty, new_qty, employee_name, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, product_id AS "productId", old_qty::float8 AS "oldQty", new_qty::float8 AS "newQty"`,
+      [sessionId, dc.product_id, dc.sent_qty, dc.discarded_qty, actor[0]?.full_name || null, actorUserId],
+    );
+    const delta = Number(dc.discarded_qty) - Number(dc.sent_qty);
+    let movement = null;
+    if (delta !== 0) {
+      movement = await insertMovement(client, {
+        productId: dc.product_id,
+        quantity: delta,
+        type: 'conteo_ajuste',
+        reason: 'Corrección de conteo',
+        refType: 'count_session',
+        refId: sessionId,
+        createdBy: actorUserId,
+      });
+    }
+    await client.query(
+      `UPDATE count_lines SET counted_qty = $1, submitted_qty = $1
+       WHERE session_id = $2 AND product_id = $3`,
+      [dc.discarded_qty, sessionId, dc.product_id],
+    );
+    await client.query(
+      `UPDATE count_discarded_corrections
+       SET applied_at = now(), applied_by = $1, updated_at = now(), updated_by = $1
+       WHERE id = $2`,
+      [actorUserId, correctionId],
+    );
+    await client.query('COMMIT');
+    return { correction: corr[0], movement };
   } catch (e) {
     await client.query('ROLLBACK');
     throw e;

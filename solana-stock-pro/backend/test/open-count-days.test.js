@@ -83,7 +83,8 @@ describe('count session left open from a previous day', () => {
     // 2. "Empezar el conteo de hoy".
     const res = await agent.post(`/api/stock/counts/sessions/${old.id}/abandon`).send({});
     expect(res.status).toBe(201);
-    expect(res.body.abandoned.status).toBe('abandonado');
+    expect(res.body.previous.status).toBe('abandonado');
+    expect(res.body.discarded).toEqual([]);
     expect(res.body.session.status).toBe('abierto');
     expect(madridDayKey(res.body.session.startedAt)).toBe(madridDayKey());
 
@@ -160,5 +161,103 @@ describe('count session left open from a previous day', () => {
       .send({ employeeId: emp[0].id });
     expect(sent.status).toBe(200);
     expect(sent.body.session.status).toBe('cerrado');
+  });
+
+  it('sent, reopened and left open overnight: confirm, close back as sent, store unsent corrections, admin applies one, no email', async () => {
+    const agent = await login('open-days-reopened@example.com', 'user');
+    const admin = await login('open-days-reopened-admin@example.com', 'admin');
+    const harina = await seedProduct('Harina reabierto', 'daily');
+    const sal = await seedProduct('Sal reabierto', 'daily');
+    const azucar = await seedProduct('Azúcar reabierto', 'daily');
+
+    // Sent yesterday (revision 1, email already sent), then reopened and corrected but not re-sent.
+    const { rows: sess } = await pool.query(
+      `INSERT INTO count_sessions (status, started_at, submitted_at, revision, email_due_at,
+                                   email_sent_at, email_sent_revision, counted_by_name)
+       VALUES ('abierto', now() - interval '1 day', now() - interval '23 hours', 1,
+               now() - interval '23 hours', now() - interval '22 hours', 1, 'Ana')
+       RETURNING id, submitted_at`,
+    );
+    const sessionId = sess[0].id;
+    for (const [productId, sent, now] of [[harina, 2, 4], [sal, 2, 3], [azucar, 5, 5]]) {
+      await pool.query(
+        `INSERT INTO count_lines (session_id, product_id, counted_qty, submitted_qty, reviewed, reviewed_at)
+         VALUES ($1, $2, $3, $4, TRUE, now())`,
+        [sessionId, productId, now, sent],
+      );
+    }
+
+    // The notice data lists the two unsent corrections.
+    const open = await agent.get('/api/stock/counts/sessions/open');
+    expect(open.body.session.isPreviousDay).toBe(true);
+    expect(open.body.session.unsentCorrections).toEqual([
+      expect.objectContaining({ productName: 'Harina reabierto', sentQty: 2, newQty: 4 }),
+      expect.objectContaining({ productName: 'Sal reabierto', sentQty: 2, newQty: 3 }),
+    ]);
+
+    // Without confirmation it is refused and nothing changes.
+    const unconfirmed = await agent.post(`/api/stock/counts/sessions/${sessionId}/abandon`).send({});
+    expect(unconfirmed.status).toBe(409);
+    expect(unconfirmed.body.error).toBe('Confirma que quieres descartar las correcciones sin enviar');
+
+    // "Descartar y empezar el de hoy".
+    const res = await agent
+      .post(`/api/stock/counts/sessions/${sessionId}/abandon`)
+      .send({ discardCorrections: true });
+    expect(res.status).toBe(201);
+    expect(res.body.previous.status).toBe('cerrado');
+    expect(res.body.discarded).toHaveLength(2);
+    expect(madridDayKey(res.body.session.startedAt)).toBe(madridDayKey());
+
+    // Back as sent with the sent values; revision unchanged; no movements.
+    const { rows: after } = await pool.query(
+      `SELECT status, revision, closed_at, submitted_at FROM count_sessions WHERE id = $1`,
+      [sessionId],
+    );
+    expect(after[0].status).toBe('cerrado');
+    expect(after[0].revision).toBe(1);
+    expect(after[0].closed_at.toISOString()).toBe(after[0].submitted_at.toISOString());
+    const { rows: lines } = await pool.query(
+      `SELECT product_id, counted_qty::float8 AS q, submitted_qty::float8 AS s FROM count_lines WHERE session_id = $1`,
+      [sessionId],
+    );
+    for (const l of lines) expect(l.q).toBe(l.s);
+    const movs = await pool.query(`SELECT 1 FROM stock_movements WHERE ref_id = $1`, [sessionId]);
+    expect(movs.rows).toHaveLength(0);
+
+    // No email, even after running the worker.
+    await processDueCountEmails({ now: new Date(Date.now() + 60 * 60 * 1000) });
+    const emails = await pool.query(`SELECT 1 FROM email_log WHERE session_id = $1`, [sessionId]);
+    expect(emails.rows).toHaveLength(0);
+
+    // Historial detail: "Correcciones no enviadas".
+    const detail = await agent.get(`/api/stock/counts/sessions/${sessionId}`);
+    expect(detail.body.discardedCorrections).toEqual([
+      expect.objectContaining({ productName: 'Harina reabierto', sentQty: 2, discardedQty: 4, appliedAt: null }),
+      expect.objectContaining({ productName: 'Sal reabierto', sentQty: 2, discardedQty: 3, appliedAt: null }),
+    ]);
+    const harinaDc = detail.body.discardedCorrections[0];
+    const applyPath = `/api/stock/counts/sessions/${sessionId}/discarded-corrections/${harinaDc.id}/apply`;
+
+    // Only an admin can apply.
+    expect((await agent.post(applyPath).send({})).status).toBe(403);
+    const applied = await admin.post(applyPath).send({});
+    expect(applied.status).toBe(200);
+    expect(applied.body.correction).toMatchObject({ oldQty: 2, newQty: 4 });
+    expect(applied.body.movement.quantity).toBe(2);
+    const { rows: harinaLine } = await pool.query(
+      `SELECT counted_qty::float8 AS q, submitted_qty::float8 AS s FROM count_lines
+       WHERE session_id = $1 AND product_id = $2`,
+      [sessionId, harina],
+    );
+    expect(harinaLine[0]).toEqual({ q: 4, s: 4 });
+    const again = await admin.post(applyPath).send({});
+    expect(again.status).toBe(409);
+    expect(again.body.error).toBe('Esta corrección ya está aplicada');
+
+    // Still no email after applying.
+    await processDueCountEmails({ now: new Date(Date.now() + 60 * 60 * 1000) });
+    const emails2 = await pool.query(`SELECT 1 FROM email_log WHERE session_id = $1`, [sessionId]);
+    expect(emails2.rows).toHaveLength(0);
   });
 });

@@ -40,6 +40,8 @@ const ACTIONS = {
   COUNT_SESSION_CLOSED: 'count_session_closed',
   COUNT_SESSION_CANCELLED: 'count_session_cancelled',
   COUNT_SESSION_ABANDONED: 'count_session_abandoned',
+  COUNT_SESSION_RESTORED_AS_SENT: 'count_session_restored_as_sent',
+  COUNT_DISCARDED_CORRECTION_APPLIED: 'count_discarded_correction_applied',
   ORDER_CREATED: 'order_created',
   ORDER_RECEIVED: 'order_received',
   ORDER_REOPENED: 'order_reopened',
