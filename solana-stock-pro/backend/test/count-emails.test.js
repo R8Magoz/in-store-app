@@ -123,6 +123,9 @@ describe('daily email processing', () => {
     await processDueCountEmails({ now: new Date('2026-12-10T21:45:00.000Z') });
     const corr = getMockMailbox()[0];
     expect(corr.subject).toBe('Corrección del conteo del jueves 10 de diciembre: 0 en rotura, 0 pedidos pendientes');
+    // The correction moved submitted_at past the time; that is not "no count".
+    expect(getMockMailbox()).toHaveLength(1);
+    expect((await pool.query(`SELECT 1 FROM email_log WHERE kind = 'no_count'`)).rows).toHaveLength(0);
   });
 
   it('several counts before the time: one email with the latest', async () => {

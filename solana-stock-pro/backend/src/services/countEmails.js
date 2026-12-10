@@ -102,7 +102,8 @@ async function markProcessed(sessionId, now) {
 
 /**
  * Send what is due at `now`: count emails (at the day's time, late, or corrections)
- * and at most one "no count" email per day. Idempotent.
+ * and at most one "no count" email per day. Idempotent. `processed` counts count emails;
+ * a "no count" email is reported in `results` with `noCount: true`.
  * @param {{ now?: Date }} [opts]
  */
 export async function processDueCountEmails(opts = {}) {
@@ -179,7 +180,7 @@ export async function processDueCountEmails(opts = {}) {
   const noCount = await processNoCountEmail({ settings, now });
   if (noCount) results.push(noCount);
 
-  return { processed: results.filter((r) => r.ok && !r.superseded).length, results };
+  return { processed: results.filter((r) => r.ok && !r.superseded && !r.noCount).length, results };
 }
 
 /** At most one "Hoy no se ha enviado el conteo" email per Madrid day. */
@@ -192,8 +193,11 @@ async function processNoCountEmail({ settings, now }) {
        AND (started_at AT TIME ZONE 'Europe/Madrid')::date = $1::date`,
     [day],
   );
+  // Any email already built for today (a "no count" email, or a count email) means
+  // a count was there: a later correction moves submitted_at past the time, but it
+  // must not trigger the "no count" email.
   const { rows: logged } = await pool.query(
-    `SELECT 1 FROM email_log WHERE kind = 'no_count' AND email_day = $1::date AND status <> 'failed' LIMIT 1`,
+    `SELECT 1 FROM email_log WHERE email_day = $1::date AND status <> 'failed' LIMIT 1`,
     [day],
   );
   if (!isNoCountEmailDue(settings, { now, closedToday, alreadyLogged: logged.length > 0 })) {
