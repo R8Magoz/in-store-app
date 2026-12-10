@@ -90,13 +90,14 @@ test.describe('stock ledger e2e', () => {
     await expect(page).toHaveURL(/\/$/);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
-    await expect(page.getByText(/Faltan \d+ obligatorios|Falta 1 obligatorio/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Revisar y enviar' })).toBeDisabled();
 
     const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
     if (await startBtn.isVisible()) {
       await startBtn.click();
     }
+    // The bottom bar exists once a count is open.
+    await expect(page.getByText(/Faltan \d+ obligatorios|Falta 1 obligatorio/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Revisar y enviar' })).toBeDisabled();
     const cards = page.locator('article');
     await expect(cards.first().locator('input[inputmode="decimal"]')).toBeEnabled({ timeout: 8000 });
 
