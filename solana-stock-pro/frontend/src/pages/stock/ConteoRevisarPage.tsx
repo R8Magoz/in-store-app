@@ -5,7 +5,7 @@ import type { CountLine, Employee, StockProduct } from '../../api/client';
 import { employeesApi, stockApi, userFacingApiError } from '../../api/client';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { fmtQty, madridWeekday, productsDueOn } from './conteoScope';
+import { fmtQty, isCompulsoryOn, madridIsoWeekday, productsInCount } from './conteoScope';
 
 function unusual(counted: number, last: number | null | undefined) {
   if (last == null || last <= 0) return false;
@@ -69,11 +69,12 @@ export default function ConteoRevisarPage() {
     load();
   }, [load]);
 
-  // Scope of the session's own Madrid day (an old session keeps its day's products).
-  const due = useMemo(
-    () => productsDueOn(products, madridWeekday(sessionStartedAt ? new Date(sessionStartedAt) : new Date())),
-    [products, sessionStartedAt],
-  );
+  // Compulsory set of the session's own Madrid day; optional products may stay empty.
+  const inCount = useMemo(() => productsInCount(products), [products]);
+  const due = useMemo(() => {
+    const isoDay = madridIsoWeekday(sessionStartedAt ? new Date(sessionStartedAt) : new Date());
+    return inCount.filter((p) => isCompulsoryOn(p, isoDay));
+  }, [inCount, sessionStartedAt]);
   const lineByProduct = useMemo(() => {
     const map = new Map<string, CountLine>();
     for (const line of lines) map.set(line.productId, line);
@@ -83,7 +84,8 @@ export default function ConteoRevisarPage() {
   const summary = useMemo(() => {
     const counted = due.filter((p) => lineByProduct.get(p.id)?.reviewed).length;
     const flagged: Flagged[] = [];
-    for (const p of due) {
+    // Flag every saved product, compulsory or optional.
+    for (const p of inCount) {
       const line = lineByProduct.get(p.id);
       if (!line?.reviewed) continue;
       const belowMin = p.minStock > 0 && line.countedQty < p.minStock;
@@ -97,10 +99,13 @@ export default function ConteoRevisarPage() {
       flagged,
       belowMinCount: flagged.filter((f) => f.belowMin).length,
       total: due.length,
+      // Products in this count: compulsory plus the optional ones that were saved.
+      savedTotal: inCount.filter((p) => lineByProduct.get(p.id)?.reviewed).length,
     };
-  }, [due, lineByProduct]);
+  }, [due, inCount, lineByProduct]);
 
-  const ready = summary.counted === summary.total && summary.total > 0;
+  // All compulsory saved; on a day with no compulsory products, at least one saved product.
+  const ready = summary.total > 0 ? summary.counted === summary.total : summary.savedTotal > 0;
   const canSend = ready && Boolean(employeeId) && !submitting;
 
   async function enviar() {
@@ -114,7 +119,7 @@ export default function ConteoRevisarPage() {
         emailDueAt: result.session.emailDueAt,
         revision: result.session.revision || 1,
         submittedAt: result.session.submittedAt || null,
-        productCount: summary.total,
+        productCount: summary.savedTotal,
         belowMinCount: summary.belowMinCount,
       });
     } catch (e) {

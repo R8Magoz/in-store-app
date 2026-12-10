@@ -204,6 +204,9 @@ export default function CountHistoryPage() {
                     : `${session.lineCount ?? 0} productos`}
                   {' · '}
                   {below === 1 ? '1 bajo mínimo' : `${below} bajo mínimo`}
+                  {(session.optionalCount ?? 0) > 0
+                    ? ` · ${session.optionalCount === 1 ? '1 opcional' : `${session.optionalCount} opcionales`}`
+                    : null}
                 </p>
               </button>
 

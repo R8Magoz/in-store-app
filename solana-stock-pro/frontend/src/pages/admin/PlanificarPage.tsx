@@ -8,6 +8,7 @@ import {
   formatSupplierOrderMessage,
   type PedidoLine,
 } from '../../lib/pedidoLista';
+import { diaYNumero, isPreviousMadridDay } from '../../lib/fechaOperativa';
 
 function fmtClosedAt(iso: string | null) {
   if (!iso) return '—';
@@ -157,6 +158,11 @@ export default function PlanificarPage() {
                     <p className="text-sm text-text-muted mt-1 tabular-nums">
                       {formatResumenLine(toPedidoLine(line))}
                     </p>
+                    {line.registeredAt && isPreviousMadridDay(line.registeredAt) ? (
+                      <p className="text-sm text-pending-text mt-1">
+                        Registrado el {diaYNumero(line.registeredAt)}
+                      </p>
+                    ) : null}
                   </li>
                 ))}
               </ul>

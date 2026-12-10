@@ -208,8 +208,10 @@ export type ProductHit = {
   familyName?: string | null;
   familyColorToken?: string | null;
   imgUrl?: string | null;
+  /** ISO weekdays (1 = lunes ... 7 = domingo) on which the product is compulsory. */
+  compulsoryDays?: number[];
+  /** @deprecated Retired; the API no longer returns it (legacy Catálogo page only). */
   countFrequency?: 'daily' | 'weekly';
-  countWeekday?: number | null;
   countOrder?: number;
   minStock?: number;
   notes?: string | null;
@@ -436,6 +438,16 @@ export const catalogueApi = {
   patchProduct: (id: string, body: Record<string, unknown>) =>
     api<{ product: Product }>(`/api/products/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteProduct: (id: string) => api<{ product: Product }>(`/api/products/${id}`, { method: 'DELETE' }),
+  /** Bulk "Días obligatorios…"; `items` restores per-product values (undo). Returns previous values. */
+  setCompulsoryDays: (
+    body:
+      | { productIds: string[]; compulsoryDays: number[] }
+      | { items: { productId: string; compulsoryDays: number[] }[] },
+  ) =>
+    api<{ updated: number; previous: { productId: string; compulsoryDays: number[] }[] }>(
+      '/api/products/compulsory-days',
+      { method: 'POST', body: JSON.stringify(body) },
+    ),
   reorderProducts: (ids: string[]) =>
     api<{ ok: boolean; count: number }>('/api/products/order', {
       method: 'PUT',
@@ -508,8 +520,8 @@ export type StockProduct = {
   unitAbrev?: string | null;
   minStock: number;
   imgUrl?: string | null;
-  countFrequency?: 'daily' | 'weekly';
-  countWeekday?: number | null;
+  /** ISO weekdays (1 = lunes ... 7 = domingo) on which the product is compulsory. */
+  compulsoryDays?: number[];
   countOrder?: number;
   quantity: number;
   lastCountedQty?: number | null;
@@ -551,6 +563,8 @@ export type CountSession = {
   revision?: number;
   countedByName?: string | null;
   countedByEmployeeId?: string | null;
+  /** Optional products saved in this count (snapshot); null for counts before compulsory days. */
+  optionalCount?: number | null;
   /** Open session only: Madrid day of the session (YYYY-MM-DD). */
   sessionDate?: string;
   /** Open session only: started on an earlier Madrid day than today. */
@@ -598,6 +612,8 @@ export type CountLine = {
   reviewed?: boolean;
   reviewedAt?: string | null;
   reopenedAt?: string | null;
+  /** Compulsory per the snapshot taken when the count was sent; null while open or for older counts. */
+  compulsory?: boolean | null;
 };
 
 export type CountCorrection = {
@@ -735,6 +751,8 @@ export type ResumenLine = {
   productName: string;
   unitAbrev?: string | null;
   registrado: number;
+  /** Start of the count the registered value comes from (may be older than the last count). */
+  registeredAt?: string | null;
   minStock: number;
   /** Gap in count units (mínimo − registrado). */
   shortfallBase: number;

@@ -20,7 +20,14 @@ import {
   saveOfflineSnapshot,
 } from './conteoOfflineQueue';
 import { diaSemana, fechaCorta, fechaOperativa, isPreviousMadridDay, madridDayKey } from '../../lib/fechaOperativa';
-import { correctionText, fmtQty, madridWeekday, parseQty, productsDueOn } from './conteoScope';
+import {
+  correctionText,
+  fmtQty,
+  isCompulsoryOn,
+  madridIsoWeekday,
+  parseQty,
+  productsInCount,
+} from './conteoScope';
 
 /** Session id the staff chose to finish and send ("Enviar el del …"), so the notice stays away. */
 const OLD_SESSION_ACCEPTED_KEY = 'solana.conteo.oldSessionAccepted';
@@ -107,11 +114,14 @@ export default function ConteoPage() {
   const [startingToday, setStartingToday] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
 
-  // Due products for the session's own Madrid day (an old session keeps its day's scope).
+  // Every active product is in the count. Compulsory = compulsory on the session's own
+  // Madrid day (an old session keeps its day); the rest are optional and may stay empty.
   const sessionStartedAt = session?.startedAt;
-  const due = useMemo(
-    () => productsDueOn(products, madridWeekday(sessionStartedAt ? new Date(sessionStartedAt) : new Date())),
-    [products, sessionStartedAt],
+  const countIsoDay = madridIsoWeekday(sessionStartedAt ? new Date(sessionStartedAt) : new Date());
+  const inCount = useMemo(() => productsInCount(products), [products]);
+  const compulsory = useMemo(
+    () => inCount.filter((p) => isCompulsoryOn(p, countIsoDay)),
+    [inCount, countIsoDay],
   );
 
   const refreshQueueBadge = useCallback((sessionId?: string | null) => {
@@ -302,18 +312,20 @@ export default function ConteoPage() {
     void flushQueue();
   }, [flushQueue]);
 
-  const reviewedCount = due.filter((p) => lines[p.id]?.reviewed || pendingIds[p.id]).length;
-  const savedCount = due.filter((p) => lines[p.id]?.reviewed).length;
-  const total = due.length;
+  // Progress and "Revisar y enviar" only wait for compulsory products.
+  const reviewedCount = compulsory.filter((p) => lines[p.id]?.reviewed || pendingIds[p.id]).length;
+  const savedCount = compulsory.filter((p) => lines[p.id]?.reviewed).length;
+  const total = compulsory.length;
   const remaining = Math.max(0, total - savedCount);
-  const allSaved = total > 0 && savedCount === total;
+  // With no compulsory products that day, sending needs at least one saved product.
+  const allSaved = total > 0 ? savedCount === total : inCount.some((p) => lines[p.id]?.reviewed);
   const pct = total > 0 ? Math.round((savedCount / total) * 100) : 0;
   const todayIso = new Date().toISOString();
   const isOldSession = !!session && (session.isPreviousDay ?? isPreviousMadridDay(session.startedAt));
   const showOldNotice = isOldSession && acceptedOldId !== session?.id;
 
   const unsavedTyped = useMemo(() => {
-    return due.filter((p) => {
+    return inCount.filter((p) => {
       // Offline-queued cards are already "Guardar"'d into localStorage — not abandonable draft.
       if (pendingIds[p.id]) return false;
       const draft = drafts[p.id];
@@ -321,7 +333,7 @@ export default function ConteoPage() {
       if (lines[p.id]?.reviewed && String(lines[p.id].countedQty) === draft.trim()) return false;
       return true;
     }).length;
-  }, [due, drafts, lines, pendingIds]);
+  }, [inCount, drafts, lines, pendingIds]);
 
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {
     if (unsavedTyped === 0) return false;
@@ -334,7 +346,7 @@ export default function ConteoPage() {
 
   const groups = useMemo(() => {
     const map = new Map<string, { id: string; name: string; color: string | null; products: StockProduct[] }>();
-    for (const product of due) {
+    for (const product of inCount) {
       const id = product.familyId || 'sin-familia';
       if (!map.has(id)) {
         map.set(id, {
@@ -347,7 +359,7 @@ export default function ConteoPage() {
       map.get(id)!.products.push(product);
     }
     return [...map.values()];
-  }, [due]);
+  }, [inCount]);
 
   // Auto-collapse groups that are fully saved; keep user expansions.
   useEffect(() => {
@@ -477,7 +489,7 @@ export default function ConteoPage() {
   }
 
   function goNextPending() {
-    const next = due.find((p) => !lines[p.id]?.reviewed && !pendingIds[p.id]);
+    const next = compulsory.find((p) => !lines[p.id]?.reviewed && !pendingIds[p.id]);
     if (!next) return;
     const el = document.querySelector(`[data-product-id="${next.id}"]`);
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -815,6 +827,9 @@ export default function ConteoPage() {
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                               <h2 className="text-base font-semibold text-text">{product.name}</h2>
+                              {!isCompulsoryOn(product, countIsoDay) ? (
+                                <span className="text-sm text-text-muted">Opcional</span>
+                              ) : null}
                               {state === 'pending' ? (
                                 <span className="text-sm font-semibold text-pending-text">
                                   Pendiente de enviar
@@ -905,7 +920,12 @@ export default function ConteoPage() {
                             ) : null}
                           </button>
                           <div className="min-w-0 flex-1 space-y-1">
-                            <h2 className="text-base font-semibold text-text leading-tight">{product.name}</h2>
+                            <div className="flex flex-wrap items-baseline gap-x-2">
+                              <h2 className="text-base font-semibold text-text leading-tight">{product.name}</h2>
+                              {!isCompulsoryOn(product, countIsoDay) ? (
+                                <span className="text-sm text-text-muted">Opcional</span>
+                              ) : null}
+                            </div>
                             <p className="text-sm text-text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <span>{info.text}</span>
                               <StatusOnInfo status={info.status} />
@@ -984,7 +1004,7 @@ export default function ConteoPage() {
         <div className="mx-auto max-w-6xl px-4 py-3">
           <Button
             className={`w-full ${session && total > 0 && !allSaved ? 'btn-conteo-faltan' : ''}`}
-            disabled={!session || !allSaved || total === 0}
+            disabled={!session || !allSaved}
             onClick={() => nav('/conteo/revisar')}
           >
             {!session || total === 0
