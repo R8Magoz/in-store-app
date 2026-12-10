@@ -105,14 +105,13 @@ test.describe('design review P1', () => {
       id: string;
       quantity: number;
       minStock?: number;
-      countFrequency?: string;
-      countWeekday?: number | null;
+      compulsoryDays?: number[];
     }[];
     const weekday = new Date().toLocaleString('en-US', { timeZone: 'Europe/Madrid', weekday: 'short' });
     const map: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
     const dow = map[weekday] ?? 0;
     for (const product of products) {
-      const due = product.countFrequency !== 'weekly' || Number(product.countWeekday) === dow;
+      const due = (product.compulsoryDays ?? [1, 2, 3, 4, 5, 6, 7]).includes(dow === 0 ? 7 : dow);
       if (!due) continue;
       const qty =
         product.minStock && product.minStock > 0

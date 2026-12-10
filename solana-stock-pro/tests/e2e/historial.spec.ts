@@ -51,10 +51,9 @@ async function fillDueLines(page: Page, sessionId: string, overrides: Record<str
   for (const product of stockBody.products as {
     id: string;
     quantity: number;
-    countFrequency?: string;
-    countWeekday?: number | null;
+    compulsoryDays?: number[];
   }[]) {
-    const due = product.countFrequency !== 'weekly' || Number(product.countWeekday) === dow;
+    const due = (product.compulsoryDays ?? [1, 2, 3, 4, 5, 6, 7]).includes(dow === 0 ? 7 : dow);
     const hasOverride = Object.prototype.hasOwnProperty.call(overrides, product.id);
     // Always re-save overrides (e.g. after reopen); skip other already-reviewed lines.
     if (!due || (reviewed.has(product.id) && !hasOverride)) continue;
@@ -86,7 +85,6 @@ test.describe('WP4 Historial + Excel', () => {
         name: productName,
         unitBaseId: unitId,
         minStock: 6,
-        countFrequency: 'daily',
         countOrder: 0,
         isActive: true,
       },
