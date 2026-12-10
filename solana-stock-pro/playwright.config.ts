@@ -26,14 +26,14 @@ const e2eEnv = {
 const screenshotsOnly = process.env.SCREENSHOTS === '1';
 
 /**
- * E2E_FRONTEND=preview serves the already built bundle (`frontend/dist`, built by `npm run check`)
- * with `vite preview` instead of the dev server. CI uses it: the dev server transforms and
- * pre-bundles modules on demand and can force a page reload mid-test (issue #56).
- * `vite preview` reuses the dev proxy for /api.
+ * E2E_FRONTEND=preview builds the frontend once (into `dist-e2e`, with the dev-only brand kit
+ * route that dialog.spec uses) and serves it with `vite preview` instead of the dev server.
+ * CI uses it: pages load like production, with no on-demand transforms. `vite preview`
+ * reuses the dev proxy for /api.
  */
 const frontendCommand =
   process.env.E2E_FRONTEND === 'preview'
-    ? 'npm run preview -- --host 127.0.0.1 --port 5173 --strictPort'
+    ? 'npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --host 127.0.0.1 --port 5173 --strictPort'
     : 'npm run dev -- --host 127.0.0.1 --port 5173';
 
 export default defineConfig({
@@ -69,6 +69,7 @@ export default defineConfig({
       env: {
         ...process.env,
         VITE_API_BASE: '',
+        VITE_DEV_ROUTES: '1',
       },
     },
   ],
