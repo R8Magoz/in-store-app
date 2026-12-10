@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ResumenBlock } from '../../api/client';
-import { ordersApi, userFacingApiError} from '../../api/client';
+import { ordersApi, settingsApi, userFacingApiError } from '../../api/client';
 import { Button } from '../../components/Button';
 import { Toast } from '../../components/Toast';
-
-function fmtQty(n: number) {
-  return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(n);
-}
+import {
+  formatResumenLine,
+  formatSupplierOrderMessage,
+  type PedidoLine,
+} from '../../lib/pedidoLista';
 
 function fmtClosedAt(iso: string | null) {
   if (!iso) return '—';
@@ -28,17 +29,23 @@ function waLink(value: string | null | undefined) {
   return digits ? `https://wa.me/${digits}` : null;
 }
 
-function listText(block: ResumenBlock) {
-  const lines = block.lines.map((line) => {
-    const pack = line.purchaseFormat ? ` · ${line.purchaseFormat}` : '';
-    return `• ${line.productName}\n  Registrado: ${fmtQty(line.registrado)} · Mínimo: ${fmtQty(line.minStock)} · Faltan: ${fmtQty(line.faltan)}${pack}`;
-  });
-  return `${block.supplier.name}\n\n${lines.join('\n\n')}`;
+function toPedidoLine(line: ResumenBlock['lines'][number]): PedidoLine {
+  return {
+    productName: line.productName,
+    unitAbrev: line.unitAbrev,
+    registrado: line.registrado,
+    minStock: line.minStock,
+    shortfallBase: line.shortfallBase ?? Math.max(0, line.minStock - line.registrado),
+    pedir: line.faltan,
+    purchaseFormat: line.purchaseFormat,
+    conversionToBase: line.conversionToBase,
+  };
 }
 
 export default function PlanificarPage() {
   const [blocks, setBlocks] = useState<ResumenBlock[]>([]);
   const [closedAt, setClosedAt] = useState<string | null>(null);
+  const [storeName, setStoreName] = useState('Solana');
   const [err, setErr] = useState('');
   const [toast, setToast] = useState('');
   const [loaded, setLoaded] = useState(false);
@@ -46,9 +53,10 @@ export default function PlanificarPage() {
   const load = useCallback(async () => {
     setErr('');
     try {
-      const data = await ordersApi.resumen();
+      const [data, settingsRes] = await Promise.all([ordersApi.resumen(), settingsApi.get()]);
       setBlocks(data.blocks);
       setClosedAt(data.closedAt);
+      setStoreName(settingsRes.settings.storeName || 'Solana');
     } catch (e) {
       setErr(userFacingApiError(e, 'No se pudo cargar el resumen'));
     } finally {
@@ -68,7 +76,8 @@ export default function PlanificarPage() {
 
   async function copyList(block: ResumenBlock) {
     try {
-      await navigator.clipboard.writeText(listText(block));
+      const text = formatSupplierOrderMessage(storeName, block.lines.map(toPedidoLine));
+      await navigator.clipboard.writeText(text);
       setToast('Lista copiada');
       setErr('');
     } catch {
@@ -145,14 +154,8 @@ export default function PlanificarPage() {
                 {block.lines.map((line) => (
                   <li key={line.productId} className="px-3 py-3">
                     <p className="font-semibold text-sm text-text">{line.productName}</p>
-                    <p className="text-sm text-text-muted mt-1">
-                      Registrado {fmtQty(line.registrado)}
-                      {line.unitAbrev ? ` ${line.unitAbrev}` : ''}
-                      {' · '}
-                      Mínimo {fmtQty(line.minStock)}
-                      {' · '}
-                      Faltan {fmtQty(line.faltan)}
-                      {line.purchaseFormat ? ` · ${line.purchaseFormat}` : ''}
+                    <p className="text-sm text-text-muted mt-1 tabular-nums">
+                      {formatResumenLine(toPedidoLine(line))}
                     </p>
                   </li>
                 ))}

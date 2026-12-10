@@ -165,6 +165,7 @@ export async function buildOrderResumen() {
     const shortfallBase = Math.max(0, minStock - registrado);
     const conversion = row.conversion_to_base != null ? Number(row.conversion_to_base) : 1;
     const multiple = row.purchase_multiple != null ? Number(row.purchase_multiple) : 1;
+    // faltan = packs to order (kept for email / compat); shortfallBase = gap in count units.
     const faltan = suggestedPurchaseQty(shortfallBase, conversion, multiple);
 
     bySupplier.get(key).lines.push({
@@ -173,8 +174,10 @@ export async function buildOrderResumen() {
       unitAbrev: row.unit_abrev,
       registrado,
       minStock,
+      shortfallBase,
       faltan,
       purchaseFormat: row.purchase_format || null,
+      conversionToBase: row.conversion_to_base != null ? conversion : null,
     });
   }
 
