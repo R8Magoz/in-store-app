@@ -320,7 +320,7 @@ export default function CountHistoryPage() {
                                 </span>
                                 <span className="min-[1024px]:hidden flex flex-wrap gap-x-4 text-sm text-text-muted">
                                   <span>{c.employeeName || 'Sin nombre'}</span>
-                                  <span className="tabular-nums">{when}</span>
+                                  <span>{when}</span>
                                 </span>
                               </p>
                               <span className="hidden min-[1024px]:contents">
