@@ -13,6 +13,10 @@ const userEmail = (process.env.E2E_USER_EMAIL || 'user@solana.local').trim();
 const userPassword = process.env.E2E_USER_PASSWORD || 'UserTemp01ab';
 
 async function login(page: Page, email: string, password: string) {
+  // Issue #56: leave the app first. Otherwise the page still open on Conteo reacts to the
+  // cleared session cookie (401, client redirect to /login) while page.goto('/login') runs,
+  // and the two navigations race; the goto could wait for a load that never came.
+  await page.goto('about:blank');
   await page.goto('/login', { timeout: 30_000 });
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible({ timeout: 20_000 });
   await page.locator('input[type="email"]').fill(email);
@@ -55,6 +59,7 @@ test.describe('WP3 Conteo offline queue', () => {
       names.push(name);
     }
 
+    await page.goto('about:blank'); // see login(): no live app page while the session changes
     await page.context().clearCookies();
     await login(page, userEmail, userPassword);
     await page.goto('/');
