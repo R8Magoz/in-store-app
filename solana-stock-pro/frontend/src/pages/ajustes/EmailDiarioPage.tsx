@@ -186,8 +186,8 @@ export default function EmailDiarioPage() {
           </section>
 
           <section className="card space-y-3" aria-labelledby="hora-envio-title">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0 sm:flex-1">
                 <h2 id="hora-envio-title" className="text-lg font-semibold text-text">
                   Hora de envío
                 </h2>
@@ -196,7 +196,11 @@ export default function EmailDiarioPage() {
                   minutos después.
                 </p>
               </div>
-              <Button variant="secondary" onClick={() => update({ times: applyMondayToAll(settings.times) })}>
+              <Button
+                variant="secondary"
+                className="self-start shrink-0"
+                onClick={() => update({ times: applyMondayToAll(settings.times) })}
+              >
                 Aplicar el lunes a todos
               </Button>
             </div>
