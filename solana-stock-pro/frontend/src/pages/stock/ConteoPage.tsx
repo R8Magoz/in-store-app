@@ -1,4 +1,4 @@
-import { Check, Clock } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Clock } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useSearchParams } from 'react-router-dom';
 import type { CountSession, StockProduct } from '../../api/client';
@@ -28,6 +28,17 @@ import {
   parseQty,
   productsInCount,
 } from './conteoScope';
+
+/** Families whose optional products are expanded, remembered for the browser session. */
+const OPTIONAL_OPEN_KEY = 'solana.conteo.optionalOpen';
+
+function readOptionalOpen(): Record<string, boolean> {
+  try {
+    return JSON.parse(sessionStorage.getItem(OPTIONAL_OPEN_KEY) || '{}') as Record<string, boolean>;
+  } catch {
+    return {};
+  }
+}
 
 /** Session id the staff chose to finish and send ("Enviar el del …"), so the notice stays away. */
 const OLD_SESSION_ACCEPTED_KEY = 'solana.conteo.oldSessionAccepted';
@@ -112,6 +123,19 @@ export default function ConteoPage() {
   const corregirApplied = useRef(false);
   const [acceptedOldId, setAcceptedOldId] = useState<string | null>(readAcceptedOldSession);
   const [startingToday, setStartingToday] = useState(false);
+  const [optionalOpen, setOptionalOpen] = useState<Record<string, boolean>>(readOptionalOpen);
+
+  function toggleOptional(familyId: string) {
+    setOptionalOpen((prev) => {
+      const next = { ...prev, [familyId]: !prev[familyId] };
+      try {
+        sessionStorage.setItem(OPTIONAL_OPEN_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }
   const [discardOpen, setDiscardOpen] = useState(false);
 
   // Every active product is in the count. Compulsory = compulsory on the session's own
@@ -313,7 +337,6 @@ export default function ConteoPage() {
   }, [flushQueue]);
 
   // Progress and "Revisar y enviar" only wait for compulsory products.
-  const reviewedCount = compulsory.filter((p) => lines[p.id]?.reviewed || pendingIds[p.id]).length;
   const savedCount = compulsory.filter((p) => lines[p.id]?.reviewed).length;
   const total = compulsory.length;
   const remaining = Math.max(0, total - savedCount);
@@ -344,8 +367,19 @@ export default function ConteoPage() {
     if (blocker.state === 'blocked') setLeaveOpen(true);
   }, [blocker.state]);
 
+  // Families in walking order; within each, compulsory products first, optional ones last.
   const groups = useMemo(() => {
-    const map = new Map<string, { id: string; name: string; color: string | null; products: StockProduct[] }>();
+    const map = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        color: string | null;
+        products: StockProduct[];
+        compulsory: StockProduct[];
+        optional: StockProduct[];
+      }
+    >();
     for (const product of inCount) {
       const id = product.familyId || 'sin-familia';
       if (!map.has(id)) {
@@ -354,12 +388,17 @@ export default function ConteoPage() {
           name: product.familyName || 'Sin familia',
           color: product.familyColorToken || null,
           products: [],
+          compulsory: [],
+          optional: [],
         });
       }
-      map.get(id)!.products.push(product);
+      const g = map.get(id)!;
+      g.products.push(product);
+      if (isCompulsoryOn(product, countIsoDay)) g.compulsory.push(product);
+      else g.optional.push(product);
     }
     return [...map.values()];
-  }, [inCount]);
+  }, [inCount, countIsoDay]);
 
   // Auto-collapse groups that are fully saved; keep user expansions.
   useEffect(() => {
@@ -368,9 +407,8 @@ export default function ConteoPage() {
       for (const group of groups) {
         // Only compulsory products are pending; optional ones never keep a family open.
         // A family with no compulsory products today is left as the user has it.
-        const compulsoryInGroup = group.products.filter((p) => isCompulsoryOn(p, countIsoDay));
-        if (compulsoryInGroup.length === 0) continue;
-        const pending = compulsoryInGroup.filter((p) => !lines[p.id]?.reviewed).length;
+        if (group.compulsory.length === 0) continue;
+        const pending = group.compulsory.filter((p) => !lines[p.id]?.reviewed).length;
         if (pending === 0 && !userExpanded[group.id]) {
           next[group.id] = true;
         } else if (pending > 0 && !userExpanded[group.id]) {
@@ -379,7 +417,7 @@ export default function ConteoPage() {
       }
       return next;
     });
-  }, [groups, lines, userExpanded, countIsoDay]);
+  }, [groups, lines, userExpanded]);
 
   function rowState(productId: string): RowState {
     if (pendingIds[productId]) return 'pending';
@@ -490,13 +528,6 @@ export default function ConteoPage() {
       delete n[product.id];
       return n;
     });
-  }
-
-  function goNextPending() {
-    const next = compulsory.find((p) => !lines[p.id]?.reviewed && !pendingIds[p.id]);
-    if (!next) return;
-    const el = document.querySelector(`[data-product-id="${next.id}"]`);
-    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   function infoParts(product: StockProduct, valueForStatus: number | null) {
@@ -646,152 +677,13 @@ export default function ConteoPage() {
     );
   }
 
-  return (
-    <div className="space-y-4 pb-28">
-      <div>
-        <h1 className="text-2xl text-text">
-          {isOldSession && session ? `Conteo del ${fechaCorta(session.startedAt)}` : 'Conteo del día'}
-        </h1>
-        <AlertStrip />
-        <p className="text-base text-text">
-          {isOldSession ? `Sin enviar · hoy es ${fechaCorta(todayIso)}` : fechaOperativa(todayIso)}
-        </p>
-      </div>
-
-      <div className="sticky top-[var(--store-header-offset,4.25rem)] z-30 -mx-4 px-4 py-2.5 bg-sal border-b border-border">
-        <div className="space-y-2">
-          {offlineCount > 0 ? (
-            <p
-              className="rounded-xl border border-pending-text/40 bg-pending-bg px-3 py-2 text-sm font-semibold text-pending-text"
-              role="status"
-            >
-              Sin conexión:{' '}
-              {offlineCount === 1 ? '1 cambio pendiente' : `${offlineCount} cambios pendientes`}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-base text-text">
-              <span className="font-bold">{savedCount}</span> de {total} contados
-              {reviewedCount > savedCount ? (
-                <span className="text-sm text-pending-text">
-                  {' '}
-                  ·{' '}
-                  {reviewedCount - savedCount === 1
-                    ? '1 pendiente de enviar'
-                    : `${reviewedCount - savedCount} pendientes de enviar`}
-                </span>
-              ) : null}
-            </p>
-            {!allSaved && total > 0 ? (
-              <button
-                type="button"
-                className="min-h-[var(--target-min)] px-3 rounded-xl border border-border text-sm font-semibold text-text"
-                onClick={goNextPending}
-              >
-                Siguiente pendiente
-              </button>
-            ) : null}
-          </div>
-          <div
-            className="h-2 w-full rounded-full bg-harina border border-border overflow-hidden"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={total}
-            aria-valuenow={savedCount}
-            aria-label="Progreso del conteo"
-          >
-            <div className="h-full bg-azulejo" style={{ width: `${pct}%` }} />
-          </div>
-        </div>
-      </div>
-
-      {showClosedBanner && (
-        <div className="rounded-lg border border-border bg-approved-bg px-3 py-2 text-approved-text space-y-2">
-          <p className="font-bold">Sesión enviada</p>
-          <p className="text-sm">
-            {closed.countedByName ? `Por ${closed.countedByName}. ` : null}
-            Finalizada el{' '}
-            {new Date(closed.closedAt as string).toLocaleString('es-ES', {
-              timeZone: 'Europe/Madrid',
-              dateStyle: 'medium',
-              timeStyle: 'short',
-            })}
-          </p>
-          {(isAdmin || sameLocalDay(closed.closedAt)) && (
-            <Button
-              variant="secondary"
-              onClick={async () => {
-                setErr('');
-                try {
-                  await stockApi.reopenSession(closed.id);
-                  setLoading(true);
-                  await load();
-                } catch (e) {
-                  setErr(userFacingApiError(e, 'No se pudo reabrir'));
-                }
-              }}
-            >
-              Corregir conteo
-            </Button>
-          )}
-        </div>
-      )}
-
-      {err && (
-        <p className="text-base text-rejected-text" role="alert">
-          {err}
-        </p>
-      )}
-
-      {!session && (
-        <Button
-          onClick={async () => {
-            setErr('');
-            try {
-              await stockApi.startSession();
-              setLoading(true);
-              await load();
-            } catch (e) {
-              setErr(userFacingApiError(e, 'No se pudo iniciar el conteo'));
-            }
-          }}
-        >
-          Empezar conteo
-        </Button>
-      )}
-
-      {groups.length === 0 && <p className="card text-base text-text-muted">No hay productos para contar hoy.</p>}
-
-      {groups.map((group) => {
-        const closedGroup = collapsed[group.id] === true;
-        const compulsoryInGroup = group.products.filter((p) => isCompulsoryOn(p, countIsoDay));
-        const pending = compulsoryInGroup.filter((p) => !lines[p.id]?.reviewed).length;
-        return (
-          <section key={group.id} className="space-y-2">
-            <button
-              type="button"
-              className="w-full min-h-[var(--target-min)] flex items-center justify-between gap-3 text-left"
-              aria-expanded={!closedGroup}
-              onClick={() => {
-                const willExpand = closedGroup;
-                setUserExpanded((prev) => ({ ...prev, [group.id]: willExpand }));
-                setCollapsed((prev) => ({ ...prev, [group.id]: !closedGroup }));
-              }}
-            >
-              <span className="text-lg font-semibold text-text">{group.name}</span>
-              <span className="text-sm text-text-muted inline-flex items-center gap-1">
-                {compulsoryInGroup.length === 0
-                  ? 'Opcionales'
-                  : pending === 0
-                    ? 'Listo'
-                    : pending === 1
-                      ? '1 pendiente'
-                      : `${pending} pendientes`}
-                <span aria-hidden="true">{closedGroup ? '▸' : '▾'}</span>
-              </span>
-            </button>
-            {!closedGroup &&
-              group.products.map((product) => {
+  const renderCard = (product: StockProduct) => {
+                // Optional: muted name, "Opcional" on the info line, no status badge until saved.
+                const optional = !isCompulsoryOn(product, countIsoDay);
+                const nameClass = optional ? 'text-text-muted' : 'text-text';
+                const optionalLabel = optional ? (
+                  <span className="text-xs text-text-faint">Opcional</span>
+                ) : null;
                 const state = rowState(product.id);
                 const meta = lines[product.id];
                 const draft = drafts[product.id] ?? '';
@@ -837,10 +729,7 @@ export default function ConteoPage() {
                         <div className="min-w-0 flex-1 flex items-start justify-between gap-2">
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                              <h2 className="text-base font-semibold text-text">{product.name}</h2>
-                              {!isCompulsoryOn(product, countIsoDay) ? (
-                                <span className="text-sm text-text-muted">Opcional</span>
-                              ) : null}
+                              <h2 className={`text-base font-semibold ${nameClass}`}>{product.name}</h2>
                               {state === 'pending' ? (
                                 <span className="text-sm font-semibold text-pending-text">
                                   Pendiente de enviar
@@ -869,6 +758,7 @@ export default function ConteoPage() {
                                 )}
                               </span>
                               <StatusOnInfo status={savedInfo.status} />
+                              {optionalLabel}
                             </p>
                             <div className="max-w-xs min-[900px]:w-44">
                               <StockBar actual={registered} minimo={product.minStock} unidad={unit} />
@@ -931,15 +821,11 @@ export default function ConteoPage() {
                             ) : null}
                           </button>
                           <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex flex-wrap items-baseline gap-x-2">
-                              <h2 className="text-base font-semibold text-text leading-tight">{product.name}</h2>
-                              {!isCompulsoryOn(product, countIsoDay) ? (
-                                <span className="text-sm text-text-muted">Opcional</span>
-                              ) : null}
-                            </div>
+                            <h2 className={`text-base font-semibold leading-tight ${nameClass}`}>{product.name}</h2>
                             <p className="text-sm text-text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <span>{info.text}</span>
-                              <StatusOnInfo status={info.status} />
+                              {optional ? null : <StatusOnInfo status={info.status} />}
+                              {optionalLabel}
                             </p>
                             <div className="w-full max-w-xs min-[900px]:hidden">
                               <StockBar actual={barActual} minimo={product.minStock} unidad={unit} />
@@ -1006,28 +892,201 @@ export default function ConteoPage() {
                     )}
                   </article>
                 );
-              })}
+  };
+
+  return (
+    <div className={`space-y-4 ${session ? 'conteo-bar-pad' : 'pb-6'}`}>
+      <div>
+        <h1 className="text-2xl text-text">
+          {isOldSession && session ? `Conteo del ${fechaCorta(session.startedAt)}` : 'Conteo del día'}
+        </h1>
+        <AlertStrip />
+        <p className="text-base text-text">
+          {isOldSession ? `Sin enviar · hoy es ${fechaCorta(todayIso)}` : fechaOperativa(todayIso)}
+        </p>
+      </div>
+
+      {showClosedBanner && (
+        <div className="rounded-lg border border-border bg-approved-bg px-3 py-2 text-approved-text space-y-2">
+          <p className="font-bold">Sesión enviada</p>
+          <p className="text-sm">
+            {closed.countedByName ? `Por ${closed.countedByName}. ` : null}
+            Finalizada el{' '}
+            {new Date(closed.closedAt as string).toLocaleString('es-ES', {
+              timeZone: 'Europe/Madrid',
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            })}
+          </p>
+          {(isAdmin || sameLocalDay(closed.closedAt)) && (
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                setErr('');
+                try {
+                  await stockApi.reopenSession(closed.id);
+                  setLoading(true);
+                  await load();
+                } catch (e) {
+                  setErr(userFacingApiError(e, 'No se pudo reabrir'));
+                }
+              }}
+            >
+              Corregir conteo
+            </Button>
+          )}
+        </div>
+      )}
+
+      {err && (
+        <p className="text-base text-rejected-text" role="alert">
+          {err}
+        </p>
+      )}
+
+      {!session && (
+        <Button
+          onClick={async () => {
+            setErr('');
+            try {
+              await stockApi.startSession();
+              setLoading(true);
+              await load();
+            } catch (e) {
+              setErr(userFacingApiError(e, 'No se pudo iniciar el conteo'));
+            }
+          }}
+        >
+          Empezar conteo
+        </Button>
+      )}
+
+      {groups.length === 0 && <p className="card text-base text-text-muted">No hay productos para contar hoy.</p>}
+
+      {groups.map((group) => {
+        const closedGroup = collapsed[group.id] === true;
+        const compulsoryTotal = group.compulsory.length;
+        const compulsorySaved = group.compulsory.filter((p) => lines[p.id]?.reviewed).length;
+        const familyDone = compulsoryTotal > 0 && compulsorySaved === compulsoryTotal;
+        const optionalCount = group.optional.length;
+        const optionalExpanded = optionalOpen[group.id] === true;
+        const optionalRow =
+          optionalCount > 0 ? (
+            <div className="space-y-2">
+              <button
+                type="button"
+                className="w-full min-h-[var(--target-min)] px-1 flex items-center justify-between gap-3 text-left text-base text-text-muted"
+                aria-expanded={optionalExpanded}
+                data-optional-row={group.id}
+                onClick={() => toggleOptional(group.id)}
+              >
+                <span>{optionalCount === 1 ? '1 opcional' : `${optionalCount} opcionales`}</span>
+                <ChevronDown
+                  className={`shrink-0 transition-transform ${optionalExpanded ? 'rotate-180' : ''}`}
+                  size={20}
+                  aria-hidden="true"
+                />
+              </button>
+              {optionalExpanded ? group.optional.map((product) => renderCard(product)) : null}
+            </div>
+          ) : null;
+        // A family with only optional products today: just its name and the optional row.
+        if (compulsoryTotal === 0) {
+          return (
+            <section key={group.id} className="space-y-2" data-family-id={group.id}>
+              <h2 className="min-h-[var(--target-min)] flex items-center text-lg font-semibold text-text">
+                {group.name}
+              </h2>
+              {optionalRow}
+            </section>
+          );
+        }
+        return (
+          <section key={group.id} className="space-y-2" data-family-id={group.id}>
+            <button
+              type="button"
+              className="w-full min-h-[var(--target-min)] flex items-center justify-between gap-3 text-left"
+              aria-expanded={!closedGroup}
+              onClick={() => {
+                const willExpand = closedGroup;
+                setUserExpanded((prev) => ({ ...prev, [group.id]: willExpand }));
+                setCollapsed((prev) => ({ ...prev, [group.id]: !closedGroup }));
+              }}
+            >
+              <span className="text-lg font-semibold text-text">{group.name}</span>
+              <span className="text-base text-text-muted inline-flex items-center gap-1.5">
+                {familyDone ? (
+                  <>
+                    <Check className="text-approved-text" size={18} strokeWidth={2.25} aria-hidden="true" />
+                    Listo
+                  </>
+                ) : (
+                  <span className="tabular-nums">
+                    {compulsorySaved} de {compulsoryTotal}
+                  </span>
+                )}
+                {closedGroup ? (
+                  <ChevronRight size={18} aria-hidden="true" />
+                ) : (
+                  <ChevronDown size={18} aria-hidden="true" />
+                )}
+              </span>
+            </button>
+            {!closedGroup ? (
+              <>
+                {group.compulsory.map((product) => renderCard(product))}
+                {optionalRow}
+              </>
+            ) : null}
           </section>
         );
       })}
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-sal">
-        <div className="mx-auto max-w-6xl px-4 py-3">
-          <Button
-            className={`w-full ${session && total > 0 && !allSaved ? 'btn-conteo-faltan' : ''}`}
-            disabled={!session || !allSaved}
-            onClick={() => nav('/conteo/revisar')}
+      {session ? (
+        <div className="conteo-bar fixed inset-x-0 bottom-0 z-20 border-t border-border bg-sal" data-conteo-bar>
+          <div
+            className="h-1 w-full bg-surface-warm"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-valuenow={savedCount}
+            aria-label="Progreso del conteo"
           >
-            {!session || total === 0
-              ? 'Revisar y enviar'
-              : allSaved
-                ? 'Revisar y enviar'
-                : remaining === 1
-                  ? 'Falta 1 producto'
-                  : `Faltan ${remaining} productos`}
-          </Button>
+            <div className="h-full bg-azulejo" style={{ width: `${pct}%` }} />
+          </div>
+          <div className="conteo-bar__row mx-auto max-w-6xl px-4 flex flex-col justify-center gap-0.5">
+            {offlineCount > 0 ? (
+              <p className="text-sm font-semibold text-pending-text" role="status">
+                Sin conexión:{' '}
+                {offlineCount === 1 ? '1 cambio pendiente' : `${offlineCount} cambios pendientes`}
+              </p>
+            ) : null}
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-base text-text inline-flex items-center gap-1.5 min-w-0" aria-live="polite">
+                {allSaved ? (
+                  <>
+                    <Check className="shrink-0 text-approved-text" size={20} strokeWidth={2.25} aria-hidden="true" />
+                    Todo listo
+                  </>
+                ) : total === 0 ? (
+                  'Sin obligatorios hoy'
+                ) : remaining === 1 ? (
+                  'Falta 1 obligatorio'
+                ) : (
+                  `Faltan ${remaining} obligatorios`
+                )}
+              </p>
+              <Button
+                className="btn-conteo-faltan shrink-0 px-3"
+                disabled={!allSaved}
+                onClick={() => nav('/conteo/revisar')}
+              >
+                Revisar y enviar
+              </Button>
+            </div>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <Dialog
         open={Boolean(photoProduct)}

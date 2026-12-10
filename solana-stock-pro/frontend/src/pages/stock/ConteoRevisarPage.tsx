@@ -215,8 +215,11 @@ export default function ConteoRevisarPage() {
         </Link>
         <h1 className="text-2xl text-text mt-2">Revisar y enviar</h1>
         <p className="text-base text-text-muted mt-1">
-          {summary.counted} de {summary.total}{' '}
-          {summary.total === 1 ? 'producto guardado' : 'productos guardados'}.
+          {summary.counted === 1 ? '1 obligatorio registrado' : `${summary.counted} obligatorios registrados`}
+          {' · '}
+          {summary.savedTotal - summary.counted === 1
+            ? '1 opcional registrado'
+            : `${summary.savedTotal - summary.counted} opcionales registrados`}
         </p>
       </div>
 

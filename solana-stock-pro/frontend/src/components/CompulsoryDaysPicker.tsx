@@ -29,7 +29,13 @@ export function CompulsoryDaysPicker({ value, onChange, idPrefix, disabled = fal
       <legend id={legendId} className="lbl">
         Obligatorio los días
       </legend>
-      <div className="flex flex-wrap gap-2" role="group" aria-labelledby={legendId}>
+      {/* One row of 7 equal columns (no wrap at 375px): a segmented strip with shared borders,
+          so each target stays at least 44px wide inside a dialog or the product form. */}
+      <div
+        className="grid grid-cols-7 rounded-xl border border-border overflow-hidden"
+        role="group"
+        aria-labelledby={legendId}
+      >
         {DAYS.map((d) => {
           const on = selected.has(d.iso);
           return (
@@ -40,8 +46,8 @@ export function CompulsoryDaysPicker({ value, onChange, idPrefix, disabled = fal
               aria-pressed={on}
               aria-label={d.name}
               title={d.name}
-              className={`min-h-[var(--target-min)] min-w-[var(--target-min)] rounded-xl text-base font-semibold border ${
-                on ? 'bg-azulejo-strong text-sal border-azulejo-strong' : 'bg-sal text-text border-border'
+              className={`min-h-[var(--target-min)] min-w-0 text-base font-semibold border-l border-border first:border-l-0 ${
+                on ? 'bg-azulejo-strong text-sal' : 'bg-sal text-text'
               }`}
               onClick={() => toggle(d.iso)}
             >

@@ -174,10 +174,33 @@ test('design review screenshot set', async ({ page, context }) => {
   await expect(page.locator('article[data-name]').first()).toBeVisible({ timeout: 20_000 });
 
   await page.evaluate(() => window.scrollTo(0, 0));
-  await shot(page, '02-conteo', 'top-empty', { note: 'Conteo top; sticky strip; empty/pending cards' });
+  await expect(page.getByRole('button', { name: 'Siguiente pendiente' })).toHaveCount(0);
+  await shot(page, '02-conteo', 'top-empty', {
+    note: 'Conteo top: compulsory products first, optional collapsed per family, bottom bar',
+  });
 
   await page.evaluate(() => window.scrollBy(0, 520));
-  await shot(page, '02-conteo', 'mid-scroll-sticky', { note: 'Conteo mid-scroll with sticky progress strip' });
+  await shot(page, '02-conteo', 'mid-scroll-sticky', {
+    note: 'Conteo mid-scroll: only the app header and the bottom bar stay fixed',
+    fullPage: false,
+  });
+
+  // Optional products of one family expanded in place, then collapsed again.
+  const optionalRow = page.locator('[data-optional-row]').first();
+  if (await optionalRow.count()) {
+    await optionalRow.scrollIntoViewIfNeeded();
+    await optionalRow.click();
+    await expect(optionalRow).toHaveAttribute('aria-expanded', 'true');
+    await optionalRow.scrollIntoViewIfNeeded();
+    await shot(page, '02-conteo', 'opcionales-abiertos', {
+      note: 'Optional products expanded under their family (muted name, Opcional on the info line)',
+      fullPage: false,
+    });
+    await optionalRow.click();
+    await expect(optionalRow).toHaveAttribute('aria-expanded', 'false');
+  } else {
+    gaps.push('02-conteo opcionales-abiertos: no optional row found');
+  }
 
   // Pending with Último + bar (Harina has prior closed count)
   const harina = page.locator('article[data-name="Harina de fuerza"]');
@@ -239,7 +262,8 @@ test('design review screenshot set', async ({ page, context }) => {
   await expect(page.getByRole('status')).toContainText(/Sin conexión: 2/);
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, '02-conteo', 'offline-banner-2-pending', {
-    note: 'Offline banner with 2 pending saves',
+    note: 'Offline line inside the bottom bar (2 pending saves)',
+    fullPage: false,
   });
   const pendingCard = page.locator('article').filter({ hasText: 'Pendiente de enviar' }).first();
   await expect(pendingCard).toBeVisible({ timeout: 5_000 });
@@ -275,7 +299,14 @@ test('design review screenshot set', async ({ page, context }) => {
   });
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Revisar y enviar' })).toBeEnabled({ timeout: 15_000 });
-  await shot(page, '02-conteo', 'all-saved', { note: 'All due products saved; Revisar y enviar enabled' });
+  await expect(page.getByText('Todo listo')).toBeVisible();
+  await shot(page, '02-conteo', 'all-saved', {
+    note: 'All compulsory saved, optional still collapsed: Todo listo, Revisar y enviar enabled',
+  });
+  await shot(page, '02-conteo', 'all-saved-barra', {
+    note: 'Bottom bar at Todo listo (viewport)',
+    fullPage: false,
+  });
 
   // ── 03 Revisar y enviar ─────────────────────────────────────────────────
   // Prepare open session with an unusual Harina value vs last count (~8).
@@ -571,6 +602,23 @@ test('design review screenshot set', async ({ page, context }) => {
 
   // Bulk "Días obligatorios…" on three always-optional products, then undo.
   await page.goto('/ajustes/productos');
+  // Phone list: plain rows by default; "Seleccionar" shows checkboxes, "Ordenar" the reorder controls.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(page.locator('[data-product-name]').first()).toBeVisible({ timeout: 15_000 });
+  await shot(page, '07-ajustes-productos', 'lista-movil', {
+    note: 'Phone list default: name, then unit, minimum and compulsory days (two lines)',
+    fullPage: false,
+  });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole('button', { name: 'Ordenar', exact: true }).click();
+  await expect(page.locator('[data-dnd-handle]').first()).toBeVisible();
+  await shot(page, '07-ajustes-productos', 'modo-ordenar', {
+    note: 'Phone list in Ordenar: drag handle and arrows visible',
+    fullPage: false,
+  });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole('button', { name: 'Ordenar', exact: true }).click();
+  await page.getByRole('button', { name: 'Seleccionar', exact: true }).click();
   const optionalRows = page.locator('[data-product-name]').filter({ hasText: 'Siempre opcional' });
   await expect(optionalRows.first()).toBeVisible({ timeout: 15_000 });
   for (let i = 0; i < 3; i++) {

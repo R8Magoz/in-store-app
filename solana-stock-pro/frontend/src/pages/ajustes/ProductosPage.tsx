@@ -31,8 +31,12 @@ import { ALL_DAYS, compulsoryDaysText } from '../../lib/compulsoryDays';
 /** How long the bulk "Deshacer" stays available. */
 const UNDO_MS = 10_000;
 
+/** Phone list mode: default rows are read-only; checkboxes and reorder controls appear on demand. */
+type ListMode = 'normal' | 'seleccionar' | 'ordenar';
+
 type SortableRowProps = {
   product: Product;
+  mode: ListMode;
   selected: boolean;
   checked: boolean;
   onToggleChecked: (id: string) => void;
@@ -50,7 +54,10 @@ function productosText(n: number) {
   return n === 1 ? '1 producto' : `${n} productos`;
 }
 
-function SortableProductRow({ product: p, selected, checked, onToggleChecked, onEdit, onMove }: SortableRowProps) {
+function SortableProductRow({ product: p, mode, selected, checked, onToggleChecked, onEdit, onMove }: SortableRowProps) {
+  // Below 768px: checkboxes only in "Seleccionar", handle and arrows only in "Ordenar".
+  const phoneHideReorder = mode === 'ordenar' ? '' : 'max-[767px]:hidden';
+  const phoneHideSelect = mode === 'seleccionar' ? '' : 'max-[767px]:hidden';
   const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver } = useSortable({
     id: p.id,
   });
@@ -81,7 +88,7 @@ function SortableProductRow({ product: p, selected, checked, onToggleChecked, on
       ) : null}
       <button
         type="button"
-        className="shrink-0 min-h-[var(--target-min)] min-w-[var(--target-min)] rounded-xl text-text-muted hover:bg-alpha-teja-7 cursor-grab active:cursor-grabbing touch-none"
+        className={`shrink-0 min-h-[var(--target-min)] min-w-[var(--target-min)] rounded-xl text-text-muted hover:bg-alpha-teja-7 cursor-grab active:cursor-grabbing touch-none ${phoneHideReorder}`}
         aria-label={`Reordenar ${p.name}`}
         data-dnd-handle={p.id}
         {...attributes}
@@ -89,7 +96,9 @@ function SortableProductRow({ product: p, selected, checked, onToggleChecked, on
       >
         ⋮⋮
       </button>
-      <label className="shrink-0 min-h-[var(--target-min)] min-w-[var(--target-min)] flex items-center justify-center cursor-pointer">
+      <label
+        className={`shrink-0 min-h-[var(--target-min)] min-w-[var(--target-min)] flex items-center justify-center cursor-pointer ${phoneHideSelect}`}
+      >
         <input
           type="checkbox"
           checked={checked}
@@ -100,14 +109,15 @@ function SortableProductRow({ product: p, selected, checked, onToggleChecked, on
       </label>
       <button
         type="button"
-        className={`flex-1 text-left min-h-[var(--target-min)] px-2 rounded-xl ${selected ? 'bg-alpha-teja-7' : ''}`}
+        className={`flex-1 min-w-0 text-left min-h-[var(--target-min)] px-2 rounded-xl ${selected ? 'bg-alpha-teja-7' : ''}`}
         onClick={() => onEdit(p.id)}
       >
-        <span className="flex items-center gap-2">
-          <span className="block font-semibold text-text">{p.name}</span>
+        {/* Two lines at most: name, then unit · minimum · compulsory days. */}
+        <span className="flex items-center gap-2 min-w-0">
+          <span className="block font-semibold text-text truncate">{p.name}</span>
           {!p.imgUrl ? (
             <span
-              className="inline-flex items-center gap-1 text-xs font-semibold text-text-muted"
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-text-muted"
               title="Sin foto"
             >
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-pending-text" aria-hidden="true" />
@@ -115,12 +125,12 @@ function SortableProductRow({ product: p, selected, checked, onToggleChecked, on
             </span>
           ) : null}
         </span>
-        <span className="block text-sm text-text-muted">{productMetaLine(p)}</span>
+        <span className="block text-sm text-text-muted truncate">{productMetaLine(p)}</span>
       </button>
       <Button
         type="button"
         variant="ghost"
-        className="!min-w-[var(--target-min)] !px-0 text-text-muted"
+        className={`!min-w-[var(--target-min)] !px-0 text-text-muted ${phoneHideReorder}`}
         aria-label={`Subir ${p.name}`}
         onClick={() => onMove(p.id, -1)}
       >
@@ -129,7 +139,7 @@ function SortableProductRow({ product: p, selected, checked, onToggleChecked, on
       <Button
         type="button"
         variant="ghost"
-        className="!min-w-[var(--target-min)] !px-0 text-text-muted"
+        className={`!min-w-[var(--target-min)] !px-0 text-text-muted ${phoneHideReorder}`}
         aria-label={`Bajar ${p.name}`}
         onClick={() => onMove(p.id, 1)}
       >
@@ -188,6 +198,16 @@ export default function ProductosPage() {
   const [unitConfirmOpen, setUnitConfirmOpen] = useState(false);
   // Bulk "Días obligatorios…"
   const [checkedIds, setCheckedIds] = useState<Set<string>>(() => new Set());
+  const [listMode, setListMode] = useState<ListMode>('normal');
+
+  function toggleListMode(next: ListMode) {
+    setListMode((prev) => {
+      const mode = prev === next ? 'normal' : next;
+      // Leaving "Seleccionar" clears the selection so nothing stays selected out of sight.
+      if (prev === 'seleccionar' && mode !== 'seleccionar') setCheckedIds(new Set());
+      return mode;
+    });
+  }
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkDays, setBulkDays] = useState<number[]>([...ALL_DAYS]);
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -726,6 +746,31 @@ export default function ProductosPage() {
             ))}
           </div>
 
+          {filter === 'activos' ? (
+            <div className="flex gap-2 md:hidden" role="group" aria-label="Acciones de la lista">
+              {(
+                [
+                  ['seleccionar', 'Seleccionar'],
+                  ['ordenar', 'Ordenar'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`min-h-[var(--target-min)] px-3 rounded-xl border text-sm font-semibold ${
+                    listMode === key
+                      ? 'bg-azulejo-strong text-sal border-azulejo-strong'
+                      : 'bg-sal text-text border-border'
+                  }`}
+                  aria-pressed={listMode === key}
+                  onClick={() => toggleListMode(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
           {checkedIds.size > 0 ? (
             <div
               className="card flex flex-wrap items-center gap-2"
@@ -772,6 +817,7 @@ export default function ProductosPage() {
                             <SortableProductRow
                               key={p.id}
                               product={p}
+                              mode={listMode}
                               selected={selectedId === p.id}
                               checked={checkedIds.has(p.id)}
                               onToggleChecked={toggleChecked}
