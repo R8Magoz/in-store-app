@@ -711,7 +711,7 @@ test('design review screenshot set', async ({ page, context }) => {
   await expect(page.getByRole('heading', { name: 'Unidades y familias', exact: true })).toBeVisible({
     timeout: 10_000,
   });
-  await shot(page, '08-ajustes-unidades', 'list', { note: 'Ajustes Unidades y familias' });
+  await shot(page, '08-ajustes-unidades', 'list', { note: 'Ajustes Unidades y familias: "Paso de + y −" (1 or 0,5) per unit' });
 
   // ── 09 Empleados ────────────────────────────────────────────────────────
   await page.goto('/ajustes/empleados');
@@ -992,6 +992,27 @@ test('design review screenshot set', async ({ page, context }) => {
       fullPage: false,
       note: 'Conteo (admin): supplier as the last, faint item of the info line; no Sin foto cue for any role',
     });
+
+    // ── 18 Paso de + y − (one Conteo card) ──
+    {
+      const card = page.locator('article[data-name="Harina de fuerza"]');
+      if (await card.isVisible().catch(() => false)) {
+        await card.scrollIntoViewIfNeeded();
+        const plus = card.getByRole('button', { name: 'Sumar Cantidad' });
+        await plus.click();
+        await plus.click();
+        await plus.click();
+        await expect(card.getByRole('textbox', { name: 'Cantidad' })).toHaveValue('1,5');
+        // The fixed bottom bar would cover the card's stepper in an element capture on a phone.
+        await page.addStyleTag({ content: '[data-conteo-bar] { visibility: hidden; }' });
+        await shot(page, '18-paso-conteo', 'kg-tres-pulsaciones', {
+          clip: card,
+          note: 'Conteo card, kg product: + pressed three times from empty gives "1,5" (step 0,5 from the unit)',
+        });
+      } else {
+        gaps.push('18-paso-conteo: Harina de fuerza card not visible');
+      }
+    }
 
     await logoutViaUi(page);
     await login(page, userEmail, userPassword);

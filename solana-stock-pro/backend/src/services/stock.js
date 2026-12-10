@@ -96,6 +96,7 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
   let sql = `SELECT p.id, p.name, p.family_id AS "familyId", f.name AS "familyName",
                     f.color_token AS "familyColorToken",
                     p.unit_base_id AS "unitBaseId", u.name AS "unitName", u.abrev AS "unitAbrev",
+                    COALESCE(u.count_step, 1)::float8 AS "unitCountStep",
                     p.min_stock::float8 AS "minStock",
                     p.img_url AS "imgUrl",
                     p.compulsory_days AS "compulsoryDays",

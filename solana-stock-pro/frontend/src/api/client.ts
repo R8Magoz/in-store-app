@@ -197,12 +197,16 @@ export type Unit = {
   abrev: string;
   sortOrder?: number;
   isActive?: boolean;
+  /** Step of + and − on Conteo: 1 or 0.5. */
+  countStep?: number;
 };
 export type ProductHit = {
   id: string;
   name: string;
   unitBaseId?: string | null;
   unitAbrev?: string | null;
+  /** Step of + and − on Conteo for the product's unit: 1 or 0.5. */
+  unitCountStep?: number;
   unitName?: string | null;
   familyId?: string | null;
   familyName?: string | null;
@@ -362,9 +366,12 @@ function qs(params: Record<string, string | undefined | boolean | number>) {
 export const catalogueApi = {
   units: (params?: { q?: string; inactive?: boolean }) =>
     api<{ units: Unit[] }>(`/api/units${qs({ q: params?.q, inactive: params?.inactive ? '1' : undefined })}`),
-  createUnit: (body: { name: string; abrev: string; sortOrder?: number }) =>
+  createUnit: (body: { name: string; abrev: string; sortOrder?: number; countStep?: number }) =>
     api<{ unit: Unit }>('/api/units', { method: 'POST', body: JSON.stringify(body) }),
-  patchUnit: (id: string, body: Partial<{ name: string; abrev: string; sortOrder: number; isActive: boolean }>) =>
+  patchUnit: (
+    id: string,
+    body: Partial<{ name: string; abrev: string; sortOrder: number; isActive: boolean; countStep: number }>,
+  ) =>
     api<{ unit: Unit }>(`/api/units/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteUnit: (id: string) => api<{ unit: Unit }>(`/api/units/${id}`, { method: 'DELETE' }),
   reorderUnits: (ids: string[]) =>
@@ -534,6 +541,8 @@ export type StockProduct = {
   unitBaseId?: string | null;
   unitName?: string | null;
   unitAbrev?: string | null;
+  /** Step of + and − on Conteo for the product's unit: 1 or 0.5. */
+  unitCountStep?: number;
   minStock: number;
   imgUrl?: string | null;
   /** ISO weekdays (1 = lunes ... 7 = domingo) on which the product is compulsory. */

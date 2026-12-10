@@ -124,9 +124,10 @@ export async function seedCatalogue(actorId, data = menu) {
     const id = await insertIfMissingByName(
       'units',
       u.name,
-      `INSERT INTO units (name, abrev, sort_order, created_by, updated_by)
-       VALUES ($1, $2, $3, $4, $4) RETURNING id`,
-      [u.name, u.abrev, u.sortOrder, actorId],
+      // Same default as migration 027: kg and L step by 0,5 on Conteo, the rest by 1.
+      `INSERT INTO units (name, abrev, sort_order, count_step, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $5) RETURNING id`,
+      [u.name, u.abrev, u.sortOrder, ['kg', 'l'].includes(u.abrev.toLowerCase()) ? 0.5 : 1, actorId],
     );
     unitIds[u.abrev] = id;
     unitIds[u.name] = id;

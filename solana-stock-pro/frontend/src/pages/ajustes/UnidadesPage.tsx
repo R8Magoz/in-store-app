@@ -6,6 +6,54 @@ import { Dialog } from '../../components/Dialog';
 import { Field } from '../../components/Field';
 import { COLOR_TOKENS } from '../admin/catalogo/colorTokens';
 
+const STEP_OPTIONS = [
+  { value: 1, label: '1' },
+  { value: 0.5, label: '0,5' },
+] as const;
+
+/** Segmented control for "Paso de + y −": 1 or 0,5. */
+function StepControl({
+  id,
+  unitName,
+  value,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  unitName?: string;
+  value: number;
+  disabled?: boolean;
+  onChange: (step: number) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <span id={id} className="text-sm text-text-muted" aria-hidden="true">
+        Paso de + y −
+      </span>
+      <div
+        className="inline-flex rounded-xl border border-border bg-sal p-1 gap-1"
+        role="group"
+        aria-label={unitName ? `Paso de + y − de ${unitName}` : 'Paso de + y −'}
+      >
+        {STEP_OPTIONS.map((opt) => (
+          <button
+            key={opt.value}
+            type="button"
+            disabled={disabled}
+            className={`min-h-[var(--target-min)] min-w-[var(--target-min)] px-3 rounded-lg text-sm font-semibold ${
+              value === opt.value ? 'bg-azulejo-strong text-sal' : 'text-text-muted'
+            }`}
+            aria-pressed={value === opt.value}
+            onClick={() => onChange(opt.value)}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 type DeactivateTarget =
   | { kind: 'unit'; item: Unit }
   | { kind: 'family'; item: Family };
@@ -17,6 +65,8 @@ export default function UnidadesPage() {
   const [defaultMinStock, setDefaultMinStock] = useState('0');
   const [unitName, setUnitName] = useState('');
   const [unitAbrev, setUnitAbrev] = useState('');
+  const [unitStep, setUnitStep] = useState(1);
+  const [stepBusyId, setStepBusyId] = useState<string | null>(null);
   const [familyName, setFamilyName] = useState('');
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -44,6 +94,22 @@ export default function UnidadesPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function changeStep(u: Unit, step: number) {
+    if ((u.countStep ?? 1) === step) return;
+    setStepBusyId(u.id);
+    setErr('');
+    setMsg('');
+    try {
+      await catalogueApi.patchUnit(u.id, { countStep: step });
+      setUnits((prev) => prev.map((x) => (x.id === u.id ? { ...x, countStep: step } : x)));
+      setMsg(`Paso de ${u.name} guardado`);
+    } catch (e) {
+      setErr(userFacingApiError(e, 'No se pudo guardar el paso'));
+    } finally {
+      setStepBusyId(null);
+    }
+  }
 
   async function confirmDeactivate() {
     if (!deactivateTarget) return;
@@ -131,11 +197,25 @@ export default function UnidadesPage() {
         </h2>
         <ul className="divide-y divide-border-light border border-border rounded-xl overflow-hidden">
           {units.map((u) => (
-            <li key={u.id} className="flex flex-wrap items-center gap-2 px-3 py-2 min-h-[var(--target-min)]">
-              <span className="flex-1 text-sm font-semibold text-text">
+            <li
+              key={u.id}
+              className="flex flex-wrap items-center gap-2 px-3 py-2 min-h-[var(--target-min)]"
+              data-unit-abrev={u.abrev}
+            >
+              {/* Phone: name on its own line, then the step control and Desactivar. */}
+              <span className="w-full sm:w-auto sm:flex-1 text-sm font-semibold text-text">
                 {u.name} ({u.abrev})
                 {u.isActive === false ? ' · inactiva' : ''}
               </span>
+              {u.isActive !== false ? (
+                <StepControl
+                  id={`paso-${u.id}`}
+                  unitName={u.name}
+                  value={u.countStep ?? 1}
+                  disabled={stepBusyId === u.id}
+                  onChange={(step) => void changeStep(u, step)}
+                />
+              ) : null}
               {u.isActive !== false ? (
                 <Button type="button" variant="danger" onClick={() => setDeactivateTarget({ kind: 'unit', item: u })}>
                   Desactivar
@@ -144,9 +224,19 @@ export default function UnidadesPage() {
             </li>
           ))}
         </ul>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
           <Field id="nueva-unidad-nombre" label="Nombre" value={unitName} onChange={(e) => setUnitName(e.target.value)} />
           <Field id="nueva-unidad-abrev" label="Abrev." value={unitAbrev} onChange={(e) => setUnitAbrev(e.target.value)} />
+          <Field
+            id="nueva-unidad-paso"
+            as="select"
+            label="Paso de + y −"
+            value={String(unitStep)}
+            onChange={(e) => setUnitStep(Number(e.target.value))}
+          >
+            <option value="1">1</option>
+            <option value="0.5">0,5</option>
+          </Field>
           <Button
             type="button"
             loading={busy}
@@ -155,9 +245,10 @@ export default function UnidadesPage() {
               setBusy(true);
               setErr('');
               try {
-                await catalogueApi.createUnit({ name: unitName.trim(), abrev: unitAbrev.trim() });
+                await catalogueApi.createUnit({ name: unitName.trim(), abrev: unitAbrev.trim(), countStep: unitStep });
                 setUnitName('');
                 setUnitAbrev('');
+                setUnitStep(1);
                 await load();
               } catch (e) {
                 setErr(userFacingApiError(e, 'No se pudo crear la unidad'));
