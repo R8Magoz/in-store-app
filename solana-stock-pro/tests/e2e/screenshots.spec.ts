@@ -79,6 +79,18 @@ if (onlyPrefixes.length) {
   indexLines.splice(4, 0, `Filtered to screens starting with: ${onlyPrefixes.join(', ')}.`);
 }
 
+/** Optional viewport filter: SCREENSHOT_VIEWPORTS="phone,laptop". */
+const onlyViewports = (process.env.SCREENSHOT_VIEWPORTS || '')
+  .split(',')
+  .map((v) => v.trim())
+  .filter(Boolean);
+const CAPTURE_VIEWPORTS = onlyViewports.length
+  ? VIEWPORTS.filter((vp) => onlyViewports.includes(vp.id))
+  : VIEWPORTS;
+if (onlyViewports.length) {
+  indexLines.splice(4, 0, `Viewports filtered to: ${onlyViewports.join(', ')}.`);
+}
+
 async function shot(
   page: Page,
   screen: string,
@@ -92,7 +104,7 @@ async function shot(
     await page.setViewportSize({ width: laptop.width, height: laptop.height });
     return;
   }
-  for (const vp of VIEWPORTS) {
+  for (const vp of CAPTURE_VIEWPORTS) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.waitForTimeout(120);
     const file = `${screen}--${state}--${vp.id}.png`;
@@ -104,6 +116,9 @@ async function shot(
     }
     indexLines.push(`| \`${file}\` | ${opts.note || `${screen} / ${state}`} |`);
   }
+  // Always leave the laptop viewport, also when the viewport list is filtered.
+  const laptop = VIEWPORTS[VIEWPORTS.length - 1];
+  await page.setViewportSize({ width: laptop.width, height: laptop.height });
 }
 
 async function ensureOpenSession(page: Page) {
@@ -915,6 +930,77 @@ test('design review screenshot set', async ({ page, context }) => {
     await shot(page, '16-cabecera-textos', 'ajustes-admin', {
       clip: page.locator('header').first(),
       note: 'Ajustes header for an admin: "Ajustes" / name, Volver al conteo',
+    });
+  }
+
+  // ── 17 Proveedores por producto ─────────────────────────────────────────
+  {
+    // Admin session from section 16.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/ajustes/productos');
+    await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible({ timeout: 15_000 });
+    const sinProveedor = page
+      .getByRole('group', { name: 'Filtrar por estado' })
+      .getByRole('button', { name: /^Sin proveedor \(\d+\)$/ });
+    await sinProveedor.click();
+    await expect(sinProveedor).toHaveAttribute('aria-pressed', 'true');
+    await shot(page, '17-proveedores', 'filtro-sin-proveedor', {
+      fullPage: false,
+      note: 'Productos filtered to "Sin proveedor (N)": full names; Sin foto and Sin proveedor cues after the second line',
+    });
+
+    const boxes = page.getByRole('checkbox', { name: /^Seleccionar / });
+    const n = Math.min(3, await boxes.count());
+    if (n > 0) {
+      for (let i = 0; i < n; i++) await boxes.nth(i).check();
+      await page.getByRole('button', { name: 'Asignar proveedor' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByRole('heading', { name: 'Asignar proveedor' })).toBeVisible();
+      await dialog.getByRole('radio').first().check();
+      await shot(page, '17-proveedores', 'dialogo-asignar', {
+        fullPage: false,
+        note: 'Asignar proveedor dialog: search, active suppliers, "Asignar a N productos"',
+      });
+      await dialog.getByRole('button', { name: /^Asignar a \d+ productos?$/ }).click();
+      await expect(page.getByText(/^Proveedor asignado a \d+ productos?$/)).toBeVisible({ timeout: 10_000 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shot(page, '17-proveedores', 'toast-deshacer', {
+        fullPage: false,
+        note: 'Toast "Proveedor asignado a N productos" with Deshacer (10 s)',
+      });
+      await page.getByRole('button', { name: 'Deshacer' }).click();
+      await expect(page.getByText('Cambio deshecho')).toBeVisible({ timeout: 10_000 });
+    } else {
+      gaps.push('17-proveedores dialogo-asignar / toast-deshacer: no product without supplier');
+    }
+
+    await page.getByRole('button', { name: 'Activos', exact: true }).click();
+    await page.locator('[data-product-name="Harina de fuerza"]').locator('button').nth(1).click();
+    await expect(page.locator('#producto-proveedor')).toBeVisible({ timeout: 8_000 });
+    await page.locator('#producto-proveedor').scrollIntoViewIfNeeded();
+    await shot(page, '17-proveedores', 'formulario-producto', {
+      fullPage: false,
+      note: 'Product form: "Proveedor" field with the active suppliers and "Sin proveedor"',
+    });
+
+    // Conteo with suppliers on the info line (admin view), then the Tienda view.
+    await ensureOpenSession(page);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('article[data-name]').first()).toBeVisible({ timeout: 20_000 });
+    await shot(page, '17-proveedores', 'conteo-con-proveedor', {
+      fullPage: false,
+      note: 'Conteo (admin): supplier as the last, faint item of the info line; no Sin foto cue for any role',
+    });
+
+    await logoutViaUi(page);
+    await login(page, userEmail, userPassword);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('article[data-name]').first()).toBeVisible({ timeout: 20_000 });
+    await shot(page, '17-proveedores', 'conteo-tienda', {
+      fullPage: false,
+      note: 'Conteo as Tienda: no Sin foto or Sin proveedor cues',
     });
   }
 

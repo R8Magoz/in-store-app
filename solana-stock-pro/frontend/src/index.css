@@ -495,6 +495,50 @@
     object-fit: contain;
   }
 
+  /*
+   * Conteo info line (a flex row with container-type inline-size): the supplier is the last
+   * item and may never add a line. Pure CSS, no JavaScript per card:
+   * - the box takes only the space left on the current line (flex-basis 0, gap cancelled);
+   * - a line-tall ::before item sends a name that does not fit onto the box's hidden 2nd line;
+   * - if the box itself lands alone on a new line (the text before it already filled the
+   *   line), the container query makes ::before full width, so the name is hidden there too,
+   *   and the negative bottom margin keeps that empty line from adding height.
+   */
+  .conteo-info {
+    container-type: inline-size;
+  }
+
+  .conteo-info-supplier {
+    flex: 1 1 0;
+    min-width: 0;
+    margin-left: -0.5rem;
+    align-self: flex-start;
+    margin-bottom: -1.25rem;
+    margin-bottom: -1lh;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    height: 1.25rem;
+    height: 1lh;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .conteo-info-supplier::before {
+    content: '';
+    height: 1.25rem;
+    height: 1lh;
+    /* 0 when the box shares the line, 100% when it is alone on it (box as wide as the row). */
+    width: clamp(0px, (1px - (100cqw - 100%)) * 100000, 100%);
+  }
+
+  .conteo-info-supplier > span {
+    flex: none;
+    white-space: nowrap;
+    /* Same spacing as the " · " separators inside the text before it. */
+    padding-left: 0.25rem;
+  }
+
   /* App header logo: no padding, 36px tall (32px below 640px), keeps its aspect ratio. */
   .logo-header {
     display: inline-flex;

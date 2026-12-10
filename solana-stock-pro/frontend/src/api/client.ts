@@ -217,7 +217,12 @@ export type ProductHit = {
   notes?: string | null;
   isActive?: boolean;
   hasMovements?: boolean;
+  /** Admin list only: the preferred supplier, or null ("Sin proveedor"). */
+  preferredSupplierId?: string | null;
+  preferredSupplierName?: string | null;
 };
+
+export type PreferredSupplierItem = { productId: string; supplierId: string | null };
 
 export type Employee = {
   id: string;
@@ -440,6 +445,16 @@ export const catalogueApi = {
     api<{ product: Product }>(`/api/products/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteProduct: (id: string) => api<{ product: Product }>(`/api/products/${id}`, { method: 'DELETE' }),
   /** Bulk "Días obligatorios…"; `items` restores per-product values (undo). Returns previous values. */
+  setPreferredSupplier: (
+    body:
+      | { productIds: string[]; supplierId: string }
+      | { items: PreferredSupplierItem[]; removeLinks?: { productId: string; supplierId: string }[] },
+  ) =>
+    api<{
+      updated: number;
+      previous: PreferredSupplierItem[];
+      created: { productId: string; supplierId: string }[];
+    }>('/api/products/preferred-supplier', { method: 'POST', body: JSON.stringify(body) }),
   setCompulsoryDays: (
     body:
       | { productIds: string[]; compulsoryDays: number[] }

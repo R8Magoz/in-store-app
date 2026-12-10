@@ -159,6 +159,8 @@ function mapProduct(row, { includeAdminFields = false } = {}) {
     product.notes = row.notes;
     product.countOrder = row.count_order != null ? Number(row.count_order) : 0;
     product.hasMovements = Boolean(row.has_movements);
+    product.preferredSupplierId = row.preferred_supplier_id ?? null;
+    product.preferredSupplierName = row.preferred_supplier_name ?? null;
   }
   return product;
 }
@@ -169,10 +171,18 @@ async function loadProductRow(client, id) {
             p.notes, p.is_active, p.compulsory_days, p.count_order,
             u.name AS unit_name, u.abrev AS unit_abrev,
             f.name AS family_name, f.color_token AS family_color_token,
-            EXISTS (SELECT 1 FROM stock_movements sm WHERE sm.product_id = p.id) AS has_movements
+            EXISTS (SELECT 1 FROM stock_movements sm WHERE sm.product_id = p.id) AS has_movements,
+            pref.supplier_id AS preferred_supplier_id, pref.supplier_name AS preferred_supplier_name
      FROM products p
      LEFT JOIN units u ON u.id = p.unit_base_id
      LEFT JOIN families f ON f.id = p.family_id
+     LEFT JOIN LATERAL (
+       SELECT ps.supplier_id, sup.name AS supplier_name
+       FROM product_suppliers ps
+       JOIN suppliers sup ON sup.id = ps.supplier_id
+       WHERE ps.product_id = p.id AND ps.is_preferred = TRUE
+       LIMIT 1
+     ) pref ON TRUE
      WHERE p.id = $1`,
     [id],
   );
@@ -268,6 +278,33 @@ async function replaceProductSuppliers(client, productId, links, userId) {
   }
 
   return normalized;
+}
+
+/**
+ * Makes supplierId the product's only preferred supplier, or clears it (supplierId null).
+ * Reuses an existing link; otherwise adds a minimal link (conversion 1, no price).
+ * Returns { created } so an undo can remove a link it added.
+ */
+async function setPreferredSupplier(client, productId, supplierId, userId) {
+  await client.query(
+    `UPDATE product_suppliers SET is_preferred = FALSE, updated_at = now(), updated_by = $2
+     WHERE product_id = $1 AND is_preferred = TRUE`,
+    [productId, userId],
+  );
+  if (!supplierId) return { created: false };
+  const { rowCount } = await client.query(
+    `UPDATE product_suppliers SET is_preferred = TRUE, updated_at = now(), updated_by = $3
+     WHERE product_id = $1 AND supplier_id = $2`,
+    [productId, supplierId, userId],
+  );
+  if (rowCount > 0) return { created: false };
+  await client.query(
+    `INSERT INTO product_suppliers (
+       product_id, supplier_id, conversion_to_base, purchase_multiple, is_preferred, created_by, updated_by
+     ) VALUES ($1, $2, 1, 1, TRUE, $3, $3)`,
+    [productId, supplierId, userId],
+  );
+  return { created: true };
 }
 
 async function reorderByIds(client, table, ids, userId) {
@@ -968,10 +1005,18 @@ router.get('/products', requireAuth, async (req, res, next) => {
                       p.count_order,
                       u.name AS unit_name, u.abrev AS unit_abrev,
                       f.name AS family_name, f.color_token AS family_color_token,
-                      EXISTS (SELECT 1 FROM stock_movements sm WHERE sm.product_id = p.id) AS has_movements
+                      EXISTS (SELECT 1 FROM stock_movements sm WHERE sm.product_id = p.id) AS has_movements,
+                      pref.supplier_id AS preferred_supplier_id, pref.supplier_name AS preferred_supplier_name
                FROM products p
                LEFT JOIN units u ON u.id = p.unit_base_id
                LEFT JOIN families f ON f.id = p.family_id
+               LEFT JOIN LATERAL (
+                 SELECT ps.supplier_id, sup.name AS supplier_name
+                 FROM product_suppliers ps
+                 JOIN suppliers sup ON sup.id = ps.supplier_id
+                 WHERE ps.product_id = p.id AND ps.is_preferred = TRUE
+                 LIMIT 1
+               ) pref ON TRUE
                WHERE 1=1`;
     if (!includeInactive) {
       sql += ` AND p.is_active = TRUE`;
@@ -1136,6 +1181,102 @@ router.post('/products/compulsory-days', requireAuth, requireAdmin, async (req, 
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
     if (e.code === '22P02') return res.status(400).json({ error: 'Producto no válido' });
+    next(e);
+  } finally {
+    client.release();
+  }
+});
+
+/**
+ * Bulk "Asignar proveedor": { productIds, supplierId } makes one active supplier the preferred
+ * supplier of several products. Undo: { items: [{ productId, supplierId|null }], removeLinks:
+ * [{ productId, supplierId }] } restores each previous preferred supplier (or none) and removes
+ * the links the assign added. Never writes a price.
+ */
+router.post('/products/preferred-supplier', requireAuth, requireAdmin, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const undo = Array.isArray(req.body?.items);
+    let items;
+    if (undo) {
+      items = req.body.items.map((it) => ({
+        productId: it?.productId ? String(it.productId) : '',
+        supplierId: it?.supplierId ? String(it.supplierId) : null,
+      }));
+    } else {
+      const supplierId = req.body?.supplierId ? String(req.body.supplierId) : '';
+      if (!supplierId) return res.status(400).json({ error: 'Elige un proveedor' });
+      const ids = Array.isArray(req.body?.productIds) ? req.body.productIds : [];
+      items = ids.map((productId) => ({ productId: String(productId), supplierId }));
+    }
+    if (items.length === 0) return res.status(400).json({ error: 'Elige al menos un producto' });
+    if (items.some((it) => !it.productId)) return res.status(400).json({ error: 'Producto no válido' });
+    const removeLinks = undo && Array.isArray(req.body?.removeLinks) ? req.body.removeLinks : [];
+
+    await client.query('BEGIN');
+    const ids = [...new Set(items.map((it) => it.productId))];
+    const { rows: found } = await client.query(
+      `SELECT id FROM products WHERE id = ANY ($1::uuid[]) FOR UPDATE`,
+      [ids],
+    );
+    if (found.length !== ids.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Producto no encontrado' });
+    }
+    const supplierIds = [...new Set(items.map((it) => it.supplierId).filter(Boolean))];
+    if (supplierIds.length) {
+      const { rows: sups } = await client.query(
+        `SELECT id, is_active FROM suppliers WHERE id = ANY ($1::uuid[])`,
+        [supplierIds],
+      );
+      if (sups.length !== supplierIds.length) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Proveedor no encontrado' });
+      }
+      // Undo may restore a supplier that was deactivated meanwhile; a new assign may not.
+      if (!undo && sups.some((r) => !r.is_active)) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Ese proveedor está desactivado' });
+      }
+    }
+    const { rows: before } = await client.query(
+      `SELECT p.id AS product_id, ps.supplier_id
+       FROM products p
+       LEFT JOIN product_suppliers ps ON ps.product_id = p.id AND ps.is_preferred = TRUE
+       WHERE p.id = ANY ($1::uuid[])`,
+      [ids],
+    );
+    const userId = actorUserId(req);
+    const created = [];
+    for (const it of items) {
+      const r = await setPreferredSupplier(client, it.productId, it.supplierId, userId);
+      if (r.created) created.push({ productId: it.productId, supplierId: it.supplierId });
+    }
+    for (const link of removeLinks) {
+      if (!link?.productId || !link?.supplierId) continue;
+      await client.query(
+        `DELETE FROM product_suppliers
+         WHERE product_id = $1 AND supplier_id = $2 AND is_preferred = FALSE`,
+        [String(link.productId), String(link.supplierId)],
+      );
+    }
+    await writeAudit({
+      actorUserId: userId,
+      action: ACTIONS.PRODUCT_UPDATED,
+      entityType: 'product',
+      entityId: null,
+      metadata: { bulkPreferredSupplier: items, undo },
+      req,
+    });
+    await client.query('COMMIT');
+    res.json({
+      updated: items.length,
+      previous: before.map((r) => ({ productId: r.product_id, supplierId: r.supplier_id ?? null })),
+      created,
+    });
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (e.code === '22P02') return res.status(400).json({ error: 'Producto o proveedor no válido' });
     next(e);
   } finally {
     client.release();

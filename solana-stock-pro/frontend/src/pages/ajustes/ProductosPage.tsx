@@ -18,7 +18,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Family, Product, Supplier, Unit } from '../../api/client';
+import type { Family, PreferredSupplierItem, Product, ProductSupplierLink, Supplier, Unit } from '../../api/client';
 import { catalogueApi, settingsApi, userFacingApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { Button } from '../../components/Button';
@@ -48,7 +48,23 @@ type SortableRowProps = {
 function productMetaLine(p: Product): string {
   const unit = p.unitAbrev || 'sin unidad';
   const min = `mín. ${p.minStock ?? 0}`;
-  return `${unit} · ${min} · ${compulsoryDaysText(p.compulsoryDays ?? ALL_DAYS)}`;
+  const parts = [unit, min, compulsoryDaysText(p.compulsoryDays ?? ALL_DAYS)];
+  if (p.preferredSupplierName) parts.push(p.preferredSupplierName);
+  return parts.join(' · ');
+}
+
+/** Quiet admin cue on a product row, same style for "Sin foto" and "Sin proveedor". */
+function RowCue({ label }: { label: string }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-text-muted" title={label}>
+      <span className="inline-block w-1.5 h-1.5 rounded-full bg-pending-text" aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
+
+function hasSupplier(p: Product) {
+  return Boolean(p.preferredSupplierId);
 }
 
 function productosText(n: number) {
@@ -113,20 +129,16 @@ function SortableProductRow({ product: p, mode, selected, checked, onToggleCheck
         className={`flex-1 min-w-0 text-left min-h-[var(--target-min)] px-2 rounded-xl ${selected ? 'bg-alpha-teja-7' : ''}`}
         onClick={() => onEdit(p.id)}
       >
-        {/* Two lines at most: name, then unit · minimum · compulsory days. */}
-        <span className="flex items-center gap-2 min-w-0">
-          <span className="block font-semibold text-text truncate">{p.name}</span>
-          {!p.imgUrl ? (
-            <span
-              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-text-muted"
-              title="Sin foto"
-            >
-              <span className="inline-block w-1.5 h-1.5 rounded-full bg-pending-text" aria-hidden="true" />
-              Sin foto
-            </span>
-          ) : null}
+        {/* Name in full (never truncated), then unit · minimum · days · supplier and the admin cues;
+            the cues move to a third line when they do not fit. */}
+        <span className="block font-semibold text-text break-words" data-testid="producto-nombre">
+          {p.name}
         </span>
-        <span className="block text-sm text-text-muted truncate">{productMetaLine(p)}</span>
+        <span className="flex flex-wrap items-center gap-x-2 text-sm text-text-muted">
+          <span className="min-w-0 break-words">{productMetaLine(p)}</span>
+          {!p.imgUrl ? <RowCue label="Sin foto" /> : null}
+          {!hasSupplier(p) ? <RowCue label="Sin proveedor" /> : null}
+        </span>
       </button>
       <Button
         type="button"
@@ -176,7 +188,16 @@ const emptyDraft = (defaultMin = '0'): Draft => ({
   imgUrl: null,
 });
 
-type Filter = 'activos' | 'inactivos';
+type Filter = 'activos' | 'inactivos' | 'sin-proveedor';
+
+type UndoState =
+  | { kind: 'days'; message: string; previous: { productId: string; compulsoryDays: number[] }[] }
+  | {
+      kind: 'supplier';
+      message: string;
+      previous: PreferredSupplierItem[];
+      created: { productId: string; supplierId: string }[];
+    };
 
 export default function ProductosPage() {
   const { policy } = useAuth();
@@ -187,6 +208,8 @@ export default function ProductosPage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft());
+  // Every supplier link of the product being edited, so saving keeps the non-preferred ones.
+  const [links, setLinks] = useState<ProductSupplierLink[]>([]);
   const [originalUnitId, setOriginalUnitId] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [err, setErr] = useState('');
@@ -212,10 +235,12 @@ export default function ProductosPage() {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkDays, setBulkDays] = useState<number[]>([...ALL_DAYS]);
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [undo, setUndo] = useState<{
-    message: string;
-    previous: { productId: string; compulsoryDays: number[] }[];
-  } | null>(null);
+  const [undo, setUndo] = useState<UndoState | null>(null);
+  // Bulk "Asignar proveedor"
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [assignSearch, setAssignSearch] = useState('');
+  const [assignSupplierId, setAssignSupplierId] = useState('');
+  const [assignBusy, setAssignBusy] = useState(false);
   const undoTimer = useRef<number | null>(null);
 
   useEffect(
@@ -264,10 +289,21 @@ export default function ProductosPage() {
       const active = p.isActive !== false;
       if (filter === 'activos' && !active) return false;
       if (filter === 'inactivos' && active) return false;
+      if (filter === 'sin-proveedor' && (!active || hasSupplier(p))) return false;
       if (!q) return true;
       return p.name.toLowerCase().includes(q) || (p.familyName || '').toLowerCase().includes(q);
     });
   }, [products, search, filter]);
+
+  const sinProveedorCount = useMemo(
+    () => (products || []).filter((p) => p.isActive !== false && !hasSupplier(p)).length,
+    [products],
+  );
+
+  const assignOptions = useMemo(() => {
+    const q = assignSearch.trim().toLowerCase();
+    return suppliers.filter((sup) => !q || sup.name.toLowerCase().includes(q));
+  }, [suppliers, assignSearch]);
 
   const groups = useMemo(() => {
     const map = new Map<string, { id: string; name: string; products: Product[] }>();
@@ -284,6 +320,7 @@ export default function ProductosPage() {
   function openNew() {
     setSelectedId(null);
     setDraft(emptyDraft(defaultMinStock));
+    setLinks([]);
     setOriginalUnitId('');
     setHasMovements(false);
     setToast('');
@@ -297,7 +334,9 @@ export default function ProductosPage() {
     setBusy(true);
     try {
       const { product } = await catalogueApi.getProduct(id);
-      const preferred = product.suppliers?.find((s) => s.isPreferred) || product.suppliers?.[0];
+      // Only the preferred link counts as the product's supplier; none means "Sin proveedor".
+      const preferred = product.suppliers?.find((s) => s.isPreferred);
+      setLinks(product.suppliers || []);
       setSelectedId(id);
       setHasMovements(Boolean(product.hasMovements));
       setOriginalUnitId(product.unitBaseId || '');
@@ -348,10 +387,39 @@ export default function ProductosPage() {
     }
   }
 
+  /** Keeps every existing link; only the preferred flag and the chosen link's pack fields change. */
+  function supplierLinksForSave() {
+    const chosen = draft.supplierId;
+    const out = links.map((l) => ({
+      supplierId: l.supplierId,
+      purchaseFormat: l.purchaseFormat ?? null,
+      purchaseUnitId: l.purchaseUnitId ?? null,
+      conversionToBase:
+        l.supplierId === chosen ? Number(draft.conversionToBase) || 1 : Number(l.conversionToBase) || 1,
+      purchaseMultiple:
+        l.supplierId === chosen ? Number(draft.purchaseMultiple) || 1 : Number(l.purchaseMultiple) || 1,
+      supplierSku: l.supplierSku ?? null,
+      isPreferred: l.supplierId === chosen,
+    }));
+    if (chosen && !out.some((l) => l.supplierId === chosen)) {
+      out.push({
+        supplierId: chosen,
+        purchaseFormat: null,
+        purchaseUnitId: null,
+        conversionToBase: Number(draft.conversionToBase) || 1,
+        purchaseMultiple: Number(draft.purchaseMultiple) || 1,
+        supplierSku: null,
+        isPreferred: true,
+      });
+    }
+    return out;
+  }
+
   async function persistSave() {
     setBusy(true);
     setErr('');
     setToast('');
+    const supplierLinks = supplierLinksForSave();
     try {
       const body: Record<string, unknown> = {
         name: draft.name.trim(),
@@ -361,16 +429,7 @@ export default function ProductosPage() {
         compulsoryDays: draft.compulsoryDays,
         imgUrl: draft.imgUrl,
         isActive: draft.isActive,
-        suppliers: draft.supplierId
-          ? [
-              {
-                supplierId: draft.supplierId,
-                conversionToBase: Number(draft.conversionToBase) || 1,
-                purchaseMultiple: Number(draft.purchaseMultiple) || 1,
-                isPreferred: true,
-              },
-            ]
-          : [],
+        suppliers: supplierLinks,
       };
       if (selectedId) {
         await catalogueApi.patchProduct(selectedId, body);
@@ -381,6 +440,7 @@ export default function ProductosPage() {
         setSelectedId(product.id);
         setToast('Producto creado');
       }
+      setLinks(supplierLinks);
       setUnitConfirmOpen(false);
       await load();
     } catch (ex) {
@@ -409,10 +469,42 @@ export default function ProductosPage() {
     });
   }
 
-  function showUndo(message: string, previous: { productId: string; compulsoryDays: number[] }[]) {
+  function showUndo(next: UndoState) {
     if (undoTimer.current) window.clearTimeout(undoTimer.current);
-    setUndo({ message, previous });
+    setUndo(next);
     undoTimer.current = window.setTimeout(() => setUndo(null), UNDO_MS);
+  }
+
+  function openAssign() {
+    setAssignSearch('');
+    setAssignSupplierId('');
+    setAssignOpen(true);
+  }
+
+  async function applyAssign() {
+    const ids = [...checkedIds];
+    if (ids.length === 0 || !assignSupplierId) return;
+    setAssignBusy(true);
+    setErr('');
+    try {
+      const { previous, created } = await catalogueApi.setPreferredSupplier({
+        productIds: ids,
+        supplierId: assignSupplierId,
+      });
+      setAssignOpen(false);
+      setCheckedIds(new Set());
+      showUndo({
+        kind: 'supplier',
+        message: `Proveedor asignado a ${productosText(ids.length)}`,
+        previous,
+        created,
+      });
+      await load();
+    } catch (e) {
+      setErr(userFacingApiError(e, 'No se pudo asignar el proveedor'));
+    } finally {
+      setAssignBusy(false);
+    }
   }
 
   async function applyBulkDays() {
@@ -424,7 +516,7 @@ export default function ProductosPage() {
       const { previous } = await catalogueApi.setCompulsoryDays({ productIds: ids, compulsoryDays: bulkDays });
       setBulkOpen(false);
       setCheckedIds(new Set());
-      showUndo(`Días obligatorios cambiados en ${productosText(ids.length)}.`, previous);
+      showUndo({ kind: 'days', message: `Días obligatorios cambiados en ${productosText(ids.length)}.`, previous });
       await load();
     } catch (e) {
       setErr(userFacingApiError(e, 'No se pudieron cambiar los días obligatorios'));
@@ -433,14 +525,18 @@ export default function ProductosPage() {
     }
   }
 
-  async function undoBulkDays() {
+  async function undoBulk() {
     if (!undo) return;
-    const previous = undo.previous;
+    const current = undo;
     if (undoTimer.current) window.clearTimeout(undoTimer.current);
     setUndo(null);
     setErr('');
     try {
-      await catalogueApi.setCompulsoryDays({ items: previous });
+      if (current.kind === 'days') {
+        await catalogueApi.setCompulsoryDays({ items: current.previous });
+      } else {
+        await catalogueApi.setPreferredSupplier({ items: current.previous, removeLinks: current.created });
+      }
       setToast('Cambio deshecho');
       await load();
     } catch (e) {
@@ -635,7 +731,7 @@ export default function ProductosPage() {
       <Field
         id="producto-proveedor"
         as="select"
-        label="Proveedor preferido"
+        label="Proveedor"
         value={draft.supplierId}
         onChange={(e) => setDraft((d) => ({ ...d, supplierId: e.target.value }))}
       >
@@ -710,7 +806,7 @@ export default function ProductosPage() {
               <button
                 type="button"
                 className="min-h-[var(--target-min)] px-2 font-semibold underline"
-                onClick={() => void undoBulkDays()}
+                onClick={() => void undoBulk()}
               >
                 Deshacer
               </button>
@@ -729,26 +825,30 @@ export default function ProductosPage() {
             placeholder="Nombre o familia"
           />
           <div
-            className="inline-flex rounded-xl border border-border bg-sal p-1 gap-1"
+            className="inline-flex flex-wrap rounded-xl border border-border bg-sal p-1 gap-1"
             role="group"
             aria-label="Filtrar por estado"
           >
-            {(['activos', 'inactivos'] as const).map((key) => (
+            {(['activos', 'inactivos', 'sin-proveedor'] as const).map((key) => (
               <button
                 key={key}
                 type="button"
-                className={`min-h-[var(--target-min)] px-3 rounded-lg text-sm font-semibold ${
+                className={`min-h-[var(--target-min)] px-3 rounded-lg text-sm font-semibold whitespace-nowrap ${
                   filter === key ? 'bg-azulejo-strong text-sal' : 'text-text-muted'
                 }`}
                 aria-pressed={filter === key}
                 onClick={() => setFilter(key)}
               >
-                {key === 'activos' ? 'Activos' : 'Inactivos'}
+                {key === 'activos'
+                  ? 'Activos'
+                  : key === 'inactivos'
+                    ? 'Inactivos'
+                    : `Sin proveedor (${sinProveedorCount})`}
               </button>
             ))}
           </div>
 
-          {filter === 'activos' ? (
+          {filter !== 'inactivos' ? (
             <div className="flex gap-2 md:hidden" role="group" aria-label="Acciones de la lista">
               {(
                 [
@@ -791,6 +891,9 @@ export default function ProductosPage() {
               >
                 Días obligatorios…
               </Button>
+              <Button type="button" variant="secondary" onClick={openAssign}>
+                Asignar proveedor
+              </Button>
               <Button type="button" variant="ghost" onClick={() => setCheckedIds(new Set())}>
                 Quitar selección
               </Button>
@@ -807,7 +910,7 @@ export default function ProductosPage() {
                 const familyId = group.id === 'sin-familia' ? null : group.id;
                 const ids = group.products.map((p) => p.id);
                 const listBody =
-                  filter === 'activos' ? (
+                  filter !== 'inactivos' ? (
                     <DndContext
                       sensors={sensors}
                       collisionDetection={closestCenter}
@@ -884,6 +987,49 @@ export default function ProductosPage() {
           <p className="text-base text-text">Para {productosText(checkedIds.size)}.</p>
           <CompulsoryDaysPicker idPrefix="bulk-dias" value={bulkDays} onChange={setBulkDays} />
           <p className="text-sm text-text-muted">{compulsoryDaysText(bulkDays)}</p>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={assignOpen}
+        title="Asignar proveedor"
+        onClose={() => (!assignBusy ? setAssignOpen(false) : undefined)}
+        secondaryAction={{ label: 'Cancelar', disabled: assignBusy, onClick: () => setAssignOpen(false) }}
+        primaryAction={{
+          label: checkedIds.size === 1 ? 'Asignar a 1 producto' : `Asignar a ${checkedIds.size} productos`,
+          loading: assignBusy,
+          disabled: assignBusy || !assignSupplierId,
+          onClick: () => void applyAssign(),
+        }}
+      >
+        <div className="space-y-3">
+          <Field
+            id="asignar-buscar"
+            label="Buscar proveedor"
+            value={assignSearch}
+            onChange={(e) => setAssignSearch(e.target.value)}
+          />
+          {assignOptions.length === 0 ? (
+            <p className="text-base text-text-muted">No hay proveedores activos con ese nombre.</p>
+          ) : (
+            <ul className="max-h-[45vh] overflow-y-auto rounded-xl border border-border divide-y divide-border-light" aria-label="Proveedores activos">
+              {assignOptions.map((sup) => (
+                <li key={sup.id}>
+                  <label className="flex items-center gap-3 min-h-[var(--target-min)] px-3 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="asignar-proveedor"
+                      value={sup.id}
+                      checked={assignSupplierId === sup.id}
+                      onChange={() => setAssignSupplierId(sup.id)}
+                      style={{ accentColor: 'var(--color-teja)' }}
+                    />
+                    <span className="text-base text-text">{sup.name}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </Dialog>
 

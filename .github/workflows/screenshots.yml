@@ -4,6 +4,7 @@ name: Screenshots
 # - Manual: Actions > Screenshots > Run workflow, with the PR number and optional screen prefixes.
 # - Automatic: on PRs carrying the `screenshots` label (when labelled and on each new push).
 #   To limit screens on a labelled PR, put a line like `screenshots-only: 02-,03-` in the PR description.
+#   To limit viewports, add a line like `screenshots-viewports: phone,laptop` (phone, tablet-p, tablet-l, laptop).
 #
 # Two jobs so the PR's own code never runs with a write token:
 #   capture  (read-only): runs the app against the test DB and uploads the PNGs + INDEX.md.
@@ -86,6 +87,10 @@ jobs:
             pr="$EVENT_PR"
             only=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^[[:space:]]*screenshots-only:[[:space:]]*//p' | head -1)
           fi
+          viewports=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^[[:space:]]*screenshots-viewports:[[:space:]]*//p' | head -1 | tr -d ' ')
+          if [ -n "$viewports" ] && ! printf '%s' "$viewports" | grep -Eq '^(phone|tablet-p|tablet-l|laptop)(,(phone|tablet-p|tablet-l|laptop))*$'; then
+            echo "::error::screenshots-viewports must be a comma list of phone, tablet-p, tablet-l, laptop; got '$viewports'"; exit 1
+          fi
           only=$(printf '%s' "$only" | tr -d ' ')
           if ! printf '%s' "$pr" | grep -Eq '^[0-9]+$'; then
             echo "::error::pr_number must be digits only, got '$pr'"; exit 1
@@ -95,6 +100,7 @@ jobs:
           fi
           echo "pr_number=$pr" >> "$GITHUB_OUTPUT"
           echo "only=$only" >> "$GITHUB_OUTPUT"
+          echo "viewports=$viewports" >> "$GITHUB_OUTPUT"
           echo "PR #$pr, screens: ${only:-all}"
 
       - uses: actions/checkout@v4
@@ -139,6 +145,7 @@ jobs:
         working-directory: solana-stock-pro
         env:
           SCREENSHOT_ONLY: ${{ steps.target.outputs.only }}
+          SCREENSHOT_VIEWPORTS: ${{ steps.target.outputs.viewports }}
           E2E_API_BASE: http://127.0.0.1:4000
         run: npm run screenshots
 
