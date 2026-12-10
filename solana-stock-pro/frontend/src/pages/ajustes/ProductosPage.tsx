@@ -21,23 +21,21 @@ import type { Family, Product, Supplier, Unit } from '../../api/client';
 import { catalogueApi, settingsApi, userFacingApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { Button } from '../../components/Button';
+import { CompulsoryDaysPicker } from '../../components/CompulsoryDaysPicker';
 import { Dialog } from '../../components/Dialog';
 import { Field } from '../../components/Field';
 import { ProductThumb } from '../../components/ProductThumb';
+import { Toast } from '../../components/Toast';
+import { ALL_DAYS, compulsoryDaysText } from '../../lib/compulsoryDays';
 
-const WEEKDAYS = [
-  { value: 0, label: 'Lunes' },
-  { value: 1, label: 'Martes' },
-  { value: 2, label: 'Miércoles' },
-  { value: 3, label: 'Jueves' },
-  { value: 4, label: 'Viernes' },
-  { value: 5, label: 'Sábado' },
-  { value: 6, label: 'Domingo' },
-];
+/** How long the bulk "Deshacer" stays available. */
+const UNDO_MS = 10_000;
 
 type SortableRowProps = {
   product: Product;
   selected: boolean;
+  checked: boolean;
+  onToggleChecked: (id: string) => void;
   onEdit: (id: string) => void;
   onMove: (id: string, dir: -1 | 1) => void;
 };
@@ -45,14 +43,14 @@ type SortableRowProps = {
 function productMetaLine(p: Product): string {
   const unit = p.unitAbrev || 'sin unidad';
   const min = `mín. ${p.minStock ?? 0}`;
-  if (p.countFrequency === 'weekly') {
-    const day = WEEKDAYS.find((d) => d.value === (p.countWeekday ?? 0));
-    return `${unit} · ${min} · ${day?.label || 'Semanal'}`;
-  }
-  return `${unit} · ${min} · Diaria`;
+  return `${unit} · ${min} · ${compulsoryDaysText(p.compulsoryDays ?? ALL_DAYS)}`;
 }
 
-function SortableProductRow({ product: p, selected, onEdit, onMove }: SortableRowProps) {
+function productosText(n: number) {
+  return n === 1 ? '1 producto' : `${n} productos`;
+}
+
+function SortableProductRow({ product: p, selected, checked, onToggleChecked, onEdit, onMove }: SortableRowProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver } = useSortable({
     id: p.id,
   });
@@ -91,6 +89,15 @@ function SortableProductRow({ product: p, selected, onEdit, onMove }: SortableRo
       >
         ⋮⋮
       </button>
+      <label className="shrink-0 min-h-[var(--target-min)] min-w-[var(--target-min)] flex items-center justify-center cursor-pointer">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={() => onToggleChecked(p.id)}
+          aria-label={`Seleccionar ${p.name}`}
+          style={{ accentColor: 'var(--color-teja)' }}
+        />
+      </label>
       <button
         type="button"
         className={`flex-1 text-left min-h-[var(--target-min)] px-2 rounded-xl ${selected ? 'bg-alpha-teja-7' : ''}`}
@@ -137,8 +144,7 @@ type Draft = {
   unitBaseId: string;
   familyId: string;
   minStock: string;
-  countFrequency: 'daily' | 'weekly';
-  countWeekday: string;
+  compulsoryDays: number[];
   supplierId: string;
   conversionToBase: string;
   purchaseMultiple: string;
@@ -151,8 +157,7 @@ const emptyDraft = (defaultMin = '0'): Draft => ({
   unitBaseId: '',
   familyId: '',
   minStock: defaultMin,
-  countFrequency: 'daily',
-  countWeekday: '0',
+  compulsoryDays: [...ALL_DAYS],
   supplierId: '',
   conversionToBase: '1',
   purchaseMultiple: '1',
@@ -181,6 +186,23 @@ export default function ProductosPage() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('activos');
   const [unitConfirmOpen, setUnitConfirmOpen] = useState(false);
+  // Bulk "Días obligatorios…"
+  const [checkedIds, setCheckedIds] = useState<Set<string>>(() => new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkDays, setBulkDays] = useState<number[]>([...ALL_DAYS]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [undo, setUndo] = useState<{
+    message: string;
+    previous: { productId: string; compulsoryDays: number[] }[];
+  } | null>(null);
+  const undoTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (undoTimer.current) window.clearTimeout(undoTimer.current);
+    },
+    [],
+  );
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -263,8 +285,7 @@ export default function ProductosPage() {
         unitBaseId: product.unitBaseId || '',
         familyId: product.familyId || '',
         minStock: String(product.minStock ?? 0),
-        countFrequency: product.countFrequency === 'weekly' ? 'weekly' : 'daily',
-        countWeekday: String(product.countWeekday ?? 0),
+        compulsoryDays: product.compulsoryDays ?? [...ALL_DAYS],
         supplierId: preferred?.supplierId || '',
         conversionToBase: String(preferred?.conversionToBase ?? 1),
         purchaseMultiple: String(preferred?.purchaseMultiple ?? 1),
@@ -316,8 +337,7 @@ export default function ProductosPage() {
         unitBaseId: draft.unitBaseId || null,
         familyId: draft.familyId || null,
         minStock: Number(draft.minStock),
-        countFrequency: draft.countFrequency,
-        countWeekday: draft.countFrequency === 'weekly' ? Number(draft.countWeekday) : null,
+        compulsoryDays: draft.compulsoryDays,
         imgUrl: draft.imgUrl,
         isActive: draft.isActive,
         suppliers: draft.supplierId
@@ -357,6 +377,54 @@ export default function ProductosPage() {
       return;
     }
     await persistSave();
+  }
+
+  function toggleChecked(id: string) {
+    setCheckedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function showUndo(message: string, previous: { productId: string; compulsoryDays: number[] }[]) {
+    if (undoTimer.current) window.clearTimeout(undoTimer.current);
+    setUndo({ message, previous });
+    undoTimer.current = window.setTimeout(() => setUndo(null), UNDO_MS);
+  }
+
+  async function applyBulkDays() {
+    const ids = [...checkedIds];
+    if (ids.length === 0) return;
+    setBulkBusy(true);
+    setErr('');
+    try {
+      const { previous } = await catalogueApi.setCompulsoryDays({ productIds: ids, compulsoryDays: bulkDays });
+      setBulkOpen(false);
+      setCheckedIds(new Set());
+      showUndo(`Días obligatorios cambiados en ${productosText(ids.length)}.`, previous);
+      await load();
+    } catch (e) {
+      setErr(userFacingApiError(e, 'No se pudieron cambiar los días obligatorios'));
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function undoBulkDays() {
+    if (!undo) return;
+    const previous = undo.previous;
+    if (undoTimer.current) window.clearTimeout(undoTimer.current);
+    setUndo(null);
+    setErr('');
+    try {
+      await catalogueApi.setCompulsoryDays({ items: previous });
+      setToast('Cambio deshecho');
+      await load();
+    } catch (e) {
+      setErr(userFacingApiError(e, 'No se pudo deshacer'));
+    }
   }
 
   async function persistOrder(next: Product[]) {
@@ -536,38 +604,11 @@ export default function ProductosPage() {
         onChange={(e) => setDraft((d) => ({ ...d, minStock: e.target.value }))}
       />
 
-      <Field
-        id="producto-freq"
-        as="select"
-        label="Frecuencia"
-        value={draft.countFrequency}
-        onChange={(e) =>
-          setDraft((d) => ({
-            ...d,
-            countFrequency: e.target.value === 'weekly' ? 'weekly' : 'daily',
-          }))
-        }
-      >
-        <option value="daily">Diaria</option>
-        <option value="weekly">Semanal</option>
-      </Field>
-
-      {draft.countFrequency === 'weekly' ? (
-        <Field
-          id="producto-weekday"
-          as="select"
-          label="Día de la semana"
-          value={draft.countWeekday}
-          onChange={(e) => setDraft((d) => ({ ...d, countWeekday: e.target.value }))}
-          required
-        >
-          {WEEKDAYS.map((d) => (
-            <option key={d.value} value={d.value}>
-              {d.label}
-            </option>
-          ))}
-        </Field>
-      ) : null}
+      <CompulsoryDaysPicker
+        idPrefix="producto-dias"
+        value={draft.compulsoryDays}
+        onChange={(days) => setDraft((d) => ({ ...d, compulsoryDays: days }))}
+      />
 
       <Field
         id="producto-proveedor"
@@ -624,7 +665,7 @@ export default function ProductosPage() {
         <div>
           <h1 className="text-2xl text-text">Productos</h1>
           <p className="text-base text-text-muted mt-1">
-            Unidad de conteo, mínimo, frecuencia y orden de recorrido.
+            Unidad de conteo, mínimo, días obligatorios y orden de recorrido.
           </p>
         </div>
         <Button type="button" onClick={openNew}>
@@ -638,6 +679,23 @@ export default function ProductosPage() {
         </p>
       ) : null}
       {toast ? <p className="text-base text-approved-text">{toast}</p> : null}
+      {undo ? (
+        <Toast
+          tone="success"
+          message={
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>{undo.message}</span>
+              <button
+                type="button"
+                className="min-h-[var(--target-min)] px-2 font-semibold underline"
+                onClick={() => void undoBulkDays()}
+              >
+                Deshacer
+              </button>
+            </span>
+          }
+        />
+      ) : null}
 
       <div className={`grid grid-cols-1 gap-6 ${formOpen ? 'xl:grid-cols-2' : ''}`}>
         <div className={`space-y-3 ${formOpen ? 'max-xl:hidden' : ''}`}>
@@ -668,6 +726,30 @@ export default function ProductosPage() {
             ))}
           </div>
 
+          {checkedIds.size > 0 ? (
+            <div
+              className="card flex flex-wrap items-center gap-2"
+              role="region"
+              aria-label="Productos seleccionados"
+            >
+              <p className="text-base text-text flex-1">
+                {checkedIds.size === 1 ? '1 seleccionado' : `${checkedIds.size} seleccionados`}
+              </p>
+              <Button
+                type="button"
+                onClick={() => {
+                  setBulkDays([...ALL_DAYS]);
+                  setBulkOpen(true);
+                }}
+              >
+                Días obligatorios…
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setCheckedIds(new Set())}>
+                Quitar selección
+              </Button>
+            </div>
+          ) : null}
+
           <div className="card p-0 overflow-hidden">
             {!products ? (
               <p className="px-4 py-3 text-text-muted">Cargando…</p>
@@ -691,6 +773,8 @@ export default function ProductosPage() {
                               key={p.id}
                               product={p}
                               selected={selectedId === p.id}
+                              checked={checkedIds.has(p.id)}
+                              onToggleChecked={toggleChecked}
                               onEdit={(id) => void openEdit(id)}
                               onMove={(id, dir) => void moveWithinFamily(id, dir)}
                             />
@@ -735,6 +819,25 @@ export default function ProductosPage() {
           </div>
         ) : null}
       </div>
+
+      <Dialog
+        open={bulkOpen}
+        title="Días obligatorios"
+        onClose={() => (!bulkBusy ? setBulkOpen(false) : undefined)}
+        secondaryAction={{ label: 'Cancelar', disabled: bulkBusy, onClick: () => setBulkOpen(false) }}
+        primaryAction={{
+          label: 'Aplicar',
+          loading: bulkBusy,
+          disabled: bulkBusy,
+          onClick: () => void applyBulkDays(),
+        }}
+      >
+        <div className="space-y-3">
+          <p className="text-base text-text">Para {productosText(checkedIds.size)}.</p>
+          <CompulsoryDaysPicker idPrefix="bulk-dias" value={bulkDays} onChange={setBulkDays} />
+          <p className="text-sm text-text-muted">{compulsoryDaysText(bulkDays)}</p>
+        </div>
+      </Dialog>
 
       <Dialog
         open={unitConfirmOpen}

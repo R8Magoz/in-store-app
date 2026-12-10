@@ -1,6 +1,6 @@
 import type { StockProduct } from '../../api/client';
 
-/** Madrid weekday 0=Sun … 6=Sat — matches products.count_weekday. */
+/** Madrid weekday 0=Sun … 6=Sat (see madridIsoWeekday for compulsory days). */
 export function madridWeekday(at = new Date()): number {
   const weekday = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Europe/Madrid',
@@ -18,30 +18,25 @@ export function madridWeekday(at = new Date()): number {
   return map[weekday] ?? 0;
 }
 
-export function isProductDueToday(product: StockProduct, weekday = madridWeekday()): boolean {
-  const freq = product.countFrequency === 'weekly' ? 'weekly' : 'daily';
-  if (freq === 'daily') return true;
-  return Number(product.countWeekday) === weekday;
+/** ISO weekday in Europe/Madrid: 1 = lunes ... 7 = domingo (matches product.compulsoryDays). */
+export function madridIsoWeekday(at = new Date()): number {
+  const d = madridWeekday(at);
+  return d === 0 ? 7 : d;
 }
 
-export function productsDueToday(products: StockProduct[]): StockProduct[] {
-  return productsDueOn(products, madridWeekday());
+/** Compulsory on that ISO weekday; otherwise optional (it can be counted but is not required). */
+export function isCompulsoryOn(product: StockProduct, isoWeekday: number): boolean {
+  return (product.compulsoryDays || []).map(Number).includes(isoWeekday);
 }
 
-/**
- * Products due on a given Madrid weekday. A count session uses its own start day
- * (`madridWeekday(new Date(session.startedAt))`), not today.
- */
-export function productsDueOn(products: StockProduct[], weekday: number): StockProduct[] {
-  return products
-    .filter((p) => isProductDueToday(p, weekday))
-    .slice()
-    .sort((a, b) => {
-      const ao = a.countOrder ?? 0;
-      const bo = b.countOrder ?? 0;
-      if (ao !== bo) return ao - bo;
-      return a.name.localeCompare(b.name, 'es');
-    });
+/** Every active product appears in every count, in walk order. */
+export function productsInCount(products: StockProduct[]): StockProduct[] {
+  return products.slice().sort((a, b) => {
+    const ao = a.countOrder ?? 0;
+    const bo = b.countOrder ?? 0;
+    if (ao !== bo) return ao - bo;
+    return a.name.localeCompare(b.name, 'es');
+  });
 }
 
 export function parseQty(raw: string): number | null {

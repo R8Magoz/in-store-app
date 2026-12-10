@@ -130,10 +130,9 @@ async function fillAllDueViaApi(page: Page, overrides: Record<string, number> = 
     id: string;
     name: string;
     quantity: number;
-    countFrequency?: string;
-    countWeekday?: number | null;
+    compulsoryDays?: number[];
   }[]) {
-    const due = p.countFrequency !== 'weekly' || Number(p.countWeekday) === dow;
+    const due = (p.compulsoryDays ?? [1, 2, 3, 4, 5, 6, 7]).includes(dow === 0 ? 7 : dow);
     if (!due) continue;
     const qty = overrides[p.name] ?? Math.max(0, Number(p.quantity) || 0);
     const res = await page.request.put(`/api/stock/counts/sessions/${sessionId}/lines`, {
@@ -558,6 +557,49 @@ test('design review screenshot set', async ({ page, context }) => {
   await shot(page, '07-ajustes-productos', 'unit-change-warning', {
     note: 'Unit-change warning on product with movements',
   });
+
+  // Compulsory days: chips in the form ("Obligatorio los días")
+  await page.goto('/ajustes/productos');
+  await expect(page.locator('[data-product-name="Harina de fuerza"]')).toBeVisible({ timeout: 15_000 });
+  await page.locator('[data-product-name="Harina de fuerza"]').locator('button').nth(1).click();
+  await expect(page.getByText('Obligatorio los días')).toBeVisible({ timeout: 8_000 });
+  await page.getByText('Obligatorio los días').scrollIntoViewIfNeeded();
+  await shot(page, '07-ajustes-productos', 'dias-obligatorios-form', {
+    note: 'Obligatorio los días: chips L M X J V S D, Todos / Ninguno, helper text',
+    fullPage: false,
+  });
+
+  // Bulk "Días obligatorios…" on three always-optional products, then undo.
+  await page.goto('/ajustes/productos');
+  const optionalRows = page.locator('[data-product-name]').filter({ hasText: 'Siempre opcional' });
+  await expect(optionalRows.first()).toBeVisible({ timeout: 15_000 });
+  for (let i = 0; i < 3; i++) {
+    await optionalRows.nth(i).getByRole('checkbox').check();
+  }
+  await expect(page.getByText('3 seleccionados')).toBeVisible();
+  await shot(page, '07-ajustes-productos', 'seleccion-varios', {
+    note: 'Several products selected: Días obligatorios… / Quitar selección',
+    fullPage: false,
+  });
+  await page.getByRole('button', { name: 'Días obligatorios…' }).click();
+  const bulkDialog = page.getByRole('dialog');
+  await expect(bulkDialog).toBeVisible({ timeout: 8_000 });
+  await bulkDialog.getByRole('button', { name: 'Ninguno', exact: true }).click();
+  await bulkDialog.getByRole('button', { name: 'lunes', exact: true }).click();
+  await bulkDialog.getByRole('button', { name: 'jueves', exact: true }).click();
+  await expect(bulkDialog.getByText('Obligatorio lunes y jueves')).toBeVisible();
+  await shot(page, '07-ajustes-productos', 'dias-obligatorios-masivo', {
+    note: 'Bulk Días obligatorios dialog (lunes y jueves for 3 products)',
+    fullPage: false,
+  });
+  await bulkDialog.getByRole('button', { name: 'Aplicar' }).click();
+  await expect(page.getByRole('button', { name: 'Deshacer' })).toBeVisible({ timeout: 10_000 });
+  await shot(page, '07-ajustes-productos', 'dias-obligatorios-deshacer', {
+    note: 'Toast with Deshacer (10 s); rows now say Obligatorio lunes y jueves',
+    fullPage: false,
+  });
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(page.getByText('Cambio deshecho')).toBeVisible({ timeout: 10_000 });
 
   // Drag in progress
   await page.goto('/ajustes/productos');

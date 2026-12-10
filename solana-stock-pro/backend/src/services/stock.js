@@ -98,8 +98,7 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
                     p.unit_base_id AS "unitBaseId", u.name AS "unitName", u.abrev AS "unitAbrev",
                     p.min_stock::float8 AS "minStock",
                     p.img_url AS "imgUrl",
-                    p.count_frequency AS "countFrequency",
-                    p.count_weekday AS "countWeekday",
+                    p.compulsory_days AS "compulsoryDays",
                     p.count_order AS "countOrder",
                     COALESCE(ps.quantity, 0)::float8 AS quantity,
                     lastc.counted_qty AS "lastCountedQty",
@@ -124,7 +123,7 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
                FROM count_lines cl
                JOIN count_sessions cs ON cs.id = cl.session_id
                WHERE cl.product_id = p.id AND cs.status = 'cerrado' AND cl.reviewed = TRUE
-               ORDER BY cs.closed_at DESC NULLS LAST
+               ORDER BY COALESCE(cs.submitted_at, cs.closed_at) DESC NULLS LAST, cl.counted_at DESC
                LIMIT 1
              ) lastc ON TRUE
              WHERE p.is_active = TRUE`;
@@ -140,13 +139,13 @@ export async function listStockProducts({ q = '', familyId = null } = {}) {
   const { rows } = await pool.query(sql, params);
   return rows.map((r) => ({
     ...r,
-    countWeekday: r.countWeekday != null ? Number(r.countWeekday) : null,
+    compulsoryDays: (r.compulsoryDays || []).map(Number),
     countOrder: r.countOrder != null ? Number(r.countOrder) : 0,
     status: stockStatus(r.quantity, r.minStock),
   }));
 }
 
-/** Madrid calendar weekday 0=Sun … 6=Sat (matches products.count_weekday). */
+/** Madrid calendar weekday 0=Sun … 6=Sat (see madridIsoWeekday for compulsory days). */
 export function madridWeekday(at = new Date()) {
   const weekday = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Europe/Madrid',
@@ -156,20 +155,46 @@ export function madridWeekday(at = new Date()) {
   return map[weekday] ?? 0;
 }
 
-export function isProductDueToday(product, weekday = madridWeekday()) {
-  const freq = product.countFrequency === 'weekly' ? 'weekly' : 'daily';
-  if (freq === 'daily') return true;
-  return Number(product.countWeekday) === Number(weekday);
+/**
+ * SQL CTE `latest`: the latest registered (saved) count value per product, whichever sent
+ * count it came from. Columns: product_id, counted_qty, session_id, count_started_at.
+ * With `asOfSessionParam` (e.g. '$1'): values as known when that session was sent; its own
+ * lines win over older counts. Unsaved optional products have no line, so they never count as 0.
+ */
+export function latestRegisteredCte(asOfSessionParam = null) {
+  const p = asOfSessionParam;
+  const scope = p
+    ? `(cs.id = ${p} OR (cs.status = 'cerrado' AND COALESCE(cs.submitted_at, cs.closed_at) <=
+         (SELECT COALESCE(x.submitted_at, x.closed_at, now()) FROM count_sessions x WHERE x.id = ${p})))`
+    : `cs.status = 'cerrado'`;
+  const thisFirst = p ? `(cs.id = ${p}) DESC, ` : '';
+  return `latest AS (
+    SELECT DISTINCT ON (cl.product_id)
+           cl.product_id, cl.counted_qty, cl.session_id, cs.started_at AS count_started_at
+    FROM count_lines cl
+    JOIN count_sessions cs ON cs.id = cl.session_id
+    WHERE cl.reviewed = TRUE AND ${scope}
+    ORDER BY cl.product_id, ${thisFirst}COALESCE(cs.submitted_at, cs.closed_at) DESC NULLS LAST, cl.counted_at DESC
+  )`;
 }
 
-function dueTodaySql(sessionParam, weekdayParam) {
+/** ISO weekday in Europe/Madrid: 1 = lunes ... 7 = domingo (matches products.compulsory_days). */
+export function madridIsoWeekday(at = new Date()) {
+  const d = madridWeekday(at);
+  return d === 0 ? 7 : d;
+}
+
+/** Whether a product is compulsory on an ISO weekday (otherwise it is optional that day). */
+export function isCompulsoryOn(product, isoWeekday = madridIsoWeekday()) {
+  return (product.compulsoryDays || []).map(Number).includes(Number(isoWeekday));
+}
+
+/** Compulsory products for an ISO weekday that are not saved (reviewed) in the session. */
+function pendingCompulsorySql(sessionParam, isoWeekdayParam) {
   return `SELECT p.id
           FROM products p
           WHERE p.is_active = TRUE
-            AND (
-              p.count_frequency = 'daily'
-              OR (p.count_frequency = 'weekly' AND p.count_weekday = ${weekdayParam})
-            )
+            AND ${isoWeekdayParam}::smallint = ANY (p.compulsory_days)
             AND NOT EXISTS (
               SELECT 1 FROM count_lines cl
               WHERE cl.session_id = ${sessionParam} AND cl.product_id = p.id AND cl.reviewed = TRUE
@@ -177,11 +202,19 @@ function dueTodaySql(sessionParam, weekdayParam) {
           LIMIT 1`;
 }
 
+/** Ids of active products compulsory on the session's Madrid day (snapshot stored on send). */
+async function compulsoryProductIds(client, startedAt) {
+  const { rows } = await client.query(
+    `SELECT id FROM products WHERE is_active = TRUE AND $1::smallint = ANY (compulsory_days)`,
+    [madridIsoWeekday(new Date(startedAt))],
+  );
+  return rows.map((r) => r.id);
+}
+
 /**
  * Close an open count session: FOR UPDATE, compute diffs vs current stock, append conteo_ajuste.
  */
 export async function closeCountSession(sessionId, actorUserId, options = {}) {
-  const frequency = options.frequency === 'daily' || options.frequency === 'weekly' ? options.frequency : 'all';
   const allowPartial = options.allowPartial === true;
   const dueToday = options.dueToday === true;
   const client = await pool.connect();
@@ -201,29 +234,24 @@ export async function closeCountSession(sessionId, actorUserId, options = {}) {
 
     if (!allowPartial) {
       if (dueToday) {
-        // Scope = products due on the session's own Madrid day, not today.
-        const weekday = madridWeekday(new Date(sessions[0].started_at));
-        const { rows: pending } = await client.query(dueTodaySql('$1', '$2'), [sessionId, weekday]);
+        // Compulsory products for the session's own Madrid day must be saved; optional may be empty.
+        const isoDay = madridIsoWeekday(new Date(sessions[0].started_at));
+        const { rows: pending } = await client.query(pendingCompulsorySql('$1', '$2'), [sessionId, isoDay]);
         if (pending.length > 0) {
           throw Object.assign(new Error('Faltan productos por revisar y confirmar'), { status: 400 });
         }
       } else {
-        const params = [sessionId];
-        let freqSql = '';
-        if (frequency !== 'all') {
-          params.push(frequency);
-          freqSql = ` AND p.count_frequency = $${params.length}`;
-        }
+        // Admin close without allowPartial: every active product must be saved.
         const { rows: pending } = await client.query(
           `SELECT p.id
            FROM products p
-           WHERE p.is_active = TRUE${freqSql}
+           WHERE p.is_active = TRUE
              AND NOT EXISTS (
                SELECT 1 FROM count_lines cl
                WHERE cl.session_id = $1 AND cl.product_id = p.id AND cl.reviewed = TRUE
              )
            LIMIT 1`,
-          params,
+          [sessionId],
         );
         if (pending.length > 0) {
           throw Object.assign(new Error('Faltan productos por revisar y confirmar'), { status: 400 });
@@ -261,11 +289,13 @@ export async function closeCountSession(sessionId, actorUserId, options = {}) {
       movements.push(mov);
     }
 
+    // Snapshot of the compulsory set for the session's day (Historial / email stay correct later).
+    const snapshot = await compulsoryProductIds(client, sessions[0].started_at);
     await client.query(
       `UPDATE count_sessions
-       SET status = 'cerrado', closed_by = $1, closed_at = now()
+       SET status = 'cerrado', closed_by = $1, closed_at = now(), compulsory_product_ids = $3
        WHERE id = $2`,
-      [actorUserId, sessionId],
+      [actorUserId, sessionId, snapshot],
     );
     await noteCountClosed(client, sessionId, movements.length);
 
@@ -342,7 +372,7 @@ export function isFromPreviousMadridDay(startedAt, now = new Date()) {
  * { dueCount, reviewedCount } (reviewed = confirmed lines among the due products).
  */
 export async function sessionDueProgress(sessionId, startedAt, client = pool) {
-  const weekday = madridWeekday(new Date(startedAt));
+  const isoDay = madridIsoWeekday(new Date(startedAt));
   const { rows } = await client.query(
     `SELECT COUNT(*)::int AS "dueCount",
             COUNT(cl.id)::int AS "reviewedCount"
@@ -350,9 +380,8 @@ export async function sessionDueProgress(sessionId, startedAt, client = pool) {
      LEFT JOIN count_lines cl
        ON cl.session_id = $1 AND cl.product_id = p.id AND cl.reviewed = TRUE
      WHERE p.is_active = TRUE
-       AND (p.count_frequency = 'daily'
-            OR (p.count_frequency = 'weekly' AND p.count_weekday = $2))`,
-    [sessionId, weekday],
+       AND $2::smallint = ANY (p.compulsory_days)`,
+    [sessionId, isoDay],
   );
   return rows[0];
 }
@@ -614,8 +643,8 @@ export async function submitCountSession(sessionId, actorUserId, { employeeId })
       throw Object.assign(new Error('La sesión de conteo no está abierta'), { status: 409 });
     }
 
-    const weekday = madridWeekday(new Date(locked[0].started_at));
-    const { rows: pending } = await client.query(dueTodaySql('$1', '$2'), [sessionId, weekday]);
+    const isoDay = madridIsoWeekday(new Date(locked[0].started_at));
+    const { rows: pending } = await client.query(pendingCompulsorySql('$1', '$2'), [sessionId, isoDay]);
     if (pending.length > 0) {
       throw Object.assign(new Error('Faltan productos por revisar y confirmar'), { status: 400 });
     }

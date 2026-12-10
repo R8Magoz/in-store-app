@@ -1,6 +1,7 @@
 import { pool } from '../db.js';
 import { isMadridSummarySunday } from './notifications.js';
 import { suggestedPurchaseQty } from './orders.js';
+import { latestRegisteredCte, madridDayKey } from './stock.js';
 import { isEmailDeliveryEnabled, sendMail } from './mail.js';
 
 const MADRID = 'Europe/Madrid';
@@ -28,22 +29,34 @@ function madridDayLabel(iso) {
   }).format(new Date(iso));
 }
 
+/** "lunes 7" in Europe/Madrid. */
+function madridWeekdayDay(iso) {
+  const at = new Date(iso);
+  const weekday = new Intl.DateTimeFormat('es-ES', { timeZone: MADRID, weekday: 'long' }).format(at);
+  const day = new Intl.DateTimeFormat('es-ES', { timeZone: MADRID, day: 'numeric' }).format(at);
+  return `${weekday} ${day}`;
+}
+
 /**
  * Build product rows for a closed count session email.
+ * Values are the latest registered per product as of this count (its own lines win);
+ * a product not counted in this count keeps its older value with `registeredAt`.
  * @param {string} sessionId
  * @param {{ fullSummary?: boolean, now?: Date }} [opts]
  */
 export async function buildCountEmailRows(sessionId, opts = {}) {
   const fullSummary = opts.fullSummary ?? isMadridSummarySunday(opts.now || new Date());
   const { rows } = await pool.query(
-    `SELECT p.id AS product_id, p.name AS product_name, p.min_stock::float8 AS min_stock,
+    `WITH ${latestRegisteredCte('$1')}
+     SELECT p.id AS product_id, p.name AS product_name, p.min_stock::float8 AS min_stock,
             u.abrev AS unit_abrev,
-            cl.counted_qty::float8 AS counted_qty,
+            latest.counted_qty::float8 AS counted_qty,
+            latest.count_started_at AS registered_at,
             pref.supplier_name,
             pref.conversion_to_base::float8 AS conversion_to_base,
             pref.purchase_multiple::float8 AS purchase_multiple
-     FROM count_lines cl
-     JOIN products p ON p.id = cl.product_id
+     FROM latest
+     JOIN products p ON p.id = latest.product_id AND p.is_active = TRUE
      LEFT JOIN units u ON u.id = p.unit_base_id
      LEFT JOIN LATERAL (
        SELECT s.name AS supplier_name, ps.conversion_to_base, ps.purchase_multiple
@@ -53,7 +66,6 @@ export async function buildCountEmailRows(sessionId, opts = {}) {
        ORDER BY ps.updated_at DESC NULLS LAST
        LIMIT 1
      ) pref ON TRUE
-     WHERE cl.session_id = $1 AND cl.reviewed = TRUE
      ORDER BY p.name ASC`,
     [sessionId],
   );
@@ -73,6 +85,7 @@ export async function buildCountEmailRows(sessionId, opts = {}) {
       productName: row.product_name,
       unitAbrev: row.unit_abrev || '',
       registrado,
+      registeredAt: row.registered_at,
       minimo,
       faltan,
       supplierName: row.supplier_name || '—',
@@ -113,11 +126,17 @@ export function renderCountEmail({ session, rows, fullSummary, correction }) {
     };
   }
 
+  const sessionDay = madridDayKey(session.startedAt || session.submittedAt || session.closedAt || new Date());
+  const olderNote = (r) =>
+    r.registeredAt && madridDayKey(r.registeredAt) < sessionDay
+      ? ` (registrado el ${madridWeekdayDay(r.registeredAt)})`
+      : '';
+
   const linesText = rows
     .map((r) => {
       const mark = r.below ? '* ' : '  ';
       return (
-        `${mark}${r.productName}: registrado ${fmtNum(r.registrado)}${r.unitAbrev ? ` ${r.unitAbrev}` : ''}` +
+        `${mark}${r.productName}${olderNote(r)}: registrado ${fmtNum(r.registrado)}${r.unitAbrev ? ` ${r.unitAbrev}` : ''}` +
         ` | mínimo ${fmtNum(r.minimo)}${r.unitAbrev ? ` ${r.unitAbrev}` : ''}` +
         ` | faltan ${fmtNum(r.faltan)} | proveedor ${r.supplierName}`
       );
@@ -136,7 +155,7 @@ export function renderCountEmail({ session, rows, fullSummary, correction }) {
       const star = r.below ? ' *' : '';
       return (
         `<tr style="${style}">` +
-        `<td>${escapeHtml(r.productName)}${star}</td>` +
+        `<td>${escapeHtml(r.productName)}${star}${escapeHtml(olderNote(r))}</td>` +
         `<td>${fmtNum(r.registrado)}${r.unitAbrev ? ` ${escapeHtml(r.unitAbrev)}` : ''}</td>` +
         `<td>${fmtNum(r.minimo)}${r.unitAbrev ? ` ${escapeHtml(r.unitAbrev)}` : ''}</td>` +
         `<td>${fmtNum(r.faltan)}</td>` +

@@ -3,7 +3,7 @@ import ExcelJS from 'exceljs';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
-import { insertMovement, madridWeekday } from '../src/services/stock.js';
+import { insertMovement, madridIsoWeekday } from '../src/services/stock.js';
 import { insertUser } from './helpers/users.js';
 
 const app = createApp();
@@ -48,16 +48,13 @@ async function seedProduct(name, minStock = 6) {
 }
 
 async function confirmDueRemaining(agent, sessionId, skipIds) {
-  const weekday = madridWeekday();
+  const weekday = madridIsoWeekday();
   const { rows } = await pool.query(
     `SELECT p.id, COALESCE(ps.quantity, 0)::float8 AS qty
      FROM products p
      LEFT JOIN product_stock ps ON ps.product_id = p.id
      WHERE p.is_active = TRUE
-       AND (
-         p.count_frequency = 'daily'
-         OR (p.count_frequency = 'weekly' AND p.count_weekday = $2)
-       )
+       AND $2::smallint = ANY (p.compulsory_days)
        AND NOT (p.id = ANY($1::uuid[]))`,
     [skipIds, weekday],
   );

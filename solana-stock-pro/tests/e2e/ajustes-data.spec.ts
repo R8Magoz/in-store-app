@@ -21,7 +21,7 @@ async function login(page: Page, email: string, password: string) {
 }
 
 test.describe('WP2 Ajustes data', () => {
-  test('elevate → Productos frequency/weekday and Empleados add/rename', async ({ page }) => {
+  test('elevate, Productos compulsory days, Empleados add/rename', async ({ page }) => {
     await login(page, userEmail, userPassword);
     await page.getByRole('link', { name: 'Ajustes' }).click();
     await page.locator('#encargado-email').fill(adminEmail);
@@ -33,9 +33,15 @@ test.describe('WP2 Ajustes data', () => {
     await page.getByRole('button', { name: 'Nuevo producto' }).click();
     const form = page.locator('form').filter({ has: page.locator('#producto-nombre') });
     await form.locator('#producto-nombre').fill(`E2E Producto ${Date.now()}`);
-    await form.locator('#producto-freq').selectOption('weekly');
-    await expect(form.locator('#producto-weekday')).toBeVisible();
-    await form.locator('#producto-weekday').selectOption('3');
+    // "Obligatorio los días": all 7 chips on by default; Ninguno, then lunes + jueves.
+    const lunes = form.getByRole('button', { name: 'lunes', exact: true });
+    await expect(lunes).toHaveAttribute('aria-pressed', 'true');
+    await form.getByRole('button', { name: 'Ninguno', exact: true }).click();
+    await expect(lunes).toHaveAttribute('aria-pressed', 'false');
+    await lunes.click();
+    await form.getByRole('button', { name: 'jueves', exact: true }).click();
+    await expect(lunes).toHaveAttribute('aria-pressed', 'true');
+    await expect(form.getByText('Los demás días aparece como opcional.')).toBeVisible();
 
     await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('link', { name: 'Empleados' }).click();
     await expect(page).toHaveURL(/\/ajustes\/empleados\/?$/);

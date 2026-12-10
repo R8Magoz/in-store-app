@@ -46,7 +46,6 @@ async function ensureFamilyWithTwoProducts(page: Page) {
         unitBaseId: unitId,
         familyId,
         minStock: 1,
-        countFrequency: 'daily',
         countOrder: order,
         isActive: true,
       },

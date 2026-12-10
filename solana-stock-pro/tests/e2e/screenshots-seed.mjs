@@ -90,7 +90,7 @@ export async function seedScreenshotData(connectionString) {
       if (keep.has(p.name)) {
         order += 1;
         await pool.query(
-          `UPDATE products SET count_frequency = 'daily', count_weekday = NULL, count_order = $2, is_active = TRUE
+          `UPDATE products SET compulsory_days = '{1,2,3,4,5,6,7}', count_order = $2, is_active = TRUE
            WHERE id = $1`,
           [p.id, order],
         );
@@ -99,7 +99,8 @@ export async function seedScreenshotData(connectionString) {
         daily.push(p);
       } else {
         await pool.query(
-          `UPDATE products SET count_frequency = 'weekly', count_weekday = 1 WHERE id = $1`,
+          // Every active product appears in every count; the rest are always optional.
+          `UPDATE products SET compulsory_days = '{}' WHERE id = $1`,
           [p.id],
         );
       }

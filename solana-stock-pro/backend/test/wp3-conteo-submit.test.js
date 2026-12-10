@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
-import { insertMovement, madridWeekday } from '../src/services/stock.js';
+import { insertMovement, madridIsoWeekday } from '../src/services/stock.js';
 import { insertUser } from './helpers/users.js';
 
 const app = createApp();
@@ -25,8 +25,8 @@ async function seedDueProduct(name) {
     `INSERT INTO units (name, abrev, sort_order) VALUES ('Unidades-${name}', 'ud', 0) RETURNING id`,
   );
   const { rows } = await pool.query(
-    `INSERT INTO products (name, unit_base_id, min_stock, target_stock, count_frequency, count_order)
-     VALUES ($1, $2, 6, 0, 'daily', 0) RETURNING id`,
+    `INSERT INTO products (name, unit_base_id, min_stock, target_stock, count_order)
+     VALUES ($1, $2, 6, 0, 0) RETURNING id`,
     [name, unit.rows[0].id],
   );
   const productId = rows[0].id;
@@ -47,16 +47,13 @@ async function seedDueProduct(name) {
 }
 
 async function confirmDueRemaining(agent, sessionId, skipIds) {
-  const weekday = madridWeekday();
+  const weekday = madridIsoWeekday();
   const { rows } = await pool.query(
     `SELECT p.id, COALESCE(ps.quantity, 0)::float8 AS qty
      FROM products p
      LEFT JOIN product_stock ps ON ps.product_id = p.id
      WHERE p.is_active = TRUE
-       AND (
-         p.count_frequency = 'daily'
-         OR (p.count_frequency = 'weekly' AND p.count_weekday = $2)
-       )
+       AND $2::smallint = ANY (p.compulsory_days)
        AND NOT (p.id = ANY($1::uuid[]))`,
     [skipIds, weekday],
   );

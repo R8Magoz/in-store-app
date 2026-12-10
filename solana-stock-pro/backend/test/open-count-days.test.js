@@ -3,7 +3,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
 import { processDueCountEmails } from '../src/services/countEmails.js';
-import { madridDayKey, madridWeekday } from '../src/services/stock.js';
+import { madridDayKey, madridIsoWeekday } from '../src/services/stock.js';
 import { insertUser } from './helpers/users.js';
 
 const app = createApp();
@@ -27,25 +27,25 @@ async function openSessionDaysAgo(daysAgo = 1) {
   return rows[0];
 }
 
-async function seedProduct(name, frequency, weekday = null) {
+async function seedProduct(name, compulsoryDays = [1, 2, 3, 4, 5, 6, 7]) {
   const unit = await pool.query(
     `INSERT INTO units (name, abrev, sort_order) VALUES ($1, 'ud', 0) RETURNING id`,
     [`Unidades-${name}`],
   );
   const { rows } = await pool.query(
-    `INSERT INTO products (name, unit_base_id, min_stock, target_stock, count_frequency, count_weekday, count_order)
-     VALUES ($1, $2, 0, 0, $3, $4, 0) RETURNING id`,
-    [name, unit.rows[0].id, frequency, weekday],
+    `INSERT INTO products (name, unit_base_id, min_stock, target_stock, compulsory_days, count_order)
+     VALUES ($1, $2, 0, 0, $3, 0) RETURNING id`,
+    [name, unit.rows[0].id, compulsoryDays],
   );
   return rows[0].id;
 }
 
-/** Confirm every product due on `weekday`, except `skipIds`. */
+/** Confirm every product compulsory on ISO `weekday`, except `skipIds`. */
 async function confirmDue(agent, sessionId, weekday, skipIds = []) {
   const { rows } = await pool.query(
     `SELECT p.id FROM products p
      WHERE p.is_active = TRUE
-       AND (p.count_frequency = 'daily' OR (p.count_frequency = 'weekly' AND p.count_weekday = $1))
+       AND $1::smallint = ANY (p.compulsory_days)
        AND NOT (p.id = ANY($2::uuid[]))`,
     [weekday, skipIds],
   );
@@ -67,7 +67,7 @@ describe('count session left open from a previous day', () => {
       passwordResetRequired: false,
     });
     // Test tables are truncated between tests (products cascade), so seed one due product.
-    await seedProduct('Diario open-days', 'daily');
+    await seedProduct('Diario open-days');
     const old = await openSessionDaysAgo(1);
 
     // 1. Notice data: the open session is flagged as from a previous day.
@@ -136,10 +136,10 @@ describe('count session left open from a previous day', () => {
       `INSERT INTO employees (name) VALUES ('Ana Open Days') RETURNING id`,
     );
     const old = await openSessionDaysAgo(1);
-    const yesterdayWd = madridWeekday(new Date(old.started_at));
-    const todayWd = madridWeekday();
-    const weeklyYesterday = await seedProduct('Semanal ayer', 'weekly', yesterdayWd);
-    const weeklyToday = await seedProduct('Semanal hoy', 'weekly', todayWd);
+    const yesterdayWd = madridIsoWeekday(new Date(old.started_at));
+    const todayWd = madridIsoWeekday();
+    const weeklyYesterday = await seedProduct('Semanal ayer', [yesterdayWd]);
+    const weeklyToday = await seedProduct('Semanal hoy', [todayWd]);
 
     // Everything due yesterday except the weekly-yesterday product: submit must refuse.
     await confirmDue(agent, old.id, yesterdayWd, [weeklyYesterday]);
@@ -166,9 +166,9 @@ describe('count session left open from a previous day', () => {
   it('sent, reopened and left open overnight: confirm, close back as sent, store unsent corrections, admin applies one, no email', async () => {
     const agent = await login('open-days-reopened@example.com', 'user');
     const admin = await login('open-days-reopened-admin@example.com', 'admin');
-    const harina = await seedProduct('Harina reabierto', 'daily');
-    const sal = await seedProduct('Sal reabierto', 'daily');
-    const azucar = await seedProduct('Azúcar reabierto', 'daily');
+    const harina = await seedProduct('Harina reabierto');
+    const sal = await seedProduct('Sal reabierto');
+    const azucar = await seedProduct('Azúcar reabierto');
 
     // Sent yesterday (revision 1, email already sent), then reopened and corrected but not re-sent.
     const { rows: sess } = await pool.query(

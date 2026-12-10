@@ -104,7 +104,6 @@ test.describe('design P0 missing evidence', () => {
         name: productName,
         unitBaseId: unitId,
         minStock: 10,
-        countFrequency: 'daily',
         isActive: true,
         suppliers: [
           {
@@ -131,12 +130,12 @@ test.describe('design P0 missing evidence', () => {
     const products = (await stock.json()).products as {
       id: string;
       quantity: number;
-      countFrequency?: string;
-      countWeekday?: number | null;
+      compulsoryDays?: number[];
     }[];
-    const dow = new Date().getDay(); // local approx; seed products are daily
+    const madridDay = new Date().toLocaleString('en-US', { timeZone: 'Europe/Madrid', weekday: 'short' });
+    const dow = ({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 } as Record<string, number>)[madridDay] ?? 0;
     for (const p of products) {
-      const due = p.countFrequency !== 'weekly';
+      const due = (p.compulsoryDays ?? [1, 2, 3, 4, 5, 6, 7]).includes(dow === 0 ? 7 : dow);
       if (!due) continue;
       const qty = p.id === productId ? 2 : Number(p.quantity) || 0;
       await page.request.put(`/api/stock/counts/sessions/${sessionId}/lines`, {

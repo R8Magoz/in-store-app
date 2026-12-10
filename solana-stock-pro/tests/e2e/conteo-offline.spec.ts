@@ -45,7 +45,6 @@ test.describe('WP3 Conteo offline queue', () => {
           name,
           unitBaseId: unitId,
           minStock: 2,
-          countFrequency: 'daily',
           countOrder: i,
           isActive: true,
         },

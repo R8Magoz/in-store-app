@@ -29,6 +29,12 @@ export function fechaCorta(iso: string, at = new Date(iso)) {
   return `${diaSemana(iso, at)} ${day} de ${month}`;
 }
 
+/** "lunes 7" in Europe/Madrid (weekday and day of month). */
+export function diaYNumero(iso: string, at = new Date(iso)) {
+  const day = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric' }).format(at);
+  return `${diaSemana(iso, at)} ${day}`;
+}
+
 /** True when `iso` falls on an earlier Europe/Madrid calendar day than `now`. */
 export function isPreviousMadridDay(iso?: string | null, now = new Date()) {
   if (!iso) return false;

@@ -159,10 +159,9 @@ test.describe('stock ledger e2e', () => {
     for (const product of stockBody.products as {
       id: string;
       quantity: number;
-      countFrequency?: string;
-      countWeekday?: number | null;
+      compulsoryDays?: number[];
     }[]) {
-      const due = product.countFrequency !== 'weekly' || Number(product.countWeekday) === dow;
+      const due = (product.compulsoryDays ?? [1, 2, 3, 4, 5, 6, 7]).includes(dow === 0 ? 7 : dow);
       if (!due || reviewed.has(product.id)) continue;
       const saved = await page.request.put(`/api/stock/counts/sessions/${sessionId}/lines`, {
         data: { productId: product.id, countedQty: product.quantity, reviewed: true },

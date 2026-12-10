@@ -1,5 +1,5 @@
 import { pool } from '../db.js';
-import { getStock, insertMovement } from './stock.js';
+import { getStock, insertMovement, latestRegisteredCte } from './stock.js';
 
 /**
  * Purchase units needed to cover the gap from current stock up to target,
@@ -71,8 +71,9 @@ function mapOrder(row, lines) {
 }
 
 /**
- * Products below minimum from the latest closed count, grouped by preferred supplier.
- * "Registrado" is the counted qty of that session (not live ledger stock).
+ * Products below minimum, grouped by preferred supplier. "Registrado" is the latest saved
+ * count value per product, whichever count it came from (optional products not counted in
+ * the last count keep their older value); `registeredAt` is that count's start.
  */
 export async function buildOrderResumen() {
   const { rows: sessions } = await pool.query(
@@ -91,8 +92,10 @@ export async function buildOrderResumen() {
   const closedAt = sessions[0].closed_at || sessions[0].submitted_at || null;
 
   const { rows } = await pool.query(
-    `SELECT cl.product_id,
-            cl.counted_qty::float8 AS counted_qty,
+    `WITH ${latestRegisteredCte()}
+     SELECT latest.product_id,
+            latest.counted_qty::float8 AS counted_qty,
+            latest.count_started_at AS registered_at,
             p.name AS product_name,
             p.min_stock::float8 AS min_stock,
             u.abrev AS unit_abrev,
@@ -106,8 +109,8 @@ export async function buildOrderResumen() {
             pref.purchase_format,
             pref.conversion_to_base::float8 AS conversion_to_base,
             pref.purchase_multiple::float8 AS purchase_multiple
-     FROM count_lines cl
-     JOIN products p ON p.id = cl.product_id AND p.is_active = TRUE
+     FROM latest
+     JOIN products p ON p.id = latest.product_id AND p.is_active = TRUE
      LEFT JOIN units u ON u.id = p.unit_base_id
      LEFT JOIN LATERAL (
        SELECT ps.id AS link_id,
@@ -125,12 +128,9 @@ export async function buildOrderResumen() {
        WHERE ps.product_id = p.id AND ps.is_preferred = TRUE
        LIMIT 1
      ) pref ON TRUE
-     WHERE cl.session_id = $1
-       AND cl.reviewed = TRUE
-       AND p.min_stock > 0
-       AND cl.counted_qty < p.min_stock
+     WHERE p.min_stock > 0
+       AND latest.counted_qty < p.min_stock
      ORDER BY COALESCE(pref.supplier_name, '') ASC, p.name ASC`,
-    [sessionId],
   );
 
   const bySupplier = new Map();
@@ -173,6 +173,7 @@ export async function buildOrderResumen() {
       productName: row.product_name,
       unitAbrev: row.unit_abrev,
       registrado,
+      registeredAt: row.registered_at,
       minStock,
       shortfallBase,
       faltan,
