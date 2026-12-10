@@ -131,6 +131,11 @@ export async function seedScreenshotData(connectionString) {
     const anaId = await ensureEmployee(pool, 'Ana García');
     const marcId = await ensureEmployee(pool, 'Marc López');
     const claraId = await ensureEmployee(pool, 'Clara Ruiz');
+    await pool.query(
+      `UPDATE employees SET is_active = FALSE
+       WHERE is_active = TRUE AND id <> ALL($1::uuid[])`,
+      [[anaId, marcId, claraId]],
+    );
     notes.push('Employees: Ana García, Marc López, Clara Ruiz.');
 
     await pool.query(`UPDATE app_settings SET store_name = 'Solana (Vilanova)' WHERE id = 1`);
