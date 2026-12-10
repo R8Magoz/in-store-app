@@ -11,7 +11,7 @@ export function TestModeBanner() {
       role="status"
     >
       <p className="text-sm font-bold text-amber-950 tracking-tight">
-        MODO PRUEBA — todas las contraseñas son 0000. No usar con datos reales.
+        Modo prueba. Las cuentas de tablet tienda creadas sin contraseña usan 0000 y piden cambiarla al entrar. No uses datos reales.
       </p>
     </div>
   );

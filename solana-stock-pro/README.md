@@ -48,7 +48,7 @@ Abre `http://localhost:5173`. El proxy de Vite reenvía `/api` a `http://localho
 
 Staging gratuito en las cuentas de Marc: **frontend en Cloudflare Pages**, **API + Postgres en Render Free**. No uses planes de pago en `render.yaml` (comentario FREE TIER ONLY).
 
-**Límites:** la web de Render se duerme tras ~15 min de inactividad (arranque en frío hasta ~1 min). La base **free caduca a los 30 días** (+14 de gracia). Contraseñas **`0000`**: solo datos inventados / modo prueba (`AUTH_TEST_MODE=true`).
+**Límites:** la web de Render se duerme tras ~15 min de inactividad (arranque en frío hasta ~1 min). La base **free caduca a los 30 días** (+14 de gracia). Contraseña **`0000`** (solo cuentas de tablet tienda creadas sin contraseña en modo prueba, `AUTH_TEST_MODE=true`): solo datos inventados.
 
 ### 1) Render Blueprint (API + DB)
 
@@ -172,7 +172,7 @@ Luego `npm run migrate && npm run bootstrap-admin && npm run seed`. Con `AUTH_TE
 | admin | `r8magoz@gmail.com` (o `INITIAL_ADMIN_EMAIL`) | `0000` |
 | user | `usuario@solana.test` | `0000` |
 
-El frontend muestra un banner ámbar fijo y `GET /api/auth/policy` responde `{ testMode: true, minLength: 4 }`. Crear o resetear un usuario con contraseña vacía usa `0000`.
+El frontend muestra un banner ámbar fijo y `GET /api/auth/policy` responde `{ testMode: true, minLength: 4 }`. Crear o resetear una cuenta de **tablet tienda** (rol `user`) con la contraseña vacía pone `0000` y obliga a cambiarla en el primer acceso. Los **administradores** siempre necesitan una contraseña de al menos 10 caracteres, también en modo prueba.
 
 **No uses modo prueba con datos reales.** Con `AUTH_TEST_MODE=true` y `NODE_ENV=production` el servidor **no arranca**.
 

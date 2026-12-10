@@ -5,6 +5,10 @@ import { usersApi, userFacingApiError} from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { SolanaButton } from '../../components/SolanaButton';
 
+/** Mirrors the backend rule: admins need a real password, also in test mode. */
+const ADMIN_MIN_PASSWORD_LENGTH = 10;
+const ADMIN_PASSWORD_ERROR = 'Los administradores necesitan una contraseña de al menos 10 caracteres';
+
 const ROLES: { id: 'admin' | 'user'; label: string }[] = [
   { id: 'admin', label: 'Administrador' },
   { id: 'user', label: 'Tablet tienda' },
@@ -28,7 +32,6 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
   const { policy } = useAuth();
   const minLength = policy.minLength;
   const testMode = policy.testMode;
-  const passwordPlaceholder = testMode ? '0000 por defecto' : `Mínimo ${minLength} caracteres`;
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -37,6 +40,12 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
   const [receivesAlerts, setReceivesAlerts] = useState(true);
   const [newPasswordOptional, setNewPasswordOptional] = useState('');
   const [err, setErr] = useState('');
+  const isAdminRole = role === 'admin';
+  const passwordPlaceholder = isAdminRole
+    ? `Mínimo ${ADMIN_MIN_PASSWORD_LENGTH} caracteres`
+    : testMode
+      ? 'Vacía: 0000, se cambia al entrar'
+      : `Mínimo ${minLength} caracteres`;
 
   useEffect(() => {
     if (!open) return;
@@ -77,6 +86,10 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
       return;
     }
     if (editing) {
+      if (isAdminRole && newPasswordOptional && newPasswordOptional.length < ADMIN_MIN_PASSWORD_LENGTH) {
+        setErr(ADMIN_PASSWORD_ERROR);
+        return;
+      }
       if (newPasswordOptional && newPasswordOptional.length < minLength) {
         setErr(`La nueva contraseña temporal debe tener al menos ${minLength} caracteres`);
         return;
@@ -103,6 +116,10 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
     } else {
       if (!email.trim()) {
         setErr('Indica el correo');
+        return;
+      }
+      if (isAdminRole && password.length < ADMIN_MIN_PASSWORD_LENGTH) {
+        setErr(ADMIN_PASSWORD_ERROR);
         return;
       }
       if (!testMode && (!password || password.length < minLength)) {
@@ -189,11 +206,11 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
               </label>
               <input
                 type="password"
-                required={!testMode}
+                required={!testMode || isAdminRole}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="inp"
-                placeholder="Mínimo 10 caracteres"
+                placeholder={passwordPlaceholder}
                 autoComplete="new-password"
               />
             </div>
