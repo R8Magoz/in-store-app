@@ -117,6 +117,8 @@ test.describe('Reglas de texto y cabecera', () => {
     await expect(page.getByRole('heading', { name: 'Revisar y enviar' })).toBeVisible({ timeout: 15_000 });
     const antesRow = page.locator('li').filter({ hasText: `Copia antes ${stamp}` }).first();
     await expect(antesRow).toContainText('antes: 8 kg');
+    // Rendered text, not only the DOM: a flex badge can drop the space between items.
+    expect((await antesRow.getByText(/Valor inusual/).innerText()).replace(/\s+/g, ' ')).toContain('antes: 8 kg');
     await expect(page.locator('body')).not.toContainText(/antes\d/);
 
     expect(

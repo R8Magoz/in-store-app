@@ -307,10 +307,11 @@ export default function ConteoRevisarPage() {
                     {belowMin ? <Badge tone="pending">Bajo mínimo</Badge> : null}
                     {isUnusual ? (
                       <Badge tone="pending">
-                        Valor inusual, antes:{' '}
-                        <span className="tabular-nums whitespace-nowrap">
-                          {fmtQty(p.lastCountedQty ?? 0)}
-                          {unit ? ` ${unit}` : ''}
+                        <span>
+                          {'Valor inusual, antes: '}
+                          <span className="tabular-nums whitespace-nowrap">
+                            {`${fmtQty(p.lastCountedQty ?? 0)}${unit ? ` ${unit}` : ''}`}
+                          </span>
                         </span>
                       </Badge>
                     ) : null}

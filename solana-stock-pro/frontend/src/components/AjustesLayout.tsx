@@ -116,7 +116,7 @@ export function AjustesLayout() {
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
           <div className="min-w-0 flex-1" data-testid="ajustes-header-title">
             <p className="text-base font-semibold text-text truncate">Ajustes</p>
-            {headerDetail ? <p className="text-sm text-text-muted truncate">{headerDetail}</p> : null}
+            {headerDetail ? <p className="text-sm text-text-muted break-words">{headerDetail}</p> : null}
           </div>
           <button
             type="button"
