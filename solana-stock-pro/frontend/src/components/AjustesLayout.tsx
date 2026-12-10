@@ -51,11 +51,23 @@ export function AjustesLayout() {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [logoutBusy, setLogoutBusy] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const headerDetail = user?.elevated
-    ? remaining
-      ? `Modo encargado: ${encargadoName}, ${remaining}`
-      : `Modo encargado: ${encargadoName}`
-    : encargadoName;
+  // Phones may break the Modo encargado line only after "Modo encargado:".
+  const headerDetail = user?.elevated ? (
+    <>
+      <span className="whitespace-nowrap">Modo encargado:</span>{' '}
+      <span className="whitespace-nowrap">
+        {encargadoName}
+        {remaining ? (
+          <>
+            {', '}
+            <span data-testid="encargado-remaining">{remaining}</span>
+          </>
+        ) : null}
+      </span>
+    </>
+  ) : (
+    encargadoName
+  );
 
   useEffect(() => {
     setMenuOpen(false);
