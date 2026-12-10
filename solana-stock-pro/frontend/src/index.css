@@ -535,7 +535,8 @@
   .conteo-info-supplier > span {
     flex: none;
     white-space: nowrap;
-    padding-left: 0.5rem;
+    /* Same spacing as the " · " separators inside the text before it. */
+    padding-left: 0.25rem;
   }
 
   /* App header logo: no padding, 36px tall (32px below 640px), keeps its aspect ratio. */
