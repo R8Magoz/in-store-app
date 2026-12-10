@@ -6,14 +6,14 @@ import pg from 'pg';
 
 const KEEP_DAILY = [
   'Harina de fuerza',
-  'Levadura fresca',
+  'Stracciatella',
   'Aceite de oliva virgen extra',
   'Sal',
   'Azúcar',
-  'Mantequilla A.O.P.',
-  'Huevos',
-  'Burrata de leche de búfala',
-  'Tomate (para asar / semi-secar)',
+  'Yogur griego',
+  'Croissant',
+  'Burrata de búfala',
+  'Tomate',
   'Garbanzo seco',
   'Pan de masa madre',
   'Aceite para freír',
@@ -22,7 +22,7 @@ const KEEP_DAILY = [
 const PHOTO_URLS = {
   'Harina de fuerza': '/logo.png',
   'Aceite de oliva virgen extra': '/icon-192.png',
-  'Mantequilla A.O.P.': '/apple-touch-icon.png',
+  'Yogur griego': '/apple-touch-icon.png',
 };
 
 /** Stable Inactivos fixture (menu-v4); must not be in KEEP_DAILY. */
@@ -109,17 +109,17 @@ export async function seedScreenshotData(connectionString) {
 
     await pool.query(
       `UPDATE products SET min_stock = 10
-       WHERE name IN ('Harina de fuerza', 'Levadura fresca', 'Huevos') AND is_active = TRUE`,
+       WHERE name IN ('Harina de fuerza', 'Stracciatella', 'Croissant') AND is_active = TRUE`,
     );
 
     // Exact ledger balances for daily products (wipe ALL prior movements on test DB).
     for (const p of daily) {
       await pool.query(`DELETE FROM stock_movements WHERE product_id = $1`, [p.id]);
-      // quantity <> 0 on stock_movements; Huevos/Harina/Levadura stay below min_stock=10.
+      // quantity <> 0 on stock_movements; Croissant/Harina/Stracciatella stay below min_stock=10.
       const qty =
-        p.name === 'Harina de fuerza' || p.name === 'Levadura fresca'
+        p.name === 'Harina de fuerza' || p.name === 'Stracciatella'
           ? 3
-          : p.name === 'Huevos'
+          : p.name === 'Croissant'
             ? 1
             : 12;
       await pool.query(
@@ -182,10 +182,10 @@ export async function seedScreenshotData(connectionString) {
     // Preferred supplier + pack format on below-min daily products for Resumen “Copiar lista”.
     for (const p of daily) {
       if (!primarySupplier) break;
-      if (!['Harina de fuerza', 'Levadura fresca', 'Huevos'].includes(p.name)) continue;
+      if (!['Harina de fuerza', 'Stracciatella', 'Croissant'].includes(p.name)) continue;
       const format =
-        p.name === 'Huevos' ? 'Bandeja 30 ud' : p.name === 'Levadura fresca' ? 'Bloque 500 g' : 'Saco 25 kg';
-      const conversion = p.name === 'Huevos' ? 30 : p.name === 'Levadura fresca' ? 0.5 : 25;
+        p.name === 'Croissant' ? 'Caja 30 ud' : p.name === 'Stracciatella' ? 'Tarrina 500 g' : 'Saco 25 kg';
+      const conversion = p.name === 'Croissant' ? 30 : p.name === 'Stracciatella' ? 0.5 : 25;
       const existing = await pool.query(
         `SELECT id FROM product_suppliers WHERE product_id = $1 AND supplier_id = $2`,
         [p.id, primarySupplier.id],
@@ -213,13 +213,13 @@ export async function seedScreenshotData(connectionString) {
       }
     }
     if (primarySupplier) {
-      notes.push(`Preferred packs on Harina/Levadura/Huevos → ${primarySupplier.name}.`);
+      notes.push(`Preferred packs on Harina/Stracciatella/Croissant → ${primarySupplier.name}.`);
     }
 
     const byName = Object.fromEntries(daily.map((p) => [p.name, p]));
     const harina = byName['Harina de fuerza'];
     const aceite = byName['Aceite de oliva virgen extra'];
-    const huevos = byName['Huevos'];
+    const huevos = byName['Croissant']; // approved list 2026-12: Croissant replaces Huevos
     // Leave one daily product out of history so Conteo shows “Sin registro anterior”.
     const sinRegistroName = 'Aceite para freír';
 
@@ -238,7 +238,7 @@ export async function seedScreenshotData(connectionString) {
       closedAt: new Date(Date.now() - 3 * 86400_000 + 3600_000).toISOString(),
       revision: 1,
       lines: historyProducts
-        .map((p) => lineFor(p, p.name === 'Huevos' ? 2 : 8, 10))
+        .map((p) => lineFor(p, p.name === 'Croissant' ? 2 : 8, 10))
         .filter(Boolean),
     });
 
