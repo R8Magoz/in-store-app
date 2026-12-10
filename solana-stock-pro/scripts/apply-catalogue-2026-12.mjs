@@ -18,6 +18,8 @@
  *   new name so a later `seed --force-insert-missing` does not insert a duplicate.
  * - Compulsory days (ISO 1 = lunes ... 7 = domingo): every day for the list below, lunes for
  *   every other active product.
+ * - No prices: every supplier-link price is set to NULL ("Precios borrados: N"); new links get
+ *   none. Needs migration 026 (price nullable), which Render runs on deploy.
  * - Idempotent: running it again after --apply reports "ya aplicado" and changes nothing.
  */
 import path from 'node:path';
@@ -209,6 +211,15 @@ export async function runCatalogue2026(db, { apply = false, dbLabel = '(desconoc
     const { rows: families } = await client.query(`SELECT id, name, is_active FROM families`);
     const { rows: units } = await client.query(`SELECT id, name, abrev FROM units`);
     const { rows: suppliers } = await client.query(`SELECT id, name FROM suppliers`);
+    const { rows: priceRows } = await client.query(
+      `SELECT COUNT(*)::int AS n FROM product_suppliers WHERE price IS NOT NULL`,
+    );
+    const pricesToClear = priceRows[0].n;
+    const { rows: priceCol } = await client.query(
+      `SELECT is_nullable FROM information_schema.columns
+       WHERE table_name = 'product_suppliers' AND column_name = 'price'`,
+    );
+    const priceNullable = priceCol[0]?.is_nullable === 'YES';
 
     const familyByName = new Map(families.map((f) => [lower(f.name), f]));
     const unitByAbrev = new Map(units.map((u) => [lower(u.abrev), u]));
@@ -388,14 +399,29 @@ export async function runCatalogue2026(db, { apply = false, dbLabel = '(desconoc
           [n.name, norm(n.name), familyId(n.family), unitId(n.unit), days],
         );
         if (n.supplier) {
-          // price is NOT NULL DEFAULT 0 in product_suppliers: 0 means "sin tarifa todavía".
+          // No price (the app does not use prices).
           await c.query(
-            `INSERT INTO product_suppliers (product_id, supplier_id, purchase_unit_id, conversion_to_base, price, purchase_multiple, is_preferred)
-             VALUES ($1, $2, $3, 1, 0, 1, TRUE)`,
+            `INSERT INTO product_suppliers (product_id, supplier_id, purchase_unit_id, conversion_to_base, purchase_multiple, is_preferred)
+             VALUES ($1, $2, $3, 1, 1, TRUE)`,
             [rows[0].id, supplierId(n.supplier), unitId(n.unit)],
           );
         }
       });
+    }
+
+    // ── Prices: none in the app ─────────────────────────────────────────────
+    if (pricesToClear > 0) {
+      changes.push({
+        kind: 'Precios borrados',
+        name: '(vínculos con proveedor)',
+        detail: `${pricesToClear} precios pasan a vacío`,
+      });
+      actions.push((c) =>
+        c.query(`UPDATE product_suppliers SET price = NULL, updated_at = now() WHERE price IS NOT NULL`),
+      );
+    }
+    if (!priceNullable) {
+      notes.push('Falta la migración 026 (precio opcional): despliega la app antes de aplicar.');
     }
 
     // ── Families: deactivate ────────────────────────────────────────────────
@@ -450,6 +476,7 @@ export async function runCatalogue2026(db, { apply = false, dbLabel = '(desconoc
       `Resumen: ${count('Renombrado')} renombrados, ${count('Desactivado')} desactivados, ` +
         `${count('Creado')} creados, ${count('Días obligatorios')} cambios de días obligatorios.`,
     );
+    log(`Precios borrados: ${pricesToClear}`);
     log(
       `Activos después: ${activeAfter} (esperado ${EXPECTED_ACTIVE}). ` +
         `Obligatorios a diario: ${allDaysAfter} (esperado ${EXPECTED_ALL_DAYS}). ` +
@@ -464,6 +491,9 @@ export async function runCatalogue2026(db, { apply = false, dbLabel = '(desconoc
       for (const n of notes) log(`- ${n}`);
     }
 
+    if (apply && actions.length && !priceNullable) {
+      throw new Error('Falta la migración 026 (precio opcional): despliega la app antes de aplicar.');
+    }
     if (apply && actions.length) {
       await client.query('BEGIN');
       try {
@@ -471,7 +501,7 @@ export async function runCatalogue2026(db, { apply = false, dbLabel = '(desconoc
         await client.query(
           `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata)
            VALUES (NULL, 'catalogue_2026_12_applied', 'product', NULL, $1::jsonb)`,
-          [JSON.stringify({ changes: changes.length, activeAfter, allDaysAfter })],
+          [JSON.stringify({ changes: changes.length, activeAfter, allDaysAfter, pricesCleared: pricesToClear })],
         );
         await client.query('COMMIT');
       } catch (e) {
@@ -485,7 +515,14 @@ export async function runCatalogue2026(db, { apply = false, dbLabel = '(desconoc
       log('Simulación: no se ha escrito nada. Para aplicar: node scripts/apply-catalogue-2026-12.mjs --apply');
     }
 
-    return { changes, notes, activeAfter, allDaysAfter, applied: apply && actions.length > 0 };
+    return {
+      changes,
+      notes,
+      activeAfter,
+      allDaysAfter,
+      pricesCleared: pricesToClear,
+      applied: apply && actions.length > 0,
+    };
   } finally {
     if (ownsClient) client.release();
   }

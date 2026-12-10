@@ -253,7 +253,7 @@ export async function buildOrderPlan() {
       level: stockLevel(quantity, row.min_stock),
       supplierSku: row.supplier_sku,
       purchaseFormat: row.purchase_format,
-      price: Number(row.price) || 0,
+      price: row.price != null ? Number(row.price) : null, // prices are not used; NULL
       conversionToBase: Number(row.conversion_to_base),
       purchaseMultiple: Number(row.purchase_multiple) || 1,
       shortfallBase,

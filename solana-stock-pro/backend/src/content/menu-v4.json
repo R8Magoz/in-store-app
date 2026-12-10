@@ -190,7 +190,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Saco 25 kg",
       "packQty": 25.0,
-      "price": 28.0,
       "supplier": "Harinera Vilafranquina (Vilafranca, ~20 km)",
       "compulsoryDays": [
         1
@@ -203,7 +202,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Barra 400 g",
       "packQty": 0.4,
-      "price": 2.8,
       "supplier": "Obrador local",
       "compulsoryDays": [
         1,
@@ -222,7 +220,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Saco 5 kg",
       "packQty": 5.0,
-      "price": 13.5,
       "supplier": "B-Grup (Vilanova)",
       "compulsoryDays": [
         1
@@ -235,7 +232,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Mix 5 kg",
       "packQty": 5.0,
-      "price": 45.0,
       "supplier": "Frutos secos mayorista",
       "compulsoryDays": [
         1
@@ -248,7 +244,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
-      "price": 38.0,
       "supplier": "Mammafiore / Negrini",
       "compulsoryDays": [
         1
@@ -261,7 +256,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Unidad 125 g",
       "packQty": 0.125,
-      "price": 3.8,
       "supplier": "Mammafiore / La Dispensa BCN",
       "compulsoryDays": [
         1,
@@ -280,7 +274,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Bandeja 500 g",
       "packQty": 0.5,
-      "price": 14.5,
       "supplier": "Mammafiore",
       "compulsoryDays": [
         1,
@@ -299,7 +292,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Cubo 5 kg",
       "packQty": 5.0,
-      "price": 18.0,
       "supplier": "El Pastoret / distribuidor lácteo",
       "compulsoryDays": [
         1,
@@ -318,7 +310,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Pieza 3 kg",
       "packQty": 3.0,
-      "price": 45.0,
       "supplier": "Mammafiore / Negrini",
       "compulsoryDays": [
         1,
@@ -337,7 +328,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Caja 3 kg",
       "packQty": 3.0,
-      "price": 10.8,
       "supplier": "Asentador Mercabarna / B-Grup",
       "compulsoryDays": [
         1,
@@ -356,7 +346,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Caja 5 kg",
       "packQty": 5.0,
-      "price": 8.0,
       "supplier": "Asentador Mercabarna / B-Grup",
       "compulsoryDays": [
         1,
@@ -375,7 +364,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
-      "price": 4.5,
       "supplier": "Asentador Mercabarna",
       "compulsoryDays": [
         1,
@@ -394,7 +382,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Saco 5 kg",
       "packQty": 5.0,
-      "price": 7.25,
       "supplier": "Asentador Mercabarna / B-Grup",
       "compulsoryDays": [
         1,
@@ -413,7 +400,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Ristra 2 kg",
       "packQty": 2.0,
-      "price": 8.4,
       "supplier": "Productor DO Catalunya / Mercabarna",
       "compulsoryDays": [
         1,
@@ -432,7 +418,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Cubo 3 kg",
       "packQty": 3.0,
-      "price": 12.0,
       "supplier": "B-Grup / GM Cash",
       "compulsoryDays": [
         1
@@ -445,7 +430,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Cubo 5 kg",
       "packQty": 5.0,
-      "price": 18.0,
       "supplier": "B-Grup / GM Cash",
       "compulsoryDays": [
         1
@@ -458,7 +442,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Saco 10 kg",
       "packQty": 10.0,
-      "price": 9.0,
       "supplier": "Asentador Mercabarna",
       "compulsoryDays": [
         1,
@@ -477,7 +460,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Saco 25 kg",
       "packQty": 25.0,
-      "price": 15.0,
       "supplier": "Asentador Mercabarna",
       "compulsoryDays": [
         1,
@@ -496,7 +478,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Manojo 100 g",
       "packQty": 0.1,
-      "price": 0.8,
       "supplier": "Asentador Mercabarna",
       "compulsoryDays": [
         1,
@@ -515,7 +496,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Manojo 100 g",
       "packQty": 0.1,
-      "price": 0.9,
       "supplier": "Asentador Mercabarna",
       "compulsoryDays": [
         1,
@@ -534,7 +514,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Manojo 100 g",
       "packQty": 0.1,
-      "price": 1.0,
       "supplier": "Asentador Mercabarna",
       "compulsoryDays": [
         1,
@@ -553,7 +532,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
-      "price": 4.5,
       "supplier": "Asentador Mercabarna",
       "compulsoryDays": [
         1
@@ -566,7 +544,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
-      "price": 14.0,
       "supplier": "Distribuidor repostería",
       "compulsoryDays": [
         1
@@ -579,7 +556,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Bandeja 1 kg",
       "packQty": 1.0,
-      "price": 11.0,
       "supplier": "IV gama / DOP Granada Mollar de Elche",
       "compulsoryDays": [
         1,
@@ -598,7 +574,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Caja 5 kg",
       "packQty": 5.0,
-      "price": 7.15,
       "supplier": "Asentador Mercabarna",
       "compulsoryDays": [
         1,
@@ -617,7 +592,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Cubo 5 kg",
       "packQty": 5.0,
-      "price": 32.0,
       "supplier": "Productor local / B-Grup",
       "compulsoryDays": [
         1
@@ -630,7 +604,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Saco 10 kg",
       "packQty": 10.0,
-      "price": 3.0,
       "supplier": "GM Cash / B-Grup",
       "compulsoryDays": [
         1
@@ -643,7 +616,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Saco 10 kg",
       "packQty": 10.0,
-      "price": 9.0,
       "supplier": "GM Cash / B-Grup",
       "compulsoryDays": [
         1
@@ -656,7 +628,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Saco 5 kg",
       "packQty": 5.0,
-      "price": 9.0,
       "supplier": "GM Cash / B-Grup",
       "compulsoryDays": [
         1
@@ -669,7 +640,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
-      "price": 8.0,
       "supplier": "Zam Zam Lhifa / Aljawda",
       "compulsoryDays": [
         1
@@ -682,7 +652,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
-      "price": 7.5,
       "supplier": "Zam Zam Lhifa / Aljawda",
       "compulsoryDays": [
         1
@@ -695,7 +664,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Bolsa 1 kg",
       "packQty": 1.0,
-      "price": 3.5,
       "supplier": "Distribuidor panadería",
       "compulsoryDays": [
         1
@@ -708,7 +676,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
-      "price": 14.0,
       "supplier": "Zam Zam Lhifa / Aljawda",
       "compulsoryDays": [
         1
@@ -721,7 +688,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Bolsa 250 g",
       "packQty": 0.25,
-      "price": 16.0,
       "supplier": "Zam Zam Lhifa / Aljawda",
       "compulsoryDays": [
         1
@@ -734,7 +700,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
-      "price": 11.0,
       "supplier": "Libanofoods (Sant Joan Despí)",
       "compulsoryDays": [
         1
@@ -747,7 +712,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Bolsa 500 g",
       "packQty": 0.5,
-      "price": 9.0,
       "supplier": "Zam Zam Lhifa / Aljawda",
       "compulsoryDays": [
         1
@@ -760,7 +724,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Mix 500 g",
       "packQty": 0.5,
-      "price": 7.5,
       "supplier": "Zam Zam Lhifa / Aljawda",
       "compulsoryDays": [
         1
@@ -773,7 +736,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Bolsa 1 kg",
       "packQty": 1.0,
-      "price": 9.0,
       "supplier": "Libanofoods",
       "compulsoryDays": [
         1
@@ -786,7 +748,6 @@
       "unitAbrev": "L",
       "purchaseFormat": "Bidón 5 L",
       "packQty": 5.0,
-      "price": 27.5,
       "supplier": "Almazara catalana / B-Grup",
       "compulsoryDays": [
         1
@@ -799,7 +760,6 @@
       "unitAbrev": "L",
       "purchaseFormat": "Bidón 15 L",
       "packQty": 15.0,
-      "price": 35.0,
       "supplier": "GM Cash / B-Grup",
       "compulsoryDays": [
         1
@@ -812,7 +772,6 @@
       "unitAbrev": "L",
       "purchaseFormat": "Botella 5 L",
       "packQty": 5.0,
-      "price": 7.5,
       "supplier": "GM Cash / B-Grup",
       "compulsoryDays": [
         1
@@ -825,7 +784,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Malla 3 kg",
       "packQty": 3.0,
-      "price": 14.6,
       "supplier": "Asentador Mercabarna",
       "compulsoryDays": [
         1
@@ -838,7 +796,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": "Cubo 3 kg",
       "packQty": 3.0,
-      "price": 24.0,
       "supplier": "Libanofoods (fabricante en Sant Joan Despí)",
       "compulsoryDays": [
         1
@@ -851,7 +808,6 @@
       "unitAbrev": "ud",
       "purchaseFormat": "Unidad",
       "packQty": 1.0,
-      "price": 0.7,
       "supplier": "Obrador local (Enrich, Ballbeni)",
       "compulsoryDays": [
         1,
@@ -870,7 +826,6 @@
       "unitAbrev": "ud",
       "purchaseFormat": "Unidad",
       "packQty": 1.0,
-      "price": 0.8,
       "supplier": "Obrador local (Enrich, Ballbeni)",
       "compulsoryDays": [
         1,
@@ -889,7 +844,6 @@
       "unitAbrev": "ud",
       "purchaseFormat": "Por unidad servida",
       "packQty": 1.0,
-      "price": 0.22,
       "supplier": "Distribuidor de envases",
       "compulsoryDays": [
         1
@@ -902,7 +856,6 @@
       "unitAbrev": "ud",
       "purchaseFormat": "Por unidad servida",
       "packQty": 1.0,
-      "price": 0.3,
       "supplier": "Distribuidor de envases",
       "compulsoryDays": [
         1
@@ -915,7 +868,6 @@
       "unitAbrev": "ud",
       "purchaseFormat": "Por unidad servida",
       "packQty": 1.0,
-      "price": 0.1,
       "supplier": "Distribuidor de envases",
       "compulsoryDays": [
         1
@@ -928,7 +880,6 @@
       "unitAbrev": "ud",
       "purchaseFormat": null,
       "packQty": null,
-      "price": null,
       "supplier": null,
       "compulsoryDays": [
         1
@@ -941,7 +892,6 @@
       "unitAbrev": "ud",
       "purchaseFormat": null,
       "packQty": null,
-      "price": null,
       "supplier": null,
       "compulsoryDays": [
         1
@@ -954,7 +904,6 @@
       "unitAbrev": "ud",
       "purchaseFormat": null,
       "packQty": null,
-      "price": null,
       "supplier": null,
       "compulsoryDays": [
         1
@@ -967,7 +916,6 @@
       "unitAbrev": "ud",
       "purchaseFormat": null,
       "packQty": null,
-      "price": null,
       "supplier": null,
       "compulsoryDays": [
         1
@@ -980,7 +928,6 @@
       "unitAbrev": "ud",
       "purchaseFormat": null,
       "packQty": null,
-      "price": null,
       "supplier": null,
       "compulsoryDays": [
         1
@@ -993,7 +940,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": null,
       "packQty": 1,
-      "price": 0,
       "supplier": "Oxfam Intermón",
       "compulsoryDays": [
         1
@@ -1006,7 +952,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": null,
       "packQty": 1,
-      "price": 0,
       "supplier": "Nomad Coffee",
       "compulsoryDays": [
         1
@@ -1019,7 +964,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": null,
       "packQty": 1,
-      "price": 0,
       "supplier": "Oxfam Intermón",
       "compulsoryDays": [
         1
@@ -1197,7 +1141,6 @@
       "unitAbrev": "kg",
       "purchaseFormat": null,
       "packQty": 1,
-      "price": 0,
       "supplier": "Asentador Mercabarna",
       "compulsoryDays": [
         1,

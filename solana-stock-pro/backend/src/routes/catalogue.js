@@ -132,8 +132,8 @@ function mapProductSupplier(row, { includePrice = true } = {}) {
     purchaseMultiple: row.purchase_multiple != null ? Number(row.purchase_multiple) : null,
     isPreferred: row.is_preferred,
   };
+  // Prices are not used in the app (AGENTS.md): never returned.
   if (includePrice) {
-    base.price = row.price != null ? Number(row.price) : null;
     base.supplierSku = row.supplier_sku;
   }
   return base;
@@ -219,10 +219,6 @@ async function replaceProductSuppliers(client, productId, links, userId) {
     if (!(conversionToBase > 0)) {
       throw Object.assign(new Error('La conversión a unidad base debe ser mayor que 0'), { status: 400 });
     }
-    const price = parseNum(raw.price ?? 0);
-    if (!(price >= 0)) {
-      throw Object.assign(new Error('El precio no puede ser negativo'), { status: 400 });
-    }
     const purchaseMultiple = parseNum(raw.purchaseMultiple ?? 1);
     if (!(purchaseMultiple > 0)) {
       throw Object.assign(new Error('El múltiplo de compra debe ser mayor que 0'), { status: 400 });
@@ -235,7 +231,6 @@ async function replaceProductSuppliers(client, productId, links, userId) {
       purchaseFormat: raw.purchaseFormat != null ? String(raw.purchaseFormat).trim() || null : null,
       purchaseUnitId: raw.purchaseUnitId || null,
       conversionToBase,
-      price,
       purchaseMultiple,
       isPreferred,
       supplierSku: raw.supplierSku != null ? String(raw.supplierSku).trim() || null : null,
@@ -255,16 +250,15 @@ async function replaceProductSuppliers(client, productId, links, userId) {
     await client.query(
       `INSERT INTO product_suppliers (
          product_id, supplier_id, purchase_format, purchase_unit_id,
-         conversion_to_base, price, purchase_multiple, is_preferred, supplier_sku,
+         conversion_to_base, purchase_multiple, is_preferred, supplier_sku,
          created_by, updated_by
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10)`,
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)`,
       [
         productId,
         link.supplierId,
         link.purchaseFormat,
         link.purchaseUnitId,
         link.conversionToBase,
-        link.price,
         link.purchaseMultiple,
         link.isPreferred,
         link.supplierSku,

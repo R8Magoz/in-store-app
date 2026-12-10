@@ -259,6 +259,7 @@ export type ProductSupplierLink = {
   purchaseUnitId?: string | null;
   purchaseUnitAbrev?: string | null;
   conversionToBase: number;
+  /** @deprecated Prices are not used; the API never returns one (legacy Catálogo page only). */
   price?: number | null;
   purchaseMultiple: number;
   isPreferred: boolean;
@@ -792,7 +793,8 @@ export type PlanLine = {
   level: OrderLevel;
   supplierSku?: string | null;
   purchaseFormat?: string | null;
-  price: number;
+  /** Prices are not used: always null. */
+  price: number | null;
   conversionToBase: number;
   purchaseMultiple: number;
   shortfallBase: number;
