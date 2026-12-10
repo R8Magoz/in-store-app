@@ -783,6 +783,19 @@ test('design review screenshot set', async ({ page, context }) => {
     fullPage: false,
   });
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
+  // Ordering settings for the Panel (not saved: the run only shows the fields).
+  {
+    const pedidos = page.locator('section[aria-labelledby="prov-pedidos-title"]');
+    await expect(pedidos).toBeVisible({ timeout: 8_000 });
+    await pedidos.getByRole('button', { name: 'lunes' }).click();
+    await pedidos.getByRole('button', { name: 'jueves' }).click();
+    await page.locator('#prov-como').selectOption('portal');
+    await page.locator('#prov-minimo').fill('60 kg');
+    await shot(page, '10-ajustes-proveedores', 'pedidos-campos', {
+      clip: pedidos,
+      note: 'Proveedor: Días de reparto, Antelación, Hora límite, Cómo se pide, Pedido mínimo (all optional)',
+    });
+  }
 
   // ── 11 Usuarios (needs real admin session — Editar is hidden for elevated tablet) ─
   await logoutViaUi(page);
@@ -888,18 +901,114 @@ test('design review screenshot set', async ({ page, context }) => {
     }
   }
 
-  // ── 12 Resumen ──────────────────────────────────────────────────────────
-  await page.goto('/ajustes/resumen');
-  await expect(page.getByRole('heading', { name: 'Resumen de pedido' })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('button', { name: 'Copiar lista' }).first()).toBeVisible({ timeout: 15_000 });
-  await shot(page, '12-ajustes-resumen-pedido', 'list', {
-    note: 'Resumen with supplier group, contact line, pack format',
-  });
-  // Capture Copiar lista plain text into INDEX (grant clipboard permissions).
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.getByRole('button', { name: 'Copiar lista' }).first().click();
-  await expect(page.getByText('Lista copiada')).toBeVisible({ timeout: 5_000 });
-  copiarListaSample = await page.evaluate(async () => navigator.clipboard.readText());
+  // ── 20 Panel ────────────────────────────────────────────────────────────
+  // Plant three weeks of daily counts for a dozen products with suppliers, a weekly restock
+  // (Recepción), delivery days and two "Hecho" records, so every section has sample data.
+  {
+    const pg = await import('pg');
+    const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
+    const { rows: prods } = await pool.query(
+      `SELECT p.id, p.min_stock::float8 AS min, ps.supplier_id
+       FROM products p JOIN product_suppliers ps ON ps.product_id = p.id AND ps.is_preferred
+       WHERE p.is_active AND p.min_stock > 0 ORDER BY p.name LIMIT 12`,
+    );
+    const supplierIds = [...new Set(prods.map((p) => p.supplier_id))];
+    await pool.query(
+      `UPDATE suppliers SET delivery_days = '{1,4}', lead_days = 1, cutoff_time = '12:00', order_method = 'portal', min_order = '60 kg'
+       WHERE id = $1`,
+      [supplierIds[0]],
+    );
+    if (supplierIds[1]) {
+      await pool.query(
+        `UPDATE suppliers SET delivery_days = '{1}', lead_days = 2, cutoff_time = '18:00', order_method = 'email',
+                order_contact = 'pedidos@proveedor.example', min_order = '8 cajas'
+         WHERE id = $1`,
+        [supplierIds[1]],
+      );
+    }
+    await pool.query(`UPDATE products SET compulsory_days = '{1,2,3,4,5,6,7}' WHERE id = ANY($1::uuid[])`, [prods.map((p) => p.id)]);
+    for (let d = 21; d >= 1; d -= 1) {
+      const { rows: s } = await pool.query(
+        `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, first_submitted_at, counted_by_name, revision)
+         VALUES ('cerrado', now() - make_interval(days => $1) - interval '40 minutes', now() - make_interval(days => $1),
+                 now() - make_interval(days => $1), now() - make_interval(days => $1), $2, 1)
+         RETURNING id`,
+        [d, ['Ana', 'Jordi', 'Laia'][d % 3]],
+      );
+      for (const [i, p] of prods.entries()) {
+        const use = Math.max(1, Math.round(p.min / 4)) * (i % 3 === 0 && d <= 7 ? 1.3 : 1);
+        const cycle = (21 - d) % 7;
+        const qty = Math.max(0, Math.round((p.min * 2.6 - cycle * use) * 10) / 10);
+        await pool.query(
+          `INSERT INTO count_lines (session_id, product_id, counted_qty, reviewed) VALUES ($1, $2, $3, TRUE)
+           ON CONFLICT (session_id, product_id) DO NOTHING`,
+          [s[0].id, p.id, qty],
+        );
+      }
+    }
+    const { rows: admins } = await pool.query(`SELECT id, full_name FROM users WHERE role = 'admin' ORDER BY created_at LIMIT 1`);
+    if (supplierIds[1]) {
+      await pool.query(
+        `INSERT INTO supplier_orders_done (supplier_id, done_by, done_by_name, done_at, delivery_date)
+         VALUES ($1, $2, 'Sergio', now() - interval '6 days', (now() - interval '4 days')::date)`,
+        [supplierIds[1], admins[0]?.id ?? null],
+      );
+    }
+    await pool.query(`UPDATE count_sessions SET status = 'cancelado' WHERE status = 'abierto'`);
+    // An open count started 2 h 10 min ago, for the "Conteo sin enviar" warning.
+    const { rows: open } = await pool.query(
+      `INSERT INTO count_sessions (status, started_at, started_by) VALUES ('abierto', now() - interval '130 minutes', $1) RETURNING id`,
+      [admins[0]?.id ?? null],
+    );
+    await pool.query(
+      `INSERT INTO count_lines (session_id, product_id, counted_qty, reviewed)
+       SELECT $1, id, 2, TRUE FROM products WHERE is_active ORDER BY name LIMIT 5`,
+      [open[0].id],
+    );
+    await pool.end();
+    seedInfo.push(`Panel: 21 daily counts for ${prods.length} products, delivery days for ${Math.min(2, supplierIds.length)} suppliers, one Hecho with nothing risen, an open count from 2 h 10 min ago`);
+
+    await page.goto('/panel');
+    await expect(page.getByRole('heading', { name: 'Panel', level: 1 })).toBeVisible({ timeout: 15_000 });
+    const aviso = page.getByTestId('aviso-conteo');
+    await expect(aviso).toBeVisible({ timeout: 15_000 });
+    await shot(page, '20-panel', 'aviso-conteo-sin-enviar', {
+      fullPage: false,
+      note: 'Panel: "Conteo sin enviar" warning (open for more than 2 hours)',
+    });
+
+    const pool2 = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
+    await pool2.query(`UPDATE count_sessions SET status = 'cancelado' WHERE status = 'abierto'`);
+    await pool2.end();
+    await page.reload();
+    await expect(page.getByTestId('panel-figures')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('aviso-conteo')).toHaveCount(0);
+    await shot(page, '20-panel', 'completo', {
+      note: 'Panel: summary, three figures, Estado de los productos, Pedidos por proveedor, Recepción, Tendencias de uso, Registro',
+    });
+
+    await page.getByTestId('figure-en_rotura').click();
+    await shot(page, '20-panel', 'filtro-en-rotura', {
+      fullPage: false,
+      note: 'Panel: the En rotura card pressed filters Estado de los productos',
+    });
+    await page.getByTestId('figure-en_rotura').click();
+
+    const firstPending = page.getByTestId('pedido-proveedor').first();
+    if (await firstPending.isVisible().catch(() => false)) {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await firstPending.getByRole('button', { name: 'Copiar tabla' }).click();
+      copiarListaSample = await page.evaluate(async () => navigator.clipboard.readText()).catch(() => '');
+      await firstPending.getByRole('button', { name: 'Hecho' }).click();
+      await expect(page.getByTestId('pedido-hecho').first()).toBeVisible({ timeout: 10_000 });
+      await shot(page, '20-panel', 'pedidos-tras-hecho', {
+        clip: page.locator('section[aria-labelledby="pedidos-title"]'),
+        note: 'Pedidos por proveedor after Hecho: the supplier collapses to its Hecho line with Deshacer',
+      });
+    } else {
+      gaps.push('20-panel pedidos-tras-hecho: no pending supplier');
+    }
+  }
 
   // ── 13 Exportar ─────────────────────────────────────────────────────────
   await page.goto('/ajustes/exportar');
@@ -1127,7 +1236,7 @@ test('design review screenshot set', async ({ page, context }) => {
   }
 
   // Write INDEX + zip
-  indexLines.push('', '## Copiar lista (sample)', '', '```', copiarListaSample || '(vacío — no se pudo leer el portapapeles)', '```', '');
+  indexLines.push('', '## Copiar tabla (sample, Panel)', '', '```', copiarListaSample || '(vacío — no se pudo leer el portapapeles)', '```', '');
   indexLines.push('', '## Seed', '');
   for (const n of seedInfo) indexLines.push(`- ${n}`);
   indexLines.push('', '## Gaps / not captured', '');

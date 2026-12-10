@@ -4,6 +4,7 @@ import { authApi, userFacingApiError} from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { SolanaButton } from '../components/SolanaButton';
 import { SolanaLogo } from '../components/SolanaLogo';
+import { canAccessAdmin } from '../auth/access';
 
 export default function LoginPage() {
   const nav = useNavigate();
@@ -18,9 +19,10 @@ export default function LoginPage() {
     setErr('');
     setBusy(true);
     try {
-      await authApi.login({ email, password });
+      const { user } = await authApi.login({ email, password });
       await refresh();
-      nav('/', { replace: true });
+      // Admins land on the Panel; the Tienda account on Conteo.
+      nav(canAccessAdmin(user) && !user.passwordResetRequired ? '/panel' : '/', { replace: true });
     } catch (ex) {
       setErr(userFacingApiError(ex, 'Error de acceso'));
     } finally {

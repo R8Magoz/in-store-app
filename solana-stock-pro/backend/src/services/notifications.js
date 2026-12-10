@@ -1,7 +1,3 @@
-import { pool } from '../db.js';
-
-const MADRID = 'Europe/Madrid';
-
 export async function noteLowStock(client, productId) {
   const { rows } = await client.query(
     `SELECT p.name, p.min_stock::float8 AS min_stock, COALESCE(ps.quantity, 0)::float8 AS quantity
@@ -42,78 +38,4 @@ export async function noteCountClosed(client, sessionId, adjustmentCount) {
      VALUES ('count_closed', $1, 'Conteo cerrado', $2)`,
     [sessionId, `Se cerró un conteo con ${adjustmentCount} ajustes de stock.`],
   );
-}
-
-/** Active admins who opted into alerts (`receives_alerts`). notify_emails settings are unused. */
-async function recipientEmails() {
-  const { rows } = await pool.query(
-    `SELECT email FROM users
-     WHERE role = 'admin' AND is_active = TRUE AND receives_alerts = TRUE
-     ORDER BY email ASC`,
-  );
-  return rows.map((row) => String(row.email).trim().toLowerCase()).filter(Boolean);
-}
-
-/** Madrid calendar weekday 0=Sun … 6=Sat — weekly full summary is always Sunday. */
-export function isMadridSummarySunday(at = new Date()) {
-  const weekday = new Intl.DateTimeFormat('en-US', {
-    timeZone: MADRID,
-    weekday: 'short',
-  }).format(at);
-  return weekday === 'Sun';
-}
-
-async function sendMail({ to, subject, text }) {
-  const { sendMail: send } = await import('./mail.js');
-  const result = await send({ to, subject, text });
-  return result.ok;
-}
-
-/** One email per closed count, and at most one low-stock digest per Madrid day. */
-export async function deliverPendingEmails() {
-  const to = await recipientEmails();
-  if (to.length === 0) return;
-  // Respect the same kill-switch as count emails (default off until domain verified).
-  const { isEmailDeliveryEnabled } = await import('./mail.js');
-  if (!isEmailDeliveryEnabled()) return;
-
-  const { rows: counts } = await pool.query(
-    `SELECT n.id, n.body
-     FROM notifications n
-     LEFT JOIN count_sessions cs ON cs.id = n.session_id
-     WHERE n.kind = 'count_closed' AND n.emailed_at IS NULL
-       AND (cs.email_due_at IS NULL OR cs.email_due_at <= now())
-     ORDER BY n.created_at ASC`,
-  );
-  for (const row of counts) {
-    const ok = await sendMail({ to, subject: 'Conteo cerrado', text: row.body });
-    if (!ok) break;
-    await pool.query(`UPDATE notifications SET emailed_at = now() WHERE id = $1`, [row.id]);
-  }
-
-  const { rows: sentToday } = await pool.query(
-    `SELECT 1 FROM notifications
-     WHERE kind = 'low_stock' AND emailed_at IS NOT NULL
-       AND (emailed_at AT TIME ZONE $1)::date = (now() AT TIME ZONE $1)::date
-     LIMIT 1`,
-    [MADRID],
-  );
-  if (sentToday[0]) return;
-
-  const { rows: lows } = await pool.query(
-    `SELECT id, body FROM notifications
-     WHERE kind = 'low_stock' AND emailed_at IS NULL
-     ORDER BY created_at ASC`,
-  );
-  if (!lows.length) return;
-  const text = lows.map((row) => `• ${row.body}`).join('\n');
-  const ok = await sendMail({
-    to,
-    subject: 'Stock bajo',
-    text: `Productos muy bajos o sin stock:\n\n${text}`,
-  });
-  if (!ok) return;
-  await pool.query(`UPDATE notifications SET emailed_at = now() WHERE id = ANY($1::uuid[])`, [
-    lows.map((row) => row.id),
-  ]);
 }

@@ -1,6 +1,8 @@
 import { Settings } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { SolanaLogo } from './SolanaLogo';
+import { useAuth } from '../auth/AuthContext';
+import { canAccessAdmin } from '../auth/access';
 
 const ICON_STROKE = 1.75;
 const ICON_GEAR = 24;
@@ -12,9 +14,11 @@ function segmentClass(isActive: boolean) {
   return `inline-flex items-center justify-center min-h-[var(--target-min)] min-w-[4.5rem] px-4 text-sm font-semibold rounded-xl ${tone}`;
 }
 
-/** Shop shell only (Conteo / Historial). Ajustes uses AjustesLayout. */
+/** Shop shell: Panel (admins and Modo encargado only), Conteo, Historial. Ajustes uses AjustesLayout. */
 export function StoreLayout() {
   const location = useLocation();
+  const { user } = useAuth();
+  const showPanel = canAccessAdmin(user);
   return (
     <div className="min-h-dvh flex flex-col bg-harina">
       <header className="sticky top-0 z-40 border-b border-border bg-sal">
@@ -31,6 +35,11 @@ export function StoreLayout() {
             className="mx-auto flex items-center gap-1 rounded-2xl border border-border bg-harina p-1"
             aria-label="Principal"
           >
+            {showPanel ? (
+              <NavLink to="/panel" className={({ isActive }) => segmentClass(isActive)}>
+                Panel
+              </NavLink>
+            ) : null}
             <NavLink
               to="/"
               end

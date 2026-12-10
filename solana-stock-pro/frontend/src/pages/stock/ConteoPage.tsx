@@ -5,7 +5,6 @@ import type { CountSession, StockProduct } from '../../api/client';
 import { stockApi, userFacingApiError } from '../../api/client';
 import { canAccessAdmin } from '../../auth/access';
 import { useAuth } from '../../auth/AuthContext';
-import { AlertStrip } from '../../components/Alerts';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { NumberStepper } from '../../components/NumberStepper';
@@ -598,7 +597,6 @@ export default function ConteoPage() {
       <div className="space-y-4">
         <div>
           <h1 className="text-2xl text-text">Conteo del día</h1>
-          <AlertStrip />
           <p className="text-base text-text">{fechaOperativa(todayIso)}</p>
         </div>
         <section className="card space-y-4" aria-labelledby="conteo-sin-enviar">
@@ -875,7 +873,6 @@ export default function ConteoPage() {
         <h1 className="text-2xl text-text">
           {isOldSession && session ? `Conteo del ${fechaCorta(session.startedAt)}` : 'Conteo del día'}
         </h1>
-        <AlertStrip />
         <p className="text-base text-text">
           {isOldSession ? `Sin enviar, hoy es ${fechaCorta(todayIso)}` : fechaOperativa(todayIso)}
         </p>

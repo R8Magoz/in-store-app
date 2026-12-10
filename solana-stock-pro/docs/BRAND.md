@@ -94,4 +94,4 @@ These apply to every UI string, API error message, email, export file content an
 
 ## Shell
 
-Two shop tabs: **Conteo** and **Historial** (segmented control in the header). Recetas is no longer in the app (removed from navigation and routes). Ajustes (gear) is for admin work and Modo encargado on the Tienda tablet. Office destinations (Productos, Empleados, Usuarios, Notificaciones, Resumen, Export) open from Ajustes. There is no clock-in.
+Shop tabs in the header's segmented control: **Panel** (admins and Modo encargado only; admins land on it), **Conteo** and **Historial**. The Tienda account sees only Conteo and Historial. Recetas is no longer in the app (removed from navigation and routes). Ajustes (gear) is for admin work and Modo encargado on the Tienda tablet. Office destinations (Productos, Empleados, Proveedores, Usuarios, Email diario, Exportar) open from Ajustes. The suggested order is in the Panel. There is no clock-in.

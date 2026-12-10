@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import type { Supplier } from '../../api/client';
 import { catalogueApi, userFacingApiError} from '../../api/client';
 import { Button } from '../../components/Button';
+import { CompulsoryDaysPicker } from '../../components/CompulsoryDaysPicker';
 import { Dialog } from '../../components/Dialog';
 import { Field } from '../../components/Field';
 import { Toast } from '../../components/Toast';
@@ -15,6 +16,12 @@ type Draft = {
   email: string;
   website: string;
   orderNotes: string;
+  deliveryDays: number[];
+  leadDays: string;
+  cutoffTime: string;
+  orderMethod: '' | 'portal' | 'email' | 'telefono' | 'whatsapp';
+  orderContact: string;
+  minOrder: string;
 };
 
 const emptyDraft = (): Draft => ({
@@ -26,6 +33,12 @@ const emptyDraft = (): Draft => ({
   email: '',
   website: '',
   orderNotes: '',
+  deliveryDays: [],
+  leadDays: '1',
+  cutoffTime: '12:00',
+  orderMethod: '',
+  orderContact: '',
+  minOrder: '',
 });
 
 function draftFromSupplier(s: Supplier): Draft {
@@ -41,6 +54,12 @@ function draftFromSupplier(s: Supplier): Draft {
     email: s.email || '',
     website: s.website || '',
     orderNotes: s.orderNotes || '',
+    deliveryDays: s.deliveryDays || [],
+    leadDays: String(s.leadDays ?? 1),
+    cutoffTime: s.cutoffTime || '12:00',
+    orderMethod: s.orderMethod || '',
+    orderContact: s.orderContact || '',
+    minOrder: s.minOrder || '',
   };
 }
 
@@ -140,6 +159,12 @@ export default function DirectorioPage() {
       email: draft.email.trim() || null,
       website: draft.website.trim() || null,
       orderNotes: draft.orderNotes.trim() || null,
+      deliveryDays: draft.deliveryDays,
+      leadDays: Number(draft.leadDays),
+      cutoffTime: draft.cutoffTime || '12:00',
+      orderMethod: draft.orderMethod || null,
+      orderContact: draft.orderContact.trim() || null,
+      minOrder: draft.minOrder.trim() || null,
     };
     setBusy(true);
     setErr('');
@@ -281,6 +306,71 @@ export default function DirectorioPage() {
           value={draft.website}
           onChange={(e) => setDraft({ ...draft, website: e.target.value })}
         />
+        <section className="space-y-3 rounded-xl border border-border-light p-3" aria-labelledby="prov-pedidos-title">
+          <h3 id="prov-pedidos-title" className="text-base font-semibold text-text">
+            Pedidos
+          </h3>
+          <p className="text-sm text-text-muted">Todo opcional. El panel lo usa para decir cuándo pedir.</p>
+          <CompulsoryDaysPicker
+            idPrefix="prov-reparto"
+            label="Días de reparto"
+            hint="Sin días de reparto, el pedido sugerido llega hasta el mínimo."
+            value={draft.deliveryDays}
+            onChange={(deliveryDays) => setDraft({ ...draft, deliveryDays })}
+          />
+          <Field
+            id="prov-antelacion"
+            as="select"
+            label="Antelación"
+            value={draft.leadDays}
+            onChange={(e) => setDraft({ ...draft, leadDays: e.target.value })}
+          >
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => (
+              <option key={n} value={String(n)}>
+                {n === 0
+                  ? 'Pedir el mismo día del reparto'
+                  : `Pedir con ${n} ${n === 1 ? 'día' : 'días'} de antelación`}
+              </option>
+            ))}
+          </Field>
+          <Field
+            id="prov-hora-limite"
+            label="Hora límite"
+            type="time"
+            hint="Hora de Madrid. Por defecto, 12:00."
+            value={draft.cutoffTime}
+            onChange={(e) => setDraft({ ...draft, cutoffTime: e.target.value })}
+          />
+          <Field
+            id="prov-como"
+            as="select"
+            label="Cómo se pide"
+            value={draft.orderMethod}
+            onChange={(e) => setDraft({ ...draft, orderMethod: e.target.value as Draft['orderMethod'] })}
+          >
+            <option value="">Sin indicar</option>
+            <option value="portal">Portal</option>
+            <option value="email">Email</option>
+            <option value="telefono">Teléfono</option>
+            <option value="whatsapp">WhatsApp</option>
+          </Field>
+          {draft.orderMethod ? (
+            <Field
+              id="prov-como-contacto"
+              label="Contacto para pedir (opcional)"
+              hint="Por ejemplo, el email, el número o la web del portal."
+              value={draft.orderContact}
+              onChange={(e) => setDraft({ ...draft, orderContact: e.target.value })}
+            />
+          ) : null}
+          <Field
+            id="prov-minimo"
+            label="Pedido mínimo"
+            hint="Se muestra tal cual, por ejemplo 60 kg u 8 cajas."
+            value={draft.minOrder}
+            onChange={(e) => setDraft({ ...draft, minOrder: e.target.value })}
+          />
+        </section>
         <div className="space-y-1">
           <label className="lbl" htmlFor="prov-notas">
             Notas

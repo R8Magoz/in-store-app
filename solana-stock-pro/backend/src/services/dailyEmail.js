@@ -7,7 +7,7 @@
  */
 import { pool } from '../db.js';
 import { latestRegisteredCte } from './stock.js';
-import { buildOrderResumen } from './orders.js';
+import { buildSupplierOrders, loadPanelData } from './panel.js';
 import {
   STOCK_STATUS_COLOURS,
   STOCK_STATUS_LABELS,
@@ -64,7 +64,7 @@ export function plural(n, one, many) {
  * @param {string} sessionId
  * @param {{ correction?: boolean }} [opts]
  */
-export async function buildCountEmailContent(sessionId, { correction = false } = {}, client = pool) {
+export async function buildCountEmailContent(sessionId, { correction = false, now = new Date() } = {}, client = pool) {
   const { rows: sessions } = await client.query(
     `SELECT id, revision, started_at, submitted_at, closed_at, counted_by_name
      FROM count_sessions WHERE id = $1`,
@@ -119,29 +119,17 @@ export async function buildCountEmailContent(sessionId, { correction = false } =
     }
   }
 
-  // Order tables: the current suggested order, one table per supplier with lines.
-  const resumen = await buildOrderResumen();
-  const suppliers = resumen.blocks
-    .filter((b) => b.lines.length > 0)
-    .map((b) => ({
-      name: b.supplier.name,
-      lines: b.lines.map((l) => ({
-        product: l.productName,
-        stock: withUnit(l.registrado, l.unitAbrev),
-        pedir: withUnit(l.faltan, l.purchaseFormat || l.unitAbrev),
-      })),
-    }));
-  const ordering = new Set(resumen.blocks.filter((b) => b.supplier.id).map((b) => b.supplier.id));
-  // Suppliers you actually order from (preferred for an active product) with nothing to order.
-  const { rows: idle } = await client.query(
-    `SELECT DISTINCT s.id, s.name
-     FROM suppliers s
-     JOIN product_suppliers ps ON ps.supplier_id = s.id AND ps.is_preferred = TRUE
-     JOIN products p ON p.id = ps.product_id AND p.is_active = TRUE
-     WHERE s.is_active = TRUE
-     ORDER BY s.name ASC`,
-  );
-  const idleAll = idle.filter((s) => !ordering.has(s.id)).map((s) => s.name);
+  // Order tables: the Panel's suggested order (services/panel.js), one table per supplier.
+  const orders = buildSupplierOrders(await loadPanelData(now), now);
+  const suppliers = orders.pending.map((o) => ({
+    name: o.name,
+    lastHecho: o.lastHechoEmail,
+    deadline: o.deadlineText,
+    how: o.howText,
+    lines: o.rows.map((r) => ({ product: r.name, stock: r.stockText, pedir: r.sugeridoText })),
+  }));
+  // Next suppliers with nothing to order, soonest first; Hecho ones are already ordered.
+  const idleAll = orders.idle.map((o) => (o.deadlineShort ? `${o.name} (${o.deadlineShort})` : o.name));
   const idleSuppliers = idleAll.slice(0, IDLE_SUPPLIERS_SHOWN);
   const idleMore = idleAll.length - idleSuppliers.length;
 
@@ -167,7 +155,7 @@ export async function buildCountEmailContent(sessionId, { correction = false } =
     suppliers,
     idleSuppliers,
     idleMore,
-    panelUrl: `${appUrl()}/`,
+    panelUrl: `${appUrl()}/panel`,
   };
 }
 
@@ -199,7 +187,7 @@ export async function buildNoCountContent(now, client = pool) {
     day,
     dayLabel: madridLongDay(now),
     open,
-    panelUrl: `${appUrl()}/`,
+    panelUrl: `${appUrl()}/panel`,
   };
 }
 
@@ -288,7 +276,7 @@ function shell(inner, panelUrl) {
   return (
     `<div style="${FONT};color:${INK};background:${HARINA};padding:24px 12px">` +
     `<div style="max-width:620px;margin:0 auto;background:#FFFFFF;border:1px solid ${BORDER};border-radius:11px;padding:28px 24px">` +
-    `<img src="${escapeHtml(panelUrl)}logo.png" alt="Solana" height="32" style="display:block;height:32px;width:auto;margin:0 0 20px" />` +
+    `<img src="${escapeHtml(`${appUrl()}/logo.png`)}" alt="Solana" height="32" style="display:block;height:32px;width:auto;margin:0 0 20px" />` +
     inner +
     `<p style="margin:28px 0 0"><a href="${escapeHtml(panelUrl)}" ` +
     `style="display:inline-block;background:${TEJA};color:#FFFFFF;text-decoration:none;font-weight:700;` +
@@ -314,7 +302,9 @@ export function renderCountEmail(c) {
     t.push('');
   }
   for (const s of c.suppliers) {
-    t.push(s.name);
+    t.push(s.lastHecho ? `${s.name}. ${s.lastHecho}` : s.name);
+    const info = [s.deadline, s.how].filter(Boolean).join(' ');
+    if (info) t.push(info);
     s.lines.forEach((l) => t.push(`${l.product}: stock ${l.stock}, pedir ${l.pedir}`));
     t.push('');
   }
@@ -335,7 +325,15 @@ export function renderCountEmail(c) {
     );
   }
   for (const s of c.suppliers) {
-    h.push(`<h2 style="margin:24px 0 8px;font-size:19px;font-weight:700">${escapeHtml(s.name)}</h2>`);
+    h.push(
+      `<h2 style="margin:24px 0 4px;font-size:19px;font-weight:700">${escapeHtml(s.name)}` +
+        (s.lastHecho
+          ? ` <span style="font-size:14px;font-weight:600;color:${VALOR_INUSUAL_COLOUR};white-space:nowrap">${escapeHtml(s.lastHecho)}</span>`
+          : '') +
+        `</h2>`,
+    );
+    const info = [s.deadline, s.how].filter(Boolean).join(' ');
+    h.push(info ? `<p style="margin:0 0 8px;font-size:15px;font-weight:700;line-height:1.4">${escapeHtml(info)}</p>` : '<div style="height:4px"></div>');
     const th = (label, align) =>
       `<th style="text-align:${align};padding:9px 10px;background:${HEAD_BG};border-bottom:1px solid ${BORDER};font-size:14px;font-weight:600;color:${MUTED}">${label}</th>`;
     const td = (value, align, bold) =>

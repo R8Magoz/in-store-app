@@ -124,6 +124,52 @@ function mapFamily(row) {
   };
 }
 
+const ORDER_METHODS = ['portal', 'email', 'telefono', 'whatsapp'];
+
+/**
+ * Per-supplier ordering settings (all optional). `existing` gives the current values for PATCH.
+ * Returns { values } or { error }.
+ */
+function parseOrderSettings(body = {}, existing = null) {
+  const cur = existing
+    ? {
+        deliveryDays: (existing.delivery_days || []).map(Number),
+        leadDays: Number(existing.lead_days ?? 1),
+        cutoffTime: String(existing.cutoff_time || '12:00').slice(0, 5),
+        orderMethod: existing.order_method ?? null,
+        orderContact: existing.order_contact ?? null,
+        minOrder: existing.min_order ?? null,
+      }
+    : { deliveryDays: [], leadDays: 1, cutoffTime: '12:00', orderMethod: null, orderContact: null, minOrder: null };
+  const v = { ...cur };
+  if (body.deliveryDays !== undefined) {
+    if (!Array.isArray(body.deliveryDays)) return { error: 'Los días de reparto no son válidos' };
+    const days = [...new Set(body.deliveryDays.map(Number))].sort((a, b) => a - b);
+    if (days.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) {
+      return { error: 'Los días de reparto no son válidos' };
+    }
+    v.deliveryDays = days;
+  }
+  if (body.leadDays !== undefined) {
+    const n = body.leadDays === null || body.leadDays === '' ? 1 : Number(body.leadDays);
+    if (!Number.isInteger(n) || n < 0 || n > 7) return { error: 'La antelación tiene que ser de 0 a 7 días' };
+    v.leadDays = n;
+  }
+  if (body.cutoffTime !== undefined) {
+    const t = body.cutoffTime === null || body.cutoffTime === '' ? '12:00' : String(body.cutoffTime).trim();
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return { error: 'La hora límite no es válida' };
+    v.cutoffTime = t;
+  }
+  if (body.orderMethod !== undefined) {
+    const m = body.orderMethod === null || body.orderMethod === '' ? null : String(body.orderMethod);
+    if (m !== null && !ORDER_METHODS.includes(m)) return { error: 'La forma de pedir no es válida' };
+    v.orderMethod = m;
+  }
+  if (body.orderContact !== undefined) v.orderContact = String(body.orderContact ?? '').trim() || null;
+  if (body.minOrder !== undefined) v.minOrder = String(body.minOrder ?? '').trim() || null;
+  return { values: v };
+}
+
 function mapSupplier(row) {
   const supplier = {
     id: row.id,
@@ -135,6 +181,12 @@ function mapSupplier(row) {
     website: row.website ?? null,
     orderNotes: row.order_notes,
     isActive: row.is_active,
+    deliveryDays: (row.delivery_days || []).map(Number),
+    leadDays: row.lead_days == null ? 1 : Number(row.lead_days),
+    cutoffTime: String(row.cutoff_time || '12:00').slice(0, 5),
+    orderMethod: row.order_method ?? null,
+    orderContact: row.order_contact ?? null,
+    minOrder: row.min_order ?? null,
   };
   if (row.product_count != null) {
     supplier.productCount = Number(row.product_count) || 0;
@@ -695,7 +747,8 @@ router.get('/suppliers', requireAuth, async (req, res, next) => {
     const q = String(req.query.q || '').trim();
     const params = [];
     let sql = `SELECT s.id, s.name, s.contact_name, s.phone, s.whatsapp, s.email, s.website,
-                      s.order_notes, s.is_active,
+                      s.order_notes, s.is_active, s.delivery_days, s.lead_days,
+                      s.cutoff_time::text AS cutoff_time, s.order_method, s.order_contact, s.min_order,
                       (SELECT COUNT(*)::int
                          FROM product_suppliers ps
                          JOIN products p ON p.id = ps.product_id
@@ -719,7 +772,8 @@ router.get('/suppliers', requireAuth, async (req, res, next) => {
 router.get('/suppliers/:id', requireAuth, async (req, res, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active
+      `SELECT id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active,
+              delivery_days, lead_days, cutoff_time::text AS cutoff_time, order_method, order_contact, min_order
        FROM suppliers WHERE id = $1`,
       [req.params.id],
     );
@@ -758,12 +812,20 @@ router.post('/suppliers', requireAuth, requireAdmin, async (req, res, next) => {
     const orderNotes =
       req.body?.orderNotes != null ? String(req.body.orderNotes).trim() || null : null;
 
+    const settings = parseOrderSettings(req.body || {});
+    if (settings.error) return res.status(400).json({ error: settings.error });
+    const o = settings.values;
     const { rows } = await pool.query(
       `INSERT INTO suppliers (
-         name, contact_name, phone, whatsapp, email, website, order_notes, created_by, updated_by
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
-       RETURNING id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active`,
-      [name, contactName, phone, whatsapp, email, website, orderNotes, actorUserId(req)],
+         name, contact_name, phone, whatsapp, email, website, order_notes, created_by, updated_by,
+         delivery_days, lead_days, cutoff_time, order_method, order_contact, min_order
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9::smallint[], $10, $11::time, $12, $13, $14)
+       RETURNING id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active,
+              delivery_days, lead_days, cutoff_time::text AS cutoff_time, order_method, order_contact, min_order`,
+      [
+        name, contactName, phone, whatsapp, email, website, orderNotes, actorUserId(req),
+        o.deliveryDays, o.leadDays, o.cutoffTime, o.orderMethod, o.orderContact, o.minOrder,
+      ],
     );
     await writeAudit({
       actorUserId: actorUserId(req),
@@ -816,12 +878,18 @@ router.patch('/suppliers/:id', requireAuth, requireAdmin, async (req, res, next)
     const isActive =
       req.body?.isActive !== undefined ? Boolean(req.body.isActive) : existing[0].is_active;
 
+    const settings = parseOrderSettings(req.body || {}, existing[0]);
+    if (settings.error) return res.status(400).json({ error: settings.error });
+    const o = settings.values;
     const { rows } = await pool.query(
       `UPDATE suppliers
        SET name = $1, contact_name = $2, phone = $3, whatsapp = $4, email = $5, website = $6,
-           order_notes = $7, is_active = $8, updated_at = now(), updated_by = $9
+           order_notes = $7, is_active = $8, updated_at = now(), updated_by = $9,
+           delivery_days = $11::smallint[], lead_days = $12, cutoff_time = $13::time,
+           order_method = $14, order_contact = $15, min_order = $16
        WHERE id = $10
-       RETURNING id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active`,
+       RETURNING id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active,
+              delivery_days, lead_days, cutoff_time::text AS cutoff_time, order_method, order_contact, min_order`,
       [
         name,
         contactName,
@@ -833,6 +901,12 @@ router.patch('/suppliers/:id', requireAuth, requireAdmin, async (req, res, next)
         isActive,
         actorUserId(req),
         req.params.id,
+        o.deliveryDays,
+        o.leadDays,
+        o.cutoffTime,
+        o.orderMethod,
+        o.orderContact,
+        o.minOrder,
       ],
     );
     await writeAudit({
@@ -855,7 +929,8 @@ router.delete('/suppliers/:id', requireAuth, requireAdmin, async (req, res, next
     const { rows } = await pool.query(
       `UPDATE suppliers SET is_active = FALSE, updated_at = now(), updated_by = $1
        WHERE id = $2 AND is_active = TRUE
-       RETURNING id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active`,
+       RETURNING id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active,
+              delivery_days, lead_days, cutoff_time::text AS cutoff_time, order_method, order_contact, min_order`,
       [actorUserId(req), req.params.id],
     );
     if (!rows[0]) return res.status(404).json({ error: 'Proveedor no encontrado' });
@@ -959,7 +1034,8 @@ router.post('/suppliers/:id/merge', requireAuth, requireAdmin, async (req, res, 
        SET contact_name = $1, phone = $2, whatsapp = $3, email = $4, website = $5,
            order_notes = $6, updated_at = now(), updated_by = $7
        WHERE id = $8
-       RETURNING id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active`,
+       RETURNING id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active,
+              delivery_days, lead_days, cutoff_time::text AS cutoff_time, order_method, order_contact, min_order`,
       [
         filled.contact_name,
         filled.phone,
@@ -975,7 +1051,8 @@ router.post('/suppliers/:id/merge', requireAuth, requireAdmin, async (req, res, 
     const { rows: deactivated } = await client.query(
       `UPDATE suppliers SET is_active = FALSE, updated_at = now(), updated_by = $1
        WHERE id = $2
-       RETURNING id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active`,
+       RETURNING id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active,
+              delivery_days, lead_days, cutoff_time::text AS cutoff_time, order_method, order_contact, min_order`,
       [actorUserId(req), sourceId],
     );
 

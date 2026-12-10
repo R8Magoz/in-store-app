@@ -69,6 +69,10 @@
   --color-status-casi: #876a00; /* #8A6D00 asked; 4.39:1 on harina, so 2 % darker for 4.5:1 */
   --color-status-maximo: #c2410c;
   --color-flag: #4e5596;
+  /* "Conteo sin enviar" warning box on the Panel (orange, role="status"). */
+  --color-aviso-bg: #fff4ec;
+  --color-aviso-border: #f4c7a5;
+  --color-aviso-text: #9a3412;
   --color-danger: #dc2626;
 
   --alpha-teja-04: rgba(188, 87, 93, 0.04);
@@ -440,6 +444,64 @@
 
   .switch:checked::after {
     transform: translateX(20px);
+  }
+
+  /* Panel tables: scroll inside, first column frozen when they scroll sideways on phones. */
+  .panel-table-wrap {
+    overflow: auto;
+    border: 1px solid var(--color-border-light);
+    border-radius: var(--radius-card);
+    background: var(--color-sal);
+  }
+
+  .panel-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .panel-table th,
+  .panel-table td {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-border-light);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .panel-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--color-harina);
+    color: var(--color-text-muted);
+    font-size: var(--text-secondary);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .panel-table th:first-child,
+  .panel-table td:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--color-sal);
+    box-shadow: 1px 0 0 var(--color-border-light);
+  }
+
+  .panel-table thead th:first-child {
+    z-index: 2;
+    background: var(--color-harina);
+  }
+
+  .panel-table .num {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Panel figure cards: one fixed size whatever the data (0, 6 or 60 products). */
+  .panel-figure {
+    height: 8.5rem;
+    overflow: hidden;
   }
 
   /* Stored copy of an email in its dialog: tall enough to read, scrolls inside. */

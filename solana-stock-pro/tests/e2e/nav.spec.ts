@@ -17,6 +17,9 @@ async function login(page: Page, email: string, password: string) {
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole('button', { name: 'Entrar' }).click();
+  // Admins land on the Panel and the Tienda account on Conteo; these tests start from Conteo.
+  await expect(page).not.toHaveURL(/\/login/);
+  await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
 }
 

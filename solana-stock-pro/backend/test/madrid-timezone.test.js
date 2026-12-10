@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { isMadridSummarySunday } from '../src/services/notifications.js';
 import { isCompulsoryOn, madridIsoWeekday, madridWeekday } from '../src/services/stock.js';
 
 describe('Europe/Madrid count day', () => {
@@ -24,10 +23,5 @@ describe('Europe/Madrid count day', () => {
     expect(madridIsoWeekday(new Date('2026-12-06T22:30:00.000Z'))).toBe(7);
     // lunes 7 de diciembre, 00:30 Madrid = domingo 23:30 UTC
     expect(madridIsoWeekday(new Date('2026-12-06T23:30:00.000Z'))).toBe(1);
-  });
-
-  it('full email summary is fixed on Sunday Madrid', () => {
-    expect(isMadridSummarySunday(new Date('2026-12-05T23:30:00.000Z'))).toBe(true);
-    expect(isMadridSummarySunday(new Date('2026-12-04T23:30:00.000Z'))).toBe(false);
   });
 });

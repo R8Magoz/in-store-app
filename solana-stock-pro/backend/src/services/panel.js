@@ -1,0 +1,530 @@
+/**
+ * The admin Panel: everything is computed from the sent counts, the product and supplier
+ * settings and the "Hecho" records. Rules live in panelRules.js, wording in panelText.js.
+ * The daily email reuses buildSupplierOrders, so both show the same suggestion.
+ */
+import { pool } from '../db.js';
+import { STOCK_STATUS_LABELS, isValorInusual, stockStatus } from './stockLevel.js';
+import { madridDayKey } from './dailyEmailSchedule.js';
+import { loadDailyEmailSettings } from './countEmails.js';
+import {
+  addDays,
+  compareBySeverity,
+  dailyUse,
+  deliveryAfter,
+  nextDelivery,
+  receptionRows,
+  statusStreak,
+  stuckCountWarning,
+  suggestQuantity,
+  trendLabel,
+  useIntervals,
+  useOverDays,
+  usageTrend,
+} from './panelRules.js';
+import {
+  countedOnLine,
+  dayLabel,
+  dayLabelCap,
+  deadlineLine,
+  deadlineShort,
+  fmtNum,
+  fmtUse,
+  formatPurchase,
+  hechoCollapsedLine,
+  howToOrderLine,
+  lastHechoLine,
+  madridDay,
+  madridTime,
+  plural,
+  purchaseUnit,
+  shortDayLabel,
+  withUnit,
+} from './panelText.js';
+
+const HISTORY_DAYS = 70;
+const REGISTRO_PAGE_DAYS = 14;
+const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
+
+function mapSupplier(r) {
+  return {
+    id: r.id,
+    name: r.name,
+    deliveryDays: (r.delivery_days || []).map(Number),
+    leadDays: r.lead_days == null ? 1 : Number(r.lead_days),
+    cutoffTime: String(r.cutoff_time || '12:00').slice(0, 5),
+    orderMethod: r.order_method || null,
+    orderContact: r.order_contact || null,
+    minOrder: r.min_order || null,
+  };
+}
+
+/** Sent counts, their saved lines, products, suppliers and Hecho records. */
+export async function loadPanelData(now, client = pool) {
+  const since = new Date(new Date(now).getTime() - HISTORY_DAYS * 86400000).toISOString();
+  const { rows: sessions } = await client.query(
+    `SELECT id, started_at, counted_by_name, revision,
+            COALESCE(first_submitted_at, submitted_at) AS sent_at, submitted_at
+     FROM count_sessions
+     WHERE status = 'cerrado' AND submitted_at IS NOT NULL
+       AND COALESCE(first_submitted_at, submitted_at) >= $1
+       AND COALESCE(first_submitted_at, submitted_at) <= $2
+     ORDER BY COALESCE(first_submitted_at, submitted_at) ASC`,
+    [since, new Date(now).toISOString()],
+  );
+  const ids = sessions.map((s) => s.id);
+  const { rows: lines } = ids.length
+    ? await client.query(
+        `SELECT session_id, product_id, counted_qty::float8 AS qty
+         FROM count_lines WHERE reviewed = TRUE AND session_id = ANY($1::uuid[])`,
+        [ids],
+      )
+    : { rows: [] };
+  const { rows: products } = await client.query(
+    `SELECT p.id, p.name, p.min_stock::float8 AS min_stock, p.max_stock::float8 AS max_stock,
+            p.compulsory_days, u.abrev AS unit,
+            pref.supplier_id, pref.purchase_format,
+            pref.conversion_to_base::float8 AS conversion, pref.purchase_multiple::float8 AS multiple
+     FROM products p
+     LEFT JOIN units u ON u.id = p.unit_base_id
+     LEFT JOIN LATERAL (
+       SELECT ps.supplier_id, ps.purchase_format, ps.conversion_to_base, ps.purchase_multiple
+       FROM product_suppliers ps
+       JOIN suppliers s ON s.id = ps.supplier_id AND s.is_active = TRUE
+       WHERE ps.product_id = p.id AND ps.is_preferred = TRUE
+       ORDER BY ps.updated_at DESC NULLS LAST
+       LIMIT 1
+     ) pref ON TRUE
+     WHERE p.is_active = TRUE
+     ORDER BY p.name ASC`,
+  );
+  const { rows: suppliers } = await client.query(
+    `SELECT id, name, delivery_days, lead_days, cutoff_time::text AS cutoff_time,
+            order_method, order_contact, min_order
+     FROM suppliers WHERE is_active = TRUE ORDER BY name ASC`,
+  );
+  const { rows: hechos } = await client.query(
+    `SELECT id, supplier_id, done_by_name, done_at, to_char(delivery_date, 'YYYY-MM-DD') AS delivery_date
+     FROM supplier_orders_done WHERE done_at >= $1 ORDER BY done_at ASC`,
+    [since],
+  );
+
+  const sessionList = sessions.map((s) => ({
+    id: s.id,
+    day: madridDayKey(s.started_at),
+    sentAt: s.sent_at,
+    submittedAt: s.submitted_at,
+    by: s.counted_by_name || 'Sin nombre',
+    revision: Number(s.revision) || 1,
+  }));
+  const order = new Map(sessionList.map((s, i) => [s.id, i]));
+  const seriesByProduct = new Map();
+  for (const l of lines) {
+    const idx = order.get(l.session_id);
+    if (idx == null) continue;
+    if (!seriesByProduct.has(l.product_id)) seriesByProduct.set(l.product_id, []);
+    seriesByProduct.get(l.product_id).push({ idx, day: sessionList[idx].day, qty: Number(l.qty), sessionId: l.session_id });
+  }
+  for (const list of seriesByProduct.values()) list.sort((a, b) => a.idx - b.idx);
+
+  return {
+    sessions: sessionList,
+    seriesByProduct,
+    products: products.map((p) => ({
+      id: p.id,
+      name: p.name,
+      min: Number(p.min_stock) || 0,
+      max: p.max_stock == null ? null : Number(p.max_stock),
+      unit: p.unit || '',
+      compulsoryDays: (p.compulsory_days || []).map(Number),
+      supplierId: p.supplier_id || null,
+      purchaseFormat: p.purchase_format || null,
+      conversion: p.conversion || 1,
+      multiple: p.multiple || 1,
+    })),
+    suppliers: suppliers.map(mapSupplier),
+    hechos: hechos.map((h) => ({
+      id: h.id,
+      supplierId: h.supplier_id,
+      doneByName: h.done_by_name,
+      doneAt: new Date(h.done_at).toISOString(),
+      deliveryDate: h.delivery_date,
+    })),
+  };
+}
+
+/** Counted on some days only (compulsory on 1 to 6 weekdays). */
+function isWeekly(p) {
+  return p.compulsoryDays.length > 0 && p.compulsoryDays.length < 7;
+}
+
+function isDaily(p) {
+  return ALL_DAYS.every((d) => p.compulsoryDays.includes(d));
+}
+
+/**
+ * Suggested order per supplier, shared by the Panel and the daily email.
+ * @returns {{ pending: object[], done: object[], idle: object[], sinProveedor: { enRotura: number } }}
+ */
+export function buildSupplierOrders(data, now) {
+  const today = madridDayKey(now);
+  const lastHecho = new Map();
+  const activeHecho = new Map();
+  const hechoDates = new Map();
+  for (const h of data.hechos) {
+    lastHecho.set(h.supplierId, h);
+    if (h.deliveryDate >= today) activeHecho.set(h.supplierId, h);
+    if (!hechoDates.has(h.supplierId)) hechoDates.set(h.supplierId, []);
+    hechoDates.get(h.supplierId).push(h.deliveryDate);
+  }
+  const productsBySupplier = new Map();
+  let sinProveedorRotura = 0;
+  for (const p of data.products) {
+    const series = data.seriesByProduct.get(p.id) || [];
+    if (!p.supplierId) {
+      const last = series[series.length - 1];
+      if (last && stockStatus(last.qty, p.min, p.max) === 'en_rotura') sinProveedorRotura += 1;
+      continue;
+    }
+    if (!productsBySupplier.has(p.supplierId)) productsBySupplier.set(p.supplierId, []);
+    productsBySupplier.get(p.supplierId).push(p);
+  }
+
+  const pending = [];
+  const done = [];
+  const idle = [];
+  for (const s of data.suppliers) {
+    const prods = productsBySupplier.get(s.id);
+    if (!prods?.length) continue;
+    const next = nextDelivery(s, now);
+    const base = {
+      supplierId: s.id,
+      name: s.name,
+      lastHecho: lastHecho.get(s.id) || null,
+      lastHechoText: lastHechoLine(lastHecho.get(s.id)),
+      lastHechoEmail: lastHechoLine(lastHecho.get(s.id), { email: true }),
+      deadline: next ? next.deadline.toISOString() : null,
+      deadlineText: deadlineLine(next),
+      deadlineShort: deadlineShort(next),
+      deliveryText: next ? `entrega el ${dayLabel(next.deliveryDate)}` : null,
+      howText: howToOrderLine(s),
+    };
+    const active = activeHecho.get(s.id);
+    if (active) {
+      done.push({ ...base, hecho: { ...active, text: hechoCollapsedLine(active) }, canUndo: active.deliveryDate >= today });
+      continue;
+    }
+    const rows = [];
+    for (const p of prods) {
+      const series = data.seriesByProduct.get(p.id) || [];
+      const last = series[series.length - 1];
+      if (!last) continue;
+      const stock = last.qty;
+      const weekly = isWeekly(p);
+      let daily = null;
+      let useNeeded = null;
+      let usePerDay = null;
+      if (!weekly) {
+        daily = dailyUse(useIntervals(series, hechoDates.get(s.id) || []), last.day);
+        if (daily && next) {
+          const after = deliveryAfter(s, next.deliveryDate) || next.deliveryDate;
+          const span = useOverDays(daily, last.day, addDays(after, -1));
+          useNeeded = span.total;
+          usePerDay = span.total / span.days;
+        } else if (daily) {
+          usePerDay = daily.overall;
+        }
+      }
+      const sug = suggestQuantity({
+        stock,
+        min: p.min,
+        max: p.max,
+        useNeeded,
+        conversion: p.conversion,
+        multiple: p.multiple,
+      });
+      if (!sug) continue;
+      const status = stockStatus(stock, p.min, p.max);
+      rows.push({
+        productId: p.id,
+        name: p.name,
+        status,
+        stock,
+        min: p.min,
+        max: p.max,
+        stockText: withUnit(stock, p.unit),
+        minText: p.min > 0 ? withUnit(p.min, p.unit) : 'Sin dato',
+        usePerDayText: usePerDay != null ? `${fmtUse(usePerDay)}${p.unit ? ` ${p.unit}` : ''}` : null,
+        countedOn: weekly ? countedOnLine(p.compulsoryDays) : null,
+        packs: sug.packs,
+        sugeridoText: formatPurchase(sug.packs, p.purchaseFormat, p.unit),
+        unitText: purchaseUnit(sug.packs, p.purchaseFormat, p.unit),
+      });
+    }
+    rows.sort(compareBySeverity);
+    if (rows.length) {
+      pending.push({
+        ...base,
+        rows,
+        copyText: ['Producto\tCantidad\tUnidad', ...rows.map((r) => `${r.name}\t${fmtNum(r.packs)}\t${r.unitText}`)].join('\n'),
+      });
+    } else {
+      idle.push({
+        ...base,
+        whenText: next
+          ? `${dayLabelCap(next.orderDay)} antes de las ${madridTime(next.deadline)}, ${base.deliveryText}`
+          : 'Sin días de reparto',
+      });
+    }
+  }
+  const byDeadline = (a, b) =>
+    (a.deadline || '9999').localeCompare(b.deadline || '9999') || a.name.localeCompare(b.name, 'es');
+  pending.sort(byDeadline);
+  done.sort(byDeadline);
+  idle.sort(byDeadline);
+  return { pending, done, idle, sinProveedor: { enRotura: sinProveedorRotura } };
+}
+
+/** Latest registered value per product, with what the Estado table needs. */
+function productStates(data, today) {
+  const lastSession = data.sessions[data.sessions.length - 1] || null;
+  const supplierName = new Map(data.suppliers.map((s) => [s.id, s.name]));
+  const states = [];
+  for (const p of data.products) {
+    const series = data.seriesByProduct.get(p.id) || [];
+    const last = series[series.length - 1];
+    if (!last) continue;
+    const status = stockStatus(last.qty, p.min, p.max);
+    const streak = statusStreak(series, p.min, p.max);
+    let since;
+    if (streak.count >= 2 && streak.count <= 3) since = `${streak.count} conteos seguidos`;
+    else if (streak.sinceDay === today) since = 'Hoy';
+    else since = `Desde el ${dayLabel(streak.sinceDay)}`;
+    let inusual = null;
+    if (lastSession && last.sessionId === lastSession.id && series.length >= 2) {
+      const prev = series[series.length - 2];
+      if (isValorInusual(last.qty, prev.qty)) {
+        inusual = `Valor inusual: de ${fmtNum(prev.qty)} a ${withUnit(last.qty, p.unit)}`;
+      }
+    }
+    states.push({
+      productId: p.id,
+      name: p.name,
+      status,
+      statusText: STOCK_STATUS_LABELS[status],
+      stock: last.qty,
+      min: p.min,
+      max: p.max,
+      stockText: withUnit(last.qty, p.unit),
+      minText: p.min > 0 ? withUnit(p.min, p.unit) : 'Sin dato',
+      maxText: p.max != null ? withUnit(p.max, p.unit) : 'Sin dato',
+      sinceText: since,
+      supplierName: p.supplierId ? supplierName.get(p.supplierId) || 'Sin proveedor' : 'Sin proveedor',
+      inusual,
+    });
+  }
+  states.sort(compareBySeverity);
+  return states;
+}
+
+function figures(states) {
+  const card = (status, explanation) => {
+    const names = states.filter((s) => s.status === status).map((s) => s.name);
+    return { status, title: STOCK_STATUS_LABELS[status], count: names.length, names: names.slice(0, 3), more: Math.max(0, names.length - 3), explanation };
+  };
+  return [
+    card('en_rotura', 'Por debajo del mínimo.'),
+    card('casi_minimo', 'Hasta un 20 % por encima del mínimo.'),
+    card('encima_maximo', 'Más de lo que cabe en tienda.'),
+  ];
+}
+
+function recepcion(data, today) {
+  const supplierName = new Map(data.suppliers.map((s) => [s.id, s.name]));
+  const products = data.products.map((p) => ({
+    productId: p.id,
+    name: p.name,
+    unit: p.unit,
+    supplierId: p.supplierId,
+    series: data.seriesByProduct.get(p.id) || [],
+  }));
+  const countDays = [...new Set(data.sessions.map((s) => s.day))];
+  return receptionRows(products, data.hechos, countDays, today).map((r) => {
+    const hechoText = r.hecho
+      ? r.kind === 'sin_subida'
+        ? `Marcado por ${r.hecho.doneByName} el ${dayLabel(madridDay(r.hecho.doneAt))}, entrega esperada el ${dayLabel(r.hecho.deliveryDate)}`
+        : `Marcado por ${r.hecho.doneByName} el ${dayLabel(madridDay(r.hecho.doneAt))}`
+      : 'Nadie marcó Hecho';
+    return {
+      day: r.day,
+      dayText: dayLabelCap(r.day),
+      supplierName: r.supplierId ? supplierName.get(r.supplierId) || 'Sin proveedor' : 'Sin proveedor',
+      kind: r.kind,
+      rises: r.rises.map((x) => `${x.name} +${withUnit(x.delta, x.unit)}`),
+      hechoText,
+      warning: r.kind === 'sin_subida',
+    };
+  });
+}
+
+function tendencias(data) {
+  const lastDay = data.sessions[data.sessions.length - 1]?.day;
+  if (!lastDay) return [];
+  const out = [];
+  for (const p of data.products) {
+    if (!isDaily(p)) continue;
+    const series = data.seriesByProduct.get(p.id) || [];
+    const trend = usageTrend(useIntervals(series), lastDay);
+    if (!trend || trend.change == null) continue;
+    const label = trendLabel(trend.change);
+    out.push({
+      productId: p.id,
+      name: p.name,
+      last7Text: trend.last7 != null ? withUnit(Math.round(trend.last7 * 10) / 10, p.unit) : 'Sin dato',
+      prev7Text: trend.prev7 != null ? withUnit(Math.round(trend.prev7 * 10) / 10, p.unit) : 'Sin dato',
+      avg4wText: withUnit(Math.round(trend.avg4w * 10) / 10, p.unit),
+      change: trend.change,
+      changeText: label.text,
+      highlight: label.highlight,
+    });
+  }
+  out.sort((a, b) => Math.abs(b.change) - Math.abs(a.change) || a.name.localeCompare(b.name, 'es'));
+  return out;
+}
+
+/** Registro: one row per day, newest first, from `beforeDay` (exclusive) backwards. */
+export async function buildRegistro(now, beforeDay = null, client = pool) {
+  const today = madridDayKey(now);
+  const end = beforeDay ? addDays(beforeDay, -1) : today;
+  const { rows: first } = await client.query(
+    `SELECT min(started_at) AS first FROM count_sessions WHERE status = 'cerrado' AND submitted_at IS NOT NULL`,
+  );
+  if (!first[0]?.first) return { rows: [], nextBefore: null };
+  const firstDay = madridDayKey(first[0].first);
+  const start = [addDays(end, -(REGISTRO_PAGE_DAYS - 1)), firstDay].sort()[1];
+  if (end < firstDay) return { rows: [], nextBefore: null };
+  const { rows: sessions } = await client.query(
+    `SELECT cs.id, cs.started_at, cs.counted_by_name,
+            COALESCE(cs.first_submitted_at, cs.submitted_at) AS sent_at,
+            corr.employee_name AS corrected_by, corr.created_at AS corrected_at
+     FROM count_sessions cs
+     LEFT JOIN LATERAL (
+       SELECT c.employee_name, c.created_at FROM count_corrections c
+       WHERE c.session_id = cs.id ORDER BY c.created_at DESC LIMIT 1
+     ) corr ON TRUE
+     WHERE cs.status = 'cerrado' AND cs.submitted_at IS NOT NULL
+       AND (cs.started_at AT TIME ZONE 'Europe/Madrid')::date BETWEEN $1::date AND $2::date
+     ORDER BY sent_at ASC`,
+    [start, end],
+  );
+  const byDay = new Map();
+  for (const s of sessions) byDay.set(madridDayKey(s.started_at), s);
+  const rows = [];
+  for (let d = end; d >= start; d = addDays(d, -1)) {
+    const s = byDay.get(d);
+    if (!s) {
+      if (d === today) continue;
+      rows.push({ day: d, dayText: shortDayLabel(d), sent: false, timeText: 'No enviado', byText: 'Sin dato' });
+      continue;
+    }
+    let byText = s.counted_by_name || 'Sin nombre';
+    if (s.corrected_at) {
+      byText += ` (corregido por ${s.corrected_by || 'Sin nombre'} a las ${madridTime(s.corrected_at)})`;
+    }
+    rows.push({ day: d, dayText: shortDayLabel(d), sent: true, timeText: madridTime(s.sent_at), byText });
+  }
+  return { rows, nextBefore: start > firstDay ? start : null };
+}
+
+async function openCountInfo(client = pool) {
+  const { rows } = await client.query(
+    `SELECT cs.id, cs.started_at, u.full_name AS started_by_name,
+            (SELECT COUNT(*)::int FROM count_lines cl JOIN products p ON p.id = cl.product_id
+              WHERE cl.session_id = cs.id AND cl.reviewed = TRUE AND p.is_active = TRUE) AS saved,
+            (SELECT COUNT(*)::int FROM products p WHERE p.is_active = TRUE) AS total
+     FROM count_sessions cs
+     LEFT JOIN users u ON u.id = cs.started_by
+     WHERE cs.status = 'abierto'
+     ORDER BY cs.started_at DESC LIMIT 1`,
+  );
+  return rows[0] || null;
+}
+
+function durationText(minutes) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+async function lastEmailLine(client = pool) {
+  const { rows } = await client.query(
+    `SELECT el.status, el.recipients, el.created_at,
+            jsonb_extract_path_text(el.snapshot, 'builtAt') AS built_at
+     FROM email_log el WHERE el.snapshot IS NOT NULL
+     ORDER BY el.created_at DESC LIMIT 1`,
+  );
+  const e = rows[0];
+  if (!e) return null;
+  const at = madridTime(e.built_at || e.created_at);
+  if (e.status === 'failed') return `El último email diario no se pudo enviar (${at}).`;
+  if (e.status === 'skipped') return `Último email diario solo registrado a las ${at}: el envío está desactivado.`;
+  const emails = e.recipients || [];
+  const { rows: users } = emails.length
+    ? await client.query(`SELECT lower(email) AS email, full_name FROM users WHERE lower(email) = ANY($1)`, [emails])
+    : { rows: [] };
+  const names = emails.map((em) => {
+    const u = users.find((x) => x.email === em);
+    return u?.full_name ? u.full_name.split(' ')[0] : em;
+  });
+  const list = names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
+  return `Email diario enviado a ${list} a las ${at}.`;
+}
+
+/** Everything the Panel shows, in one response. */
+export async function buildPanel({ now = new Date() } = {}) {
+  const today = madridDayKey(now);
+  const data = await loadPanelData(now);
+  const settings = await loadDailyEmailSettings();
+  const open = await openCountInfo();
+  const warn = open ? stuckCountWarning({ startedAt: open.started_at }, now, settings) : null;
+  const warning = warn
+    ? {
+        reason: warn.reason,
+        text:
+          `Empezado ${madridDay(open.started_at) === today ? 'hoy' : `el ${dayLabel(madridDay(open.started_at))}`} ` +
+          `a las ${madridTime(open.started_at)}${open.started_by_name ? ` por ${open.started_by_name}` : ''}. ` +
+          `${open.saved} de ${open.total} productos contados. Lleva ${durationText(warn.minutesOpen)} abierto.`,
+      }
+    : null;
+
+  const last = data.sessions[data.sessions.length - 1] || null;
+  const summary = {
+    countText: last
+      ? `Último conteo: ${dayLabel(last.day)}, ${madridTime(last.sentAt)}, enviado por ${last.by}.`
+      : 'Aún no hay ningún conteo enviado.',
+    emailText: await lastEmailLine(),
+  };
+  const states = productStates(data, today);
+  const orders = buildSupplierOrders(data, now);
+  const pendingCount = orders.pending.length;
+  const first = orders.pending.find((p) => p.deadline);
+  const registro = await buildRegistro(now);
+
+  return {
+    generatedAt: new Date(now).toISOString(),
+    warning,
+    summary,
+    figures: figures(states),
+    estado: { rows: states, correctCount: states.filter((s) => s.status === 'ok').length },
+    pedidos: {
+      headline: pendingCount
+        ? `${plural(pendingCount, 'pendiente', 'pendientes')}${first ? `, el primero antes del ${first.deadlineShort.replace(' antes de las ', ' a las ')}` : ''}`
+        : 'Nada pendiente',
+      ...orders,
+    },
+    recepcion: recepcion(data, today),
+    tendencias: tendencias(data),
+    registro,
+  };
+}

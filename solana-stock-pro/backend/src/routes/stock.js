@@ -4,7 +4,6 @@ import { requireAuth } from '../middleware/auth.js';
 import { effectiveRole, requireAdmin } from '../middleware/roles.js';
 import { actorUserId } from '../middleware/elevation.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
-import { deliverPendingEmails } from '../services/notifications.js';
 import {
   cancelCountSession,
   closeCountSession,
@@ -74,7 +73,6 @@ router.post('/merma', requireAuth, async (req, res, next) => {
       req,
     });
     await client.query('COMMIT');
-    deliverPendingEmails().catch((err) => console.error('No se pudo avisar del stock', err));
     const stock = await getStock([productId]);
     res.status(201).json({ movement, quantity: stock[0]?.quantity ?? 0 });
   } catch (e) {
@@ -123,7 +121,6 @@ router.post('/movements', requireAuth, requireAdmin, async (req, res, next) => {
       req,
     });
     await client.query('COMMIT');
-    deliverPendingEmails().catch((err) => console.error('No se pudo avisar del stock', err));
     const stock = await getStock([productId]);
     res.status(201).json({ movement, quantity: stock[0]?.quantity ?? 0 });
   } catch (e) {
@@ -397,7 +394,6 @@ router.post('/counts/sessions/:id/close', requireAuth, async (req, res, next) =>
       return res.status(403).json({ error: 'Solo un administrador puede cerrar un conteo incompleto' });
     }
     const result = await closeCountSession(req.params.id, actorUserId(req), { allowPartial });
-    deliverPendingEmails().catch((err) => console.error('No se pudo avisar del conteo', err));
     await writeAudit({
       actorUserId: actorUserId(req),
       action: ACTIONS.COUNT_SESSION_CLOSED,
