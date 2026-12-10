@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { CountCorrection, CountLine, CountSession } from '../../api/client';
+import type { CountCorrection, CountLine, CountSession, DiscardedCorrection } from '../../api/client';
 import { stockApi, userFacingApiError} from '../../api/client';
 import { canAccessAdmin } from '../../auth/access';
 import { useAuth } from '../../auth/AuthContext';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { fechaOperativaConHora, madridDayKey } from '../../lib/fechaOperativa';
+import { correctionText } from './conteoScope';
 
 function fmtNum(n: number) {
   return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(n);
@@ -48,7 +49,7 @@ function QtyCell({
   );
 }
 
-type Detail = { lines: CountLine[]; corrections: CountCorrection[] };
+type Detail = { lines: CountLine[]; corrections: CountCorrection[]; discarded: DiscardedCorrection[] };
 
 export default function CountHistoryPage() {
   const { user } = useAuth();
@@ -64,7 +65,7 @@ export default function CountHistoryPage() {
   const load = useCallback(async () => {
     setErr('');
     try {
-      const { sessions: rows } = await stockApi.listSessions('cerrado');
+      const { sessions: rows } = await stockApi.listSessions('cerrado,abandonado');
       setSessions(rows);
     } catch (e) {
       setSessions([]);
@@ -87,10 +88,37 @@ export default function CountHistoryPage() {
       const detail = await stockApi.getSession(session.id);
       setDetails((prev) => ({
         ...prev,
-        [session.id]: { lines: detail.lines, corrections: detail.corrections || [] },
+        [session.id]: {
+          lines: detail.lines,
+          corrections: detail.corrections || [],
+          discarded: detail.discardedCorrections || [],
+        },
       }));
     } catch (e) {
       setErr(userFacingApiError(e, 'No se pudo cargar el conteo'));
+    }
+  }
+
+  /** Admin: apply one "Correcciones no enviadas" item, then refresh that card and the list. */
+  async function aplicarCorreccion(session: CountSession, correctionId: string) {
+    setBusyId(correctionId);
+    setErr('');
+    try {
+      await stockApi.applyDiscardedCorrection(session.id, correctionId);
+      const detail = await stockApi.getSession(session.id);
+      setDetails((prev) => ({
+        ...prev,
+        [session.id]: {
+          lines: detail.lines,
+          corrections: detail.corrections || [],
+          discarded: detail.discardedCorrections || [],
+        },
+      }));
+      await load();
+    } catch (e) {
+      setErr(userFacingApiError(e, 'No se pudo aplicar la corrección'));
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -141,8 +169,12 @@ export default function CountHistoryPage() {
           const detail = details[session.id];
           const below = session.belowMinCount ?? 0;
           const corrected = (session.revision ?? 0) > 1 || (session.correctionCount ?? 0) > 0;
-          const canCorregir = isAdmin || sameLocalDay(session.closedAt || session.submittedAt);
-          const whenIso = session.submittedAt || session.closedAt || session.startedAt;
+          const abandoned = session.status === 'abandonado';
+          const canCorregir = !abandoned && (isAdmin || sameLocalDay(session.closedAt || session.submittedAt));
+          // An abandoned count belongs to the day it was started, not the day it was dropped.
+          const whenIso = abandoned
+            ? session.startedAt
+            : session.submittedAt || session.closedAt || session.startedAt;
 
           const belowLines =
             detail?.lines.filter(
@@ -162,6 +194,7 @@ export default function CountHistoryPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-base font-semibold text-text">{fechaOperativaConHora(whenIso)}</p>
                   {corrected ? <Badge tone="pending">Corregido</Badge> : null}
+                  {abandoned ? <Badge tone="neutral">Abandonado</Badge> : null}
                 </div>
                 <p className="text-sm text-text-muted mt-1">
                   {session.countedByName || 'Sin nombre'}
@@ -176,6 +209,30 @@ export default function CountHistoryPage() {
 
               {openRow && detail ? (
                 <div className="border-t border-border-light px-4 py-3 space-y-5">
+                  {abandoned ? (
+                    <section className="space-y-2" aria-label="Conteo abandonado">
+                      <p className="text-base text-text">
+                        No se envió: no cambió el stock y no se mandó ningún aviso.
+                      </p>
+                      {detail.lines.filter((l) => l.reviewed).length === 0 ? (
+                        <p className="text-base text-text-muted">No se contó ningún producto.</p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {detail.lines
+                            .filter((l) => l.reviewed)
+                            .map((line) => (
+                              <li key={line.productId} className="text-base text-text-muted">
+                                {line.productName}:{' '}
+                                <span className="tabular-nums whitespace-nowrap">
+                                  {qtyText(line.countedQty, line.unitAbrev || '')}
+                                </span>
+                              </li>
+                            ))}
+                        </ul>
+                      )}
+                    </section>
+                  ) : (
+                  <>
                   {/* 1. Bajo mínimo */}
                   <section className="space-y-2" aria-label="Bajo mínimo">
                     <h2 className="text-base font-bold text-text">Bajo mínimo</h2>
@@ -272,6 +329,39 @@ export default function CountHistoryPage() {
                     )}
                   </section>
 
+                  {(detail.discarded || []).length > 0 ? (
+                    <section className="space-y-2" aria-label="Correcciones no enviadas">
+                      <h2 className="text-base font-bold text-text">Correcciones no enviadas</h2>
+                      <p className="text-sm text-text-muted">
+                        Se descartaron al empezar un conteo nuevo. No cambiaron el stock.
+                      </p>
+                      <ul className="space-y-2">
+                        {detail.discarded.map((dc) => (
+                          <li
+                            key={dc.id}
+                            className="flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <span className="text-base text-text tabular-nums">
+                              {correctionText(dc.productName, dc.sentQty, dc.discardedQty, dc.unitAbrev)}
+                            </span>
+                            {dc.appliedAt ? (
+                              <Badge tone="approved">Aplicada</Badge>
+                            ) : isAdmin ? (
+                              <Button
+                                variant="secondary"
+                                loading={busyId === dc.id}
+                                disabled={busyId !== null}
+                                onClick={() => void aplicarCorreccion(session, dc.id)}
+                              >
+                                Aplicar corrección
+                              </Button>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ) : null}
+
                   {/* 3. Cambios desde el conteo anterior */}
                   <section className="space-y-2" aria-label="Cambios desde el conteo anterior">
                     <h2 className="text-base font-bold text-text">Cambios desde el conteo anterior</h2>
@@ -350,6 +440,8 @@ export default function CountHistoryPage() {
                     ) : null}
                   </section>
 
+                  </>
+                  )}
                   {canCorregir ? (
                     <Button
                       variant="secondary"

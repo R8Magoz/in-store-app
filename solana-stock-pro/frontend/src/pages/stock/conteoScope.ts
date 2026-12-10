@@ -25,7 +25,14 @@ export function isProductDueToday(product: StockProduct, weekday = madridWeekday
 }
 
 export function productsDueToday(products: StockProduct[]): StockProduct[] {
-  const weekday = madridWeekday();
+  return productsDueOn(products, madridWeekday());
+}
+
+/**
+ * Products due on a given Madrid weekday. A count session uses its own start day
+ * (`madridWeekday(new Date(session.startedAt))`), not today.
+ */
+export function productsDueOn(products: StockProduct[], weekday: number): StockProduct[] {
   return products
     .filter((p) => isProductDueToday(p, weekday))
     .slice()
@@ -41,6 +48,11 @@ export function parseQty(raw: string): number | null {
   const n = Number(String(raw).trim().replace(',', '.'));
   if (!Number.isFinite(n) || n < 0) return null;
   return Math.round(n * 1000) / 1000;
+}
+
+/** "Harina de fuerza, de 2 a 4 kg" (no arrows: plain words). */
+export function correctionText(name: string, from: number, to: number, unit?: string | null) {
+  return `${name}, de ${fmtQty(from)} a ${fmtQty(to)}${unit ? `\u00A0${unit}` : ''}`;
 }
 
 /** Format a quantity for UI (es-ES). Pair with `tabular-nums` + nbsp before unit at call sites. */

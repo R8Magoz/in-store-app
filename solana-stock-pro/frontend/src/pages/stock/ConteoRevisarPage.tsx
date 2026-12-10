@@ -5,7 +5,7 @@ import type { CountLine, Employee, StockProduct } from '../../api/client';
 import { employeesApi, stockApi, userFacingApiError } from '../../api/client';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { fmtQty, productsDueToday } from './conteoScope';
+import { fmtQty, madridWeekday, productsDueOn } from './conteoScope';
 
 function unusual(counted: number, last: number | null | undefined) {
   if (last == null || last <= 0) return false;
@@ -24,6 +24,7 @@ export default function ConteoRevisarPage() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [sessionStartedAt, setSessionStartedAt] = useState<string | null>(null);
   const [lines, setLines] = useState<CountLine[]>([]);
   const [products, setProducts] = useState<StockProduct[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -53,6 +54,7 @@ export default function ConteoRevisarPage() {
       }
       const detail = await stockApi.getSession(openRes.session.id);
       setSessionId(openRes.session.id);
+      setSessionStartedAt(openRes.session.startedAt);
       setLines(detail.lines);
       setProducts(stockRes.products);
       setEmployees(empRes.employees.filter((e) => e.isActive));
@@ -67,7 +69,11 @@ export default function ConteoRevisarPage() {
     load();
   }, [load]);
 
-  const due = useMemo(() => productsDueToday(products), [products]);
+  // Scope of the session's own Madrid day (an old session keeps its day's products).
+  const due = useMemo(
+    () => productsDueOn(products, madridWeekday(sessionStartedAt ? new Date(sessionStartedAt) : new Date())),
+    [products, sessionStartedAt],
+  );
   const lineByProduct = useMemo(() => {
     const map = new Map<string, CountLine>();
     for (const line of lines) map.set(line.productId, line);

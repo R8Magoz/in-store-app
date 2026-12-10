@@ -535,7 +535,7 @@ export type StockMovement = {
 
 export type CountSession = {
   id: string;
-  status: 'abierto' | 'cerrado' | 'cancelado';
+  status: 'abierto' | 'cerrado' | 'cancelado' | 'abandonado';
   startedAt: string;
   closedAt?: string | null;
   notes?: string | null;
@@ -551,6 +551,35 @@ export type CountSession = {
   revision?: number;
   countedByName?: string | null;
   countedByEmployeeId?: string | null;
+  /** Open session only: Madrid day of the session (YYYY-MM-DD). */
+  sessionDate?: string;
+  /** Open session only: started on an earlier Madrid day than today. */
+  isPreviousDay?: boolean;
+  /** Open session only: products due on the session's day, and how many are confirmed. */
+  dueCount?: number;
+  reviewedCount?: number;
+  /** Open session that was sent and reopened: corrections not sent yet. */
+  unsentCorrections?: UnsentCorrection[];
+};
+
+export type UnsentCorrection = {
+  productId: string;
+  productName: string;
+  unitAbrev?: string | null;
+  sentQty: number;
+  newQty: number;
+};
+
+/** Correction dropped when a reopened count was closed back as sent ("Correcciones no enviadas"). */
+export type DiscardedCorrection = {
+  id: string;
+  productId: string;
+  productName: string;
+  unitAbrev?: string | null;
+  sentQty: number;
+  discardedQty: number;
+  appliedAt?: string | null;
+  createdAt?: string;
 };
 
 export type CountLine = {
@@ -613,7 +642,12 @@ export const stockApi = {
       `/api/stock/counts/sessions${qs({ status })}`,
     ),
   getSession: (id: string) =>
-    api<{ session: CountSession; lines: CountLine[]; corrections?: CountCorrection[] }>(
+    api<{
+      session: CountSession;
+      lines: CountLine[];
+      corrections?: CountCorrection[];
+      discardedCorrections?: DiscardedCorrection[];
+    }>(
       `/api/stock/counts/sessions/${id}`,
     ),
   startSession: (notes?: string) =>
@@ -644,6 +678,18 @@ export const stockApi = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  /** "Empezar el conteo de hoy": closes an old open session as abandonado and starts today's. */
+  abandonSession: (id: string, discardCorrections = false) =>
+    api<{ previous: CountSession; discarded: UnsentCorrection[]; session: CountSession }>(
+      `/api/stock/counts/sessions/${id}/abandon`,
+      { method: 'POST', body: JSON.stringify({ discardCorrections }) },
+    ),
+  /** Admin: apply a correction that was discarded when the count was closed back as sent. */
+  applyDiscardedCorrection: (sessionId: string, correctionId: string) =>
+    api<{ correction: CountCorrection }>(
+      `/api/stock/counts/sessions/${sessionId}/discarded-corrections/${correctionId}/apply`,
+      { method: 'POST', body: '{}' },
+    ),
   reopenSession: (id: string) =>
     api<{ session: CountSession }>(`/api/stock/counts/sessions/${id}/reopen`, {
       method: 'POST',

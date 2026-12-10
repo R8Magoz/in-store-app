@@ -13,6 +13,12 @@ import {
   listStockProducts,
   reopenCountSession,
   submitCountSession,
+  abandonAndStartToday,
+  applyDiscardedCorrection,
+  isFromPreviousMadridDay,
+  listUnsentCorrections,
+  madridDayKey,
+  sessionDueProgress,
 } from '../services/stock.js';
 
 const router = Router();
@@ -136,7 +142,10 @@ router.post('/movements', requireAuth, requireAdmin, async (req, res, next) => {
 
 router.get('/counts/sessions', requireAuth, async (req, res, next) => {
   try {
-    const status = req.query.status ? String(req.query.status) : null;
+    // One status or a comma list (Historial: cerrado,abandonado).
+    const statuses = req.query.status
+      ? String(req.query.status).split(',').map((v) => v.trim()).filter(Boolean)
+      : [];
     const params = [];
     let sql = `SELECT cs.id, cs.status, cs.started_at AS "startedAt", cs.closed_at AS "closedAt",
                       cs.notes, cs.started_by AS "startedBy", cs.closed_by AS "closedBy",
@@ -156,9 +165,9 @@ router.get('/counts/sessions', requireAuth, async (req, res, next) => {
                LEFT JOIN users u ON u.id = cs.started_by
                LEFT JOIN users closer ON closer.id = cs.closed_by
                WHERE 1=1`;
-    if (status) {
-      params.push(status);
-      sql += ` AND cs.status = $${params.length}`;
+    if (statuses.length) {
+      params.push(statuses);
+      sql += ` AND cs.status = ANY($${params.length}::text[])`;
     }
     sql += ` ORDER BY cs.started_at DESC LIMIT 100`;
     const { rows } = await pool.query(sql, params);
@@ -177,7 +186,23 @@ router.get('/counts/sessions/open', requireAuth, async (_req, res, next) => {
               counted_by_employee_id AS "countedByEmployeeId"
        FROM count_sessions WHERE status = 'abierto' LIMIT 1`,
     );
-    res.json({ session: rows[0] || null });
+    const open = rows[0];
+    if (!open) return res.json({ session: null });
+    // Madrid day of the session, whether it is older than today, and progress
+    // against the products due on that day ("19 de 81 productos").
+    const progress = await sessionDueProgress(open.id, open.startedAt);
+    // Sent then reopened: corrections not sent yet (shown before discarding them).
+    const unsentCorrections = open.submittedAt ? await listUnsentCorrections(open.id) : [];
+    res.json({
+      session: {
+        ...open,
+        sessionDate: madridDayKey(open.startedAt),
+        isPreviousDay: isFromPreviousMadridDay(open.startedAt),
+        dueCount: progress.dueCount,
+        reviewedCount: progress.reviewedCount,
+        unsentCorrections,
+      },
+    });
   } catch (e) {
     next(e);
   }
@@ -230,6 +255,19 @@ router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
       [req.params.id],
     );
 
+    const { rows: discardedCorrections } = await pool.query(
+      `SELECT dc.id, dc.product_id AS "productId", p.name AS "productName",
+              u.abrev AS "unitAbrev",
+              dc.sent_qty::float8 AS "sentQty", dc.discarded_qty::float8 AS "discardedQty",
+              dc.applied_at AS "appliedAt", dc.created_at AS "createdAt"
+       FROM count_discarded_corrections dc
+       JOIN products p ON p.id = dc.product_id
+       LEFT JOIN units u ON u.id = p.unit_base_id
+       WHERE dc.session_id = $1
+       ORDER BY p.name ASC`,
+      [req.params.id],
+    );
+
     const stockRows = await getStock(lines.map((l) => l.productId));
     const stockById = Object.fromEntries(stockRows.map((s) => [s.productId, s.quantity]));
     const enriched = lines.map((l) => {
@@ -243,7 +281,7 @@ router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
       };
     });
 
-    res.json({ session: sessions[0], lines: enriched, corrections });
+    res.json({ session: sessions[0], lines: enriched, corrections, discardedCorrections });
   } catch (e) {
     next(e);
   }
@@ -402,6 +440,64 @@ router.post('/counts/sessions/:id/reopen', requireAuth, async (req, res, next) =
     next(e);
   }
 });
+
+/** "Empezar el conteo de hoy": abandon an open session from a previous day and start today's. */
+router.post('/counts/sessions/:id/abandon', requireAuth, async (req, res, next) => {
+  try {
+    const result = await abandonAndStartToday(req.params.id, actorUserId(req), {
+      discardCorrections: req.body?.discardCorrections === true,
+    });
+    await writeAudit({
+      actorUserId: actorUserId(req),
+      action:
+        result.previous.status === 'cerrado'
+          ? ACTIONS.COUNT_SESSION_RESTORED_AS_SENT
+          : ACTIONS.COUNT_SESSION_ABANDONED,
+      entityType: 'count_session',
+      entityId: result.previous.id,
+      metadata: { newSessionId: result.session.id, discardedCorrections: result.discarded.length },
+      req,
+    });
+    await writeAudit({
+      actorUserId: actorUserId(req),
+      action: ACTIONS.COUNT_SESSION_STARTED,
+      entityType: 'count_session',
+      entityId: result.session.id,
+      req,
+    });
+    res.status(201).json(result);
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    if (e.code === '23505') {
+      return res.status(409).json({ error: 'Ya hay una sesión de conteo abierta' });
+    }
+    next(e);
+  }
+});
+
+/** Admin: apply a correction that was discarded when the count was closed back as sent. */
+router.post(
+  '/counts/sessions/:id/discarded-corrections/:correctionId/apply',
+  requireAuth,
+  requireAdmin,
+  async (req, res, next) => {
+    try {
+      const result = await applyDiscardedCorrection(req.params.id, req.params.correctionId, actorUserId(req));
+      await writeAudit({
+        actorUserId: actorUserId(req),
+        action: ACTIONS.COUNT_DISCARDED_CORRECTION_APPLIED,
+        entityType: 'count_session',
+        entityId: req.params.id,
+        metadata: { correctionId: req.params.correctionId, productId: result.correction.productId },
+        req,
+      });
+      res.json(result);
+    } catch (e) {
+      if (e.status) return res.status(e.status).json({ error: e.message });
+      next(e);
+    }
+  },
+);
 
 router.post('/counts/sessions/:id/cancel', requireAuth, requireAdmin, async (req, res, next) => {
   try {
