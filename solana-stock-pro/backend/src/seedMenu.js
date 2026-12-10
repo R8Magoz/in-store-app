@@ -15,8 +15,8 @@ const ALIASES = {
   'yogur griego': 'Yogur griego',
   'yogur griego natural': 'Yogur griego',
   'yogur griego natural, sin ajo': 'Yogur griego',
-  'espinaca fresca': 'Espinacas frescas',
-  'espinacas frescas': 'Espinacas frescas',
+  'espinaca fresca': 'Espinacas',
+  'espinacas frescas': 'Espinacas',
   rucula: 'Rúcula',
   'tomate de penjar': 'Tomàquet de penjar',
   'tomate de penjar en dados': 'Tomàquet de penjar',
@@ -24,38 +24,44 @@ const ALIASES = {
   sal: 'Sal',
   patata: 'Patata',
   boniato: 'Boniato',
-  'mortadella di bologna i.g.p.': 'Mortadella di Bologna I.G.P.',
-  burrata: 'Burrata de leche de búfala',
-  'burrata de leche de bufala': 'Burrata de leche de búfala',
+  'mortadella di bologna i.g.p.': 'Mortadella di Bologna IGP',
+  burrata: 'Burrata de búfala',
+  'burrata de leche de bufala': 'Burrata de búfala',
   stracciatella: 'Stracciatella',
-  'pistacho troceado': 'Pistacho de Bronte D.O.P.',
+  'pistacho troceado': 'Pistacho de Bronte',
   'fresa deshidratada': 'Fresa deshidratada',
   avena: 'Avena',
   miel: 'Miel',
-  'canela en polvo': 'Canela en polvo',
+  'canela en polvo': 'Canela',
   zaatar: "Za'atar",
   'pan de masa madre': 'Pan de masa madre',
-  'anchoas del cantabrico': 'Anchoas del Cantábrico',
-  'boquerones en vinagre': 'Boquerones en vinagre',
-  'mejillones en escabeche': 'Mejillones en escabeche',
+  // Lista aprobada 2026-12: no longer products (free text in recipes).
+  'anchoas del cantabrico': null,
+  'boquerones en vinagre': null,
+  'mejillones en escabeche': null,
   'aceituna negra': 'Aceituna negra',
   'aceitunas negras sin hueso': 'Aceituna negra',
   pepino: 'Pepino',
   granada: 'Granada (arilo)',
-  'perejil fresco': 'Perejil fresco',
-  'perejil fresco picado': 'Perejil fresco',
-  'especias suaves': 'Especias suaves (mix pimentón/comino)',
-  'almendras, nueces y avellanas': 'Almendras, nueces y avellanas',
+  'perejil fresco': 'Perejil',
+  'perejil fresco picado': 'Perejil',
+  'especias suaves': 'Especias suaves (boniato)',
+  'almendras, nueces y avellanas': 'Frutos secos (almendra, nuez, avellana)',
+  // Renamed in the approved list 2026-12: old ingredient names keep their product.
+  'bicarbonato sodico': 'Bicarbonato',
+  'cilantro fresco': 'Cilantro',
+  'guindilla verde fresca': 'Guindilla verde',
+  'tahini (pasta pura)': 'Tahini',
   hummus: null,
-  falafel: null,
+  falafel: 'Falafel',
   olivada: null,
   'pan de pita': null,
   'base espinaca': null,
   'base rucula': null,
   zhug: null,
-  'harissa solana': null,
+  'harissa solana': 'Harissa Solana',
   'salsa de yogur con ajo': null,
-  escalivada: null,
+  escalivada: 'Escalivada',
   'pita chips': null,
   'salsa a elegir': null,
   'salsa tahini': null,
@@ -89,9 +95,12 @@ async function insertIfMissingByName(table, name, insertSql, insertParams) {
   return rows[0].id;
 }
 
-async function seedCatalogue(actorId) {
+/**
+ * Insert-only catalogue seed. `data` defaults to menu-v4.json (tests pass an older snapshot).
+ */
+export async function seedCatalogue(actorId, data = menu) {
   const familyIds = {};
-  for (const f of menu.families) {
+  for (const f of data.families) {
     const id = await insertIfMissingByName(
       'families',
       f.name,
@@ -109,6 +118,8 @@ async function seedCatalogue(actorId) {
     { name: 'Litros', abrev: 'L', sortOrder: 2 },
     { name: 'Unidades', abrev: 'ud', sortOrder: 3 },
     { name: 'Mililitros', abrev: 'ml', sortOrder: 4 },
+    { name: 'Botellas', abrev: 'botella', sortOrder: 5 },
+    { name: 'Barras', abrev: 'barra', sortOrder: 6 },
   ];
   for (const u of units) {
     const id = await insertIfMissingByName(
@@ -123,7 +134,7 @@ async function seedCatalogue(actorId) {
   }
 
   const supplierIds = {};
-  for (const s of menu.suppliers) {
+  for (const s of data.suppliers) {
     const id = await insertIfMissingByName(
       'suppliers',
       s.name,
@@ -137,7 +148,7 @@ async function seedCatalogue(actorId) {
   const productIds = {};
   let insertedProducts = 0;
   let skippedProducts = 0;
-  for (const p of menu.products) {
+  for (const p of data.products) {
     const sourceKey = norm(p.name);
     const existing = await pool.query(
       `SELECT id, source_key FROM products
@@ -158,9 +169,10 @@ async function seedCatalogue(actorId) {
     const unitBaseId = unitIds[p.unit] || null;
     const { rows } = await pool.query(
       `INSERT INTO products (
-         name, family_id, unit_base_id, min_stock, target_stock, source_key, created_by, updated_by
-       ) VALUES ($1, $2, $3, 0, 0, $4, $5, $5) RETURNING id`,
-      [p.name, familyId, unitBaseId, sourceKey, actorId],
+         name, family_id, unit_base_id, min_stock, target_stock, source_key, compulsory_days,
+         created_by, updated_by
+       ) VALUES ($1, $2, $3, 0, 0, $4, $5, $6, $6) RETURNING id`,
+      [p.name, familyId, unitBaseId, sourceKey, p.compulsoryDays || [1, 2, 3, 4, 5, 6, 7], actorId],
     );
     const productId = rows[0].id;
     productIds[sourceKey] = productId;
@@ -179,7 +191,7 @@ async function seedCatalogue(actorId) {
   }
 
   console.log(
-    `Catálogo v4: ${menu.products.length} en menú (${insertedProducts} insertados, ${skippedProducts} ya existían)`,
+    `Catálogo v4: ${data.products.length} en menú (${insertedProducts} insertados, ${skippedProducts} ya existían)`,
   );
   return { productIds, unitIds };
 }
