@@ -690,8 +690,12 @@ export type ResumenLine = {
   unitAbrev?: string | null;
   registrado: number;
   minStock: number;
+  /** Gap in count units (mínimo − registrado). */
+  shortfallBase: number;
+  /** Packs suggested to order. */
   faltan: number;
   purchaseFormat?: string | null;
+  conversionToBase?: number | null;
 };
 
 export type ResumenBlock = {

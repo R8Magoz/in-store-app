@@ -104,8 +104,10 @@ describe('purchase orders', () => {
     const line = block.lines.find((l) => l.productId === productId);
     expect(line.registrado).toBe(4);
     expect(line.minStock).toBe(10);
+    expect(line.shortfallBase).toBe(6);
     // Shortfall 6 → ceil to pack of 5 kg = 2
     expect(line.faltan).toBe(2);
+    expect(line.conversionToBase).toBe(5);
     expect(line.purchaseFormat).toBe('Saco 5 kg');
     expect(line.price).toBeUndefined();
     expect(line.supplierSku).toBeUndefined();

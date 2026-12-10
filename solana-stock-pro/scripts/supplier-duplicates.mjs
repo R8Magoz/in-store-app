@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Dry-run: list likely duplicate suppliers (same first word, or one name contained in another).
- * Does not merge — use the Proveedores UI “Fusionar con…” after reviewing.
+ * Does not merge — use the Proveedores UI “Absorber duplicado…” after reviewing.
  *
  * Usage:
  *   node scripts/supplier-duplicates.mjs
@@ -93,7 +93,7 @@ try {
       console.log(`    «${p.b.name}» (${p.b.products} prod.)  id=${p.b.id}`);
       console.log('');
     }
-    console.log('Revisa cada par en Ajustes → Proveedores y usa «Fusionar con…» si procede.');
+    console.log('Revisa cada par en Ajustes → Proveedores y usa «Absorber duplicado…» si procede.');
   }
 } finally {
   await pool.end();

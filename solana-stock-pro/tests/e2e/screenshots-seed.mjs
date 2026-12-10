@@ -131,9 +131,17 @@ export async function seedScreenshotData(connectionString) {
     const anaId = await ensureEmployee(pool, 'Ana García');
     const marcId = await ensureEmployee(pool, 'Marc López');
     const claraId = await ensureEmployee(pool, 'Clara Ruiz');
+    await pool.query(
+      `UPDATE employees SET is_active = FALSE
+       WHERE is_active = TRUE AND id <> ALL($1::uuid[])`,
+      [[anaId, marcId, claraId]],
+    );
     notes.push('Employees: Ana García, Marc López, Clara Ruiz.');
 
-    // Enrich a real supplier with contact details + preferred links for Resumen / Fusionar.
+    await pool.query(`UPDATE app_settings SET store_name = 'Solana (Vilanova)' WHERE id = 1`);
+    notes.push('Store name: Solana (Vilanova) for Copiar lista.');
+
+    // Enrich a real supplier with contact details + preferred links for Resumen / Absorber.
     const { rows: suppliers } = await pool.query(
       `SELECT id, name FROM suppliers WHERE is_active = TRUE ORDER BY lower(name) LIMIT 8`,
     );
@@ -167,7 +175,7 @@ export async function seedScreenshotData(connectionString) {
          WHERE id = $1`,
         [mergeTarget.id],
       );
-      notes.push(`Fusionar candidate: ${mergeTarget.name} → ${primarySupplier?.name || '—'}.`);
+      notes.push(`Absorber candidate: ${mergeTarget.name} → ${primarySupplier?.name || '—'}.`);
     }
 
     // Preferred supplier + pack format on below-min daily products for Resumen “Copiar lista”.

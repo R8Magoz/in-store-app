@@ -143,10 +143,14 @@
   }
 
   .font-mono,
-  .tabular-nums,
   input[inputmode='decimal'],
   input[inputmode='numeric'] {
     font-family: var(--font-mono);
+  }
+
+  /* Quantities/times: body font + fixed figure widths (avoid mono gaps like "8 kg"). */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 
   a.text-link,

@@ -152,8 +152,12 @@ export default function ConteoRevisarPage() {
       <div className="space-y-4 max-w-xl">
         <h1 className="text-2xl text-text">Conteo enviado</h1>
         <p className="text-base text-text">
-          {done.productCount} productos
-          {done.belowMinCount > 0 ? ` · ${done.belowMinCount} bajo mínimo` : ''}
+          {done.productCount === 1 ? '1 producto' : `${done.productCount} productos`}
+          {done.belowMinCount > 0
+            ? done.belowMinCount === 1
+              ? ' · 1 bajo mínimo'
+              : ` · ${done.belowMinCount} bajo mínimo`
+            : ''}
         </p>
         <p className="text-base text-text">
           Registrado por <span className="font-semibold">{done.countedByName}</span>
@@ -200,7 +204,8 @@ export default function ConteoRevisarPage() {
         </Link>
         <h1 className="text-2xl text-text mt-2">Revisar y enviar</h1>
         <p className="text-base text-text-muted mt-1">
-          {summary.counted} de {summary.total} productos guardados.
+          {summary.counted} de {summary.total}{' '}
+          {summary.total === 1 ? 'producto guardado' : 'productos guardados'}.
         </p>
       </div>
 
@@ -261,30 +266,39 @@ export default function ConteoRevisarPage() {
               const unit = p.unitAbrev || '';
               return (
                 <li key={p.id} className="card space-y-2">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-1">
-                      <p className="text-base font-semibold text-text">{p.name}</p>
-                      <p className="text-sm text-text-muted">
-                        {fmtQty(line.countedQty)} {unit}
-                        {belowMin ? ` · mín. ${fmtQty(p.minStock)}` : ''}
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {belowMin ? <Badge tone="pending">Bajo mínimo</Badge> : null}
-                        {isUnusual ? (
-                          <Badge tone="pending">
-                            Valor inusual: antes {fmtQty(p.lastCountedQty ?? 0)}
-                            {unit ? ` ${unit}` : ''}
-                          </Badge>
-                        ) : null}
-                      </div>
-                    </div>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 text-base font-semibold text-text">{p.name}</p>
                     <button
                       type="button"
-                      className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link underline-offset-2 hover:underline shrink-0"
+                      className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link underline-offset-2 hover:underline shrink-0 self-start"
                       onClick={() => corregirProducto(p.id)}
                     >
                       Corregir
                     </button>
+                  </div>
+                  <p className="text-sm text-text-muted">
+                    <span className="tabular-nums whitespace-nowrap">
+                      {fmtQty(line.countedQty)}
+                      {unit ? ` ${unit}` : ''}
+                    </span>
+                    {belowMin ? (
+                      <>
+                        {' · mín. '}
+                        <span className="tabular-nums whitespace-nowrap">{fmtQty(p.minStock)}</span>
+                      </>
+                    ) : null}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {belowMin ? <Badge tone="pending">Bajo mínimo</Badge> : null}
+                    {isUnusual ? (
+                      <Badge tone="pending">
+                        Valor inusual: antes{' '}
+                        <span className="tabular-nums whitespace-nowrap">
+                          {fmtQty(p.lastCountedQty ?? 0)}
+                          {unit ? ` ${unit}` : ''}
+                        </span>
+                      </Badge>
+                    ) : null}
                   </div>
                 </li>
               );

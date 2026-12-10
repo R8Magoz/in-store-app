@@ -71,7 +71,8 @@ export default function DirectorioPage() {
   const [busy, setBusy] = useState(false);
   const [deactivateOpen, setDeactivateOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
-  const [mergeIntoId, setMergeIntoId] = useState('');
+  /** Duplicate supplier id to absorb into the current (selected) supplier. */
+  const [absorbId, setAbsorbId] = useState('');
 
   const load = useCallback(async () => {
     setErr('');
@@ -116,7 +117,7 @@ export default function DirectorioPage() {
     setIsNew(false);
     setDeactivateOpen(false);
     setMergeOpen(false);
-    setMergeIntoId('');
+    setAbsorbId('');
   }
 
   async function save(e: FormEvent) {
@@ -176,26 +177,28 @@ export default function DirectorioPage() {
     }
   }
 
-  async function confirmMerge() {
-    if (!selectedId || !mergeIntoId) return;
+  async function confirmAbsorb() {
+    if (!selectedId || !absorbId) return;
     setBusy(true);
     setErr('');
     try {
-      const result = await catalogueApi.mergeSupplier(selectedId, mergeIntoId);
-      const intoName = result.intoSupplier?.name || 'el proveedor elegido';
-      setToast(`Fusionado en «${intoName}» (${result.moved} movidos)`);
+      // Source = duplicate; into = current supplier being edited (stays active).
+      const result = await catalogueApi.mergeSupplier(absorbId, selectedId);
+      const keptName = result.intoSupplier?.name || draft?.name || 'este proveedor';
+      setToast(`Absorbido en «${keptName}» (${result.moved} movidos)`);
       setMergeOpen(false);
-      setMergeIntoId('');
+      setAbsorbId('');
       closeForm();
       await load();
     } catch (ex) {
-      setErr(userFacingApiError(ex, 'No se pudo fusionar'));
+      setErr(userFacingApiError(ex, 'No se pudo absorber el duplicado'));
     } finally {
       setBusy(false);
     }
   }
 
   const mergeCandidates = suppliers.filter((s) => s.id !== selectedId);
+  const absorbTarget = mergeCandidates.find((s) => s.id === absorbId) || null;
 
   const formPanel =
     formOpen && draft ? (
@@ -336,12 +339,12 @@ export default function DirectorioPage() {
                 type="button"
                 variant="secondary"
                 onClick={() => {
-                  setMergeIntoId('');
+                  setAbsorbId('');
                   setMergeOpen(true);
                 }}
                 disabled={mergeCandidates.length === 0}
               >
-                Fusionar con…
+                Absorber duplicado…
               </Button>
               <Button type="button" variant="danger" onClick={() => setDeactivateOpen(true)}>
                 Desactivar
@@ -428,44 +431,58 @@ export default function DirectorioPage() {
 
       <Dialog
         open={mergeOpen}
-        title="Fusionar proveedor"
+        title="Absorber duplicado"
         onClose={() => {
           setMergeOpen(false);
-          setMergeIntoId('');
+          setAbsorbId('');
         }}
         destructive
         secondaryAction={{
           label: 'Cancelar',
           onClick: () => {
             setMergeOpen(false);
-            setMergeIntoId('');
+            setAbsorbId('');
           },
         }}
         primaryAction={{
-          label: 'Fusionar',
+          label: 'Absorber',
           loading: busy,
-          onClick: () => void confirmMerge(),
+          disabled: !absorbId,
+          onClick: () => void confirmAbsorb(),
         }}
       >
         <p>
-          Los productos de «{draft?.name || 'este proveedor'}» pasarán al proveedor elegido y este quedará
-          desactivado.
+          Elige el duplicado cuyos productos y datos de contacto vacíos se incorporarán a «
+          {draft?.name || 'este proveedor'}». El duplicado se desactivará; este proveedor permanece
+          activo.
         </p>
         <Field
-          id="merge-into"
+          id="absorb-from"
           as="select"
-          label="Fusionar con"
-          value={mergeIntoId}
-          onChange={(e) => setMergeIntoId(e.target.value)}
+          label="Duplicado a absorber"
+          value={absorbId}
+          onChange={(e) => setAbsorbId(e.target.value)}
           required
         >
           <option value="">Elige un proveedor</option>
           {mergeCandidates.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
+              {typeof s.productCount === 'number'
+                ? ` (${s.productCount === 1 ? '1 producto' : `${s.productCount} productos`})`
+                : ''}
             </option>
           ))}
         </Field>
+        {absorbTarget ? (
+          <p className="text-sm text-text-muted">
+            {absorbTarget.name} (
+            {absorbTarget.productCount === 1
+              ? '1 producto'
+              : `${absorbTarget.productCount ?? 0} productos`}
+            ) pasará a {draft?.name || 'este proveedor'} y se desactivará.
+          </p>
+        ) : null}
       </Dialog>
     </div>
   );

@@ -465,14 +465,22 @@ test('design review screenshot set', async ({ page, context }) => {
   const supplierRow = page.getByTestId('supplier-row').first();
   await expect(supplierRow).toBeVisible({ timeout: 10_000 });
   await supplierRow.click();
-  await expect(page.getByRole('button', { name: 'Fusionar con…' })).toBeVisible({ timeout: 8_000 });
+  await expect(page.getByRole('button', { name: 'Absorber duplicado…' })).toBeVisible({
+    timeout: 8_000,
+  });
   await shot(page, '10-ajustes-proveedores', 'detail-edit', {
     note: 'Proveedor detail/edit with contact fields',
   });
-  await page.getByRole('button', { name: 'Fusionar con…' }).click();
+  await page.getByRole('button', { name: 'Absorber duplicado…' }).click();
   await expect(page.getByRole('dialog')).toBeVisible({ timeout: 8_000 });
-  await shot(page, '10-ajustes-proveedores', 'fusionar-dialog', {
-    note: 'Fusionar con… confirmation Dialog',
+  const absorbSelect = page.getByRole('dialog').locator('#absorb-from');
+  const absorbOptions = absorbSelect.locator('option');
+  if ((await absorbOptions.count()) > 1) {
+    const second = await absorbOptions.nth(1).getAttribute('value');
+    if (second) await absorbSelect.selectOption(second);
+  }
+  await shot(page, '10-ajustes-proveedores', 'absorber-dialog', {
+    note: 'Absorber duplicado confirmation Dialog',
     fullPage: false,
   });
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
