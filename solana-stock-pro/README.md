@@ -68,9 +68,11 @@ Variables ya definidas en el Blueprint (no hace falta inventarlas):
 | `NODE_ENV` | `staging` |
 | `AUTH_TEST_MODE` | `true` |
 | `COOKIE_SECURE` / `TRUST_PROXY` | `true` |
-| `INITIAL_ADMIN_EMAIL` | `r8magoz@gmail.com` |
-| `INITIAL_ADMIN_PASSWORD` | `0000` |
 | `CORS_ORIGIN` | `https://solana-stock.pages.dev` |
+| `INITIAL_ADMIN_EMAIL` | `sync: false`: **lo pones tú** (ver abajo) |
+| `INITIAL_ADMIN_PASSWORD` | `sync: false`: **lo pones tú** (ver abajo) |
+
+**Admin inicial (secretos).** El repo no guarda ni el email ni la contraseña del admin. En Render, servicio `solana-stock-api` → **Environment** → **Add Environment Variable**, añade `INITIAL_ADMIN_EMAIL` y `INITIAL_ADMIN_PASSWORD` (contraseña temporal, mínimo 10 caracteres fuera del modo prueba) y guarda. Al crear el Blueprint por primera vez, Render los pide en pantalla. `bootstrap-admin` solo crea el admin si ese email no existe; si faltan las dos variables y ya hay un admin, el arranque sigue sin cambios. Después del primer acceso, cambia la contraseña en la app.
 
 ### 2) Cloudflare Pages (frontend + proxy `/api`)
 
@@ -88,7 +90,7 @@ Variables ya definidas en el Blueprint (no hace falta inventarlas):
 | `API_ORIGIN` | `https://<solana-stock-api>.onrender.com` (sin `/api` final) |
 | `PROXY_SHARED_SECRET` | el mismo valor que en Render |
 
-5. Redeploy Pages. Abre `https://solana-stock.pages.dev`: si el API está dormido verás *Despertando el servidor…*; luego login con `r8magoz@gmail.com` / `0000`.
+5. Redeploy Pages. Abre `https://solana-stock.pages.dev`: si el API está dormido verás *Despertando el servidor…*; luego entra con el email y la contraseña que pusiste en `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD`.
 
 ### 3) Caducidad de la DB (30 días) — recrear
 
@@ -115,8 +117,8 @@ Variables ya definidas en el Blueprint (no hace falta inventarlas):
 | `NODE_ENV` | backend | `production` en prod |
 | `COOKIE_SECURE` | backend | `true` si solo HTTPS |
 | `TRUST_PROXY` | backend | `true` detrás de nginx/traefik |
-| `INITIAL_ADMIN_EMAIL` | backend | Email sembrado (default `r8magoz@gmail.com`) |
-| `INITIAL_ADMIN_PASSWORD` | backend | Contraseña temporal del seed (≥10; en modo prueba se ignora a favor de `0000`) |
+| `INITIAL_ADMIN_EMAIL` | backend | Email del admin inicial. Sin valor por defecto; en Render, secreto (`sync: false`) |
+| `INITIAL_ADMIN_PASSWORD` | backend | Contraseña temporal del admin inicial (≥10; ≥4 en modo prueba). Sin valor por defecto; en Render, secreto (`sync: false`) |
 | `AUTH_TEST_MODE` | backend | `true` habilita modo prueba (prohibido con `NODE_ENV=production`) |
 | `PROXY_SHARED_SECRET` | backend + Pages | Secreto compartido del proxy `/api` (mismo valor en ambos) |
 | `CRON_SHARED_SECRET` | backend + Worker | Secreto solo del cron (`X-Cron-Secret`); distinto del proxy |
@@ -165,11 +167,11 @@ AUTH_TEST_MODE=true
 NODE_ENV=development
 ```
 
-Luego `npm run migrate && npm run bootstrap-admin && npm run seed`. Con `AUTH_TEST_MODE=true` el admin usa contraseña **`0000`** (y puedes crear la cuenta Tienda a mano). Cuentas habituales de prueba:
+Luego `npm run migrate && npm run bootstrap-admin && npm run seed`. Con `AUTH_TEST_MODE=true`, `bootstrap-admin` crea el admin con `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` de tu `backend/.env` (y puedes crear la cuenta Tienda a mano). Cuentas habituales de prueba:
 
 | Rol | Email | Contraseña |
 |-----|--------|------------|
-| admin | `r8magoz@gmail.com` (o `INITIAL_ADMIN_EMAIL`) | `0000` |
+| admin | `INITIAL_ADMIN_EMAIL` de tu `backend/.env` | `INITIAL_ADMIN_PASSWORD` de tu `backend/.env` |
 | user | `usuario@solana.test` | `0000` |
 
 El frontend muestra un banner ámbar fijo y `GET /api/auth/policy` responde `{ testMode: true, minLength: 4 }`. Crear o resetear un usuario con contraseña vacía usa `0000`.

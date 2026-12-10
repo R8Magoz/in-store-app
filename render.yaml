@@ -34,10 +34,11 @@ services:
         value: "true"
       - key: TRUST_PROXY
         value: "true"
+      # Set these two in the Render dashboard (Environment); never commit values.
       - key: INITIAL_ADMIN_EMAIL
-        value: r8magoz@gmail.com
+        sync: false
       - key: INITIAL_ADMIN_PASSWORD
-        value: "0000"
+        sync: false
       - key: CORS_ORIGIN
         value: https://solana-stock.pages.dev
       - key: CLOUDINARY_URL

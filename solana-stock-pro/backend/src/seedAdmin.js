@@ -14,6 +14,20 @@ export async function seedAdmin() {
   const email = normalizeEmail(config.initialAdminEmail);
   const plain = config.initialAdminPassword;
   const minLen = config.passwordPolicy.minLength;
+
+  if (!email || !plain) {
+    // Start must not fail on an existing install where the secrets are not set.
+    const { rows: admins } = await pool.query(
+      "SELECT id FROM users WHERE role = 'admin' AND is_active = true LIMIT 1",
+    );
+    if (admins.length > 0) {
+      console.log('Seed admin omitido: INITIAL_ADMIN_EMAIL o INITIAL_ADMIN_PASSWORD sin definir y ya hay un admin');
+      return admins[0].id;
+    }
+    throw new Error(
+      'No hay ningún admin: define INITIAL_ADMIN_EMAIL e INITIAL_ADMIN_PASSWORD (en Render, como secretos)',
+    );
+  }
   if (!plain || String(plain).length < minLen) {
     throw new Error(`INITIAL_ADMIN_PASSWORD debe tener al menos ${minLen} caracteres`);
   }

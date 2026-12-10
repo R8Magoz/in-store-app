@@ -1,0 +1,10 @@
+# Fixture: render.yaml as it should be. Must be clean.
+services:
+  - type: web
+    envVars:
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: INITIAL_ADMIN_PASSWORD
+        sync: false
+      - key: NODE_ENV
+        value: staging
