@@ -260,7 +260,12 @@ test('design review screenshot set', async ({ page, context }) => {
   });
   await targetCard.locator('input[inputmode="decimal"]').fill('4');
   await targetCard.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(targetCard.getByText('Guardado')).toBeVisible({ timeout: 8_000 });
+  // A family whose compulsory products are all saved folds into "Listo": reopen it to see the card.
+  await expect(async () => {
+    const folded = page.getByRole('button', { name: /Listo$/, expanded: false });
+    for (let k = await folded.count(); k > 0; k--) await folded.first().click();
+    await expect(targetCard.getByText('Guardado', { exact: true })).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(targetCard.getByRole('button', { name: 'Editar', exact: true })).toBeVisible();
   await targetCard.scrollIntoViewIfNeeded();
   await shot(page, '02-conteo', 'saved-card', {
