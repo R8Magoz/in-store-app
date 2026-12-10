@@ -185,7 +185,7 @@ export default function DirectorioPage() {
       // Source = duplicate; into = current supplier being edited (stays active).
       const result = await catalogueApi.mergeSupplier(absorbId, selectedId);
       const keptName = result.intoSupplier?.name || draft?.name || 'este proveedor';
-      setToast(`Absorbido en «${keptName}» (${result.moved} movidos)`);
+      setToast(`Absorbido en “${keptName}” (${result.moved} movidos)`);
       setMergeOpen(false);
       setAbsorbId('');
       closeForm();
@@ -424,7 +424,7 @@ export default function DirectorioPage() {
         }}
       >
         <p>
-          Se desactivará «{draft?.name || 'este proveedor'}». Los productos vinculados se mantienen; no se
+          Se desactivará “{draft?.name || 'este proveedor'}”. Los productos vinculados se mantienen; no se
           borra el registro.
         </p>
       </Dialog>
@@ -452,8 +452,8 @@ export default function DirectorioPage() {
         }}
       >
         <p>
-          Elige el duplicado cuyos productos y datos de contacto vacíos se incorporarán a «
-          {draft?.name || 'este proveedor'}». El duplicado se desactivará; este proveedor permanece
+          Elige el duplicado cuyos productos y datos de contacto vacíos se incorporarán a “
+          {draft?.name || 'este proveedor'}”. El duplicado se desactivará; este proveedor permanece
           activo.
         </p>
         <Field

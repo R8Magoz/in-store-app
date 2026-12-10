@@ -22,11 +22,11 @@ export function EditableNumber({
   suffix,
 }: Props) {
   if (!editing) {
-    const display = value === null || value === undefined || Number.isNaN(Number(value)) ? '—' : String(value);
+    const display = value === null || value === undefined || Number.isNaN(Number(value)) ? 'Sin dato' : String(value);
     return (
       <span className={className}>
         {display}
-        {suffix && display !== '—' ? ` ${suffix}` : ''}
+        {suffix && display !== 'Sin dato' ? ` ${suffix}` : ''}
       </span>
     );
   }

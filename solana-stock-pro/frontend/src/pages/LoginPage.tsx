@@ -34,7 +34,7 @@ export default function LoginPage() {
         <div className="flex justify-center mb-2">
           <SolanaLogo />
         </div>
-        <p className="text-center text-text-muted text-sm mb-8">Stock — acceso interno</p>
+        <p className="text-center text-text-muted text-sm mb-8">Stock: acceso interno</p>
 
         <div className="card">
           <h1 className="text-lg font-semibold text-text mb-1">Iniciar sesión</h1>

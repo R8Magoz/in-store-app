@@ -83,7 +83,7 @@ export default function StockPage({ basePath }: Props) {
     return (
       <div className="space-y-4">
         <SolanaButton type="button" variant="secondary" onClick={() => setSelected(null)}>
-          ← Volver
+          Volver
         </SolanaButton>
         <div>
           <h1 className="text-xl md:text-2xl text-text font-semibold">{selected.name}</h1>
@@ -143,7 +143,7 @@ export default function StockPage({ basePath }: Props) {
                     {m.quantity > 0 ? '+' : ''}
                     {m.quantity} · {m.type}
                   </p>
-                  <p className="text-xs text-text-muted">{m.reason || '—'}</p>
+                  <p className="text-xs text-text-muted">{m.reason || 'Sin motivo'}</p>
                 </div>
                 <time className="text-xs text-text-faint shrink-0">
                   {new Date(m.occurredAt).toLocaleString('es-ES')}

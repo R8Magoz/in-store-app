@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test.describe('Dialog focus', () => {
   test('inline onClose keeps typing focus and returns focus to the trigger', async ({ page }) => {
     await page.goto('/dev/marca');
-    await expect(page.getByRole('heading', { name: 'Guía de marca — Solana Stock' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Guía de marca: Solana Stock' })).toBeVisible();
 
     const trigger = page.getByRole('button', { name: 'Abrir diálogo' });
     await trigger.click();

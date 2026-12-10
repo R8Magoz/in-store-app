@@ -88,7 +88,7 @@ export async function buildCountEmailRows(sessionId, opts = {}) {
       registeredAt: row.registered_at,
       minimo,
       faltan,
-      supplierName: row.supplier_name || '—',
+      supplierName: row.supplier_name || 'Sin proveedor',
       below,
     };
   });
@@ -100,12 +100,12 @@ export async function buildCountEmailRows(sessionId, opts = {}) {
 export function renderCountEmail({ session, rows, fullSummary, correction }) {
   const when = madridDayLabel(session.submittedAt || session.closedAt || session.startedAt);
   const who = session.countedByName || 'Sin nombre';
-  const kindLabel = correction ? 'Corrección de conteo' : fullSummary ? 'Resumen semanal de conteo' : 'Conteo — bajo mínimo';
+  const kindLabel = correction ? 'Corrección de conteo' : fullSummary ? 'Resumen semanal de conteo' : 'Conteo bajo mínimo';
   const subject = correction
-    ? `Corrección de conteo — ${when}`
+    ? `Corrección de conteo, ${when}`
     : fullSummary
-      ? `Resumen de conteo (domingo) — ${when}`
-      : `Conteo — bajo mínimo — ${when}`;
+      ? `Resumen de conteo (domingo), ${when}`
+      : `Conteo bajo mínimo, ${when}`;
 
   const header =
     `${kindLabel}\n` +
@@ -250,7 +250,7 @@ export async function processDueCountEmails(opts = {}) {
     if (!deliveryOn) {
       console.info(
         'Email no enviado (envío desactivado)',
-        `→ ${to.join(', ')}`,
+        `Para: ${to.join(', ')}`,
         `| ${rendered.subject}`,
       );
       send = {

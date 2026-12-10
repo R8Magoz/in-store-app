@@ -41,7 +41,7 @@ describe('fechaOperativa', () => {
     expect(formatExportDay('2026-11-07')).toMatch(/7\s+nov\s+2026/);
     expect(formatExportDay('2026-12-06')).toMatch(/6\s+dic\s+2026/);
     expect(formatExportRangeSummary('2026-11-07', '2026-12-06')).toBe(
-      `${formatExportDay('2026-11-07')} – ${formatExportDay('2026-12-06')}`,
+      `del ${formatExportDay('2026-11-07')} al ${formatExportDay('2026-12-06')}`,
     );
   });
 });

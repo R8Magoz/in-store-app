@@ -35,8 +35,8 @@ async function login(page: Page, email: string, password: string) {
 }
 
 async function assertAjustesChrome(page: Page) {
-  await expect(page.getByRole('button', { name: '← Volver al conteo' })).toBeVisible();
-  await expect(page.getByText(/^Ajustes ·/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Volver al conteo' })).toBeVisible();
+  await expect(page.getByTestId('ajustes-header-title').getByText('Ajustes', { exact: true })).toBeVisible();
   const desktopNav = page.getByRole('navigation', { name: 'Ajustes' });
   const phoneMenu = page.getByRole('button', { name: 'Elegir sección de Ajustes' });
   const hasDesktop = await desktopNav.isVisible().catch(() => false);
@@ -46,21 +46,23 @@ async function assertAjustesChrome(page: Page) {
     for (const item of AJUSTES_LINKS) {
       await expect(desktopNav.getByRole('link', { name: item.label })).toBeVisible();
     }
-    const logoutBtn = desktopNav.getByRole('button', { name: 'Cerrar sesión de la tablet' });
+    const logoutBtn = desktopNav.getByRole('button', { name: 'Cerrar sesión', exact: true });
     await expect(logoutBtn).toBeVisible();
     await expect(logoutBtn).toHaveClass(/btn-danger/);
   }
 }
 
 test.describe('Ajustes layout', () => {
-  test('cerrar sesión de la tablet asks for confirmation', async ({ page }) => {
+  test('cerrar sesión asks for confirmation', async ({ page }) => {
     await login(page, adminEmail, adminPassword);
     await page.goto('/ajustes');
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('button', { name: 'Cerrar sesión de la tablet' }).click();
+    await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('heading', { name: '¿Cerrar la sesión de la tablet?' })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: '¿Cerrar sesión?' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Cerrar sesión', exact: true })).toBeVisible();
+    expect(await page.content()).not.toContain('de la tablet');
     await expect(dialog.getByText(/cuenta Tienda/)).toBeVisible();
     fs.mkdirSync(shotsDir, { recursive: true });
     await page.screenshot({

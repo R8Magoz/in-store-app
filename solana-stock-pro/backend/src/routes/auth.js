@@ -126,7 +126,7 @@ router.post('/logout', requireAuth, async (req, res, next) => {
     // Tienda tablet: only encargado (elevated) or a native admin may sign out.
     if (req.user.role === 'user' && !elevationActive(req.session)) {
       return res.status(403).json({
-        error: 'Abre el modo encargado para cerrar la sesión de la tablet.',
+        error: 'Abre el modo encargado para cerrar la sesión.',
       });
     }
     const uid = req.user.id;

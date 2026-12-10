@@ -55,7 +55,7 @@ export default function ProductosPage() {
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-text truncate">{p.name}</p>
                 <p className="text-xs text-text-muted">
-                  {[p.familyName, p.unitAbrev || p.unitName].filter(Boolean).join(' · ') || '—'}
+                  {[p.familyName, p.unitAbrev || p.unitName].filter(Boolean).join(' · ') || 'Sin datos'}
                 </p>
               </div>
             </li>

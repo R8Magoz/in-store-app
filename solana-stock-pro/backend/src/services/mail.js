@@ -56,7 +56,7 @@ export async function sendMail(payload) {
   if (!isEmailDeliveryEnabled()) {
     console.info(
       'Email no enviado (envío desactivado)',
-      `→ ${to.join(', ')}`,
+      `Para: ${to.join(', ')}`,
       `| ${subject}`,
     );
     return {

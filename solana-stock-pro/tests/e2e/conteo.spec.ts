@@ -212,12 +212,12 @@ test.describe('WP3 Conteo', () => {
     await login(page, adminEmail, adminPassword);
     await page.goto('/ajustes');
     await expect(page).toHaveURL(/\/ajustes\/productos\/?$/);
-    await expect(page.getByText(/^Ajustes ·/)).toBeVisible();
+    await expect(page.getByTestId('ajustes-header-title').getByText('Ajustes', { exact: true })).toBeVisible();
     await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('link', { name: 'Usuarios' }).click();
     await expect(page).toHaveURL(/\/ajustes\/usuarios\/?$/);
     await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Oficina' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: '← Volver al conteo' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Volver al conteo' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Ajustes' })).toBeVisible();
 
     for (const vp of viewports) {

@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowLeft, ArrowUp } from 'lucide-react';
 import {
   DndContext,
   KeyboardSensor,
@@ -134,7 +135,7 @@ function SortableProductRow({ product: p, mode, selected, checked, onToggleCheck
         aria-label={`Subir ${p.name}`}
         onClick={() => onMove(p.id, -1)}
       >
-        ↑
+        <ArrowUp size={20} strokeWidth={1.75} aria-hidden="true" />
       </Button>
       <Button
         type="button"
@@ -143,7 +144,7 @@ function SortableProductRow({ product: p, mode, selected, checked, onToggleCheck
         aria-label={`Bajar ${p.name}`}
         onClick={() => onMove(p.id, 1)}
       >
-        ↓
+        <ArrowDown size={20} strokeWidth={1.75} aria-hidden="true" />
       </Button>
     </li>
   );
@@ -519,10 +520,11 @@ export default function ProductosPage() {
       <div className="flex items-center gap-2 xl:hidden">
         <button
           type="button"
-          className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link"
+          className="inline-flex items-center gap-1.5 min-h-[var(--target-min)] px-2 text-sm font-semibold text-link"
           onClick={closeForm}
         >
-          ← Volver a la lista
+          <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
+          Volver a la lista
         </button>
       </div>
       <h2 className="text-lg font-semibold text-text">

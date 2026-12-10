@@ -366,7 +366,7 @@ export default function UsuariosPage() {
             >
               <div className="flex-1 min-w-0 space-y-1">
                 <p className="font-bold text-text text-base leading-tight truncate">
-                  {u.fullName || u.email?.split('@')[0] || '—'}
+                  {u.fullName || u.email?.split('@')[0] || 'Sin nombre'}
                 </p>
                 <p className="text-sm text-text-muted truncate">{u.email}</p>
               </div>
@@ -385,9 +385,7 @@ export default function UsuariosPage() {
                   <SolanaButton variant="ghost" className="!min-h-[40px] !py-2 !text-xs !px-3" onClick={() => openEdit(u)} disabled={busy}>
                     Editar
                   </SolanaButton>
-                ) : (
-                  <span className="text-[11px] text-text-muted px-2">—</span>
-                )}
+                ) : null}
               </div>
             </li>
           ))}
