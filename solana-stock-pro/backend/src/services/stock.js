@@ -188,7 +188,7 @@ export async function closeCountSession(sessionId, actorUserId, options = {}) {
   try {
     await client.query('BEGIN');
     const { rows: sessions } = await client.query(
-      `SELECT id, status, revision, submitted_at
+      `SELECT id, status, revision, submitted_at, started_at
        FROM count_sessions WHERE id = $1 FOR UPDATE`,
       [sessionId],
     );
@@ -201,7 +201,8 @@ export async function closeCountSession(sessionId, actorUserId, options = {}) {
 
     if (!allowPartial) {
       if (dueToday) {
-        const weekday = madridWeekday();
+        // Scope = products due on the session's own Madrid day, not today.
+        const weekday = madridWeekday(new Date(sessions[0].started_at));
         const { rows: pending } = await client.query(dueTodaySql('$1', '$2'), [sessionId, weekday]);
         if (pending.length > 0) {
           throw Object.assign(new Error('Faltan productos por revisar y confirmar'), { status: 400 });
@@ -321,6 +322,95 @@ export async function cancelCountSession(sessionId, actorUserId) {
   return rows[0];
 }
 
+/** Calendar day YYYY-MM-DD in Europe/Madrid. */
+export function madridDayKey(at = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(at));
+}
+
+/** True when the session started on an earlier Madrid day than `now`. */
+export function isFromPreviousMadridDay(startedAt, now = new Date()) {
+  return madridDayKey(startedAt) < madridDayKey(now);
+}
+
+/**
+ * Progress for a session against the products due on the session's own Madrid day:
+ * { dueCount, reviewedCount } (reviewed = confirmed lines among the due products).
+ */
+export async function sessionDueProgress(sessionId, startedAt, client = pool) {
+  const weekday = madridWeekday(new Date(startedAt));
+  const { rows } = await client.query(
+    `SELECT COUNT(*)::int AS "dueCount",
+            COUNT(cl.id)::int AS "reviewedCount"
+     FROM products p
+     LEFT JOIN count_lines cl
+       ON cl.session_id = $1 AND cl.product_id = p.id AND cl.reviewed = TRUE
+     WHERE p.is_active = TRUE
+       AND (p.count_frequency = 'daily'
+            OR (p.count_frequency = 'weekly' AND p.count_weekday = $2))`,
+    [sessionId, weekday],
+  );
+  return rows[0];
+}
+
+/**
+ * "Empezar el conteo de hoy": close an open session from a previous Madrid day as
+ * 'abandonado' (no movements, no email: email_due_at stays NULL) and start today's
+ * session, in one transaction.
+ */
+export async function abandonAndStartToday(sessionId, actorUserId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: locked } = await client.query(
+      `SELECT id, status, started_at, submitted_at FROM count_sessions WHERE id = $1 FOR UPDATE`,
+      [sessionId],
+    );
+    const old = locked[0];
+    if (!old) {
+      throw Object.assign(new Error('Sesión de conteo no encontrada'), { status: 404 });
+    }
+    if (old.status !== 'abierto') {
+      throw Object.assign(new Error('La sesión de conteo no está abierta'), { status: 409 });
+    }
+    if (!isFromPreviousMadridDay(old.started_at)) {
+      throw Object.assign(new Error('Este conteo es de hoy: sigue con él'), { status: 409 });
+    }
+    if (old.submitted_at) {
+      // Reopened after a send: its stock was already applied. Not ours to discard here.
+      throw Object.assign(
+        new Error('Este conteo ya se envió y está reabierto. Envía las correcciones o pide ayuda a un encargado.'),
+        { status: 409 },
+      );
+    }
+
+    const { rows: abandonedRows } = await client.query(
+      `UPDATE count_sessions
+       SET status = 'abandonado', closed_by = $1, closed_at = now(), email_due_at = NULL
+       WHERE id = $2
+       RETURNING id, status, started_at AS "startedAt", closed_at AS "closedAt"`,
+      [actorUserId, sessionId],
+    );
+    const { rows: startedRows } = await client.query(
+      `INSERT INTO count_sessions (started_by)
+       VALUES ($1)
+       RETURNING id, status, started_at AS "startedAt", notes, started_by AS "startedBy"`,
+      [actorUserId],
+    );
+    await client.query('COMMIT');
+    return { abandoned: abandonedRows[0], session: startedRows[0] };
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
 function sameMadridDay(isoA, isoB = new Date()) {
   const fmt = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Madrid',
@@ -381,14 +471,14 @@ export async function submitCountSession(sessionId, actorUserId, { employeeId })
   try {
     await client.query('BEGIN');
     const { rows: locked } = await client.query(
-      `SELECT id, status, revision FROM count_sessions WHERE id = $1 FOR UPDATE`,
+      `SELECT id, status, revision, started_at FROM count_sessions WHERE id = $1 FOR UPDATE`,
       [sessionId],
     );
     if (!locked[0] || locked[0].status !== 'abierto') {
       throw Object.assign(new Error('La sesión de conteo no está abierta'), { status: 409 });
     }
 
-    const weekday = madridWeekday();
+    const weekday = madridWeekday(new Date(locked[0].started_at));
     const { rows: pending } = await client.query(dueTodaySql('$1', '$2'), [sessionId, weekday]);
     if (pending.length > 0) {
       throw Object.assign(new Error('Faltan productos por revisar y confirmar'), { status: 400 });

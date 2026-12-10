@@ -13,6 +13,10 @@ import {
   listStockProducts,
   reopenCountSession,
   submitCountSession,
+  abandonAndStartToday,
+  isFromPreviousMadridDay,
+  madridDayKey,
+  sessionDueProgress,
 } from '../services/stock.js';
 
 const router = Router();
@@ -136,7 +140,10 @@ router.post('/movements', requireAuth, requireAdmin, async (req, res, next) => {
 
 router.get('/counts/sessions', requireAuth, async (req, res, next) => {
   try {
-    const status = req.query.status ? String(req.query.status) : null;
+    // One status or a comma list (Historial: cerrado,abandonado).
+    const statuses = req.query.status
+      ? String(req.query.status).split(',').map((v) => v.trim()).filter(Boolean)
+      : [];
     const params = [];
     let sql = `SELECT cs.id, cs.status, cs.started_at AS "startedAt", cs.closed_at AS "closedAt",
                       cs.notes, cs.started_by AS "startedBy", cs.closed_by AS "closedBy",
@@ -156,9 +163,9 @@ router.get('/counts/sessions', requireAuth, async (req, res, next) => {
                LEFT JOIN users u ON u.id = cs.started_by
                LEFT JOIN users closer ON closer.id = cs.closed_by
                WHERE 1=1`;
-    if (status) {
-      params.push(status);
-      sql += ` AND cs.status = $${params.length}`;
+    if (statuses.length) {
+      params.push(statuses);
+      sql += ` AND cs.status = ANY($${params.length}::text[])`;
     }
     sql += ` ORDER BY cs.started_at DESC LIMIT 100`;
     const { rows } = await pool.query(sql, params);
@@ -177,7 +184,20 @@ router.get('/counts/sessions/open', requireAuth, async (_req, res, next) => {
               counted_by_employee_id AS "countedByEmployeeId"
        FROM count_sessions WHERE status = 'abierto' LIMIT 1`,
     );
-    res.json({ session: rows[0] || null });
+    const open = rows[0];
+    if (!open) return res.json({ session: null });
+    // Madrid day of the session, whether it is older than today, and progress
+    // against the products due on that day ("19 de 81 productos").
+    const progress = await sessionDueProgress(open.id, open.startedAt);
+    res.json({
+      session: {
+        ...open,
+        sessionDate: madridDayKey(open.startedAt),
+        isPreviousDay: isFromPreviousMadridDay(open.startedAt),
+        dueCount: progress.dueCount,
+        reviewedCount: progress.reviewedCount,
+      },
+    });
   } catch (e) {
     next(e);
   }
@@ -399,6 +419,35 @@ router.post('/counts/sessions/:id/reopen', requireAuth, async (req, res, next) =
     res.json(result);
   } catch (e) {
     if (e.status) return res.status(e.status).json({ error: e.message });
+    next(e);
+  }
+});
+
+/** "Empezar el conteo de hoy": abandon an open session from a previous day and start today's. */
+router.post('/counts/sessions/:id/abandon', requireAuth, async (req, res, next) => {
+  try {
+    const result = await abandonAndStartToday(req.params.id, actorUserId(req));
+    await writeAudit({
+      actorUserId: actorUserId(req),
+      action: ACTIONS.COUNT_SESSION_ABANDONED,
+      entityType: 'count_session',
+      entityId: result.abandoned.id,
+      metadata: { newSessionId: result.session.id },
+      req,
+    });
+    await writeAudit({
+      actorUserId: actorUserId(req),
+      action: ACTIONS.COUNT_SESSION_STARTED,
+      entityType: 'count_session',
+      entityId: result.session.id,
+      req,
+    });
+    res.status(201).json(result);
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    if (e.code === '23505') {
+      return res.status(409).json({ error: 'Ya hay una sesión de conteo abierta' });
+    }
     next(e);
   }
 });
