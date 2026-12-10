@@ -119,7 +119,6 @@ export async function seedCatalogue(actorId, data = menu) {
     { name: 'Unidades', abrev: 'ud', sortOrder: 3 },
     { name: 'Mililitros', abrev: 'ml', sortOrder: 4 },
     { name: 'Botellas', abrev: 'botella', sortOrder: 5 },
-    { name: 'Barras', abrev: 'barra', sortOrder: 6 },
   ];
   for (const u of units) {
     const id = await insertIfMissingByName(

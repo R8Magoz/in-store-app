@@ -83,12 +83,10 @@ const RENAMES = [
   ['Burrata de leche de búfala', 'Burrata de búfala'],
   ['Mortadella di Bologna I.G.P.', 'Mortadella di Bologna IGP'],
   ['Pistacho de Bronte D.O.P.', 'Pistacho de Bronte'],
-  ['Pan de masa madre', 'Pan de masa madre', { unit: 'barra' }],
 ];
 
 const NEW_UNITS = [
   { name: 'Botellas', abrev: 'botella' },
-  { name: 'Barras', abrev: 'barra' },
 ];
 
 const NEW_SUPPLIERS = [
@@ -100,17 +98,17 @@ const NEW_FAMILIES = [
   { name: 'Café', colorToken: 'teja', sortOrder: 9 },
   { name: 'Elaboraciones compradas', colorToken: 'sol', sortOrder: 10 },
 ];
-const FAMILY_RENAMES = [['Aceites y vinagre', 'Aceitunas, aceites y vinagre']];
+const FAMILY_RENAMES = [
+  ['Aceites y vinagre', 'Aceitunas, aceites y vinagre'],
+  ['Empaque', 'Envases'],
+];
 const FAMILY_DEACTIVATE = ['Conservas'];
 const PRODUCT_MOVES = [
   ['Aceituna verde', 'Aceitunas, aceites y vinagre'],
   ['Aceituna negra', 'Aceitunas, aceites y vinagre'],
 ];
 
-/**
- * New products. "Envases" in the task is the existing family "Empaque" (where the other
- * envases live); see the PR description.
- */
+/** New products. "Envases" is the existing family "Empaque", renamed above. */
 const CREATE = [
   { name: 'Café Tierra Madre', family: 'Café', unit: 'kg', supplier: 'Oxfam Intermón' },
   { name: 'Café Entre Ríos', family: 'Café', unit: 'kg', supplier: 'Nomad Coffee' },
@@ -130,7 +128,7 @@ const CREATE = [
   { name: 'Cuadrado de chocolate y tahini', family: 'Elaboraciones compradas', unit: 'ud' },
   { name: 'Tomate', family: 'Frescos', unit: 'kg', supplier: 'Asentador Mercabarna' },
   { name: 'Dátiles', family: 'Despensa seca', unit: 'kg' },
-  { name: 'Vaso de café para llevar con tapa', family: 'Empaque', unit: 'ud' },
+  { name: 'Vaso de café para llevar con tapa', family: 'Envases', unit: 'ud' },
 ];
 
 /** Compulsory every day (final names). Every other active product: lunes only. */
@@ -390,6 +388,7 @@ export async function runCatalogue2026(db, { apply = false, dbLabel = '(desconoc
           [n.name, norm(n.name), familyId(n.family), unitId(n.unit), days],
         );
         if (n.supplier) {
+          // price is NOT NULL DEFAULT 0 in product_suppliers: 0 means "sin tarifa todavía".
           await c.query(
             `INSERT INTO product_suppliers (product_id, supplier_id, purchase_unit_id, conversion_to_base, price, purchase_multiple, is_preferred)
              VALUES ($1, $2, $3, 1, 0, 1, TRUE)`,

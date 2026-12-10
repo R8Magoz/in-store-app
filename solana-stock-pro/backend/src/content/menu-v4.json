@@ -32,7 +32,7 @@
       "sortOrder": 6
     },
     {
-      "name": "Empaque",
+      "name": "Envases",
       "colorToken": "azulejo",
       "sortOrder": 7
     },
@@ -199,8 +199,8 @@
     {
       "name": "Pan de masa madre",
       "family": "Bollería y pan",
-      "unit": "Barras",
-      "unitAbrev": "barra",
+      "unit": "Kilogramos",
+      "unitAbrev": "kg",
       "purchaseFormat": "Barra 400 g",
       "packQty": 0.4,
       "price": 2.8,
@@ -781,7 +781,7 @@
     },
     {
       "name": "Aceite de oliva virgen extra",
-      "family": "Aceites y vinagre",
+      "family": "Aceitunas, aceites y vinagre",
       "unit": "Litros",
       "unitAbrev": "L",
       "purchaseFormat": "Bidón 5 L",
@@ -794,7 +794,7 @@
     },
     {
       "name": "Aceite para freír",
-      "family": "Aceites y vinagre",
+      "family": "Aceitunas, aceites y vinagre",
       "unit": "Litros",
       "unitAbrev": "L",
       "purchaseFormat": "Bidón 15 L",
@@ -807,7 +807,7 @@
     },
     {
       "name": "Vinagre",
-      "family": "Aceites y vinagre",
+      "family": "Aceitunas, aceites y vinagre",
       "unit": "Litros",
       "unitAbrev": "L",
       "purchaseFormat": "Botella 5 L",
@@ -884,7 +884,7 @@
     },
     {
       "name": "Envase pita",
-      "family": "Empaque",
+      "family": "Envases",
       "unit": "Unidades",
       "unitAbrev": "ud",
       "purchaseFormat": "Por unidad servida",
@@ -897,7 +897,7 @@
     },
     {
       "name": "Envase bowl y snack",
-      "family": "Empaque",
+      "family": "Envases",
       "unit": "Unidades",
       "unitAbrev": "ud",
       "purchaseFormat": "Por unidad servida",
@@ -910,7 +910,7 @@
     },
     {
       "name": "Envase bollería y postre",
-      "family": "Empaque",
+      "family": "Envases",
       "unit": "Unidades",
       "unitAbrev": "ud",
       "purchaseFormat": "Por unidad servida",
@@ -1220,7 +1220,7 @@
     },
     {
       "name": "Vaso de café para llevar con tapa",
-      "family": "Empaque",
+      "family": "Envases",
       "unit": "Unidades",
       "unitAbrev": "ud",
       "compulsoryDays": [
