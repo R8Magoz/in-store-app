@@ -366,8 +366,12 @@ export default function ConteoPage() {
     setCollapsed((prev) => {
       const next = { ...prev };
       for (const group of groups) {
-        const pending = group.products.filter((p) => !lines[p.id]?.reviewed).length;
-        if (pending === 0 && group.products.length > 0 && !userExpanded[group.id]) {
+        // Only compulsory products are pending; optional ones never keep a family open.
+        // A family with no compulsory products today is left as the user has it.
+        const compulsoryInGroup = group.products.filter((p) => isCompulsoryOn(p, countIsoDay));
+        if (compulsoryInGroup.length === 0) continue;
+        const pending = compulsoryInGroup.filter((p) => !lines[p.id]?.reviewed).length;
+        if (pending === 0 && !userExpanded[group.id]) {
           next[group.id] = true;
         } else if (pending > 0 && !userExpanded[group.id]) {
           next[group.id] = false;
@@ -375,7 +379,7 @@ export default function ConteoPage() {
       }
       return next;
     });
-  }, [groups, lines, userExpanded]);
+  }, [groups, lines, userExpanded, countIsoDay]);
 
   function rowState(productId: string): RowState {
     if (pendingIds[productId]) return 'pending';
@@ -760,7 +764,8 @@ export default function ConteoPage() {
 
       {groups.map((group) => {
         const closedGroup = collapsed[group.id] === true;
-        const pending = group.products.filter((p) => !lines[p.id]?.reviewed).length;
+        const compulsoryInGroup = group.products.filter((p) => isCompulsoryOn(p, countIsoDay));
+        const pending = compulsoryInGroup.filter((p) => !lines[p.id]?.reviewed).length;
         return (
           <section key={group.id} className="space-y-2">
             <button
@@ -775,7 +780,13 @@ export default function ConteoPage() {
             >
               <span className="text-lg font-semibold text-text">{group.name}</span>
               <span className="text-sm text-text-muted inline-flex items-center gap-1">
-                {pending === 0 ? 'Listo' : pending === 1 ? '1 pendiente' : `${pending} pendientes`}
+                {compulsoryInGroup.length === 0
+                  ? 'Opcionales'
+                  : pending === 0
+                    ? 'Listo'
+                    : pending === 1
+                      ? '1 pendiente'
+                      : `${pending} pendientes`}
                 <span aria-hidden="true">{closedGroup ? '▸' : '▾'}</span>
               </span>
             </button>
