@@ -1,5 +1,5 @@
 /**
- * NumberStepper — minus, numeric input, plus, optional unit suffix inside the field.
+ * NumberStepper: minus, numeric input, plus, optional unit suffix after the number.
  * Props: id, label (visually associated), value, onChange(string), onStep?(delta),
  * unit?, disabled?, error?, compact?, className?. Targets use --target-min.
  */
@@ -42,41 +42,48 @@ export function NumberStepper({
   }
 
   return (
-    <div className={`relative ${compact ? 'max-w-[220px] space-y-0' : 'space-y-1'} ${className}`.trim()}>
+    <div className={`number-stepper relative ${compact ? 'space-y-0' : 'space-y-1'} ${className}`.trim()}>
       <label className={compact ? 'sr-only' : 'lbl'} htmlFor={id}>
         {label}
       </label>
-      <div className="flex items-center gap-2">
+      <div className="number-stepper__row">
         <button
           type="button"
-          className="btn-secondary min-w-[var(--target-min)] px-0"
+          className="btn-secondary min-w-[var(--target-min)] px-0 shrink-0"
           aria-label={stepLabelMinus || `Restar ${label}`}
           disabled={disabled}
           onClick={() => onStep?.(-1)}
         >
           −
         </button>
-        <div className="relative min-w-0 flex-1">
+        {/* The field is a flex box: the number takes the room the unit leaves, so the unit's real
+            width is always reserved and the value never sits under it. */}
+        <div
+          className={`number-stepper__field ${error ? 'number-stepper__field--invalid' : ''} ${
+            disabled ? 'number-stepper__field--disabled' : ''
+          }`.trim()}
+        >
           <input
             id={id}
             inputMode="decimal"
-            className={`inp text-center font-mono text-xl font-bold ${error ? 'inp--invalid' : ''} ${unit ? 'pr-12' : ''}`.trim()}
+            className="number-stepper__input"
+            placeholder="0"
             value={value}
             disabled={disabled}
             onChange={handleInput}
             onBlur={() => onBlur?.()}
             aria-invalid={Boolean(error) || undefined}
             aria-describedby={error ? `${id}-error` : undefined}
-                      />
+          />
           {unit ? (
-            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-sm text-text-muted">
+            <span className="number-stepper__unit" data-stepper-unit aria-hidden="true">
               {unit}
             </span>
           ) : null}
         </div>
         <button
           type="button"
-          className="btn-secondary min-w-[var(--target-min)] px-0"
+          className="btn-secondary min-w-[var(--target-min)] px-0 shrink-0"
           aria-label={stepLabelPlus || `Sumar ${label}`}
           disabled={disabled}
           onClick={() => onStep?.(1)}

@@ -22,11 +22,13 @@ export function ProductThumb({
   const light = colorToken === 'sol' || colorToken === 'harina';
 
   if (showImg) {
+    // The Solana logo used as a placeholder photo is tall: contain it, never crop it.
+    const isPlaceholder = /\/logo\.png(\?|$)/.test(imgUrl!);
     return (
       <img
         src={imgUrl!}
         alt=""
-        className={`${sizeClass} rounded-lg object-cover`}
+        className={`${sizeClass} rounded-lg ${isPlaceholder ? 'object-contain bg-sal' : 'object-cover'}`}
         onError={() => setFailed(true)}
       />
     );

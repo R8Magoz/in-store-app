@@ -202,22 +202,29 @@ export default function UnidadesPage() {
               className="flex flex-wrap items-center gap-2 px-3 py-2 min-h-[var(--target-min)]"
               data-unit-abrev={u.abrev}
             >
-              {/* Phone: name on its own line, then the step control and Desactivar. */}
-              <span className="w-full sm:w-auto sm:flex-1 text-sm font-semibold text-text">
+              {/* Phone: name and Desactivar on line 1, the step control on line 2. Wider: one line. */}
+              <span className="order-1 flex-1 min-w-0 text-sm font-semibold text-text">
                 {u.name} ({u.abrev})
                 {u.isActive === false ? ' · inactiva' : ''}
               </span>
               {u.isActive !== false ? (
-                <StepControl
-                  id={`paso-${u.id}`}
-                  unitName={u.name}
-                  value={u.countStep ?? 1}
-                  disabled={stepBusyId === u.id}
-                  onChange={(step) => void changeStep(u, step)}
-                />
+                <div className="order-3 w-full sm:order-2 sm:w-auto">
+                  <StepControl
+                    id={`paso-${u.id}`}
+                    unitName={u.name}
+                    value={u.countStep ?? 1}
+                    disabled={stepBusyId === u.id}
+                    onChange={(step) => void changeStep(u, step)}
+                  />
+                </div>
               ) : null}
               {u.isActive !== false ? (
-                <Button type="button" variant="danger" onClick={() => setDeactivateTarget({ kind: 'unit', item: u })}>
+                <Button
+                  type="button"
+                  variant="danger"
+                  className="order-2 sm:order-3"
+                  onClick={() => setDeactivateTarget({ kind: 'unit', item: u })}
+                >
                   Desactivar
                 </Button>
               ) : null}
