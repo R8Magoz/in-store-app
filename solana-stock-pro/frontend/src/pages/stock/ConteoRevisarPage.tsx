@@ -261,30 +261,39 @@ export default function ConteoRevisarPage() {
               const unit = p.unitAbrev || '';
               return (
                 <li key={p.id} className="card space-y-2">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-1">
-                      <p className="text-base font-semibold text-text">{p.name}</p>
-                      <p className="text-sm text-text-muted">
-                        {fmtQty(line.countedQty)} {unit}
-                        {belowMin ? ` · mín. ${fmtQty(p.minStock)}` : ''}
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {belowMin ? <Badge tone="pending">Bajo mínimo</Badge> : null}
-                        {isUnusual ? (
-                          <Badge tone="pending">
-                            Valor inusual: antes {fmtQty(p.lastCountedQty ?? 0)}
-                            {unit ? ` ${unit}` : ''}
-                          </Badge>
-                        ) : null}
-                      </div>
-                    </div>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 text-base font-semibold text-text">{p.name}</p>
                     <button
                       type="button"
-                      className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link underline-offset-2 hover:underline shrink-0"
+                      className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link underline-offset-2 hover:underline shrink-0 self-start"
                       onClick={() => corregirProducto(p.id)}
                     >
                       Corregir
                     </button>
+                  </div>
+                  <p className="text-sm text-text-muted">
+                    <span className="tabular-nums whitespace-nowrap">
+                      {fmtQty(line.countedQty)}
+                      {unit ? ` ${unit}` : ''}
+                    </span>
+                    {belowMin ? (
+                      <>
+                        {' · mín. '}
+                        <span className="tabular-nums whitespace-nowrap">{fmtQty(p.minStock)}</span>
+                      </>
+                    ) : null}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {belowMin ? <Badge tone="pending">Bajo mínimo</Badge> : null}
+                    {isUnusual ? (
+                      <Badge tone="pending">
+                        Valor inusual: antes{' '}
+                        <span className="tabular-nums whitespace-nowrap">
+                          {fmtQty(p.lastCountedQty ?? 0)}
+                          {unit ? ` ${unit}` : ''}
+                        </span>
+                      </Badge>
+                    ) : null}
                   </div>
                 </li>
               );
