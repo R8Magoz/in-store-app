@@ -164,6 +164,14 @@ jobs:
           E2E_API_BASE: http://127.0.0.1:4000
         run: npm run screenshots
 
+      - name: Print failure context
+        if: failure()
+        working-directory: solana-stock-pro
+        run: |
+          for f in $(find test-results -name error-context.md 2>/dev/null | head -3); do
+            echo "::group::$f"; cat "$f"; echo "::endgroup::"
+          done
+
       - name: Collect PNGs and INDEX.md
         working-directory: solana-stock-pro
         run: |

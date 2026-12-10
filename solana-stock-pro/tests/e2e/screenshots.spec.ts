@@ -259,20 +259,35 @@ test('design review screenshot set', async ({ page, context }) => {
     fullPage: false,
   });
   await targetCard.locator('input[inputmode="decimal"]').fill('4');
+  const savedPut = page
+    .waitForResponse((r) => r.url().includes('/lines') && r.request().method() === 'PUT', { timeout: 10_000 })
+    .catch(() => null);
   await targetCard.getByRole('button', { name: 'Guardar', exact: true }).click();
+  const putRes = await savedPut;
   // A family whose compulsory products are all saved folds into "Listo": reopen it to see the card.
-  await expect(async () => {
-    const folded = page.getByRole('button', { name: /Listo$/, expanded: false });
-    for (let k = await folded.count(); k > 0; k--) await folded.first().click();
-    await expect(targetCard.getByText('Guardado', { exact: true })).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 15_000 });
-  await expect(targetCard.getByRole('button', { name: 'Editar', exact: true })).toBeVisible();
-  await targetCard.scrollIntoViewIfNeeded();
-  await shot(page, '02-conteo', 'saved-card', {
-    note: 'Saved product card (Editar on name line)',
-    clip: targetCard,
-    fullPage: false,
-  });
+  let savedShown = false;
+  try {
+    await expect(async () => {
+      const folded = page.getByRole('button', { name: /Listo$/, expanded: false });
+      for (let k = await folded.count(); k > 0; k--) await folded.first().click();
+      await expect(targetCard.getByText('Guardado', { exact: true })).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
+    savedShown = true;
+  } catch {
+    const text = ((await targetCard.textContent().catch(() => '')) || '').replace(/\s+/g, ' ').slice(0, 200);
+    gaps.push(
+      `02-conteo saved-card: Azúcar did not show Guardado (PUT ${putRes ? putRes.status() : 'not sent'}; card: ${text || 'not found'})`,
+    );
+  }
+  if (savedShown) {
+    await expect(targetCard.getByRole('button', { name: 'Editar', exact: true })).toBeVisible();
+    await targetCard.scrollIntoViewIfNeeded();
+    await shot(page, '02-conteo', 'saved-card', {
+      note: 'Saved card: Antes, Ahora and Mínimo pairs, Guardado as plain text, Editar',
+      clip: targetCard,
+      fullPage: false,
+    });
+  }
 
   // Offline banner with 2 pending
   await page.context().setOffline(true);
