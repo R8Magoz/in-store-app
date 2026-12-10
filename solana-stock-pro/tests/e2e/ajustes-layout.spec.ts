@@ -53,7 +53,7 @@ async function assertAjustesChrome(page: Page) {
 }
 
 test.describe('Ajustes layout', () => {
-  test('cerrar sesión asks for confirmation', async ({ page }) => {
+  test('cerrar sesión asks for confirmation', { tag: '@smoke' }, async ({ page }) => {
     await login(page, adminEmail, adminPassword);
     await page.goto('/ajustes');
     await page.setViewportSize({ width: 1280, height: 800 });

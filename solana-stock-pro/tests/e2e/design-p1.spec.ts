@@ -86,7 +86,7 @@ test.describe('design review P1', () => {
     await dialog.getByRole('button', { name: 'Seguir contando' }).click();
   });
 
-  test('Revisar requires name; Corregir returns to Conteo', async ({ page }) => {
+  test('Revisar requires name; Corregir returns to Conteo', { tag: '@smoke' }, async ({ page }) => {
     test.setTimeout(90_000);
     await login(page, userEmail, userPassword);
     await page.goto('/');

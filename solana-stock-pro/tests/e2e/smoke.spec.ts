@@ -40,7 +40,7 @@ async function login(page: Page, email: string, password: string) {
 }
 
 test.describe('smoke', () => {
-  test('admin lands on Conteo with Conteo|Historial segments', async ({ page }) => {
+  test('admin lands on Conteo with Conteo|Historial segments', { tag: '@smoke' }, async ({ page }) => {
     const consoleGuard = attachConsoleGuards(page);
     await login(page, adminEmail, adminPassword);
     await expect(page).toHaveURL(/\/$/);
@@ -62,7 +62,7 @@ test.describe('smoke', () => {
     consoleGuard.assertClean();
   });
 
-  test('user lands on Conteo and can open Historial; Recetas redirects', async ({ page }) => {
+  test('user lands on Conteo and can open Historial; Recetas redirects', { tag: '@smoke' }, async ({ page }) => {
     const consoleGuard = attachConsoleGuards(page);
     await login(page, userEmail, userPassword);
     await expect(page).toHaveURL(/\/$/);

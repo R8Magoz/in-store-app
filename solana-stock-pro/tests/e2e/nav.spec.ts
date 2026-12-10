@@ -56,7 +56,7 @@ test.describe('nav shell', () => {
     });
   }
 
-  test('tienda without elevation cannot open admin usuarios', async ({ page }) => {
+  test('tienda without elevation cannot open admin usuarios', { tag: '@smoke' }, async ({ page }) => {
     await login(page, userEmail, userPassword);
     await page.goto('/admin/usuarios');
     await expect(page).toHaveURL(/\/ajustes\/?$/);

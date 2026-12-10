@@ -2,9 +2,11 @@ name: Screenshots
 
 # Design-review screenshots for a PR.
 # - Manual: Actions > Screenshots > Run workflow, with the PR number and optional screen prefixes.
-# - Automatic: on PRs carrying the `screenshots` label (when labelled and on each new push).
-#   To limit screens on a labelled PR, put a line like `screenshots-only: 02-,03-` in the PR description.
-#   To limit viewports, add a line like `screenshots-viewports: phone,laptop` (phone, tablet-p, tablet-l, laptop).
+# - Automatic: only when the `screenshots` label is added to a PR. Pushes do not re-run it;
+#   to refresh, remove the label and add it again.
+#   To limit screens, put a line like `screenshots-only: 02-,03-` in the PR description.
+#   Viewports default to phone (375) and laptop (1280). `screenshots-viewports: all` adds the
+#   tablets; a list such as `screenshots-viewports: phone,tablet-p` picks exact ones.
 #
 # Two jobs so the PR's own code never runs with a write token:
 #   capture  (read-only): runs the app against the test DB and uploads the PNGs + INDEX.md.
@@ -22,8 +24,13 @@ on:
         required: false
         default: ''
         type: string
+      viewports:
+        description: 'Viewports: phone,laptop (default), all, or a list of phone, tablet-p, tablet-l, laptop'
+        required: false
+        default: 'phone,laptop'
+        type: string
   pull_request:
-    types: [labeled, synchronize]
+    types: [labeled]
 
 concurrency:
   group: screenshots-${{ github.event.pull_request.number || inputs.pr_number }}
@@ -50,7 +57,7 @@ jobs:
   capture:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      contains(github.event.pull_request.labels.*.name, 'screenshots')
+      github.event.label.name == 'screenshots'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -78,18 +85,26 @@ jobs:
           EVENT: ${{ github.event_name }}
           INPUT_PR: ${{ inputs.pr_number }}
           INPUT_ONLY: ${{ inputs.only }}
+          INPUT_VIEWPORTS: ${{ inputs.viewports }}
           EVENT_PR: ${{ github.event.pull_request.number }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           if [ "$EVENT" = "workflow_dispatch" ]; then
-            pr="$INPUT_PR"; only="$INPUT_ONLY"
+            pr="$INPUT_PR"; only="$INPUT_ONLY"; viewports="$INPUT_VIEWPORTS"
           else
             pr="$EVENT_PR"
             only=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^[[:space:]]*screenshots-only:[[:space:]]*//p' | head -1)
           fi
-          viewports=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^[[:space:]]*screenshots-viewports:[[:space:]]*//p' | head -1 | tr -d ' ')
-          if [ -n "$viewports" ] && ! printf '%s' "$viewports" | grep -Eq '^(phone|tablet-p|tablet-l|laptop)(,(phone|tablet-p|tablet-l|laptop))*$'; then
-            echo "::error::screenshots-viewports must be a comma list of phone, tablet-p, tablet-l, laptop; got '$viewports'"; exit 1
+          if [ "$EVENT" != "workflow_dispatch" ]; then
+            viewports=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^[[:space:]]*screenshots-viewports:[[:space:]]*//p' | head -1)
+          fi
+          viewports=$(printf '%s' "$viewports" | tr -d ' ')
+          # Default: phone and laptop. "all" = every viewport (empty filter for the spec).
+          if [ -z "$viewports" ]; then viewports="phone,laptop"; fi
+          if [ "$viewports" = "all" ]; then
+            viewports=""
+          elif ! printf '%s' "$viewports" | grep -Eq '^(phone|tablet-p|tablet-l|laptop)(,(phone|tablet-p|tablet-l|laptop))*$'; then
+            echo "::error::screenshots-viewports must be all, or a comma list of phone, tablet-p, tablet-l, laptop; got '$viewports'"; exit 1
           fi
           only=$(printf '%s' "$only" | tr -d ' ')
           if ! printf '%s' "$pr" | grep -Eq '^[0-9]+$'; then
@@ -101,7 +116,7 @@ jobs:
           echo "pr_number=$pr" >> "$GITHUB_OUTPUT"
           echo "only=$only" >> "$GITHUB_OUTPUT"
           echo "viewports=$viewports" >> "$GITHUB_OUTPUT"
-          echo "PR #$pr, screens: ${only:-all}"
+          echo "PR #$pr, screens: ${only:-all}, viewports: ${viewports:-all}"
 
       - uses: actions/checkout@v4
         with:

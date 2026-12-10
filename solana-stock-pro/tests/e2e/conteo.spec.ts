@@ -20,6 +20,7 @@ const shotsDir = fs.existsSync('/opt/cursor/artifacts')
 
 async function login(page: Page, email: string, password: string) {
   await page.goto('/login');
+  await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible({ timeout: 20_000 });
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole('button', { name: 'Entrar' }).click();
@@ -50,7 +51,7 @@ test.describe('WP3 Conteo', () => {
     expect(stockBarStatusLabel(5, 6)).toBe('Bajo mínimo');
   });
 
-  test('+5 −1 Guardar = 4 with min marker; progress strip; unsaved dialog; submit name', async ({
+  test('+5 −1 Guardar = 4 with min marker; progress strip; unsaved dialog; submit name', { tag: '@smoke' }, async ({
     page,
   }) => {
     test.setTimeout(180_000);
