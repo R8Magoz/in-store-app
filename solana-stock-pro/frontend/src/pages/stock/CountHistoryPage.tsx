@@ -22,7 +22,7 @@ function sameLocalDay(iso?: string | null) {
 function signedDiff(diff: number, unit: string) {
   const sign = diff > 0 ? '+' : diff < 0 ? '−' : '';
   const abs = Math.abs(diff);
-  return `${sign}${fmtNum(abs)}${unit ? ` ${unit}` : ''}`;
+  return `${sign}${fmtNum(abs)}${unit ? `\u00A0${unit}` : ''}`;
 }
 
 function qtyText(n: number, unit = '') {

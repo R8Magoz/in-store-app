@@ -875,16 +875,24 @@ test('design review screenshot set', async ({ page, context }) => {
       await page.screenshot({ path: path.join(outDir, file), fullPage: false });
       indexLines.push(`| \`${file}\` | ${note} |`);
     };
-    // Tienda session in Modo encargado: Ajustes header with the time left.
+    // Tienda session: Conteo header, then Modo encargado in Ajustes.
+    await logoutViaUi(page);
+    await login(page, userEmail, userPassword);
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/ajustes/productos');
-    if (await page.getByRole('heading', { name: 'Modo encargado' }).isVisible().catch(() => false)) {
-      await page.locator('#encargado-email').fill(adminEmail);
-      await page.locator('#encargado-clave').fill(adminPassword);
-      await page.getByRole('button', { name: 'Entrar como encargado' }).click();
-      await expect(page).toHaveURL(/\/ajustes\/productos/, { timeout: 15_000 });
-    }
-    await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible({ timeout: 15_000 });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 20_000 });
+    await shot(page, '16-cabecera-textos', 'conteo-cabecera', {
+      fullPage: false,
+      note: 'Conteo header: logo 36px (32px on phone) aligned with the title, gear 44×44 aligned with the cards',
+    });
+
+    await page.goto('/ajustes');
+    await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible({ timeout: 15_000 });
+    await page.locator('#encargado-email').fill(adminEmail);
+    await page.locator('#encargado-clave').fill(adminPassword);
+    await page.getByRole('button', { name: 'Entrar como encargado' }).click();
+    await expect(page).toHaveURL(/\/ajustes\/productos/, { timeout: 15_000 });
+    await expect(page.getByText(/^Modo encargado: .+, (\d+ min|expira ya)$/)).toBeVisible({ timeout: 15_000 });
     await shot(page, '16-cabecera-textos', 'ajustes-modo-encargado', {
       clip: page.locator('header').first(),
       note: 'Ajustes header in Modo encargado: "Ajustes" / "Modo encargado: {nombre}, N min", Volver al conteo',
@@ -898,18 +906,10 @@ test('design review screenshot set', async ({ page, context }) => {
     await shotPhone('dialogo-cerrar-sesion', 'Cerrar sesión dialog opened from the phone menu');
     await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
 
-    // Conteo header (store layout), all viewports including 1280 and 375.
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 20_000 });
-    await shot(page, '16-cabecera-textos', 'conteo-cabecera', {
-      fullPage: false,
-      note: 'Conteo header: logo 36px (32px on phone) aligned with the title, gear 44×44 aligned with the cards',
-    });
-
     // Admin login: Ajustes header shows the name only.
     await logoutViaUi(page);
     await login(page, adminEmail, adminPassword);
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/ajustes/productos');
     await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible({ timeout: 15_000 });
     await shot(page, '16-cabecera-textos', 'ajustes-admin', {
