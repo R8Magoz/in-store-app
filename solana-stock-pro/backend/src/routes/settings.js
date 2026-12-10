@@ -4,7 +4,36 @@ import { requireAuth } from '../middleware/auth.js';
 import { ROLES, effectiveRole, requireAdmin } from '../middleware/roles.js';
 import { ACTIONS, writeAudit } from '../services/audit.js';
 import { actorUserId } from '../middleware/elevation.js';
-import { previewLatestCountEmails } from '../services/countEmails.js';
+import {
+  getEmailSnapshot,
+  listRecentEmails,
+  loadDailyEmailSettings,
+  previewLatestCountEmails,
+} from '../services/countEmails.js';
+import { normaliseTimes } from '../services/dailyEmailSchedule.js';
+
+export const MAX_RECIPIENTS = 10;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Validate a recipients list. Returns { emails } or { error }. */
+export function validateRecipients(raw) {
+  if (!Array.isArray(raw)) return { error: 'Los destinatarios deben ser una lista' };
+  const emails = [];
+  for (const item of raw) {
+    const email = String(item ?? '').trim().toLowerCase();
+    if (!email) continue;
+    if (!EMAIL_RE.test(email) || email.length > 254) {
+      return { error: `El email “${email}” no es válido` };
+    }
+    if (emails.includes(email)) return { error: `El email “${email}” ya está en la lista` };
+    emails.push(email);
+  }
+  if (emails.length > MAX_RECIPIENTS) {
+    return { error: `Como máximo ${MAX_RECIPIENTS} destinatarios` };
+  }
+  return { emails };
+}
 
 const router = Router();
 
@@ -74,10 +103,9 @@ router.patch('/', requireAuth, requireAdmin, async (req, res, next) => {
       if (!Array.isArray(req.body.notifyEmails)) {
         return res.status(400).json({ error: 'Los correos de aviso deben ser una lista' });
       }
-      notifyEmails = req.body.notifyEmails.map((email) => String(email || '').trim().toLowerCase()).filter(Boolean);
-      if (notifyEmails.some((email) => !email.includes('@'))) {
-        return res.status(400).json({ error: 'Hay un correo de aviso que no es válido' });
-      }
+      const checked = validateRecipients(req.body.notifyEmails);
+      if (checked.error) return res.status(400).json({ error: checked.error });
+      notifyEmails = checked.emails;
     }
 
     let allowedVideoHosts = existing.allowed_video_hosts || [];
@@ -127,6 +155,69 @@ router.get('/email-preview', requireAuth, requireAdmin, async (req, res, next) =
   try {
     const preview = await previewLatestCountEmails();
     res.json(preview);
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Admin-only: daily email settings (switch, recipients, send time per weekday). */
+router.get('/daily-email', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    res.json({ dailyEmail: await loadDailyEmailSettings() });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.put('/daily-email', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    if (typeof body.enabled !== 'boolean') {
+      return res.status(400).json({ error: 'Falta indicar si se envía el email diario' });
+    }
+    const checked = validateRecipients(body.recipients);
+    if (checked.error) return res.status(400).json({ error: checked.error });
+    const times = normaliseTimes(body.times);
+    if (!times) {
+      return res.status(400).json({ error: 'Las horas de envío no son válidas' });
+    }
+    await pool.query(
+      `UPDATE app_settings
+       SET daily_email_enabled = $1, notify_emails = $2, daily_email_times = $3::jsonb,
+           updated_at = now(), updated_by = $4
+       WHERE id = 1`,
+      [body.enabled, checked.emails, JSON.stringify(times), actorUserId(req)],
+    );
+    await writeAudit({
+      actorUserId: actorUserId(req),
+      action: ACTIONS.SETTINGS_UPDATED,
+      entityType: 'app_settings',
+      entityId: null,
+      metadata: { dailyEmail: { enabled: body.enabled, recipients: checked.emails.length, times } },
+      req,
+    });
+    res.json({ dailyEmail: await loadDailyEmailSettings() });
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Admin-only: the latest built daily emails (Últimos envíos). */
+router.get('/daily-email/envios', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    res.json({ envios: await listRecentEmails(10) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Admin-only: one stored email, exactly as it was built. */
+router.get('/daily-email/envios/:id', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Envío no encontrado' });
+    const envio = await getEmailSnapshot(req.params.id);
+    if (!envio) return res.status(404).json({ error: 'Envío no encontrado' });
+    res.json({ envio });
   } catch (e) {
     next(e);
   }

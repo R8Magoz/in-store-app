@@ -2,80 +2,69 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
-import { insertMovement } from '../src/services/stock.js';
-import {
-  processDueCountEmails,
-  previewLatestCountEmails,
-  buildCountEmailRows,
-  renderCountEmail,
-} from '../src/services/countEmails.js';
+import { processDueCountEmails, previewLatestCountEmails } from '../src/services/countEmails.js';
 import { getMockMailbox, resetMockMailbox } from '../src/services/mail.js';
 import { insertUser } from './helpers/users.js';
 
 const app = createApp();
+
+async function resetDailyEmailSettings() {
+  await pool.query(
+    `UPDATE app_settings SET notify_emails = '{}', daily_email_enabled = TRUE,
+       daily_email_times = DEFAULT WHERE id = 1`,
+  );
+}
+
+beforeEach(resetDailyEmailSettings);
 const CRON_SECRET = 'test-cron-secret-count-emails-32chars!!!';
 const PROXY_SECRET = 'test-proxy-secret-should-not-work!!!!';
 
-async function loginAdmin(email) {
-  await insertUser(pool, {
-    email,
-    password: 'ValidPass12',
-    role: 'admin',
-    passwordResetRequired: false,
-  });
-  await pool.query(`UPDATE users SET receives_alerts = TRUE WHERE email = $1`, [email]);
+// jueves 10 de diciembre de 2026; Madrid is UTC+1. Default time 22:00 Madrid = 21:00 UTC.
+const STARTED = '2026-12-10T19:30:00.000Z';
+const SUBMITTED = '2026-12-10T20:48:00.000Z'; // 21:48 Madrid
+const AT_TIME = new Date('2026-12-10T21:00:00.000Z');
+
+async function agentFor(role, email) {
+  await insertUser(pool, { email, password: 'ValidPass12', role, passwordResetRequired: false });
   const agent = request.agent(app);
-  const loginRes = await agent.post('/api/auth/login').send({ email, password: 'ValidPass12' });
-  expect(loginRes.status).toBe(200);
+  const login = await agent.post('/api/auth/login').send({ email, password: 'ValidPass12' });
+  expect(login.status).toBe(200);
   return agent;
 }
 
-async function seedProduct(name, minStock = 6) {
+async function setRecipients(emails) {
+  await pool.query(`UPDATE app_settings SET notify_emails = $1 WHERE id = 1`, [emails]);
+}
+
+async function product(name, minStock, maxStock = null) {
   const unit = await pool.query(
-    `INSERT INTO units (name, abrev, sort_order) VALUES ('Ud-${name}', 'ud', 0) RETURNING id`,
+    `INSERT INTO units (name, abrev) VALUES ($1, 'kg') RETURNING id`,
+    [`Kilos ${name} ${Math.random().toString(36).slice(2, 8)}`],
   );
   const { rows } = await pool.query(
-    `INSERT INTO products (name, unit_base_id, min_stock, target_stock, count_frequency, count_order)
-     VALUES ($1, $2, $3, 0, 'daily', 0) RETURNING id`,
-    [name, unit.rows[0].id, minStock],
+    `INSERT INTO products (name, unit_base_id, min_stock, max_stock) VALUES ($1, $2, $3, $4) RETURNING id`,
+    [name, unit.rows[0].id, minStock, maxStock],
   );
-  const productId = rows[0].id;
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await insertMovement(client, {
-      productId,
-      quantity: 10,
-      type: 'inicial',
-      reason: 'seed',
-    });
-    await client.query('COMMIT');
-  } finally {
-    client.release();
-  }
-  return productId;
+  return rows[0].id;
 }
 
-async function confirmDueRemaining(agent, sessionId, skipIds) {
+/** A closed, sent count with fixed Madrid times. */
+async function closedCount(lines, { startedAt = STARTED, submittedAt = SUBMITTED, by = 'Ana' } = {}) {
   const { rows } = await pool.query(
-    `SELECT p.id, COALESCE(ps.quantity, 0)::float8 AS qty
-     FROM products p
-     LEFT JOIN product_stock ps ON ps.product_id = p.id
-     WHERE p.is_active = TRUE AND p.count_frequency = 'daily'
-       AND NOT (p.id = ANY($1::uuid[]))`,
-    [skipIds],
+    `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, email_due_at, counted_by_name, revision)
+     VALUES ('cerrado', $1, $2, $2, $2::timestamptz + interval '15 minutes', $3, 1) RETURNING id`,
+    [startedAt, submittedAt, by],
   );
-  for (const row of rows) {
-    const res = await agent.put(`/api/stock/counts/sessions/${sessionId}/lines`).send({
-      productId: row.id,
-      countedQty: Number(row.qty),
-      reviewed: true,
-    });
-    expect(res.status).toBe(200);
+  for (const [productId, qty] of lines) {
+    await pool.query(
+      `INSERT INTO count_lines (session_id, product_id, counted_qty, reviewed) VALUES ($1, $2, $3, TRUE)`,
+      [rows[0].id, productId, qty],
+    );
   }
+  return rows[0].id;
 }
 
-describe('WP5 count emails', () => {
+describe('daily email processing', () => {
   beforeEach(() => {
     resetMockMailbox();
     process.env.MAIL_PROVIDER = 'mock';
@@ -86,237 +75,214 @@ describe('WP5 count emails', () => {
     delete process.env.RESEND_API_KEY;
   });
 
-  it('sends due count email via mock provider and is idempotent', async () => {
-    const agent = await loginAdmin(`wp5-mail-${Date.now()}@example.com`);
-    const productId = await seedProduct(`WP5 Mail ${Date.now()}`, 6);
-    const emp = await pool.query(`INSERT INTO employees (name) VALUES ('WP5 Contador') RETURNING id`);
+  it('sends a count closed before the time at that time, once', async () => {
+    await setRecipients(['marc@solana.example', 'sergio@solana.example']);
+    const harina = await product('Harina de fuerza', 10);
+    const fresa = await product('Fresa deshidratada', 1, 3);
+    await closedCount([[harina, 4], [fresa, 5]]);
 
-    const started = await agent.post('/api/stock/counts/sessions').send({});
-    expect(started.status).toBe(201);
-    const sessionId = started.body.session.id;
+    expect((await processDueCountEmails({ now: new Date('2026-12-10T20:59:00.000Z') })).processed).toBe(0);
+    const first = await processDueCountEmails({ now: AT_TIME });
+    expect(first.processed).toBe(1);
 
-    await agent.put(`/api/stock/counts/sessions/${sessionId}/lines`).send({
-      productId,
-      countedQty: 2,
-      reviewed: true,
-    });
-    await confirmDueRemaining(agent, sessionId, [productId]);
-    const submit = await agent.post(`/api/stock/counts/sessions/${sessionId}/submit`).send({
-      employeeId: emp.rows[0].id,
-    });
-    expect(submit.status).toBe(200);
+    const mail = getMockMailbox()[0];
+    expect(mail.to).toEqual(['marc@solana.example', 'sergio@solana.example']);
+    expect(mail.subject).toBe('Conteo del jueves 10 de diciembre: 1 en rotura, 1 pedido pendiente');
+    expect(mail.text).toMatch(/Enviado a las 21:48 por Ana\. 2 productos contados: 1 en rotura y 1 por encima del máximo\./);
+    expect(mail.text).toMatch(/En rotura: Harina de fuerza/);
+    expect(mail.text).toMatch(/Por encima del máximo: Fresa deshidratada/);
+    expect(mail.html).toMatch(/Abrir el panel/);
 
-    // Force due relative to the fake clock (not wall-clock), or sessions look future-dated.
-    const wednesday = new Date('2026-12-09T12:00:00.000Z'); // Wed Madrid
+    expect((await processDueCountEmails({ now: AT_TIME })).processed).toBe(0);
+    expect(getMockMailbox()).toHaveLength(1);
+  });
+
+  it('a count closed after the time goes out 15 minutes later', async () => {
+    await setRecipients(['marc@solana.example']);
+    const harina = await product('Harina', 10);
+    await closedCount([[harina, 4]], { submittedAt: '2026-12-10T21:12:00.000Z' });
+    expect((await processDueCountEmails({ now: new Date('2026-12-10T21:26:00.000Z') })).processed).toBe(0);
+    expect((await processDueCountEmails({ now: new Date('2026-12-10T21:27:00.000Z') })).processed).toBe(1);
+    const { rows } = await pool.query(`SELECT snapshot->>'reason' AS reason FROM email_log WHERE kind = 'count_summary'`);
+    expect(rows[0].reason).toBe('tarde');
+  });
+
+  it('a correction after the email was sent gets a correction email', async () => {
+    await setRecipients(['marc@solana.example']);
+    const harina = await product('Harina', 10);
+    const id = await closedCount([[harina, 4]]);
+    await processDueCountEmails({ now: AT_TIME });
+    resetMockMailbox();
+
     await pool.query(
-      `UPDATE count_sessions SET email_due_at = $2::timestamptz - interval '1 minute' WHERE id = $1`,
-      [sessionId, wednesday.toISOString()],
+      `UPDATE count_sessions SET revision = 2, submitted_at = '2026-12-10T21:30:00Z' WHERE id = $1`,
+      [id],
     );
+    await pool.query(`UPDATE count_lines SET counted_qty = 12 WHERE session_id = $1`, [id]);
+    expect((await processDueCountEmails({ now: new Date('2026-12-10T21:44:00.000Z') })).processed).toBe(0);
+    await processDueCountEmails({ now: new Date('2026-12-10T21:45:00.000Z') });
+    const corr = getMockMailbox()[0];
+    expect(corr.subject).toBe('Corrección del conteo del jueves 10 de diciembre: 0 en rotura, 0 pedidos pendientes');
+  });
 
-    const first = await processDueCountEmails({ now: wednesday });
-    expect(first.processed).toBeGreaterThanOrEqual(1);
-    expect(getMockMailbox().length).toBeGreaterThanOrEqual(1);
-    const mail = getMockMailbox().find((m) => m.subject.includes('bajo mínimo'));
-    expect(mail).toBeTruthy();
-    expect(mail.text).toMatch(/Faltan|faltan/i);
-    expect(mail.html).toMatch(/Faltan para el mínimo/);
+  it('several counts before the time: one email with the latest', async () => {
+    await setRecipients(['marc@solana.example']);
+    const harina = await product('Harina', 10);
+    await closedCount([[harina, 4]], { submittedAt: '2026-12-10T18:00:00.000Z', by: 'Ana' });
+    await closedCount([[harina, 3]], { submittedAt: '2026-12-10T20:00:00.000Z', by: 'Luis' });
+    await processDueCountEmails({ now: AT_TIME });
+    expect(getMockMailbox()).toHaveLength(1);
+    expect(getMockMailbox()[0].text).toMatch(/por Luis/);
+  });
 
-    const before = getMockMailbox().length;
-    const second = await processDueCountEmails({ now: wednesday });
-    expect(second.processed).toBe(0);
-    expect(getMockMailbox().length).toBe(before);
+  it('no count by the time: one short email per day, with the open count', async () => {
+    await setRecipients(['marc@solana.example']);
+    const admin = await agentFor('admin', 'nocount-admin@example.com');
+    const started = await admin.post('/api/stock/counts/sessions').send({});
+    expect(started.status).toBe(201);
+    // Started at 20:05 Madrid by the admin, nothing saved yet.
+    await pool.query(`UPDATE count_sessions SET started_at = '2026-12-10T19:05:00Z' WHERE id = $1`, [
+      started.body.session.id,
+    ]);
+    await product('Harina', 10);
 
-    const api = await request(app)
+    const now = new Date('2026-12-10T21:05:00.000Z');
+    await processDueCountEmails({ now });
+    await processDueCountEmails({ now: new Date('2026-12-10T21:10:00.000Z') });
+    const { rows } = await pool.query(`SELECT status, snapshot FROM email_log WHERE kind = 'no_count'`);
+    expect(rows).toHaveLength(1);
+    expect(getMockMailbox()).toHaveLength(1);
+    expect(getMockMailbox()[0].subject).toBe('Hoy no se ha enviado el conteo');
+    expect(getMockMailbox()[0].text).toMatch(/Conteo sin enviar: empezado a las 20:05( por [^,]+)?, 0 de 1 productos\./);
+  });
+
+  it('stores a snapshot even with delivery off, and lists it for Ajustes', async () => {
+    delete process.env.EMAIL_SENDING_ENABLED;
+    await setRecipients(['marc@solana.example']);
+    const harina = await product('Harina', 10);
+    await product('Croissant', 0);
+    await pool.query(`INSERT INTO suppliers (name) VALUES ('Nomad Coffee')`);
+    await closedCount([[harina, 4]]);
+
+    const out = await processDueCountEmails({ now: AT_TIME });
+    expect(out.processed).toBe(1);
+    expect(getMockMailbox()).toHaveLength(0);
+
+    const { rows } = await pool.query(`SELECT id, status, provider, snapshot FROM email_log`);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe('skipped');
+    expect(rows[0].provider).toBe('none');
+    const snap = rows[0].snapshot;
+    expect(snap.subject).toMatch(/^Conteo del jueves 10 de diciembre/);
+    expect(snap.recipients).toEqual(['marc@solana.example']);
+    expect(snap.builtAt).toBe(AT_TIME.toISOString());
+    expect(snap.html).toMatch(/<table/);
+    expect(snap.text).toMatch(/Próximos: Nomad Coffee, nada que pedir\./);
+    expect(snap.content.suppliers[0].name).toBe('Sin proveedor');
+    expect(snap.content.suppliers[0].lines[0]).toEqual({ product: 'Harina', stock: '4 kg', pedir: '6 kg' });
+
+    const admin = await agentFor('admin', 'snap-admin@example.com');
+    const list = await admin.get('/api/settings/daily-email/envios');
+    expect(list.status).toBe(200);
+    expect(list.body.envios[0]).toMatchObject({ status: 'skipped', reason: 'a_la_hora', day: '2026-12-10' });
+    const one = await admin.get(`/api/settings/daily-email/envios/${rows[0].id}`);
+    expect(one.status).toBe(200);
+    expect(one.body.envio.snapshot.html).toBe(snap.html);
+    expect((await admin.get('/api/settings/daily-email/envios/nope')).status).toBe(404);
+  });
+
+  it('switch off or Sin email: nothing is built or sent', async () => {
+    await setRecipients(['marc@solana.example']);
+    const harina = await product('Harina', 10);
+    await closedCount([[harina, 4]]);
+    await pool.query(`UPDATE app_settings SET daily_email_enabled = FALSE WHERE id = 1`);
+    await processDueCountEmails({ now: AT_TIME });
+    await pool.query(
+      `UPDATE app_settings SET daily_email_enabled = TRUE,
+         daily_email_times = jsonb_set(daily_email_times, '{4}', 'null') WHERE id = 1`,
+    );
+    await processDueCountEmails({ now: AT_TIME });
+    expect(getMockMailbox()).toHaveLength(0);
+    expect((await pool.query(`SELECT 1 FROM email_log`)).rows).toHaveLength(0);
+  });
+
+  it('preview renders the daily email for the latest count without sending', async () => {
+    delete process.env.EMAIL_SENDING_ENABLED;
+    const harina = await product('Harina', 10);
+    const id = await closedCount([[harina, 4]]);
+    const preview = await previewLatestCountEmails();
+    expect(preview.sendingEnabled).toBe(false);
+    expect(preview.session.id).toBe(id);
+    expect(preview.email.subject).toMatch(/^Conteo del jueves 10 de diciembre/);
+    expect(getMockMailbox()).toHaveLength(0);
+  });
+
+  it('cron endpoint: works with the cron secret only', async () => {
+    const ok = await request(app)
       .post('/api/internal/process-emails')
       .set('X-Cron-Secret', CRON_SECRET)
-      .send({ now: wednesday.toISOString() });
-    expect(api.status).toBe(200);
-    expect(api.body.ok).toBe(true);
-  });
-
-  it('Sunday full summary includes products not below min', async () => {
-    const rows = [
-      {
-        productName: 'Aceite',
-        registrado: 10,
-        minimo: 6,
-        faltan: 0,
-        supplierName: 'Prov',
-        unitAbrev: 'L',
-        below: false,
-      },
-      {
-        productName: 'Harina',
-        registrado: 1,
-        minimo: 6,
-        faltan: 5,
-        supplierName: 'Prov',
-        unitAbrev: 'kg',
-        below: true,
-      },
-    ];
-    const sunday = new Date('2026-12-06T12:00:00.000Z');
-    const rendered = renderCountEmail({
-      session: {
-        revision: 1,
-        submittedAt: sunday.toISOString(),
-        countedByName: 'Ana',
-      },
-      rows,
-      fullSummary: true,
-      correction: false,
-    });
-    expect(rendered.subject).toMatch(/domingo|Resumen/i);
-    expect(rendered.text).toMatch(/Aceite/);
-    expect(rendered.text).toMatch(/Harina/);
-  });
-
-  it('buildCountEmailRows marks below-min and packs faltan', async () => {
-    // Pure function smoke via render; build needs DB session — covered above.
-    expect(buildCountEmailRows).toBeTypeOf('function');
-  });
-
-  it('rejects process-emails without secret', async () => {
-    const res = await request(app).post('/api/internal/process-emails').send({});
-    expect(res.status).toBe(401);
-  });
-
-  it('rejects process-emails with Pages PROXY_SHARED_SECRET', async () => {
-    const res = await request(app)
+      .send({ now: AT_TIME.toISOString() });
+    expect(ok.status).toBe(200);
+    expect(ok.body.ok).toBe(true);
+    expect((await request(app).post('/api/internal/process-emails').send({})).status).toBe(401);
+    const proxy = await request(app)
       .post('/api/internal/process-emails')
       .set('X-Proxy-Secret', PROXY_SECRET)
       .set('X-Cron-Secret', PROXY_SECRET)
       .send({});
-    expect(res.status).toBe(401);
+    expect(proxy.status).toBe(401);
+  });
+});
+
+describe('daily email settings API', () => {
+  const body = (over = {}) => ({
+    enabled: true,
+    recipients: ['marc@solana.example'],
+    times: { 1: '22:00', 2: '22:00', 3: '22:00', 4: '22:00', 5: '22:00', 6: '22:00', 7: null },
+    ...over,
   });
 
-  it('labels resubmit as Corrección when a prior revision was emailed', async () => {
-    const agent = await loginAdmin(`wp5-corr-${Date.now()}@example.com`);
-    const productId = await seedProduct(`WP5 Corr ${Date.now()}`, 6);
-    const emp = await pool.query(`INSERT INTO employees (name) VALUES ('WP5 Corr Contador') RETURNING id`);
+  it('admins read and save the switch, recipients and times', async () => {
+    const admin = await agentFor('admin', 'daily-admin@example.com');
+    const initial = await admin.get('/api/settings/daily-email');
+    expect(initial.status).toBe(200);
+    expect(initial.body.dailyEmail).toMatchObject({ enabled: true, recipients: [] });
+    expect(initial.body.dailyEmail.times['1']).toBe('22:00');
 
-    const started = await agent.post('/api/stock/counts/sessions').send({});
-    const sessionId = started.body.session.id;
-    await agent.put(`/api/stock/counts/sessions/${sessionId}/lines`).send({
-      productId,
-      countedQty: 2,
-      reviewed: true,
+    const saved = await admin.put('/api/settings/daily-email').send(body({ recipients: [' Marc@Solana.example '] }));
+    expect(saved.status).toBe(200);
+    expect(saved.body.dailyEmail).toEqual({
+      enabled: true,
+      recipients: ['marc@solana.example'],
+      times: body().times,
     });
-    await confirmDueRemaining(agent, sessionId, [productId]);
-    await agent.post(`/api/stock/counts/sessions/${sessionId}/submit`).send({
-      employeeId: emp.rows[0].id,
-    });
-    const wednesday = new Date('2026-12-09T12:00:00.000Z');
-    await pool.query(
-      `UPDATE count_sessions SET email_due_at = $2::timestamptz - interval '1 minute' WHERE id = $1`,
-      [sessionId, wednesday.toISOString()],
-    );
-    await processDueCountEmails({ now: wednesday });
-    resetMockMailbox();
-
-    // Reopen + resubmit (revision bumps; keep email_sent_revision).
-    const reopen = await agent.post(`/api/stock/counts/sessions/${sessionId}/reopen`).send({});
-    expect(reopen.status).toBe(200);
-    await agent.put(`/api/stock/counts/sessions/${sessionId}/lines`).send({
-      productId,
-      countedQty: 3,
-      reviewed: true,
-    });
-    await confirmDueRemaining(agent, sessionId, [productId]);
-    await agent.post(`/api/stock/counts/sessions/${sessionId}/submit`).send({
-      employeeId: emp.rows[0].id,
-    });
-    await pool.query(
-      `UPDATE count_sessions SET email_due_at = $2::timestamptz - interval '1 minute' WHERE id = $1`,
-      [sessionId, wednesday.toISOString()],
-    );
-    await processDueCountEmails({ now: wednesday });
-    const corr = getMockMailbox().find((m) => /Corrección/i.test(m.subject));
-    expect(corr).toBeTruthy();
   });
 
-  it('sending disabled → no provider call, email marked processed', async () => {
-    delete process.env.EMAIL_SENDING_ENABLED;
-    process.env.MAIL_PROVIDER = 'mock';
-
-    const agent = await loginAdmin(`wp5-off-${Date.now()}@example.com`);
-    const productId = await seedProduct(`WP5 Off ${Date.now()}`, 6);
-    const emp = await pool.query(`INSERT INTO employees (name) VALUES ('WP5 Off Contador') RETURNING id`);
-
-    const started = await agent.post('/api/stock/counts/sessions').send({});
-    const sessionId = started.body.session.id;
-    await agent.put(`/api/stock/counts/sessions/${sessionId}/lines`).send({
-      productId,
-      countedQty: 1,
-      reviewed: true,
-    });
-    await confirmDueRemaining(agent, sessionId, [productId]);
-    await agent.post(`/api/stock/counts/sessions/${sessionId}/submit`).send({
-      employeeId: emp.rows[0].id,
-    });
-    const wednesday = new Date('2026-12-09T12:00:00.000Z');
-    await pool.query(
-      `UPDATE count_sessions SET email_due_at = $2::timestamptz - interval '1 minute' WHERE id = $1`,
-      [sessionId, wednesday.toISOString()],
-    );
-
-    const first = await processDueCountEmails({ now: wednesday });
-    expect(first.processed).toBeGreaterThanOrEqual(1);
-    expect(first.results.some((r) => r.skipped)).toBe(true);
-    expect(getMockMailbox()).toHaveLength(0);
-
-    const { rows: sess } = await pool.query(
-      `SELECT email_sent_at, email_sent_revision, revision FROM count_sessions WHERE id = $1`,
-      [sessionId],
-    );
-    expect(sess[0].email_sent_at).toBeTruthy();
-    expect(Number(sess[0].email_sent_revision)).toBe(Number(sess[0].revision));
-
-    const { rows: logs } = await pool.query(
-      `SELECT status, provider FROM email_log WHERE session_id = $1 ORDER BY created_at DESC LIMIT 1`,
-      [sessionId],
-    );
-    expect(logs[0].status).toBe('skipped');
-    expect(logs[0].provider).toBe('none');
-
-    // Idempotent: no second pass.
-    const second = await processDueCountEmails({ now: wednesday });
-    expect(second.processed).toBe(0);
-    expect(getMockMailbox()).toHaveLength(0);
+  it('only admins can change them', async () => {
+    const shop = await agentFor('user', 'daily-shop@example.com');
+    expect((await shop.get('/api/settings/daily-email')).status).toBe(403);
+    expect((await shop.put('/api/settings/daily-email').send(body())).status).toBe(403);
+    expect((await shop.get('/api/settings/daily-email/envios')).status).toBe(403);
   });
 
-  it('previewLatestCountEmails renders weekday and Sunday for latest count', async () => {
-    delete process.env.EMAIL_SENDING_ENABLED;
-    const agent = await loginAdmin(`wp5-prev-${Date.now()}@example.com`);
-    const productId = await seedProduct(`WP5 Prev ${Date.now()}`, 6);
-    const emp = await pool.query(`INSERT INTO employees (name) VALUES ('WP5 Prev Contador') RETURNING id`);
+  it('refuses invalid or duplicate addresses, more than 10, and invalid times', async () => {
+    const admin = await agentFor('admin', 'daily-admin2@example.com');
+    const put = (b) => admin.put('/api/settings/daily-email').send(b);
 
-    const started = await agent.post('/api/stock/counts/sessions').send({});
-    const sessionId = started.body.session.id;
-    await agent.put(`/api/stock/counts/sessions/${sessionId}/lines`).send({
-      productId,
-      countedQty: 1,
-      reviewed: true,
-    });
-    await confirmDueRemaining(agent, sessionId, [productId]);
-    await agent.post(`/api/stock/counts/sessions/${sessionId}/submit`).send({
-      employeeId: emp.rows[0].id,
-    });
+    const bad = await put(body({ recipients: ['marc@solana'] }));
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toBe('El email “marc@solana” no es válido');
 
-    const preview = await previewLatestCountEmails();
-    expect(preview.sendingEnabled).toBe(false);
-    expect(preview.note).toMatch(/emails están desactivados/i);
-    expect(preview.session?.id).toBe(sessionId);
-    expect(preview.weekday?.html).toBeTruthy();
-    expect(preview.weekday?.subject).toMatch(/bajo mínimo|Conteo/i);
-    expect(preview.sunday?.html).toBeTruthy();
-    expect(preview.sunday?.subject).toMatch(/domingo|Resumen/i);
-    expect(getMockMailbox()).toHaveLength(0);
+    const dup = await put(body({ recipients: ['a@b.es', 'A@b.es'] }));
+    expect(dup.body.error).toBe('El email “a@b.es” ya está en la lista');
 
-    const api = await agent.get('/api/settings/email-preview');
-    expect(api.status).toBe(200);
-    expect(api.body.weekday?.html).toBeTruthy();
-    expect(api.body.sunday?.html).toBeTruthy();
-    expect(api.body.note).toMatch(/emails están desactivados/i);
+    const many = Array.from({ length: 11 }, (_, i) => `p${i}@solana.example`);
+    expect((await put(body({ recipients: many }))).body.error).toBe('Como máximo 10 destinatarios');
+
+    const odd = await put(body({ times: { ...body().times, 1: '22:10' } }));
+    expect(odd.status).toBe(400);
+    expect(odd.body.error).toBe('Las horas de envío no son válidas');
+    expect((await put(body({ times: { 1: '22:00' } }))).status).toBe(400);
+    expect((await put(body({ enabled: 'sí' }))).status).toBe(400);
   });
 });

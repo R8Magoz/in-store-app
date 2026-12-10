@@ -143,15 +143,6 @@ export default function ConteoRevisarPage() {
   }
 
   if (done) {
-    const when = done.emailDueAt
-      ? new Date(done.emailDueAt).toLocaleString('es-ES', {
-          timeZone: 'Europe/Madrid',
-          day: 'numeric',
-          month: 'short',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : null;
     const submittedLabel = done.submittedAt
       ? new Date(done.submittedAt).toLocaleTimeString('es-ES', {
           timeZone: 'Europe/Madrid',
@@ -176,11 +167,6 @@ export default function ConteoRevisarPage() {
           {done.revision > 1 ? ` (corrección nº ${done.revision})` : null}.
         </p>
         <p className="text-base text-text-muted">Puedes corregirlo hoy hasta las 23:59.</p>
-        {when ? (
-          <p className="text-base text-text-muted">
-            El aviso por correo se preparará a partir de las {when}.
-          </p>
-        ) : null}
         <div className="flex flex-col sm:flex-row gap-2">
           <Button onClick={() => nav('/historial')}>Ver en el historial</Button>
           <Button

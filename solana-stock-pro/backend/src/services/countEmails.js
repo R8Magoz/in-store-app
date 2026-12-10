@@ -1,381 +1,279 @@
-import { stockStatus } from './stockLevel.js';
-import { pool } from '../db.js';
-import { isMadridSummarySunday } from './notifications.js';
-import { suggestedPurchaseQty } from './orders.js';
-import { latestRegisteredCte, madridDayKey } from './stock.js';
-import { isEmailDeliveryEnabled, sendMail } from './mail.js';
-
-const MADRID = 'Europe/Madrid';
-
-export async function recipientEmails(client = pool) {
-  const { rows } = await client.query(
-    `SELECT email FROM users
-     WHERE role = 'admin' AND is_active = TRUE AND receives_alerts = TRUE
-     ORDER BY email ASC`,
-  );
-  return rows.map((row) => String(row.email).trim().toLowerCase()).filter(Boolean);
-}
-
-function fmtNum(n) {
-  return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(Number(n) || 0);
-}
-
-function madridDayLabel(iso) {
-  return new Intl.DateTimeFormat('es-ES', {
-    timeZone: MADRID,
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date(iso));
-}
-
-/** "lunes 7" in Europe/Madrid. */
-function madridWeekdayDay(iso) {
-  const at = new Date(iso);
-  const weekday = new Intl.DateTimeFormat('es-ES', { timeZone: MADRID, weekday: 'long' }).format(at);
-  const day = new Intl.DateTimeFormat('es-ES', { timeZone: MADRID, day: 'numeric' }).format(at);
-  return `${weekday} ${day}`;
-}
-
 /**
- * Build product rows for a closed count session email.
- * Values are the latest registered per product as of this count (its own lines win);
- * a product not counted in this count keeps its older value with `registeredAt`.
- * @param {string} sessionId
- * @param {{ fullSummary?: boolean, now?: Date }} [opts]
+ * Daily email processing (called by the cron Worker every 5 minutes, all day).
+ * When each email is due lives in dailyEmailSchedule.js; content and rendering in dailyEmail.js.
+ * Every email built (sent, only logged with delivery off, or failed) stores a snapshot
+ * with its email_log row.
  */
-export async function buildCountEmailRows(sessionId, opts = {}) {
-  const fullSummary = opts.fullSummary ?? isMadridSummarySunday(opts.now || new Date());
-  const { rows } = await pool.query(
-    `WITH ${latestRegisteredCte('$1')}
-     SELECT p.id AS product_id, p.name AS product_name, p.min_stock::float8 AS min_stock,
-            p.max_stock::float8 AS max_stock,
-            u.abrev AS unit_abrev,
-            latest.counted_qty::float8 AS counted_qty,
-            latest.count_started_at AS registered_at,
-            pref.supplier_name,
-            pref.conversion_to_base::float8 AS conversion_to_base,
-            pref.purchase_multiple::float8 AS purchase_multiple
-     FROM latest
-     JOIN products p ON p.id = latest.product_id AND p.is_active = TRUE
-     LEFT JOIN units u ON u.id = p.unit_base_id
-     LEFT JOIN LATERAL (
-       SELECT s.name AS supplier_name, ps.conversion_to_base, ps.purchase_multiple
-       FROM product_suppliers ps
-       JOIN suppliers s ON s.id = ps.supplier_id
-       WHERE ps.product_id = p.id AND ps.is_preferred = TRUE
-       ORDER BY ps.updated_at DESC NULLS LAST
-       LIMIT 1
-     ) pref ON TRUE
-     ORDER BY p.name ASC`,
-    [sessionId],
+import { pool } from '../db.js';
+import { isEmailDeliveryEnabled, sendMail } from './mail.js';
+import {
+  countEmailDueAt,
+  defaultTimes,
+  isNoCountEmailDue,
+  madridDayKey,
+  normaliseTimes,
+} from './dailyEmailSchedule.js';
+import {
+  SNAPSHOT_VERSION,
+  buildCountEmailContent,
+  buildNoCountContent,
+  renderCountEmail,
+  renderNoCountEmail,
+} from './dailyEmail.js';
+
+/** Counts older than this are never emailed late (e.g. after the switch was off for days). */
+const MAX_AGE_HOURS = 36;
+
+/** Daily email settings: switch, recipients (notify_emails) and send times. */
+export async function loadDailyEmailSettings(client = pool) {
+  const { rows } = await client.query(
+    `SELECT notify_emails, daily_email_enabled, daily_email_times FROM app_settings WHERE id = 1`,
   );
-
-  const mapped = rows.map((row) => {
-    const registrado = Number(row.counted_qty) || 0;
-    const minimo = Number(row.min_stock) || 0;
-    const shortfallBase = Math.max(0, minimo - registrado);
-    const faltan = suggestedPurchaseQty(
-      shortfallBase,
-      row.conversion_to_base,
-      row.purchase_multiple,
-    );
-    // Same rule as the app (services/stockLevel.js): "below" means En rotura.
-    const status = stockStatus(registrado, minimo, row.max_stock);
-    const below = status === 'en_rotura';
-    return {
-      productId: row.product_id,
-      productName: row.product_name,
-      unitAbrev: row.unit_abrev || '',
-      registrado,
-      registeredAt: row.registered_at,
-      minimo,
-      faltan,
-      supplierName: row.supplier_name || 'Sin proveedor',
-      below,
-      status,
-    };
-  });
-
-  if (fullSummary) return mapped;
-  return mapped.filter((r) => r.below);
-}
-
-export function renderCountEmail({ session, rows, fullSummary, correction }) {
-  const when = madridDayLabel(session.submittedAt || session.closedAt || session.startedAt);
-  const who = session.countedByName || 'Sin nombre';
-  const kindLabel = correction ? 'Corrección de conteo' : fullSummary ? 'Resumen semanal de conteo' : 'Conteo bajo mínimo';
-  const subject = correction
-    ? `Corrección de conteo, ${when}`
-    : fullSummary
-      ? `Resumen de conteo (domingo), ${when}`
-      : `Conteo bajo mínimo, ${when}`;
-
-  const header =
-    `${kindLabel}\n` +
-    `Fecha: ${when}\n` +
-    `Quién: ${who}\n` +
-    `Revisión: ${session.revision ?? 1}\n`;
-
-  if (rows.length === 0) {
-    const text =
-      header +
-      '\nNingún producto bajo el mínimo en este conteo.\n' +
-      (session.lastCountNote || '');
-    return {
-      subject,
-      text,
-      html: `<p>${kindLabel}</p><p>Fecha: ${when}<br/>Quién: ${who}</p><p>Ningún producto bajo el mínimo.</p>`,
-      kind: correction ? 'count_correction' : 'count_summary',
-    };
-  }
-
-  const sessionDay = madridDayKey(session.startedAt || session.submittedAt || session.closedAt || new Date());
-  const olderNote = (r) =>
-    r.registeredAt && madridDayKey(r.registeredAt) < sessionDay
-      ? ` (registrado el ${madridWeekdayDay(r.registeredAt)})`
-      : '';
-
-  const linesText = rows
-    .map((r) => {
-      const mark = r.below ? '* ' : '  ';
-      return (
-        `${mark}${r.productName}${olderNote(r)}: registrado ${fmtNum(r.registrado)}${r.unitAbrev ? ` ${r.unitAbrev}` : ''}` +
-        ` | mínimo ${fmtNum(r.minimo)}${r.unitAbrev ? ` ${r.unitAbrev}` : ''}` +
-        ` | faltan ${fmtNum(r.faltan)} | proveedor ${r.supplierName}`
-      );
-    })
-    .join('\n');
-
-  const text =
-    header +
-    '\nProducto | Registrado | Mínimo | Faltan para el mínimo | Proveedor\n' +
-    linesText +
-    '\n\n(* = bajo el mínimo)\n';
-
-  const tableRows = rows
-    .map((r) => {
-      const style = r.below ? 'font-weight:700' : 'font-weight:400';
-      const star = r.below ? ' *' : '';
-      return (
-        `<tr style="${style}">` +
-        `<td>${escapeHtml(r.productName)}${star}${escapeHtml(olderNote(r))}</td>` +
-        `<td>${fmtNum(r.registrado)}${r.unitAbrev ? ` ${escapeHtml(r.unitAbrev)}` : ''}</td>` +
-        `<td>${fmtNum(r.minimo)}${r.unitAbrev ? ` ${escapeHtml(r.unitAbrev)}` : ''}</td>` +
-        `<td>${fmtNum(r.faltan)}</td>` +
-        `<td>${escapeHtml(r.supplierName)}</td>` +
-        `</tr>`
-      );
-    })
-    .join('');
-
-  const html =
-    `<p><strong>${escapeHtml(kindLabel)}</strong></p>` +
-    `<p>Fecha: ${escapeHtml(when)}<br/>Quién: ${escapeHtml(who)}<br/>Revisión: ${session.revision ?? 1}</p>` +
-    `<table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;font-family:system-ui,sans-serif;font-size:14px">` +
-    `<thead><tr>` +
-    `<th>Producto</th><th>Registrado</th><th>Mínimo</th><th>Faltan para el mínimo</th><th>Proveedor</th>` +
-    `</tr></thead><tbody>${tableRows}</tbody></table>` +
-    `<p style="font-size:12px">* bajo el mínimo (también en negrita).</p>`;
-
+  const row = rows[0] || {};
   return {
-    subject,
-    text,
-    html,
-    kind: correction ? 'count_correction' : 'count_summary',
+    enabled: row.daily_email_enabled !== false,
+    recipients: (row.notify_emails || []).map((e) => String(e).trim().toLowerCase()).filter(Boolean),
+    times: normaliseTimes(row.daily_email_times) || defaultTimes(),
   };
 }
 
-function escapeHtml(s) {
-  return String(s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+/** Recipients of the daily email (the list in Ajustes, Email diario). */
+export async function recipientEmails(client = pool) {
+  return (await loadDailyEmailSettings(client)).recipients;
 }
 
 /**
- * Process due count emails (idempotent on email_sent_revision).
+ * Deliver (or only log) one built email and store its snapshot.
+ * @returns {Promise<{ ok: boolean, status: string, error?: string }>}
+ */
+async function deliverAndLog({ to, rendered, content, reason, sessionId, revision, day, now }) {
+  const deliveryOn = isEmailDeliveryEnabled();
+  let send;
+  if (to.length === 0) {
+    send = { ok: true, provider: 'none', skipped: true, error: 'Sin destinatarios' };
+  } else if (!deliveryOn) {
+    console.info('Email no enviado (envío desactivado)', `Para: ${to.join(', ')}`, `| ${rendered.subject}`);
+    send = { ok: true, provider: 'none', skipped: true, error: null };
+  } else {
+    send = await sendMail({ to, subject: rendered.subject, text: rendered.text, html: rendered.html });
+  }
+  const status = !send.ok ? 'failed' : send.skipped || !deliveryOn ? 'skipped' : 'sent';
+
+  const snapshot = {
+    version: SNAPSHOT_VERSION,
+    kind: content.kind,
+    reason,
+    subject: rendered.subject,
+    recipients: to,
+    builtAt: new Date(now).toISOString(),
+    day,
+    html: rendered.html,
+    text: rendered.text,
+    content,
+  };
+
+  await pool.query(
+    `INSERT INTO email_log (session_id, kind, revision, recipients, subject, provider,
+                            provider_message_id, status, error, snapshot, email_day)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+    [
+      sessionId,
+      content.kind,
+      revision,
+      to,
+      rendered.subject,
+      send.provider || 'none',
+      send.messageId || null,
+      status,
+      send.error || null,
+      JSON.stringify(snapshot),
+      day,
+    ],
+  );
+  return { ok: send.ok, status, error: send.error };
+}
+
+async function markProcessed(sessionId, now) {
+  await pool.query(
+    `UPDATE count_sessions SET email_sent_at = $1, email_sent_revision = revision WHERE id = $2`,
+    [new Date(now).toISOString(), sessionId],
+  );
+}
+
+/**
+ * Send what is due at `now`: count emails (at the day's time, late, or corrections)
+ * and at most one "no count" email per day. Idempotent.
  * @param {{ now?: Date }} [opts]
  */
 export async function processDueCountEmails(opts = {}) {
   const now = opts.now || new Date();
-  const to = await recipientEmails();
+  const settings = await loadDailyEmailSettings();
+  if (!settings.enabled) {
+    return { processed: 0, results: [{ skipped: true, reason: 'Email diario desactivado' }] };
+  }
+  const to = settings.recipients;
   const results = [];
 
-  if (to.length === 0) {
-    return { processed: 0, results: [{ skipped: true, reason: 'Sin destinatarios' }] };
-  }
-
-  const { rows: due } = await pool.query(
-    `SELECT id, status, revision, submitted_at, closed_at, started_at,
-            counted_by_name, email_due_at, email_sent_at, email_sent_revision
-     FROM count_sessions
-     WHERE status = 'cerrado'
-       AND email_due_at IS NOT NULL
-       AND email_due_at <= $1
-       AND (email_sent_revision IS NULL OR email_sent_revision < revision)
-     ORDER BY email_due_at ASC
-     LIMIT 50`,
-    [now.toISOString()],
+  // Only sent counts (submitted, with email_due_at set on send); closed-without-sending
+  // and abandoned counts never email.
+  const { rows: pending } = await pool.query(
+    `SELECT cs.id, cs.revision, cs.started_at, cs.email_sent_revision, cs.submitted_at,
+            EXISTS (SELECT 1 FROM email_log el
+                    WHERE el.session_id = cs.id AND el.status IN ('sent', 'skipped')
+                      AND el.revision < cs.revision) AS emailed_before
+     FROM count_sessions cs
+     WHERE cs.status = 'cerrado'
+       AND cs.submitted_at IS NOT NULL
+       AND cs.email_due_at IS NOT NULL
+       AND (cs.email_sent_revision IS NULL OR cs.email_sent_revision < cs.revision)
+       AND cs.submitted_at <= $1
+       AND cs.submitted_at > $1::timestamptz - make_interval(hours => $2::int)
+     ORDER BY cs.submitted_at ASC`,
+    [now.toISOString(), MAX_AGE_HOURS],
   );
 
-  for (const row of due) {
-    const session = {
-      id: row.id,
-      revision: row.revision,
-      submittedAt: row.submitted_at,
-      closedAt: row.closed_at,
-      startedAt: row.started_at,
-      countedByName: row.counted_by_name,
-    };
-    // Prefer preserved email_sent_revision; fall back to email_log if it was cleared.
-    let correction =
-      row.email_sent_revision != null && Number(row.email_sent_revision) < Number(row.revision);
-    if (!correction) {
-      const prior = await pool.query(
-        `SELECT 1 FROM email_log
-         WHERE session_id = $1 AND status IN ('sent', 'skipped') AND revision < $2
-         LIMIT 1`,
-        [session.id, session.revision],
-      );
-      correction = prior.rowCount > 0;
+  const due = [];
+  for (const row of pending) {
+    const correction =
+      (row.email_sent_revision != null && Number(row.email_sent_revision) < Number(row.revision)) ||
+      row.emailed_before;
+    const session = { startedAt: row.started_at, submittedAt: row.submitted_at, correction };
+    const { dueAt, reason } = countEmailDueAt(settings, session);
+    if (dueAt && now.getTime() >= dueAt.getTime()) {
+      due.push({ row, correction, reason, day: madridDayKey(row.started_at) });
     }
-    const fullSummary = isMadridSummarySunday(now);
-    const rows = await buildCountEmailRows(session.id, { fullSummary, now });
+  }
 
-    // Weekday with nothing below min → still send a short note only if first submit?
-    // Spec: below-min list; Sunday = all. If weekday and no below-min rows, send empty-below note.
-    const rendered = renderCountEmail({ session, rows, fullSummary, correction });
+  // Several counts sent before the same day's time: one email, with the latest count.
+  const latestOnTime = new Map();
+  for (const d of due) {
+    if (d.reason === 'a_la_hora') latestOnTime.set(d.day, d.row.id);
+  }
 
-    // Build always; deliver only when EMAIL_SENDING_ENABLED + credentials (or mock).
-    const deliveryOn = isEmailDeliveryEnabled();
-    let send;
-    if (!deliveryOn) {
-      console.info(
-        'Email no enviado (envío desactivado)',
-        `Para: ${to.join(', ')}`,
-        `| ${rendered.subject}`,
-      );
-      send = {
-        ok: true,
-        provider: 'none',
-        skipped: true,
-        messageId: undefined,
-        error: null,
-      };
-    } else {
-      send = await sendMail({
-        to,
-        subject: rendered.subject,
-        text: rendered.text,
-        html: rendered.html,
-      });
+  for (const d of due) {
+    if (d.reason === 'a_la_hora' && latestOnTime.get(d.day) !== d.row.id) {
+      await markProcessed(d.row.id, now);
+      results.push({ sessionId: d.row.id, ok: true, superseded: true });
+      continue;
     }
-
-    const logStatus = !send.ok ? 'failed' : send.skipped || !deliveryOn ? 'skipped' : 'sent';
-
-    await pool.query(
-      `INSERT INTO email_log (session_id, kind, revision, recipients, subject, provider, provider_message_id, status, error)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [
-        session.id,
-        rendered.kind,
-        session.revision,
-        to,
-        rendered.subject,
-        send.provider || 'none',
-        send.messageId || null,
-        logStatus,
-        send.error || null,
-      ],
-    );
-
-    if (!send.ok) {
-      results.push({ sessionId: session.id, ok: false, error: send.error });
+    const content = await buildCountEmailContent(d.row.id, { correction: d.correction });
+    const rendered = renderCountEmail(content);
+    const out = await deliverAndLog({
+      to,
+      rendered,
+      content,
+      reason: d.reason,
+      sessionId: d.row.id,
+      revision: d.row.revision,
+      day: d.day,
+      now,
+    });
+    if (!out.ok) {
+      results.push({ sessionId: d.row.id, ok: false, error: out.error });
       break;
     }
-
-    // Mark processed even when delivery is off — so the cron does not retry forever.
-    await pool.query(
-      `UPDATE count_sessions
-       SET email_sent_at = $1, email_sent_revision = revision
-       WHERE id = $2`,
-      [now.toISOString(), session.id],
-    );
-    results.push({
-      sessionId: session.id,
-      ok: true,
-      subject: rendered.subject,
-      provider: send.provider,
-      skipped: logStatus === 'skipped',
-    });
+    await markProcessed(d.row.id, now);
+    results.push({ sessionId: d.row.id, ok: true, subject: rendered.subject, skipped: out.status === 'skipped' });
   }
 
-  return { processed: results.filter((r) => r.ok).length, results };
+  const noCount = await processNoCountEmail({ settings, now });
+  if (noCount) results.push(noCount);
+
+  return { processed: results.filter((r) => r.ok && !r.superseded).length, results };
 }
 
-/**
- * Admin preview: render weekday + Sunday emails for the latest closed count.
- * Does not send anything.
- */
-export async function previewLatestCountEmails(opts = {}) {
-  const now = opts.now || new Date();
-  const to = await recipientEmails();
-  const { rows } = await pool.query(
-    `SELECT id, status, revision, submitted_at, closed_at, started_at,
-            counted_by_name, email_due_at, email_sent_at, email_sent_revision
+/** At most one "Hoy no se ha enviado el conteo" email per Madrid day. */
+async function processNoCountEmail({ settings, now }) {
+  const day = madridDayKey(now);
+  const { rows: closedToday } = await pool.query(
+    `SELECT submitted_at AS "submittedAt"
      FROM count_sessions
-     WHERE status = 'cerrado'
-     ORDER BY COALESCE(submitted_at, closed_at, started_at) DESC
-     LIMIT 1`,
+     WHERE status = 'cerrado' AND submitted_at IS NOT NULL
+       AND (started_at AT TIME ZONE 'Europe/Madrid')::date = $1::date`,
+    [day],
   );
-  if (!rows[0]) {
-    return {
-      sendingEnabled: isEmailDeliveryEnabled(),
-      note: 'Los emails están desactivados; esto es lo que se enviaría',
-      recipients: to,
-      session: null,
-      weekday: null,
-      sunday: null,
-    };
+  const { rows: logged } = await pool.query(
+    `SELECT 1 FROM email_log WHERE kind = 'no_count' AND email_day = $1::date AND status <> 'failed' LIMIT 1`,
+    [day],
+  );
+  if (!isNoCountEmailDue(settings, { now, closedToday, alreadyLogged: logged.length > 0 })) {
+    return null;
   }
-  const row = rows[0];
-  const session = {
-    id: row.id,
-    revision: row.revision,
-    submittedAt: row.submitted_at,
-    closedAt: row.closed_at,
-    startedAt: row.started_at,
-    countedByName: row.counted_by_name,
-  };
-  const weekdayRows = await buildCountEmailRows(session.id, { fullSummary: false, now });
-  const sundayRows = await buildCountEmailRows(session.id, { fullSummary: true, now });
-  const weekday = renderCountEmail({
-    session,
-    rows: weekdayRows,
-    fullSummary: false,
-    correction: false,
-  });
-  const sunday = renderCountEmail({
-    session,
-    rows: sundayRows,
-    fullSummary: true,
-    correction: false,
-  });
-  return {
+  const content = await buildNoCountContent(now);
+  const rendered = renderNoCountEmail(content);
+  try {
+    const out = await deliverAndLog({
+      to: settings.recipients,
+      rendered,
+      content,
+      reason: 'sin_conteo',
+      sessionId: null,
+      revision: null,
+      day,
+      now,
+    });
+    return { noCount: true, ok: out.ok, skipped: out.status === 'skipped', error: out.error };
+  } catch (e) {
+    // Two cron calls at once: the unique index keeps one row per day.
+    if (e?.code === '23505') return null;
+    throw e;
+  }
+}
+
+/** Admin preview: the daily email for the latest closed count, as it would be built now. */
+export async function previewLatestCountEmails() {
+  const settings = await loadDailyEmailSettings();
+  const { rows } = await pool.query(
+    `SELECT id FROM count_sessions WHERE status = 'cerrado'
+     ORDER BY COALESCE(submitted_at, closed_at, started_at) DESC LIMIT 1`,
+  );
+  const base = {
     sendingEnabled: isEmailDeliveryEnabled(),
     note: 'Los emails están desactivados; esto es lo que se enviaría',
-    recipients: to,
-    session: {
-      id: session.id,
-      revision: session.revision,
-      countedByName: session.countedByName,
-      submittedAt: session.submittedAt,
-      closedAt: session.closedAt,
-    },
-    weekday: { subject: weekday.subject, text: weekday.text, html: weekday.html, kind: weekday.kind },
-    sunday: { subject: sunday.subject, text: sunday.text, html: sunday.html, kind: sunday.kind },
+    recipients: settings.recipients,
   };
+  if (!rows[0]) return { ...base, session: null, email: null };
+  const content = await buildCountEmailContent(rows[0].id);
+  const rendered = renderCountEmail(content);
+  return {
+    ...base,
+    session: { id: rows[0].id, countedByName: content.countedBy, submittedAt: content.submittedAt },
+    email: rendered,
+  };
+}
+
+/** Latest built emails for Ajustes, Email diario, Últimos envíos. */
+export async function listRecentEmails(limit = 10) {
+  const { rows } = await pool.query(
+    `SELECT id, kind, status, recipients, subject, created_at,
+            to_char(email_day, 'YYYY-MM-DD') AS day,
+            jsonb_extract_path_text(snapshot, 'reason') AS reason,
+            jsonb_extract_path_text(snapshot, 'builtAt') AS built_at
+     FROM email_log
+     WHERE snapshot IS NOT NULL
+     ORDER BY created_at DESC
+     LIMIT $1`,
+    [limit],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    status: r.status,
+    reason: r.reason,
+    recipients: r.recipients || [],
+    subject: r.subject,
+    createdAt: r.created_at,
+    builtAt: r.built_at || new Date(r.created_at).toISOString(),
+    day: r.day || null,
+  }));
+}
+
+/** One stored snapshot, exactly as built. */
+export async function getEmailSnapshot(id) {
+  const { rows } = await pool.query(
+    `SELECT id, status, created_at, snapshot FROM email_log WHERE id = $1 AND snapshot IS NOT NULL`,
+    [id],
+  );
+  if (!rows[0]) return null;
+  return { id: rows[0].id, status: rows[0].status, createdAt: rows[0].created_at, snapshot: rows[0].snapshot };
 }

@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import { config } from '../config.js';
 import { processDueCountEmails } from '../services/countEmails.js';
-import { deliverPendingEmails } from '../services/notifications.js';
 
 const router = Router();
 
@@ -24,8 +23,8 @@ function requireCronSecret(req, res, next) {
 }
 
 /**
- * Cron entry: process due count emails + legacy notification digests.
- * Worker should call every 5 minutes, only 07:00–23:00 Europe/Madrid.
+ * Cron entry: the daily email (see services/countEmails.js).
+ * The Worker calls this every 5 minutes, all day; the settings decide what is due.
  * Processing time is always server now (body.now only in AUTH_TEST_MODE).
  */
 router.post('/process-emails', requireCronSecret, async (req, res, next) => {
@@ -38,9 +37,9 @@ router.post('/process-emails', requireCronSecret, async (req, res, next) => {
       }
       now = parsed;
     }
+    // The daily email replaces the old "Conteo cerrado" and "Stock bajo" mails
+    // (services/notifications.js keeps the in-app notifications only).
     const counts = await processDueCountEmails({ now });
-    // Keep legacy low-stock / count_closed notification mail until fully retired.
-    await deliverPendingEmails();
     res.json({ ok: true, at: now.toISOString(), counts });
   } catch (e) {
     next(e);
