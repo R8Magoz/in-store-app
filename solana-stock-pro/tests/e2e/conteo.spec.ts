@@ -125,8 +125,10 @@ test.describe('WP3 Conteo', () => {
     await page.waitForTimeout(150);
     const pendingBox = await card.boundingBox();
     expect(pendingBox, 'pending card should have a box at 1280').toBeTruthy();
-    // One-row layout at ≥900px: height must stay within a single control row (+ card padding).
-    expect(pendingBox!.height).toBeLessThanOrEqual(96);
+    // The card is stacked at every width (name, Antes and Mínimo, bar, then Ahora and the controls).
+    const pendingCard = page.locator(`article[data-name="${productName}"]`);
+    await expect(pendingCard.getByTestId('conteo-antes')).toBeVisible();
+    await expect(pendingCard.getByRole('textbox', { name: 'Ahora' })).toBeVisible();
 
     for (const vp of viewports) {
       await shot(page, 'pending-card', vp);

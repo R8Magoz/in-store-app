@@ -94,6 +94,12 @@ test.describe('WP4 Historial + Excel', () => {
     await page.request.post('/api/stock/movements', {
       data: { productId, type: 'inicial', quantity: 10, reason: 'hist' },
     });
+    // Its own product below the minimum, so "Bajo mínimo" never depends on other tests' data.
+    const lowCreated = await page.request.post('/api/products', {
+      data: { name: `HistBajo ${stamp}`, unitBaseId: unitId, minStock: 6, countOrder: 0, isActive: true },
+    });
+    expect(lowCreated.ok()).toBeTruthy();
+    const lowId = (await lowCreated.json()).product.id as string;
     const emp = await page.request.post('/api/employees', {
       data: { name: `Hist Contador ${stamp}` },
     });
@@ -105,7 +111,7 @@ test.describe('WP4 Historial + Excel', () => {
     expect(started.ok()).toBeTruthy();
     const sessionId = (await started.json()).session.id as string;
 
-    await fillDueLines(page, sessionId, { [productId]: 4 });
+    await fillDueLines(page, sessionId, { [productId]: 4, [lowId]: 2 });
     expect(
       (await page.request.post(`/api/stock/counts/sessions/${sessionId}/submit`, { data: { employeeId } })).ok(),
     ).toBeTruthy();
@@ -113,7 +119,7 @@ test.describe('WP4 Historial + Excel', () => {
     expect(
       (await page.request.post(`/api/stock/counts/sessions/${sessionId}/reopen`, { data: {} })).ok(),
     ).toBeTruthy();
-    await fillDueLines(page, sessionId, { [productId]: 8 });
+    await fillDueLines(page, sessionId, { [productId]: 8, [lowId]: 2 });
     expect(
       (await page.request.post(`/api/stock/counts/sessions/${sessionId}/submit`, { data: { employeeId } })).ok(),
     ).toBeTruthy();
