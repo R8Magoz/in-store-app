@@ -164,7 +164,14 @@ describe('daily email processing', () => {
     await setRecipients(['marc@solana.example']);
     const harina = await product('Harina', 10);
     await product('Croissant', 0);
-    await pool.query(`INSERT INTO suppliers (name) VALUES ('Nomad Coffee')`);
+    // A supplier you order from (preferred for an active product) with nothing to order.
+    const croissant = (await pool.query(`SELECT id FROM products WHERE name = 'Croissant'`)).rows[0].id;
+    const nomad = await pool.query(`INSERT INTO suppliers (name) VALUES ('Nomad Coffee') RETURNING id`);
+    await pool.query(`INSERT INTO suppliers (name) VALUES ('Sin productos')`);
+    await pool.query(
+      `INSERT INTO product_suppliers (product_id, supplier_id, conversion_to_base, is_preferred) VALUES ($1, $2, 1, TRUE)`,
+      [croissant, nomad.rows[0].id],
+    );
     await closedCount([[harina, 4]]);
 
     const out = await processDueCountEmails({ now: AT_TIME });

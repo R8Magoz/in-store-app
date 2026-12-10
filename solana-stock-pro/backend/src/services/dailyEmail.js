@@ -19,6 +19,8 @@ import { madridDayKey } from './dailyEmailSchedule.js';
 
 const MADRID = 'Europe/Madrid';
 export const SNAPSHOT_VERSION = 1;
+/** "Próximos" names at most this many suppliers, then "y N más". */
+export const IDLE_SUPPLIERS_SHOWN = 4;
 
 export function appUrl() {
   const raw = process.env.APP_URL || process.env.CORS_ORIGIN || 'http://localhost:5173';
@@ -130,10 +132,18 @@ export async function buildCountEmailContent(sessionId, { correction = false } =
       })),
     }));
   const ordering = new Set(resumen.blocks.filter((b) => b.supplier.id).map((b) => b.supplier.id));
+  // Suppliers you actually order from (preferred for an active product) with nothing to order.
   const { rows: idle } = await client.query(
-    `SELECT id, name FROM suppliers WHERE is_active = TRUE ORDER BY lower(name) ASC`,
+    `SELECT DISTINCT s.id, s.name
+     FROM suppliers s
+     JOIN product_suppliers ps ON ps.supplier_id = s.id AND ps.is_preferred = TRUE
+     JOIN products p ON p.id = ps.product_id AND p.is_active = TRUE
+     WHERE s.is_active = TRUE
+     ORDER BY s.name ASC`,
   );
-  const idleSuppliers = idle.filter((s) => !ordering.has(s.id)).map((s) => s.name);
+  const idleAll = idle.filter((s) => !ordering.has(s.id)).map((s) => s.name);
+  const idleSuppliers = idleAll.slice(0, IDLE_SUPPLIERS_SHOWN);
+  const idleMore = idleAll.length - idleSuppliers.length;
 
   return {
     kind: correction ? 'count_correction' : 'count_summary',
@@ -156,6 +166,7 @@ export async function buildCountEmailContent(sessionId, { correction = false } =
     review: { enRotura, encimaMaximo, inusual },
     suppliers,
     idleSuppliers,
+    idleMore,
     panelUrl: `${appUrl()}/`,
   };
 }
@@ -245,7 +256,11 @@ export function headerLine(c) {
 
 export function idleLine(c) {
   if (!c.idleSuppliers.length) return null;
-  return `Próximos: ${joinY(c.idleSuppliers)}, nada que pedir.`;
+  const more = c.idleMore || 0;
+  const names = more > 0
+    ? `${c.idleSuppliers.join(', ')} y ${plural(more, 'proveedor más', 'proveedores más')}`
+    : joinY(c.idleSuppliers);
+  return `Próximos: ${names}, nada que pedir.`;
 }
 
 export function openLine(open) {
