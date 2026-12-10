@@ -816,12 +816,39 @@ test('design review screenshot set', async ({ page, context }) => {
     await page.request.put('/api/settings/daily-email', {
       data: { enabled: true, recipients: ['sergio@solana.example', 'marc@solana.example'], times: allDays('22:00') },
     });
-    // Build today's email through the cron endpoint with a clock one day ahead (test mode only).
+    // Plant a sent count from an hour ago (Ana): some products below the minimum, some near it.
+    {
+      const pg = await import('pg');
+      const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
+      const { rows } = await pool.query(
+        `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, email_due_at, counted_by_name, revision)
+         VALUES ('cerrado', now() - interval '90 minutes', now() - interval '60 minutes',
+                 now() - interval '60 minutes', now() - interval '45 minutes', 'Ana', 1)
+         RETURNING id`,
+      );
+      await pool.query(
+        `INSERT INTO count_lines (session_id, product_id, counted_qty, submitted_qty, reviewed, reviewed_at)
+         SELECT $1, p.id, q.qty, q.qty, TRUE, now()
+         FROM (
+           SELECT p.id,
+                  CASE WHEN row_number() OVER (ORDER BY p.name) <= 6 THEN floor(p.min_stock / 2)
+                       WHEN row_number() OVER (ORDER BY p.name) <= 10 THEN p.min_stock * 1.1
+                       ELSE p.min_stock * 2 + 1 END AS qty
+           FROM products p WHERE p.is_active = TRUE AND p.min_stock > 0
+         ) q JOIN products p ON p.id = q.id`,
+        [rows[0].id],
+      );
+      await pool.end();
+    }
+    // Build the email through the cron endpoint with a clock one day ahead (test mode only).
     const built = await page.request.post('/api/internal/process-emails', {
       headers: { 'X-Cron-Secret': process.env.CRON_SHARED_SECRET || E2E_CRON_SECRET },
       data: { now: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() },
     });
-    if (!built.ok()) gaps.push(`19-email-diario: process-emails returned ${built.status()}`);
+    const builtBody = await built.json().catch(() => null);
+    if (!built.ok() || !builtBody?.counts?.processed) {
+      gaps.push(`19-email-diario: process-emails ${built.status()} ${JSON.stringify(builtBody)}`);
+    }
     await page.request.put('/api/settings/daily-email', {
       data: {
         enabled: true,
