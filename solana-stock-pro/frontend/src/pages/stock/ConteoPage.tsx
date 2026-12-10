@@ -26,6 +26,10 @@ import {
   isCompulsoryOn,
   madridIsoWeekday,
   parseQty,
+  parseCountInput,
+  stepQty,
+  countStepOf,
+  draftFromQty,
   productsInCount,
 } from './conteoScope';
 
@@ -90,10 +94,6 @@ function relativeLastLabel(iso?: string | null) {
   }).format(new Date(iso));
 }
 
-function stepOf(product: StockProduct) {
-  const unit = (product.unitAbrev || '').toLowerCase();
-  return unit === 'ud' || unit === 'u' ? 1 : 0.1;
-}
 
 export default function ConteoPage() {
   const { user } = useAuth();
@@ -268,7 +268,7 @@ export default function ConteoPage() {
     }
     const meta = lines[productId];
     if (meta?.reviewed) {
-      setDrafts((prev) => ({ ...prev, [productId]: String(meta.countedQty) }));
+      setDrafts((prev) => ({ ...prev, [productId]: draftFromQty(Number(meta.countedQty)) }));
       setLines((prev) => ({
         ...prev,
         [productId]: { countedQty: meta.countedQty, reviewed: false },
@@ -353,7 +353,7 @@ export default function ConteoPage() {
       if (pendingIds[p.id]) return false;
       const draft = drafts[p.id];
       if (draft == null || draft.trim() === '') return false;
-      if (lines[p.id]?.reviewed && String(lines[p.id].countedQty) === draft.trim()) return false;
+      if (lines[p.id]?.reviewed && parseQty(draft) === Number(lines[p.id].countedQty)) return false;
       return true;
     }).length;
   }, [inCount, drafts, lines, pendingIds]);
@@ -438,11 +438,9 @@ export default function ConteoPage() {
   }
 
   function validateDraft(raw: string): string | null {
-    const trimmed = raw.trim();
-    if (trimmed === '') return 'Introduce un número';
-    if (/^-/.test(trimmed) || trimmed.includes('-')) return 'Introduce un número positivo';
-    if (parseQty(trimmed) == null) return 'Introduce un número positivo';
-    return null;
+    // Free typing to one decimal, comma or point; "1,25" gets "Usa como mucho un decimal".
+    const parsed = parseCountInput(raw);
+    return 'error' in parsed ? parsed.error : null;
   }
 
   async function guardar(product: StockProduct) {
@@ -453,7 +451,7 @@ export default function ConteoPage() {
       setFieldError(product.id, fieldErr);
       return;
     }
-    const parsed = parseQty(raw) as number;
+    const parsed = (parseCountInput(raw) as { value: number }).value;
     setFieldError(product.id, null);
     setSaveErrors((prev) => {
       const next = { ...prev };
@@ -521,8 +519,9 @@ export default function ConteoPage() {
     const raw = drafts[product.id];
     // Never seed from last registered value — empty field starts at 0 for stepping.
     const base = raw != null && raw.trim() !== '' ? parseQty(raw) ?? 0 : 0;
-    const next = Math.max(0, Math.round((base + direction * stepOf(product)) * 1000) / 1000);
-    setDrafts((prev) => ({ ...prev, [product.id]: String(next) }));
+    // + and − snap to the unit's step (1 or 0,5); typing stays free to one decimal.
+    const next = stepQty(base, countStepOf(product), direction);
+    setDrafts((prev) => ({ ...prev, [product.id]: draftFromQty(next) }));
     setErrors((prev) => {
       const n = { ...prev };
       delete n[product.id];
@@ -768,7 +767,7 @@ export default function ConteoPage() {
                             type="button"
                             className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link underline-offset-2 hover:underline shrink-0 self-start"
                             onClick={() => {
-                              setDrafts((prev) => ({ ...prev, [product.id]: String(registered) }));
+                              setDrafts((prev) => ({ ...prev, [product.id]: draftFromQty(registered) }));
                               setLines((prev) => ({
                                 ...prev,
                                 [product.id]: { countedQty: registered, reviewed: false },

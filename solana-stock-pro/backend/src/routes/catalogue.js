@@ -67,7 +67,18 @@ function mapUnit(row) {
     abrev: row.abrev,
     sortOrder: row.sort_order,
     isActive: row.is_active,
+    countStep: row.count_step != null ? Number(row.count_step) : 1,
   };
+}
+
+const COUNT_STEPS = new Set([0.5, 1]);
+const COUNT_STEP_ERROR = 'El paso de + y − debe ser 1 o 0,5';
+
+/** undefined = not sent; null = invalid; otherwise 0.5 or 1. */
+function parseCountStep(raw) {
+  if (raw === undefined) return undefined;
+  const n = Number(String(raw).replace(',', '.'));
+  return COUNT_STEPS.has(n) ? n : null;
 }
 
 function inUseByProductsError(count) {
@@ -146,6 +157,7 @@ function mapProduct(row, { includeAdminFields = false } = {}) {
     unitBaseId: row.unit_base_id,
     unitName: row.unit_name ?? undefined,
     unitAbrev: row.unit_abrev ?? undefined,
+    unitCountStep: row.unit_count_step != null ? Number(row.unit_count_step) : 1,
     imgUrl: row.img_url,
     compulsoryDays: (row.compulsory_days || []).map(Number),
     familyId: row.family_id,
@@ -169,7 +181,7 @@ async function loadProductRow(client, id) {
   const { rows } = await client.query(
     `SELECT p.id, p.name, p.unit_base_id, p.img_url, p.family_id, p.min_stock, p.target_stock,
             p.notes, p.is_active, p.compulsory_days, p.count_order,
-            u.name AS unit_name, u.abrev AS unit_abrev,
+            u.name AS unit_name, u.abrev AS unit_abrev, u.count_step AS unit_count_step,
             f.name AS family_name, f.color_token AS family_color_token,
             EXISTS (SELECT 1 FROM stock_movements sm WHERE sm.product_id = p.id) AS has_movements,
             pref.supplier_id AS preferred_supplier_id, pref.supplier_name AS preferred_supplier_name
@@ -326,7 +338,7 @@ router.get('/units', requireAuth, async (req, res, next) => {
     const includeInactive = truthyQuery(req.query.inactive) && isAdmin(req);
     const q = String(req.query.q || '').trim();
     const params = [];
-    let sql = `SELECT id, name, abrev, sort_order, is_active FROM units WHERE 1=1`;
+    let sql = `SELECT id, name, abrev, sort_order, is_active, count_step FROM units WHERE 1=1`;
     if (!includeInactive) {
       sql += ` AND is_active = TRUE`;
     }
@@ -372,7 +384,7 @@ router.put('/units/reorder', requireAuth, requireAdmin, async (req, res, next) =
 router.get('/units/:id', requireAuth, async (req, res, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT id, name, abrev, sort_order, is_active FROM units WHERE id = $1`,
+      `SELECT id, name, abrev, sort_order, is_active, count_step FROM units WHERE id = $1`,
       [req.params.id],
     );
     if (!rows[0]) return res.status(404).json({ error: 'Unidad no encontrada' });
@@ -389,12 +401,14 @@ router.post('/units', requireAuth, requireAdmin, async (req, res, next) => {
     const sortOrder = Number.isFinite(Number(req.body?.sortOrder)) ? Number(req.body.sortOrder) : 0;
     if (!name) return res.status(400).json({ error: 'El nombre de la unidad es obligatorio' });
     if (!abrev) return res.status(400).json({ error: 'La abreviatura es obligatoria' });
+    const countStep = parseCountStep(req.body?.countStep);
+    if (countStep === null) return res.status(400).json({ error: COUNT_STEP_ERROR });
 
     const { rows } = await pool.query(
-      `INSERT INTO units (name, abrev, sort_order, created_by, updated_by)
-       VALUES ($1, $2, $3, $4, $4)
-       RETURNING id, name, abrev, sort_order, is_active`,
-      [name, abrev, sortOrder, actorUserId(req)],
+      `INSERT INTO units (name, abrev, sort_order, count_step, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $5)
+       RETURNING id, name, abrev, sort_order, is_active, count_step`,
+      [name, abrev, sortOrder, countStep ?? 1, actorUserId(req)],
     );
     await writeAudit({
       actorUserId: actorUserId(req),
@@ -428,6 +442,10 @@ router.patch('/units/:id', requireAuth, requireAdmin, async (req, res, next) => 
     if (!name) return res.status(400).json({ error: 'El nombre de la unidad es obligatorio' });
     if (!abrev) return res.status(400).json({ error: 'La abreviatura es obligatoria' });
 
+    const parsedStep = parseCountStep(req.body?.countStep);
+    if (parsedStep === null) return res.status(400).json({ error: COUNT_STEP_ERROR });
+    const countStep = parsedStep ?? Number(existing[0].count_step ?? 1);
+
     if (existing[0].is_active && isActive === false) {
       const inUse = await countActiveProductsUsingUnit(pool, req.params.id);
       if (inUse > 0) {
@@ -437,18 +455,18 @@ router.patch('/units/:id', requireAuth, requireAdmin, async (req, res, next) => 
 
     const { rows } = await pool.query(
       `UPDATE units
-       SET name = $1, abrev = $2, sort_order = $3, is_active = $4,
-           updated_at = now(), updated_by = $5
-       WHERE id = $6
-       RETURNING id, name, abrev, sort_order, is_active`,
-      [name, abrev, sortOrder, isActive, actorUserId(req), req.params.id],
+       SET name = $1, abrev = $2, sort_order = $3, is_active = $4, count_step = $5,
+           updated_at = now(), updated_by = $6
+       WHERE id = $7
+       RETURNING id, name, abrev, sort_order, is_active, count_step`,
+      [name, abrev, sortOrder, isActive, countStep, actorUserId(req), req.params.id],
     );
     await writeAudit({
       actorUserId: actorUserId(req),
       action: ACTIONS.UNIT_UPDATED,
       entityType: 'unit',
       entityId: rows[0].id,
-      metadata: { name, abrev, isActive },
+      metadata: { name, abrev, isActive, countStep },
       req,
     });
     res.json({ unit: mapUnit(rows[0]) });
@@ -1003,7 +1021,7 @@ router.get('/products', requireAuth, async (req, res, next) => {
     let sql = `SELECT p.id, p.name, p.unit_base_id, p.img_url, p.family_id, p.min_stock,
                       p.target_stock, p.notes, p.is_active, p.compulsory_days,
                       p.count_order,
-                      u.name AS unit_name, u.abrev AS unit_abrev,
+                      u.name AS unit_name, u.abrev AS unit_abrev, u.count_step AS unit_count_step,
                       f.name AS family_name, f.color_token AS family_color_token,
                       EXISTS (SELECT 1 FROM stock_movements sm WHERE sm.product_id = p.id) AS has_movements,
                       pref.supplier_id AS preferred_supplier_id, pref.supplier_name AS preferred_supplier_name
