@@ -111,7 +111,7 @@ Variables ya definidas en el Blueprint (no hace falta inventarlas):
 El script `scripts/apply-catalogue-2026-12.mjs` cambia el catálogo de la base de Render (desactiva, renombra y crea productos, familias, proveedores y días obligatorios). Por defecto **solo simula**: lee la base, imprime una tabla con todos los cambios y no escribe nada. Con `--apply` hace todos los cambios en una sola transacción: si algo falla, no cambia nada. Se puede repetir sin riesgo: la segunda vez dice «ningún cambio: ya aplicado».
 
 1. **Node 20.** En PowerShell, `node -v` debe mostrar `v20...`. Si no, instala Node 20 LTS desde nodejs.org.
-2. **Código actualizado.** En la carpeta del repo, con el PR ya fusionado: `git checkout main` y `git pull`.
+2. **Código actualizado y desplegado.** En la carpeta del repo, con los PR ya fusionados: `git checkout main` y `git pull`. Espera a que Render haya desplegado `main`: al arrancar aplica la migración 026 (precio opcional), que el script necesita para borrar los precios. Sin ella, la simulación lo avisa en «Notas» y `--apply` se niega a escribir.
 3. **Carpeta correcta.** Abre PowerShell en la carpeta `solana-stock-pro` (la que tiene `package.json` y la carpeta `scripts`), por ejemplo:
    ```powershell
    cd C:\Users\TU_USUARIO\in-store-app\solana-stock-pro
@@ -134,6 +134,7 @@ El script `scripts/apply-catalogue-2026-12.mjs` cambia el catálogo de la base d
    - la línea `Base de datos:` muestra el host de Render (`...render.com`), no `127.0.0.1` ni `localhost`;
    - la tabla de cambios (renombrados, desactivados, creados, días obligatorios);
    - la línea `Activos después: 72 (esperado 72). Obligatorios a diario: 28 (esperado 28). Borrados: 0`;
+   - la línea `Precios borrados: N` (la app no usa precios: todos los precios de proveedor quedan vacíos);
    - las «Notas» al final, si hay.
 8. **Aplicar** (solo si la simulación es correcta):
    ```powershell
