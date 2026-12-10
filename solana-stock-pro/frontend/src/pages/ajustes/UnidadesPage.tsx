@@ -1,30 +1,42 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Unit } from '../../api/client';
-import { catalogueApi, settingsApi, userFacingApiError} from '../../api/client';
+import type { Family, Unit } from '../../api/client';
+import { catalogueApi, settingsApi, userFacingApiError } from '../../api/client';
 import { Button } from '../../components/Button';
+import { Dialog } from '../../components/Dialog';
 import { Field } from '../../components/Field';
+import { COLOR_TOKENS } from '../admin/catalogo/colorTokens';
 
-/** Unidades de conteo + mínimo por defecto al crear productos. */
+type DeactivateTarget =
+  | { kind: 'unit'; item: Unit }
+  | { kind: 'family'; item: Family };
+
+/** Unidades de conteo, familias y mínimo por defecto al crear productos. */
 export default function UnidadesPage() {
   const [units, setUnits] = useState<Unit[]>([]);
+  const [families, setFamilies] = useState<Family[]>([]);
   const [defaultMinStock, setDefaultMinStock] = useState('0');
   const [unitName, setUnitName] = useState('');
   const [unitAbrev, setUnitAbrev] = useState('');
+  const [familyName, setFamilyName] = useState('');
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
 
   const load = useCallback(async () => {
     setErr('');
     try {
-      const [{ units: u }, settingsRes] = await Promise.all([
+      const [{ units: u }, { families: f }, settingsRes] = await Promise.all([
         catalogueApi.units({ inactive: true }),
+        catalogueApi.families({ inactive: true }),
         settingsApi.get(),
       ]);
       setUnits(u);
+      setFamilies(f);
       setDefaultMinStock(String(settingsRes.settings.defaultMinStock ?? 0));
     } catch (e) {
       setUnits([]);
+      setFamilies([]);
       setErr(userFacingApiError(e, 'No se pudo cargar'));
     }
   }, []);
@@ -33,12 +45,40 @@ export default function UnidadesPage() {
     void load();
   }, [load]);
 
+  async function confirmDeactivate() {
+    if (!deactivateTarget) return;
+    setBusy(true);
+    setErr('');
+    setMsg('');
+    try {
+      if (deactivateTarget.kind === 'unit') {
+        await catalogueApi.patchUnit(deactivateTarget.item.id, { isActive: false });
+      } else {
+        await catalogueApi.patchFamily(deactivateTarget.item.id, { isActive: false });
+      }
+      setDeactivateTarget(null);
+      await load();
+    } catch (e) {
+      setErr(userFacingApiError(e, 'No se pudo desactivar'));
+      setDeactivateTarget(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const deactivateTitle =
+    deactivateTarget?.kind === 'unit'
+      ? `¿Desactivar la unidad ${deactivateTarget.item.name}?`
+      : deactivateTarget?.kind === 'family'
+        ? `¿Desactivar la familia ${deactivateTarget.item.name}?`
+        : '';
+
   return (
     <div className="space-y-6 max-w-xl">
       <div>
-        <h1 className="text-2xl text-text">Unidades</h1>
+        <h1 className="text-2xl text-text">Unidades y familias</h1>
         <p className="text-base text-text-muted mt-1">
-          Unidades de conteo y el mínimo por defecto al crear productos.
+          Unidades de conteo, familias y el mínimo por defecto al crear productos.
         </p>
       </div>
 
@@ -97,21 +137,7 @@ export default function UnidadesPage() {
                 {u.isActive === false ? ' · inactiva' : ''}
               </span>
               {u.isActive !== false ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await catalogueApi.patchUnit(u.id, { isActive: false });
-                      await load();
-                    } catch (e) {
-                      setErr(userFacingApiError(e, 'No se pudo desactivar'));
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
+                <Button type="button" variant="ghost" onClick={() => setDeactivateTarget({ kind: 'unit', item: u })}>
                   Desactivar
                 </Button>
               ) : null}
@@ -127,6 +153,7 @@ export default function UnidadesPage() {
             onClick={async () => {
               if (!unitName.trim() || !unitAbrev.trim()) return;
               setBusy(true);
+              setErr('');
               try {
                 await catalogueApi.createUnit({ name: unitName.trim(), abrev: unitAbrev.trim() });
                 setUnitName('');
@@ -143,6 +170,81 @@ export default function UnidadesPage() {
           </Button>
         </div>
       </section>
+
+      <section className="card space-y-3" aria-labelledby="unidades-familias">
+        <h2 id="unidades-familias" className="text-lg font-semibold text-text">
+          Familias
+        </h2>
+        <ul className="divide-y divide-border-light border border-border rounded-xl overflow-hidden">
+          {families.map((f) => (
+            <li key={f.id} className="flex flex-wrap items-center gap-2 px-3 py-2 min-h-[var(--target-min)]">
+              <span className="flex-1 text-sm font-semibold text-text">
+                {f.name}
+                {f.isActive === false ? ' · inactiva' : ''}
+              </span>
+              {f.isActive !== false ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setDeactivateTarget({ kind: 'family', item: f })}
+                >
+                  Desactivar
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
+          <Field
+            id="nueva-familia-nombre"
+            label="Nombre"
+            value={familyName}
+            onChange={(e) => setFamilyName(e.target.value)}
+          />
+          <Button
+            type="button"
+            loading={busy}
+            onClick={async () => {
+              if (!familyName.trim()) return;
+              setBusy(true);
+              setErr('');
+              try {
+                await catalogueApi.createFamily({
+                  name: familyName.trim(),
+                  colorToken: COLOR_TOKENS[0]?.value || 'oliva',
+                });
+                setFamilyName('');
+                await load();
+              } catch (e) {
+                setErr(userFacingApiError(e, 'No se pudo crear la familia'));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Añadir familia
+          </Button>
+        </div>
+      </section>
+
+      <Dialog
+        open={Boolean(deactivateTarget)}
+        title={deactivateTitle}
+        onClose={() => (!busy ? setDeactivateTarget(null) : undefined)}
+        destructive
+        secondaryAction={{ label: 'Cancelar', onClick: () => setDeactivateTarget(null) }}
+        primaryAction={{
+          label: 'Desactivar',
+          loading: busy,
+          onClick: () => void confirmDeactivate(),
+        }}
+      >
+        <p>
+          {deactivateTarget?.kind === 'unit'
+            ? 'No se podrá asignar a productos nuevos. Los productos que ya la usan no cambian.'
+            : 'No se podrá asignar a productos nuevos. Los productos de esta familia no cambian.'}
+        </p>
+      </Dialog>
     </div>
   );
 }

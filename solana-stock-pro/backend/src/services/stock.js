@@ -272,6 +272,8 @@ export async function closeCountSession(sessionId, actorUserId, options = {}) {
     if (options.submit) {
       const employeeId = options.submit.employeeId;
       const employeeName = options.submit.employeeName;
+      // Always set email_due_at so the worker can build + mark skipped when
+      // EMAIL_SENDING_ENABLED is false (delivery gate lives in countEmails/mail).
       const { rows } = await client.query(
         `UPDATE count_sessions
          SET counted_by_employee_id = $1,

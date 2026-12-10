@@ -7,7 +7,7 @@ import { Dialog } from './Dialog';
 
 export const AJUSTES_NAV = [
   { to: '/ajustes/productos', label: 'Productos' },
-  { to: '/ajustes/unidades', label: 'Unidades' },
+  { to: '/ajustes/unidades', label: 'Unidades y familias' },
   { to: '/ajustes/empleados', label: 'Empleados' },
   { to: '/ajustes/proveedores', label: 'Proveedores' },
   { to: '/ajustes/usuarios', label: 'Usuarios' },

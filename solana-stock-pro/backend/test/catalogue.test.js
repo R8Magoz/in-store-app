@@ -126,6 +126,80 @@ describe('supplier contact fields', () => {
   });
 });
 
+describe('supplier merge', () => {
+  it('moves exclusive links and deactivates the source supplier', async () => {
+    const agent = await loginAs('admin', 'admin-merge@example.com');
+    const ids = await seedBaseCatalogue();
+
+    const create = await agent.post('/api/products').send({
+      name: 'Harina merge',
+      unitBaseId: ids.unitId,
+      familyId: ids.familyId,
+      suppliers: [
+        {
+          supplierId: ids.supplierAId,
+          purchaseFormat: 'Saco',
+          purchaseUnitId: ids.unit2Id,
+          conversionToBase: 1,
+          price: 10,
+          purchaseMultiple: 1,
+          isPreferred: true,
+          supplierSku: 'A-1',
+        },
+      ],
+    });
+    expect(create.status).toBe(201);
+    const productId = create.body.product.id;
+
+    const onlyOnB = await agent.post('/api/products').send({
+      name: 'Levadura merge',
+      unitBaseId: ids.unitId,
+      familyId: ids.familyId,
+      suppliers: [
+        {
+          supplierId: ids.supplierBId,
+          purchaseFormat: 'Bloque',
+          purchaseUnitId: ids.unitId,
+          conversionToBase: 1,
+          price: 4,
+          purchaseMultiple: 1,
+          isPreferred: true,
+          supplierSku: 'B-only',
+        },
+      ],
+    });
+    expect(onlyOnB.status).toBe(201);
+
+    const merge = await agent
+      .post(`/api/suppliers/${ids.supplierBId}/merge`)
+      .send({ intoSupplierId: ids.supplierAId });
+    expect(merge.status).toBe(200);
+    expect(merge.body.supplier.isActive).toBe(false);
+    expect(merge.body.moved).toBeGreaterThanOrEqual(1);
+
+    const { rows: links } = await pool.query(
+      `SELECT supplier_id FROM product_suppliers WHERE product_id = $1`,
+      [onlyOnB.body.product.id],
+    );
+    expect(links).toHaveLength(1);
+    expect(links[0].supplier_id).toBe(ids.supplierAId);
+
+    const { rows: remainingOnB } = await pool.query(
+      `SELECT count(*)::int AS c FROM product_suppliers WHERE supplier_id = $1`,
+      [ids.supplierBId],
+    );
+    expect(remainingOnB[0].c).toBe(0);
+
+    // product already on A keeps its A link; B overlap is dropped
+    const { rows: aLinks } = await pool.query(
+      `SELECT supplier_id FROM product_suppliers WHERE product_id = $1`,
+      [productId],
+    );
+    expect(aLinks).toHaveLength(1);
+    expect(aLinks[0].supplier_id).toBe(ids.supplierAId);
+  });
+});
+
 describe('preferred supplier swap', () => {
   it('leaves exactly one preferred after swap in the same transaction', async () => {
     const agent = await loginAs('admin', 'admin-pref@example.com');

@@ -70,6 +70,8 @@ export default function DirectorioPage() {
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState(false);
   const [deactivateOpen, setDeactivateOpen] = useState(false);
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeIntoId, setMergeIntoId] = useState('');
 
   const load = useCallback(async () => {
     setErr('');
@@ -113,6 +115,8 @@ export default function DirectorioPage() {
     setDraft(null);
     setIsNew(false);
     setDeactivateOpen(false);
+    setMergeOpen(false);
+    setMergeIntoId('');
   }
 
   async function save(e: FormEvent) {
@@ -171,6 +175,27 @@ export default function DirectorioPage() {
       setBusy(false);
     }
   }
+
+  async function confirmMerge() {
+    if (!selectedId || !mergeIntoId) return;
+    setBusy(true);
+    setErr('');
+    try {
+      const result = await catalogueApi.mergeSupplier(selectedId, mergeIntoId);
+      const intoName = result.intoSupplier?.name || 'el proveedor elegido';
+      setToast(`Fusionado en «${intoName}» (${result.moved} movidos)`);
+      setMergeOpen(false);
+      setMergeIntoId('');
+      closeForm();
+      await load();
+    } catch (ex) {
+      setErr(userFacingApiError(ex, 'No se pudo fusionar'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const mergeCandidates = suppliers.filter((s) => s.id !== selectedId);
 
   const formPanel =
     formOpen && draft ? (
@@ -306,9 +331,22 @@ export default function DirectorioPage() {
             Guardar
           </Button>
           {!isNew && selectedId ? (
-            <Button type="button" variant="danger" onClick={() => setDeactivateOpen(true)}>
-              Desactivar
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setMergeIntoId('');
+                  setMergeOpen(true);
+                }}
+                disabled={mergeCandidates.length === 0}
+              >
+                Fusionar con…
+              </Button>
+              <Button type="button" variant="danger" onClick={() => setDeactivateOpen(true)}>
+                Desactivar
+              </Button>
+            </>
           ) : null}
         </div>
       </form>
@@ -386,6 +424,48 @@ export default function DirectorioPage() {
           Se desactivará «{draft?.name || 'este proveedor'}». Los productos vinculados se mantienen; no se
           borra el registro.
         </p>
+      </Dialog>
+
+      <Dialog
+        open={mergeOpen}
+        title="Fusionar proveedor"
+        onClose={() => {
+          setMergeOpen(false);
+          setMergeIntoId('');
+        }}
+        destructive
+        secondaryAction={{
+          label: 'Cancelar',
+          onClick: () => {
+            setMergeOpen(false);
+            setMergeIntoId('');
+          },
+        }}
+        primaryAction={{
+          label: 'Fusionar',
+          loading: busy,
+          onClick: () => void confirmMerge(),
+        }}
+      >
+        <p>
+          Los productos de «{draft?.name || 'este proveedor'}» pasarán al proveedor elegido y este quedará
+          desactivado.
+        </p>
+        <Field
+          id="merge-into"
+          as="select"
+          label="Fusionar con"
+          value={mergeIntoId}
+          onChange={(e) => setMergeIntoId(e.target.value)}
+          required
+        >
+          <option value="">Elige un proveedor</option>
+          {mergeCandidates.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </Field>
       </Dialog>
     </div>
   );

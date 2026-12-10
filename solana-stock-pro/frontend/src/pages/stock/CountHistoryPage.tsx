@@ -125,7 +125,12 @@ export default function CountHistoryPage() {
         </p>
       ) : null}
       {sessions.length === 0 && !err ? (
-        <p className="card text-base text-text-muted">Todavía no hay conteos cerrados.</p>
+        <div className="card space-y-3">
+          <p className="text-base text-text-muted">
+            Todavía no hay conteos enviados. Cuando se envíe el primero aparecerá aquí.
+          </p>
+          <Button onClick={() => nav('/')}>Ir al conteo</Button>
+        </div>
       ) : null}
       <ul className="space-y-2">
         {sessions.map((session) => {
@@ -187,16 +192,27 @@ export default function CountHistoryPage() {
                               key={line.productId}
                               className="grid grid-cols-1 gap-1 min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] min-[1024px]:gap-3 min-[1024px]:items-baseline"
                             >
-                              <span className="text-base font-bold text-text">{line.productName}</span>
-                              <QtyCell label="Registrado" emphasize>
-                                {qtyText(line.countedQty, unit)}
-                              </QtyCell>
-                              <QtyCell label="Mínimo" emphasize>
-                                {qtyText(Number(line.minStock ?? 0), unit)}
-                              </QtyCell>
-                              <QtyCell label="Faltan" emphasize>
-                                {qtyText(faltan, unit)}
-                              </QtyCell>
+                              <p className="text-base text-text min-[1024px]:contents">
+                                <span className="font-bold">{line.productName}</span>
+                                <span className="min-[1024px]:hidden text-text-muted">
+                                  {' · '}
+                                  {qtyText(line.countedQty, unit)}
+                                  {' · mín. '}
+                                  {qtyText(Number(line.minStock ?? 0), unit)}
+                                  {faltan > 0 ? ` · faltan ${qtyText(faltan, unit)}` : ''}
+                                </span>
+                              </p>
+                              <span className="hidden min-[1024px]:contents">
+                                <QtyCell label="Registrado" emphasize>
+                                  {qtyText(line.countedQty, unit)}
+                                </QtyCell>
+                                <QtyCell label="Mínimo" emphasize>
+                                  {qtyText(Number(line.minStock ?? 0), unit)}
+                                </QtyCell>
+                                <QtyCell label="Faltan" emphasize>
+                                  {qtyText(faltan, unit)}
+                                </QtyCell>
+                              </span>
                             </li>
                           );
                         })}
@@ -220,21 +236,29 @@ export default function CountHistoryPage() {
                         </li>
                         {detail.corrections.map((c) => {
                           const unit = c.unitAbrev || '';
+                          const when = c.createdAt
+                            ? new Date(c.createdAt).toLocaleTimeString('es-ES', {
+                                timeZone: 'Europe/Madrid',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })
+                            : '—';
                           return (
                             <li
                               key={c.id}
                               className="grid grid-cols-1 gap-1 min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))] min-[1024px]:gap-3 min-[1024px]:items-baseline"
                             >
-                              <span className="text-base font-semibold text-text">{c.productName}</span>
-                              <QtyCell label="Antes">{qtyText(c.oldQty, unit)}</QtyCell>
-                              <QtyCell label="Después">{qtyText(c.newQty, unit)}</QtyCell>
-                              <span className="text-base text-text">
-                                <span className="text-sm text-text-muted font-sans min-[1024px]:sr-only">Quién: </span>
-                                {c.employeeName || '—'}
-                              </span>
-                              <span className="text-base text-text font-mono tabular-nums">
-                                <span className="text-sm text-text-muted font-sans min-[1024px]:sr-only">Cuándo: </span>
-                                {c.createdAt ? fechaOperativaConHora(c.createdAt) : '—'}
+                              <p className="text-base text-text min-[1024px]:contents">
+                                <span className="font-semibold">{c.productName}</span>
+                                <span className="min-[1024px]:hidden text-text-muted">
+                                  {`: ${fmtNum(c.oldQty)} → ${qtyText(c.newQty, unit)} · ${c.employeeName || '—'} · ${when}`}
+                                </span>
+                              </p>
+                              <span className="hidden min-[1024px]:contents">
+                                <QtyCell label="Antes">{qtyText(c.oldQty, unit)}</QtyCell>
+                                <QtyCell label="Después">{qtyText(c.newQty, unit)}</QtyCell>
+                                <span className="text-base text-text">{c.employeeName || '—'}</span>
+                                <span className="text-base text-text font-mono tabular-nums">{when}</span>
                               </span>
                             </li>
                           );

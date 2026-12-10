@@ -201,9 +201,12 @@ test.describe('WP3 Conteo', () => {
 
     await page.goto('/conteo/revisar');
     await expect(page.getByRole('heading', { name: 'Revisar y enviar' })).toBeVisible();
-    await page.locator('#conteo-empleado').selectOption({ index: 1 });
-    await page.getByRole('button', { name: 'Enviar' }).click();
+    await expect(page.getByText('¿Quién ha hecho el conteo?')).toBeVisible();
+    await page.getByRole('radio').first().click();
+    await page.getByRole('button', { name: 'Enviar', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Conteo enviado' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ver en el historial' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Corregir conteo' })).toBeVisible();
   });
 
   test('Ajustes → Usuarios stays in Ajustes layout', async ({ page }) => {

@@ -60,6 +60,27 @@ function mapUnit(row) {
   };
 }
 
+function inUseByProductsError(count) {
+  const n = Number(count) || 0;
+  return n === 1 ? 'En uso por 1 producto' : `En uso por ${n} productos`;
+}
+
+async function countActiveProductsUsingUnit(clientOrPool, unitId) {
+  const { rows } = await clientOrPool.query(
+    `SELECT COUNT(*)::int AS n FROM products WHERE unit_base_id = $1 AND is_active = TRUE`,
+    [unitId],
+  );
+  return rows[0]?.n || 0;
+}
+
+async function countActiveProductsUsingFamily(clientOrPool, familyId) {
+  const { rows } = await clientOrPool.query(
+    `SELECT COUNT(*)::int AS n FROM products WHERE family_id = $1 AND is_active = TRUE`,
+    [familyId],
+  );
+  return rows[0]?.n || 0;
+}
+
 function mapFamily(row) {
   return {
     id: row.id,
@@ -367,6 +388,13 @@ router.patch('/units/:id', requireAuth, requireAdmin, async (req, res, next) => 
     if (!name) return res.status(400).json({ error: 'El nombre de la unidad es obligatorio' });
     if (!abrev) return res.status(400).json({ error: 'La abreviatura es obligatoria' });
 
+    if (existing[0].is_active && isActive === false) {
+      const inUse = await countActiveProductsUsingUnit(pool, req.params.id);
+      if (inUse > 0) {
+        return res.status(409).json({ error: inUseByProductsError(inUse) });
+      }
+    }
+
     const { rows } = await pool.query(
       `UPDATE units
        SET name = $1, abrev = $2, sort_order = $3, is_active = $4,
@@ -392,6 +420,10 @@ router.patch('/units/:id', requireAuth, requireAdmin, async (req, res, next) => 
 
 router.delete('/units/:id', requireAuth, requireAdmin, async (req, res, next) => {
   try {
+    const inUse = await countActiveProductsUsingUnit(pool, req.params.id);
+    if (inUse > 0) {
+      return res.status(409).json({ error: inUseByProductsError(inUse) });
+    }
     const { rows } = await pool.query(
       `UPDATE units SET is_active = FALSE, updated_at = now(), updated_by = $1
        WHERE id = $2 AND is_active = TRUE
@@ -527,6 +559,13 @@ router.patch('/families/:id', requireAuth, requireAdmin, async (req, res, next) 
       return res.status(400).json({ error: 'El color debe ser un token de marca válido' });
     }
 
+    if (existing[0].is_active && isActive === false) {
+      const inUse = await countActiveProductsUsingFamily(pool, req.params.id);
+      if (inUse > 0) {
+        return res.status(409).json({ error: inUseByProductsError(inUse) });
+      }
+    }
+
     const { rows } = await pool.query(
       `UPDATE families
        SET name = $1, color_token = $2, sort_order = $3, is_active = $4,
@@ -552,6 +591,10 @@ router.patch('/families/:id', requireAuth, requireAdmin, async (req, res, next) 
 
 router.delete('/families/:id', requireAuth, requireAdmin, async (req, res, next) => {
   try {
+    const inUse = await countActiveProductsUsingFamily(pool, req.params.id);
+    if (inUse > 0) {
+      return res.status(409).json({ error: inUseByProductsError(inUse) });
+    }
     const { rows } = await pool.query(
       `UPDATE families SET is_active = FALSE, updated_at = now(), updated_by = $1
        WHERE id = $2 AND is_active = TRUE
@@ -756,6 +799,116 @@ router.delete('/suppliers/:id', requireAuth, requireAdmin, async (req, res, next
     res.json({ supplier: mapSupplier(rows[0]) });
   } catch (e) {
     next(e);
+  }
+});
+
+/**
+ * Merge duplicate supplier into another: reassign product_suppliers, then deactivate source.
+ * Body: { intoSupplierId }
+ */
+router.post('/suppliers/:id/merge', requireAuth, requireAdmin, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const sourceId = String(req.params.id);
+    const intoId = String(req.body?.intoSupplierId || '').trim();
+    if (!intoId) return res.status(400).json({ error: 'Elige el proveedor destino' });
+    if (intoId === sourceId) {
+      return res.status(400).json({ error: 'No puedes fusionar un proveedor consigo mismo' });
+    }
+
+    await client.query('BEGIN');
+    const { rows: sources } = await client.query(`SELECT * FROM suppliers WHERE id = $1 FOR UPDATE`, [
+      sourceId,
+    ]);
+    const { rows: targets } = await client.query(`SELECT * FROM suppliers WHERE id = $1 FOR UPDATE`, [
+      intoId,
+    ]);
+    if (!sources[0]) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Proveedor no encontrado' });
+    }
+    if (!targets[0] || targets[0].is_active === false) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Proveedor destino no encontrado' });
+    }
+
+    const { rows: links } = await client.query(
+      `SELECT product_id, is_preferred
+       FROM product_suppliers WHERE supplier_id = $1`,
+      [sourceId],
+    );
+
+    let moved = 0;
+    let skipped = 0;
+    for (const link of links) {
+      const { rows: existing } = await client.query(
+        `SELECT product_id, is_preferred FROM product_suppliers
+         WHERE product_id = $1 AND supplier_id = $2`,
+        [link.product_id, intoId],
+      );
+      if (existing[0]) {
+        if (link.is_preferred && !existing[0].is_preferred) {
+          await client.query(
+            `UPDATE product_suppliers SET is_preferred = FALSE WHERE product_id = $1 AND is_preferred = TRUE`,
+            [link.product_id],
+          );
+          await client.query(
+            `UPDATE product_suppliers SET is_preferred = TRUE WHERE product_id = $1 AND supplier_id = $2`,
+            [link.product_id, intoId],
+          );
+        }
+        await client.query(
+          `DELETE FROM product_suppliers WHERE product_id = $1 AND supplier_id = $2`,
+          [link.product_id, sourceId],
+        );
+        skipped += 1;
+      } else {
+        await client.query(
+          `UPDATE product_suppliers SET supplier_id = $1 WHERE product_id = $2 AND supplier_id = $3`,
+          [intoId, link.product_id, sourceId],
+        );
+        moved += 1;
+      }
+    }
+
+    const { rows: deactivated } = await client.query(
+      `UPDATE suppliers SET is_active = FALSE, updated_at = now(), updated_by = $1
+       WHERE id = $2
+       RETURNING id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active`,
+      [actorUserId(req), sourceId],
+    );
+
+    await writeAudit({
+      actorUserId: actorUserId(req),
+      action: ACTIONS.SUPPLIER_MERGED,
+      entityType: 'supplier',
+      entityId: sourceId,
+      metadata: {
+        intoSupplierId: intoId,
+        intoName: targets[0].name,
+        sourceName: sources[0].name,
+        moved,
+        skipped,
+      },
+      req,
+    });
+
+    await client.query('COMMIT');
+    res.json({
+      supplier: mapSupplier(deactivated[0]),
+      intoSupplier: mapSupplier(targets[0]),
+      moved,
+      skipped,
+    });
+  } catch (e) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      /* ignore */
+    }
+    next(e);
+  } finally {
+    client.release();
   }
 });
 

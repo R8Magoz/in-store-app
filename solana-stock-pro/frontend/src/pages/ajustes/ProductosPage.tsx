@@ -18,12 +18,22 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Family, Product, Supplier, Unit } from '../../api/client';
-import { catalogueApi, settingsApi, userFacingApiError} from '../../api/client';
+import { catalogueApi, settingsApi, userFacingApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { Button } from '../../components/Button';
+import { Dialog } from '../../components/Dialog';
 import { Field } from '../../components/Field';
 import { ProductThumb } from '../../components/ProductThumb';
-import { COLOR_TOKENS } from '../admin/catalogo/colorTokens';
+
+const WEEKDAYS = [
+  { value: 0, label: 'Lunes' },
+  { value: 1, label: 'Martes' },
+  { value: 2, label: 'Miércoles' },
+  { value: 3, label: 'Jueves' },
+  { value: 4, label: 'Viernes' },
+  { value: 5, label: 'Sábado' },
+  { value: 6, label: 'Domingo' },
+];
 
 type SortableRowProps = {
   product: Product;
@@ -32,25 +42,45 @@ type SortableRowProps = {
   onMove: (id: string, dir: -1 | 1) => void;
 };
 
+function productMetaLine(p: Product): string {
+  const unit = p.unitAbrev || 'sin unidad';
+  const min = `mín. ${p.minStock ?? 0}`;
+  if (p.countFrequency === 'weekly') {
+    const day = WEEKDAYS.find((d) => d.value === (p.countWeekday ?? 0));
+    return `${unit} · ${min} · ${day?.label || 'Semanal'}`;
+  }
+  return `${unit} · ${min} · Diaria`;
+}
+
 function SortableProductRow({ product: p, selected, onEdit, onMove }: SortableRowProps) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver } = useSortable({
     id: p.id,
   });
   const style = {
-    transform: CSS.Transform.toString(transform),
+    transform: CSS.Transform.toString(
+      isDragging && transform ? { ...transform, scaleX: 1.02, scaleY: 1.02 } : transform,
+    ),
     transition,
-    opacity: isDragging ? 0.85 : 1,
-    zIndex: isDragging ? 1 : undefined,
+    opacity: isDragging ? 0.95 : 1,
+    zIndex: isDragging ? 2 : undefined,
   };
 
   return (
     <li
       ref={setNodeRef}
       style={style}
-      className="px-2 py-1 flex items-center gap-1 bg-sal"
+      className={`relative px-2 py-1 flex items-center gap-1 bg-sal rounded-xl ${
+        isDragging ? 'shadow-card ring-1 ring-border scale-[1.02]' : ''
+      }`}
       data-product-id={p.id}
       data-product-name={p.name}
     >
+      {isOver && !isDragging ? (
+        <span
+          aria-hidden="true"
+          className="absolute left-2 right-2 -top-px h-0.5 rounded-full bg-azulejo-strong"
+        />
+      ) : null}
       <button
         type="button"
         className="shrink-0 min-h-[var(--target-min)] min-w-[var(--target-min)] rounded-xl text-text-muted hover:bg-alpha-teja-7 cursor-grab active:cursor-grabbing touch-none"
@@ -66,10 +96,19 @@ function SortableProductRow({ product: p, selected, onEdit, onMove }: SortableRo
         className={`flex-1 text-left min-h-[var(--target-min)] px-2 rounded-xl ${selected ? 'bg-alpha-teja-7' : ''}`}
         onClick={() => onEdit(p.id)}
       >
-        <span className="block font-semibold text-text">{p.name}</span>
-        <span className="block text-sm text-text-muted">
-          {p.unitAbrev || 'sin unidad'} · {p.isActive === false ? 'inactivo' : 'activo'}
+        <span className="flex items-center gap-2">
+          <span className="block font-semibold text-text">{p.name}</span>
+          {!p.imgUrl ? (
+            <span
+              className="inline-flex items-center gap-1 text-xs font-semibold text-text-muted"
+              title="Sin foto"
+            >
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-pending-text" aria-hidden="true" />
+              Sin foto
+            </span>
+          ) : null}
         </span>
+        <span className="block text-sm text-text-muted">{productMetaLine(p)}</span>
       </button>
       <Button
         type="button"
@@ -92,16 +131,6 @@ function SortableProductRow({ product: p, selected, onEdit, onMove }: SortableRo
     </li>
   );
 }
-
-const WEEKDAYS = [
-  { value: 0, label: 'Lunes' },
-  { value: 1, label: 'Martes' },
-  { value: 2, label: 'Miércoles' },
-  { value: 3, label: 'Jueves' },
-  { value: 4, label: 'Viernes' },
-  { value: 5, label: 'Sábado' },
-  { value: 6, label: 'Domingo' },
-];
 
 type Draft = {
   name: string;
@@ -139,7 +168,6 @@ export default function ProductosPage() {
   const [products, setProducts] = useState<Product[] | null>(null);
   const [units, setUnits] = useState<Unit[]>([]);
   const [families, setFamilies] = useState<Family[]>([]);
-  const [allFamilies, setAllFamilies] = useState<Family[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft());
@@ -150,9 +178,9 @@ export default function ProductosPage() {
   const [busy, setBusy] = useState(false);
   const [hasMovements, setHasMovements] = useState(false);
   const [defaultMinStock, setDefaultMinStock] = useState('0');
-  const [familyName, setFamilyName] = useState('');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('activos');
+  const [unitConfirmOpen, setUnitConfirmOpen] = useState(false);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -172,7 +200,6 @@ export default function ProductosPage() {
           settingsApi.get(),
         ]);
       setProducts(rows);
-      setAllFamilies(f);
       setUnits(u.filter((x) => x.isActive));
       setFamilies(f.filter((x) => x.isActive));
       setSuppliers(s.filter((x) => x.isActive));
@@ -279,8 +306,7 @@ export default function ProductosPage() {
     }
   }
 
-  async function onSave(e: FormEvent) {
-    e.preventDefault();
+  async function persistSave() {
     setBusy(true);
     setErr('');
     setToast('');
@@ -308,17 +334,29 @@ export default function ProductosPage() {
       if (selectedId) {
         await catalogueApi.patchProduct(selectedId, body);
         setToast('Producto guardado');
+        setOriginalUnitId(draft.unitBaseId);
       } else {
         const { product } = await catalogueApi.createProduct(body);
         setSelectedId(product.id);
         setToast('Producto creado');
       }
+      setUnitConfirmOpen(false);
       await load();
     } catch (ex) {
       setErr(userFacingApiError(ex, 'No se pudo guardar'));
+      setUnitConfirmOpen(false);
     } finally {
       setBusy(false);
     }
+  }
+
+  async function onSave(e: FormEvent) {
+    e.preventDefault();
+    if (showUnitChangeHint) {
+      setUnitConfirmOpen(true);
+      return;
+    }
+    await persistSave();
   }
 
   async function persistOrder(next: Product[]) {
@@ -379,8 +417,17 @@ export default function ProductosPage() {
     await persistOrder(next);
   }
 
+  const unitHint = unitLocked
+    ? 'Esta unidad no se puede cambiar porque el producto ya tiene movimientos de stock.'
+    : policy.testMode && hasMovements
+      ? 'Las cantidades anteriores quedarán en la unidad antigua.'
+      : undefined;
+
   const formPanel = (
-    <form className="card space-y-3 h-full overflow-y-auto" onSubmit={onSave}>
+    <form
+      className="card space-y-3 h-full overflow-y-auto lg:sticky lg:top-4 lg:self-start"
+      onSubmit={(e) => void onSave(e)}
+    >
       <div className="flex items-center gap-2 lg:hidden">
         <button
           type="button"
@@ -396,9 +443,14 @@ export default function ProductosPage() {
 
       <div className="space-y-2">
         {draft.imgUrl ? (
-          <ProductThumb name={draft.name || 'P'} imgUrl={draft.imgUrl} sizeClass="w-full max-h-48 h-48" textClass="text-4xl" />
+          <ProductThumb
+            name={draft.name || 'P'}
+            imgUrl={draft.imgUrl}
+            sizeClass="w-40 h-40"
+            textClass="text-4xl"
+          />
         ) : (
-          <p className="text-base text-text-muted border border-dashed border-border rounded-xl p-6 text-center">
+          <p className="w-40 h-40 text-base text-text-muted border border-dashed border-border rounded-xl flex items-center justify-center text-center px-2">
             Sin foto
           </p>
         )}
@@ -455,15 +507,7 @@ export default function ProductosPage() {
         value={draft.unitBaseId}
         onChange={(e) => setDraft((d) => ({ ...d, unitBaseId: e.target.value }))}
         disabled={unitLocked}
-        hint={
-          unitLocked
-            ? 'Esta unidad no se puede cambiar porque el producto ya tiene movimientos de stock.'
-            : showUnitChangeHint
-              ? 'Si la unidad es incorrecta y ya hay movimientos: crea un producto nuevo con la unidad correcta, copia mínimos/proveedor y desactiva el antiguo. No reescribimos el historial.'
-              : policy.testMode && hasMovements
-                ? 'Las cantidades anteriores quedarán en la unidad antigua.'
-                : undefined
-        }
+        hint={unitHint}
       >
         <option value="">Elegir unidad</option>
         {units.map((u) => (
@@ -472,6 +516,16 @@ export default function ProductosPage() {
           </option>
         ))}
       </Field>
+
+      {showUnitChangeHint ? (
+        <div
+          className="rounded-xl border border-pending-text/40 bg-pending-bg px-3 py-2 text-sm text-pending-text"
+          role="alert"
+        >
+          Si la unidad es incorrecta y ya hay movimientos: crea un producto nuevo con la unidad
+          correcta, copia mínimos/proveedor y desactiva el antiguo. No reescribimos el historial.
+        </div>
+      ) : null}
 
       <Field
         id="producto-min"
@@ -614,7 +668,7 @@ export default function ProductosPage() {
             ))}
           </div>
 
-          <div className="card p-0 overflow-hidden max-h-[70vh] overflow-y-auto">
+          <div className="card p-0 overflow-hidden">
             {!products ? (
               <p className="px-4 py-3 text-text-muted">Cargando…</p>
             ) : groups.length === 0 ? (
@@ -676,79 +730,32 @@ export default function ProductosPage() {
         </div>
 
         {formOpen ? (
-          <div className="fixed inset-0 z-50 min-h-dvh overflow-y-auto bg-harina p-4 pt-[max(1rem,env(safe-area-inset-top))] lg:static lg:z-auto lg:min-h-0 lg:overflow-visible lg:bg-transparent lg:p-0">
+          <div className="fixed inset-0 z-50 min-h-dvh overflow-y-auto bg-harina p-4 pt-[max(1rem,env(safe-area-inset-top))] lg:static lg:z-auto lg:min-h-0 lg:overflow-visible lg:bg-transparent lg:p-0 lg:self-start">
             {formPanel}
           </div>
         ) : null}
       </div>
 
-      <section
-        className={`card space-y-3 ${formOpen ? 'max-lg:hidden' : ''}`}
-        aria-labelledby="productos-familias"
+      <Dialog
+        open={unitConfirmOpen}
+        title="¿Cambiar la unidad de conteo?"
+        onClose={() => (!busy ? setUnitConfirmOpen(false) : undefined)}
+        destructive
+        secondaryAction={{
+          label: 'Cancelar',
+          onClick: () => setUnitConfirmOpen(false),
+        }}
+        primaryAction={{
+          label: 'Guardar igual',
+          loading: busy,
+          onClick: () => void persistSave(),
+        }}
       >
-        <h2 id="productos-familias" className="text-lg font-semibold text-text">
-          Familias
-        </h2>
-        <ul className="divide-y divide-border-light border border-border rounded-xl overflow-hidden">
-          {allFamilies.map((f) => (
-            <li key={f.id} className="flex flex-wrap items-center gap-2 px-3 py-2 min-h-[var(--target-min)]">
-              <span className="flex-1 text-sm font-semibold text-text">
-                {f.name}
-                {f.isActive === false ? ' · inactiva' : ''}
-              </span>
-              {f.isActive !== false ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await catalogueApi.patchFamily(f.id, { isActive: false });
-                      await load();
-                    } catch (e) {
-                      setErr(userFacingApiError(e, 'No se pudo desactivar'));
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  Desactivar
-                </Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
-          <Field
-            id="nueva-familia-nombre"
-            label="Nombre"
-            value={familyName}
-            onChange={(e) => setFamilyName(e.target.value)}
-          />
-          <Button
-            type="button"
-            loading={busy}
-            onClick={async () => {
-              if (!familyName.trim()) return;
-              setBusy(true);
-              try {
-                await catalogueApi.createFamily({
-                  name: familyName.trim(),
-                  colorToken: COLOR_TOKENS[0]?.value || 'oliva',
-                });
-                setFamilyName('');
-                await load();
-              } catch (e) {
-                setErr(userFacingApiError(e, 'No se pudo crear la familia'));
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            Añadir familia
-          </Button>
-        </div>
-      </section>
+        <p>
+          Este producto ya tiene movimientos. Las cantidades anteriores quedarán en la unidad antigua.
+          Si la unidad es incorrecta, mejor crea un producto nuevo y desactiva este.
+        </p>
+      </Dialog>
     </div>
   );
 }

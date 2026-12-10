@@ -28,6 +28,7 @@ const ACTIONS = {
   SUPPLIER_CREATED: 'supplier_created',
   SUPPLIER_UPDATED: 'supplier_updated',
   SUPPLIER_DEACTIVATED: 'supplier_deactivated',
+  SUPPLIER_MERGED: 'supplier_merged',
   PRODUCT_CREATED: 'product_created',
   PRODUCT_UPDATED: 'product_updated',
   PRODUCT_DEACTIVATED: 'product_deactivated',
