@@ -19,9 +19,11 @@ async function expectOneLine(locator: Locator, label: string) {
   const m = await locator.evaluate((el) => {
     const cs = getComputedStyle(el);
     const lineHeight = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
-    return { height: el.getBoundingClientRect().height, lineHeight, rects: el.getClientRects().length };
+    // An inline element with children has one rect per fragment; count distinct line tops instead.
+    const tops = new Set(Array.from(el.getClientRects(), (r) => Math.round(r.top)));
+    return { height: el.getBoundingClientRect().height, lineHeight, lines: tops.size };
   });
-  expect(m.rects, `${label}: line boxes`).toBe(1);
+  expect(m.lines, `${label}: lines`).toBe(1);
   expect(m.height, `${label}: height ${m.height} vs line height ${m.lineHeight}`).toBeLessThanOrEqual(m.lineHeight + 1);
 }
 
