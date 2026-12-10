@@ -365,7 +365,27 @@
     padding: var(--space-4);
   }
 
-  /* Conteo sticky CTA when incomplete: neutral + muted text, contrast ≥4.5:1. */
+  /* Conteo bottom bar: 4px progress line + 60px row = 64px; phone 4 + 68 = 72px, plus safe area.
+     The only sticky element besides the app header. */
+  .conteo-bar {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .conteo-bar__row {
+    min-height: 60px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  @media (max-width: 599px) {
+    .conteo-bar__row {
+      min-height: 68px;
+    }
+  }
+  /* List padding so nothing hides behind the bar (room for the offline line too). */
+  .conteo-bar-pad {
+    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
+  }
+
+  /* Conteo "Revisar y enviar" while compulsory products are missing: neutral + muted text, contrast ≥4.5:1. */
   .btn-conteo-faltan:disabled {
     opacity: 1;
     background: var(--color-surface-warm);
