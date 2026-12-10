@@ -1,0 +1,8 @@
+# Fixture: the pattern this check exists for (old render.yaml). Must be flagged.
+services:
+  - type: web
+    envVars:
+      - key: INITIAL_ADMIN_EMAIL
+        sync: false
+      - key: INITIAL_ADMIN_PASSWORD
+        value: "0000"
