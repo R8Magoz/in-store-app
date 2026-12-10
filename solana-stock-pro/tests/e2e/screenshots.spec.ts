@@ -310,10 +310,72 @@ test('design review screenshot set', async ({ page, context }) => {
   await expect(page.getByRole('heading', { name: 'Conteo enviado' })).toBeVisible({ timeout: 20_000 });
   await shot(page, '04-conteo-enviado', 'confirmation', { note: 'Conteo enviado confirmation' });
 
+  // ── 04b Conteo sin enviar de otro día (notice) ─────────────────────────
+  // Plant an open session from yesterday with 3 confirmed products.
+  {
+    const pg = await import('pg');
+    const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
+    const { rows } = await pool.query(
+      `INSERT INTO count_sessions (status, started_at)
+       VALUES ('abierto', now() - interval '1 day') RETURNING id`,
+    );
+    await pool.query(
+      `INSERT INTO count_lines (session_id, product_id, counted_qty, reviewed, reviewed_at)
+       SELECT $1, p.id, 2, TRUE, now() FROM products p
+       WHERE p.name IN ('Harina de fuerza', 'Sal', 'Azúcar')`,
+      [rows[0].id],
+    );
+    await pool.end();
+  }
+  await page.evaluate(() => sessionStorage.removeItem('solana.conteo.oldSessionAccepted'));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Conteo sin enviar' })).toBeVisible({ timeout: 20_000 });
+  await shot(page, '04-conteo-sin-enviar', 'aviso', {
+    note: 'Open count from a previous day: notice with Empezar el conteo de hoy / Enviar el del …',
+  });
+  // "Enviar el del …" opens Revisar; back on Conteo the old session keeps its own title.
+  await page.getByRole('button', { name: /^Enviar el del / }).click();
+  await expect(page.getByRole('heading', { name: 'Revisar y enviar' })).toBeVisible({ timeout: 15_000 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /^Conteo del (?!día)/ })).toBeVisible({ timeout: 20_000 });
+  await shot(page, '02-conteo', 'sesion-anterior', {
+    note: 'Inside an old session: title "Conteo del <día>", header date is today',
+    fullPage: false,
+  });
+  // Back to the notice, then "Empezar el conteo de hoy".
+  await page.evaluate(() => sessionStorage.removeItem('solana.conteo.oldSessionAccepted'));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Conteo sin enviar' })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Empezar el conteo de hoy' }).click();
+  await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 20_000 });
+  await shot(page, '04-conteo-sin-enviar', 'empezado-hoy', {
+    note: 'After Empezar el conteo de hoy: new count for today',
+    fullPage: false,
+  });
+  // Restore the earlier state (today's count already sent) for the rest of the flow.
+  {
+    const pg = await import('pg');
+    const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
+    await pool.query(`UPDATE count_sessions SET status = 'cancelado' WHERE status = 'abierto'`);
+    await pool.end();
+  }
+
   // ── 05 Historial ────────────────────────────────────────────────────────
   await page.goto('/historial');
   await expect(page.getByRole('heading', { name: 'Historial' })).toBeVisible();
-  await shot(page, '05-historial', 'list', { note: 'Historial collapsed list' });
+  await shot(page, '05-historial', 'list', { note: 'Historial collapsed list (includes an Abandonado count)' });
+  const abandonedCard = page
+    .locator('li[data-session-id]')
+    .filter({ has: page.getByText('Abandonado', { exact: true }) })
+    .first();
+  if (await abandonedCard.count()) {
+    await abandonedCard.getByRole('button').first().click();
+    await expect(abandonedCard.getByText('No se envió', { exact: false })).toBeVisible({ timeout: 10_000 });
+    await shot(page, '05-historial', 'detail-abandonado', { note: 'Historial: Abandonado badge and detail' });
+    await abandonedCard.getByRole('button').first().click();
+  } else {
+    gaps.push('05-historial detail-abandonado: no Abandonado session in list');
+  }
   const correctedCard = page
     .locator('li[data-session-id]')
     .filter({ has: page.getByText('Corregido') })
@@ -337,7 +399,9 @@ test('design review screenshot set', async ({ page, context }) => {
   {
     const pg = await import('pg');
     const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
-    await pool.query(`UPDATE count_sessions SET status = 'cancelado' WHERE status = 'cerrado'`);
+    await pool.query(
+      `UPDATE count_sessions SET status = 'cancelado' WHERE status IN ('cerrado', 'abandonado')`,
+    );
     await pool.end();
   }
   await page.reload();
