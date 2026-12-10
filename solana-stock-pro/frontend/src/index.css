@@ -495,6 +495,36 @@
     object-fit: contain;
   }
 
+  /*
+   * Conteo info line: the supplier is the last item and is never allowed to add a line.
+   * The box takes the space left on the current line (flex-basis 0) and is one line tall.
+   * A zero-width first item makes the name wrap onto the box's second line when it does
+   * not fit, where overflow hides it whole. No JavaScript per card.
+   */
+  .conteo-info-supplier {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    height: 1.25rem;
+    height: 1lh;
+    overflow: hidden;
+  }
+
+  .conteo-info-supplier::before {
+    content: '';
+    width: 0;
+    /* Full line height, so a wrapped name lands below the visible line. */
+    height: 1.25rem;
+    height: 1lh;
+  }
+
+  .conteo-info-supplier > span {
+    flex: none;
+    white-space: nowrap;
+  }
+
   /* App header logo: no padding, 36px tall (32px below 640px), keeps its aspect ratio. */
   .logo-header {
     display: inline-flex;
