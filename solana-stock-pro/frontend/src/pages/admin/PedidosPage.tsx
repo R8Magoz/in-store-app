@@ -80,7 +80,7 @@ export default function PedidosPage() {
     return (
       <div className="space-y-4 max-w-3xl">
         <Button variant="secondary" onClick={() => setSelected(null)}>
-          ← Volver
+          Volver
         </Button>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -118,7 +118,7 @@ export default function PedidosPage() {
                   <td className="px-3 py-2">
                     <p className="font-semibold text-text">{line.productName}</p>
                     <p className="text-xs text-text-muted">
-                      {line.purchaseFormat || '—'}
+                      {line.purchaseFormat || 'Sin formato'}
                       {line.supplierSku ? ` · ${line.supplierSku}` : ''}
                     </p>
                   </td>

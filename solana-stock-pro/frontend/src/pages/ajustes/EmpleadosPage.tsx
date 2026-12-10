@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import type { Employee } from '../../api/client';
 import { employeesApi, userFacingApiError } from '../../api/client';
@@ -193,7 +194,11 @@ export default function EmpleadosPage() {
                 <span className="text-base font-semibold text-text">
                   Desactivados ({inactive.length})
                 </span>
-                <span aria-hidden="true">{inactiveOpen ? '▾' : '▸'}</span>
+                {inactiveOpen ? (
+                  <ChevronDown size={20} strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <ChevronRight size={20} strokeWidth={1.75} aria-hidden="true" />
+                )}
               </button>
               {inactiveOpen ? (
                 <ul className="divide-y divide-border-light border-t border-border-light">

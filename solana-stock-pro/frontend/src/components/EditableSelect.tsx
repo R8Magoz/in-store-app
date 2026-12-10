@@ -16,7 +16,7 @@ export function EditableSelect({
   onChange,
   options,
   className = '',
-  emptyLabel = '—',
+  emptyLabel = 'Ninguno',
   displayLabel,
 }: Props) {
   if (!editing) {

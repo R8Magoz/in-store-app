@@ -22,7 +22,7 @@ export function EditableText({
   as: Tag = 'p',
 }: Props) {
   if (!editing) {
-    return <Tag className={className}>{value || '—'}</Tag>;
+    return <Tag className={className}>{value || 'Sin dato'}</Tag>;
   }
   const shared = 'inp';
   if (multiline) {

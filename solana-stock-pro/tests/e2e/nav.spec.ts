@@ -70,15 +70,15 @@ test.describe('nav shell', () => {
     await page.locator('#encargado-email').fill(adminEmail);
     await page.locator('#encargado-clave').fill(adminPassword);
     await page.getByRole('button', { name: 'Entrar como encargado' }).click();
-    await expect(page.getByText(/Ajustes · Modo encargado:/)).toBeVisible();
+    await expect(page.getByText(/^Modo encargado: .+, (\d+ min|expira ya)$/)).toBeVisible();
     await expect(page).toHaveURL(/\/ajustes\/productos\/?$/);
     await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('link', { name: 'Usuarios' }).click();
     await expect(page).toHaveURL(/\/ajustes\/usuarios\/?$/);
     await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Oficina' })).toHaveCount(0);
-    await expect(page.getByText(/Ajustes · Modo encargado:/)).toBeVisible();
+    await expect(page.getByText(/^Modo encargado: .+, (\d+ min|expira ya)$/)).toBeVisible();
 
-    await page.getByRole('button', { name: '← Volver al conteo' }).click();
+    await page.getByRole('button', { name: 'Volver al conteo' }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
     await page.getByRole('link', { name: 'Ajustes' }).click();

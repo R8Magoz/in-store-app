@@ -49,6 +49,24 @@ Use `logo.png` only. Place on **sal**, **sol**, or **oliva** backgrounds only. N
 - Spanish only in UI. Short, direct. No English words.
 - Never: "exclusivo", "auténtico", "honesto", "cercano". Explain, don't impress.
 
+## Reglas de texto
+
+These apply to every UI string, API error message, email, export file content and `backend/src/content/menu-v4.json`.
+
+- **No em dash or en dash.** Rewrite with a comma, a colon or "de ... a ...". Examples: "Stock: acceso interno", "del 7 nov 2026 al 6 dic 2026", "Conteo bajo mínimo, 6 dic".
+- **No arrow characters** (left, right, up and down arrows, small triangles, guillemets, or `->`). A back button says only "Volver al conteo" or "Volver a la lista". Direction and disclosure use Lucide icons (`ArrowLeft`, `ArrowUp`, `ArrowDown`, `ChevronDown`, `ChevronRight`, `ChevronUp`) with `aria-hidden="true"`. Quote names with “…”.
+- **Changes read "de X a Y unidad":** "de 12 a 2 kg". A previous value reads "antes: 8 kg".
+- **Empty values are words, not a dash:** "Sin dato", "Sin nombre", "Sin fecha", "Ninguno".
+- **Cerrar sesión** is the label for ending the tablet session, in the menu, the dialog title and the confirm button.
+- **Enforced in CI:** `npm run check` runs `scripts/check-copy.mjs`. It scans string literals and JSX text in `frontend/src/**/*.{ts,tsx}`, `backend/src/**/*.js` and `menu-v4.json`, prints `file:line` for every hit and fails. Comments, tests and `console.*` lines are exempt; a line can opt out with a `copy-check: allow` comment only when the text never reaches a person.
+
+## App header
+
+- Conteo, Historial and Ajustes headers use the same inner container as the page content (`max-w-*` and `px-4`). The logo's left edge lines up with the page title; the gear's right edge lines up with the cards' right edge.
+- Logo 36px tall on tablet and desktop, 32px below 640px, aspect ratio kept, no padding around the image (`SolanaLogo variant="header"`).
+- Logo, segmented control and gear sit on one line, vertically centred. The gear is a 44×44 icon button with a 24px icon.
+- Ajustes header: line 1 is the plain title "Ajustes" (not a link, nothing after it). Line 2, muted 14px, is the person's name, or "Modo encargado: {nombre}, 10 min" with the time left. No "·" in this header. "Volver al conteo" (with `ArrowLeft`) sits at the right edge of the same container.
+
 ## Component metrics (solana-auth)
 
 - Card: radius 11px, pad 14px, shadow `0 1px 4px rgba(0,0,0,.06)`

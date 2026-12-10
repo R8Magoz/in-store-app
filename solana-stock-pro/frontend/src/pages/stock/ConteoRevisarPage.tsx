@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { CountLine, Employee, StockProduct } from '../../api/client';
@@ -210,8 +210,9 @@ export default function ConteoRevisarPage() {
   return (
     <div className="space-y-4 max-w-2xl pb-28">
       <div>
-        <Link to="/" className="text-base font-semibold text-link">
-          ← Volver al conteo
+        <Link to="/" className="inline-flex items-center gap-1.5 min-h-[var(--target-min)] text-base font-semibold text-link">
+          <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
+          Volver al conteo
         </Link>
         <h1 className="text-2xl text-text mt-2">Revisar y enviar</h1>
         <p className="text-base text-text-muted mt-1">
@@ -306,10 +307,11 @@ export default function ConteoRevisarPage() {
                     {belowMin ? <Badge tone="pending">Bajo mínimo</Badge> : null}
                     {isUnusual ? (
                       <Badge tone="pending">
-                        Valor inusual: antes{' '}
-                        <span className="tabular-nums whitespace-nowrap">
-                          {fmtQty(p.lastCountedQty ?? 0)}
-                          {unit ? ` ${unit}` : ''}
+                        <span>
+                          {'Valor inusual, antes: '}
+                          <span className="tabular-nums whitespace-nowrap">
+                            {`${fmtQty(p.lastCountedQty ?? 0)}${unit ? ` ${unit}` : ''}`}
+                          </span>
                         </span>
                       </Badge>
                     ) : null}

@@ -513,7 +513,7 @@ function ProductDetail({
             onBack();
           }}
         >
-          ← Volver
+          Volver
         </SolanaButton>
         {!editing && (
           <>
@@ -754,7 +754,7 @@ function ProductDetail({
                       ) : (
                         link.supplierName ||
                         suppliers.find((s) => s.id === link.supplierId)?.name ||
-                        '—'
+                        'Sin dato'
                       )}
                     </td>
                     <td className="px-3 py-2">
@@ -772,7 +772,7 @@ function ProductDetail({
                           }
                         />
                       ) : (
-                        link.purchaseFormat || '—'
+                        link.purchaseFormat || 'Sin dato'
                       )}
                     </td>
                     <td className="px-3 py-2">
@@ -816,7 +816,7 @@ function ProductDetail({
                           }
                         />
                       ) : (
-                        link.price ?? '—'
+                        link.price ?? 'Sin dato'
                       )}
                     </td>
                     <td className="px-3 py-2">
@@ -857,7 +857,7 @@ function ProductDetail({
                           }
                         />
                       ) : (
-                        link.supplierSku || '—'
+                        link.supplierSku || 'Sin dato'
                       )}
                     </td>
                     {editing && (

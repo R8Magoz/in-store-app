@@ -122,12 +122,12 @@ test.describe('Productos reorder (dnd-kit)', () => {
     await page.waitForTimeout(100);
     await page.keyboard.press('ArrowDown');
     await page.waitForTimeout(100);
-    await page.keyboard.press('Space');
-
+    // Listen before the drop: the PUT can answer before a listener added afterwards.
     const reordered = page.waitForResponse(
       (res) => res.url().includes('/api/products/order') && res.request().method() === 'PUT' && res.ok(),
       { timeout: 8_000 },
     );
+    await page.keyboard.press('Space');
     // If dnd-kit keyboard did not persist (focus quirks), ↑↓ fallback is still keyboard-accessible.
     try {
       await reordered;

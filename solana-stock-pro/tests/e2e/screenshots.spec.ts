@@ -85,7 +85,13 @@ async function shot(
   state: string,
   opts: { fullPage?: boolean; clip?: Locator; note?: string } = {},
 ) {
-  if (onlyPrefixes.length && !onlyPrefixes.some((p) => screen.startsWith(p))) return;
+  if (onlyPrefixes.length && !onlyPrefixes.some((p) => screen.startsWith(p))) {
+    // Leave the page in the same state as a captured shot (laptop viewport), so a filtered
+    // run follows the same flow as a full one.
+    const laptop = VIEWPORTS[VIEWPORTS.length - 1];
+    await page.setViewportSize({ width: laptop.width, height: laptop.height });
+    return;
+  }
   for (const vp of VIEWPORTS) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.waitForTimeout(120);
@@ -330,6 +336,15 @@ test('design review screenshot set', async ({ page, context }) => {
   });
   if (await page.getByText(/Valor inusual|Bajo mínimo|Revisa estos productos/i).first().isVisible().catch(() => false)) {
     await shot(page, '03-revisar-enviar', 'unusual-value', { note: 'Revisar flagged list (bajo mínimo / inusual)' });
+    const antesRow = page.locator('li').filter({ hasText: /antes: / }).first();
+    if (await antesRow.isVisible().catch(() => false)) {
+      await shot(page, '16-cabecera-textos', 'revisar-antes', {
+        clip: antesRow,
+        note: 'Revisar: previous value reads "antes: N kg"',
+      });
+    } else {
+      gaps.push('16-cabecera-textos revisar-antes: no "Valor inusual" row');
+    }
   } else {
     gaps.push('03-revisar-enviar unusual-value: flagged section not shown');
     await shot(page, '03-revisar-enviar', 'unusual-value', { note: 'Revisar page (flagged warning not triggered)' });
@@ -463,6 +478,15 @@ test('design review screenshot set', async ({ page, context }) => {
     await shot(page, '05-historial', 'detail-corrections', {
       note: 'Historial expanded detail with Correcciones',
     });
+    const cambios = detailCard.locator('[aria-label="Cambios desde el conteo anterior"]');
+    if (await cambios.isVisible().catch(() => false)) {
+      await shot(page, '16-cabecera-textos', 'historial-cambios', {
+        clip: cambios,
+        note: 'Historial "Cambios desde el conteo anterior": phone line reads "de X a Y kg", wide layout in columns',
+      });
+    } else {
+      gaps.push('16-cabecera-textos historial-cambios: Cambios section not shown');
+    }
   } else {
     gaps.push('05-historial detail: no sessions in list');
   }
@@ -778,14 +802,14 @@ test('design review screenshot set', async ({ page, context }) => {
   await shot(page, '13-ajustes-exportar', 'invalid-range', { note: 'Exportar invalid range ErrorState' });
 
   // ── 14 Cerrar sesión dialog ─────────────────────────────────────────────
-  await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('button', { name: 'Cerrar sesión de la tablet' }).click().catch(async () => {
+  await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('button', { name: 'Cerrar sesión', exact: true }).click().catch(async () => {
     const menu = page.getByRole('button', { name: 'Elegir sección de Ajustes' });
     if (await menu.isVisible()) await menu.click();
-    await page.getByRole('button', { name: 'Cerrar sesión de la tablet' }).first().click();
+    await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).first().click();
   });
   await expect(page.getByRole('dialog')).toBeVisible({ timeout: 8_000 });
-  await shot(page, '14-cerrar-sesion-tablet', 'confirm-dialog', {
-    note: 'Cerrar sesión de la tablet confirmation Dialog',
+  await shot(page, '14-cerrar-sesion', 'confirm-dialog', {
+    note: 'Cerrar sesión confirmation Dialog (title, Cancelar, Cerrar sesión)',
     fullPage: false,
   });
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
@@ -842,6 +866,57 @@ test('design review screenshot set', async ({ page, context }) => {
     fullPage: false,
   });
   await page.unroute('**/api/health');
+
+  // ── 16 Cabecera y textos ────────────────────────────────────────────────
+  {
+    const shotPhone = async (state: string, note: string) => {
+      if (onlyPrefixes.length && !onlyPrefixes.some((p) => '16-cabecera-textos'.startsWith(p))) return;
+      const file = `16-cabecera-textos--${state}--phone.png`;
+      await page.screenshot({ path: path.join(outDir, file), fullPage: false });
+      indexLines.push(`| \`${file}\` | ${note} |`);
+    };
+    // Tienda session: Conteo header, then Modo encargado in Ajustes.
+    await logoutViaUi(page);
+    await login(page, userEmail, userPassword);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 20_000 });
+    await shot(page, '16-cabecera-textos', 'conteo-cabecera', {
+      fullPage: false,
+      note: 'Conteo header: logo 36px (32px on phone) aligned with the title, gear 44×44 aligned with the cards',
+    });
+
+    await page.goto('/ajustes');
+    await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible({ timeout: 15_000 });
+    await page.locator('#encargado-email').fill(adminEmail);
+    await page.locator('#encargado-clave').fill(adminPassword);
+    await page.getByRole('button', { name: 'Entrar como encargado' }).click();
+    await expect(page).toHaveURL(/\/ajustes\/productos/, { timeout: 15_000 });
+    await expect(page.getByText(/^Modo encargado: .+, (\d+ min|expira ya)$/)).toBeVisible({ timeout: 15_000 });
+    await shot(page, '16-cabecera-textos', 'ajustes-modo-encargado', {
+      clip: page.locator('header').first(),
+      note: 'Ajustes header in Modo encargado: "Ajustes" / "Modo encargado: {nombre}, N min", Volver al conteo',
+    });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.getByRole('button', { name: 'Elegir sección de Ajustes' }).click();
+    await expect(page.getByRole('listbox')).toBeVisible();
+    await shotPhone('menu-sesion-abierto', 'Ajustes session menu open (phone): last item "Cerrar sesión"');
+    await page.getByRole('listbox').getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 8_000 });
+    await shotPhone('dialogo-cerrar-sesion', 'Cerrar sesión dialog opened from the phone menu');
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
+
+    // Admin login: Ajustes header shows the name only.
+    await logoutViaUi(page);
+    await login(page, adminEmail, adminPassword);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/ajustes/productos');
+    await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible({ timeout: 15_000 });
+    await shot(page, '16-cabecera-textos', 'ajustes-admin', {
+      clip: page.locator('header').first(),
+      note: 'Ajustes header for an admin: "Ajustes" / name, Volver al conteo',
+    });
+  }
 
   // Write INDEX + zip
   indexLines.push('', '## Copiar lista (sample)', '', '```', copiarListaSample || '(vacío — no se pudo leer el portapapeles)', '```', '');

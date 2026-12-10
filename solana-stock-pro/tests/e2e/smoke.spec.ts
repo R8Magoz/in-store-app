@@ -55,7 +55,7 @@ test.describe('smoke', () => {
     await expect(page.getByRole('link', { name: 'Ajustes' })).toBeVisible();
     await page.getByRole('link', { name: 'Ajustes' }).click();
     await expect(page).toHaveURL(/\/ajustes\/productos\/?$/);
-    await expect(page.getByText(/^Ajustes ·/)).toBeVisible();
+    await expect(page.getByTestId('ajustes-header-title').getByText('Ajustes', { exact: true })).toBeVisible();
     await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('link', { name: 'Usuarios' }).click();
     await expect(page).toHaveURL(/\/ajustes\/usuarios\/?$/);
     await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();

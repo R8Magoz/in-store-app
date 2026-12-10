@@ -40,7 +40,7 @@ export default function BrandKitPage() {
     <div className="min-h-screen bg-harina text-text px-4 py-8">
       <div className="max-w-4xl mx-auto space-y-10 pb-24">
         <header className="space-y-2">
-          <h1 className="text-2xl font-semibold font-mono">Guía de marca — Solana Stock</h1>
+          <h1 className="text-2xl font-semibold font-mono">Guía de marca: Solana Stock</h1>
           <p className="text-base text-text-muted">
             WP0 foundations. Cuerpo proporcional, mono solo en cantidades y el logo.
           </p>

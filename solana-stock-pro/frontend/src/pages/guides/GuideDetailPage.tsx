@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useBlocker, useParams } from 'react-router-dom';
 import type { Guide, GuideIngredient, GuideStep, GuideVideo, Unit } from '../../api/client';
@@ -266,7 +267,7 @@ export default function GuideDetailPage({ basePath }: Props) {
     return (
       <div className="space-y-4">
         <Link to={basePath} className="text-sm font-semibold text-teja hover:underline">
-          ← Volver al listado
+          Volver al listado
         </Link>
         <p className="text-rejected-text text-sm">{err}</p>
       </div>
@@ -283,7 +284,7 @@ export default function GuideDetailPage({ basePath }: Props) {
     <div className={`space-y-6 ${editing ? 'pb-28' : 'pb-8'}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <Link to={basePath} className="text-sm font-semibold text-teja hover:underline">
-          ← Volver al listado
+          Volver al listado
         </Link>
         {isAdmin && !editing && (
           <div className="flex flex-wrap gap-2">
@@ -531,7 +532,7 @@ export default function GuideDetailPage({ basePath }: Props) {
                       }
                       className="rounded-lg border border-border px-2 py-1.5 text-sm min-h-[40px]"
                     >
-                      <option value="">—</option>
+                      <option value="">Ninguna</option>
                       {units.map((u) => (
                         <option key={u.id} value={u.id}>
                           {u.abrev}
@@ -570,7 +571,7 @@ export default function GuideDetailPage({ basePath }: Props) {
                       {ing.unit?.abrev ? ` ${ing.unit.abrev}` : ''}
                     </span>{' '}
                     {ing.productName || ing.freeTextName}
-                    {ing.notes ? <span className="text-text-muted"> — {ing.notes}</span> : null}
+                    {ing.notes ? <span className="text-text-muted">, {ing.notes}</span> : null}
                   </p>
                 )}
               </li>
@@ -759,11 +760,11 @@ function StepCard({
         <p className="text-[11px] font-bold uppercase tracking-wider text-teja">Paso {index + 1}</p>
         {editing && (
           <div className="flex flex-wrap gap-1">
-            <SolanaButton variant="ghost" className="!min-h-[36px] !text-xs !px-2" onClick={onMoveUp}>
-              ↑
+            <SolanaButton variant="ghost" className="!min-h-[36px] !text-xs !px-2" onClick={onMoveUp} aria-label="Subir">
+              <ArrowUp size={16} strokeWidth={1.75} aria-hidden="true" />
             </SolanaButton>
-            <SolanaButton variant="ghost" className="!min-h-[36px] !text-xs !px-2" onClick={onMoveDown}>
-              ↓
+            <SolanaButton variant="ghost" className="!min-h-[36px] !text-xs !px-2" onClick={onMoveDown} aria-label="Bajar">
+              <ArrowDown size={16} strokeWidth={1.75} aria-hidden="true" />
             </SolanaButton>
             <SolanaButton variant="ghost" className="!min-h-[36px] !text-xs !px-2" onClick={onRemove}>
               Quitar

@@ -42,7 +42,7 @@ test.describe('design review P0', () => {
     await page.goto('/ajustes');
     await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Cambiar contraseña' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Cerrar sesión de la tablet' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Cerrar sesión', exact: true })).toHaveCount(0);
     await shot(page, '06-modo-encargado-only', { width: 375, height: 812 });
     await shot(page, '06-modo-encargado-only', { width: 1024, height: 768 });
   });

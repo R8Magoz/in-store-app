@@ -494,6 +494,25 @@
     max-width: 140px;
     object-fit: contain;
   }
+
+  /* App header logo: no padding, 36px tall (32px below 640px), keeps its aspect ratio. */
+  .logo-header {
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+  }
+
+  .logo-header img {
+    display: block;
+    height: 36px;
+    width: auto;
+  }
+
+  @media (max-width: 639px) {
+    .logo-header img {
+      height: 32px;
+    }
+  }
 }
 
 /* Unlayered so this beats Tailwind utilities (animate-pulse, animate-spin). */

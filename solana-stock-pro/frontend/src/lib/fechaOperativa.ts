@@ -94,8 +94,8 @@ export function formatExportDay(ymd: string) {
     .toLowerCase();
 }
 
-/** "7 nov 2026 – 6 dic 2026" for the Exportar summary line. */
+/** "del 7 nov 2026 al 6 dic 2026" for the Exportar summary line. */
 export function formatExportRangeSummary(desde: string, hasta: string) {
   if (!desde || !hasta) return '';
-  return `${formatExportDay(desde)} – ${formatExportDay(hasta)}`;
+  return `del ${formatExportDay(desde)} al ${formatExportDay(hasta)}`;
 }

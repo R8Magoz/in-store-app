@@ -11,7 +11,7 @@ import {
 import { diaYNumero, isPreviousMadridDay } from '../../lib/fechaOperativa';
 
 function fmtClosedAt(iso: string | null) {
-  if (!iso) return '—';
+  if (!iso) return 'Sin fecha';
   return new Date(iso).toLocaleString('es-ES', {
     day: 'numeric',
     month: 'short',

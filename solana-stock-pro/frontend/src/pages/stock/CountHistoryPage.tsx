@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { CountCorrection, CountLine, CountSession, DiscardedCorrection } from '../../api/client';
@@ -21,7 +22,7 @@ function sameLocalDay(iso?: string | null) {
 function signedDiff(diff: number, unit: string) {
   const sign = diff > 0 ? '+' : diff < 0 ? '−' : '';
   const abs = Math.abs(diff);
-  return `${sign}${fmtNum(abs)}${unit ? ` ${unit}` : ''}`;
+  return `${sign}${fmtNum(abs)}${unit ? `\u00A0${unit}` : ''}`;
 }
 
 function qtyText(n: number, unit = '') {
@@ -307,7 +308,7 @@ export default function CountHistoryPage() {
                                 hour: '2-digit',
                                 minute: '2-digit',
                               })
-                            : '—';
+                            : 'Sin hora';
                           return (
                             <li
                               key={c.id}
@@ -316,13 +317,13 @@ export default function CountHistoryPage() {
                               <p className="text-base text-text min-[1024px]:contents">
                                 <span className="font-semibold">{c.productName}</span>
                                 <span className="min-[1024px]:hidden text-text-muted">
-                                  {`: ${fmtNum(c.oldQty)} → ${qtyText(c.newQty, unit)} · ${c.employeeName || '—'} · ${when}`}
+                                  {`: de ${fmtNum(c.oldQty)} a ${qtyText(c.newQty, unit)} · ${c.employeeName || 'Sin nombre'} · ${when}`}
                                 </span>
                               </p>
                               <span className="hidden min-[1024px]:contents">
                                 <QtyCell label="Antes">{qtyText(c.oldQty, unit)}</QtyCell>
                                 <QtyCell label="Después">{qtyText(c.newQty, unit)}</QtyCell>
-                                <span className="text-base text-text">{c.employeeName || '—'}</span>
+                                <span className="text-base text-text">{c.employeeName || 'Sin nombre'}</span>
                                 <span className="text-base text-text tabular-nums">{when}</span>
                               </span>
                             </li>
@@ -391,9 +392,7 @@ export default function CountHistoryPage() {
                               <p className="text-base text-text min-[1024px]:contents">
                                 <span className="font-bold">{line.productName}</span>
                                 <span className="min-[1024px]:hidden text-text-muted tabular-nums">
-                                  {' · '}
-                                  {qtyText(prev, unit)}
-                                  {' → '}
+                                  {` · de ${fmtNum(prev)} a `}
                                   {qtyText(cur, unit)}
                                   {` · ${signedDiff(diff, unit)}`}
                                 </span>
@@ -416,7 +415,7 @@ export default function CountHistoryPage() {
                   <section className="space-y-2" aria-label="Sin cambios">
                     <button
                       type="button"
-                      className="text-base font-bold text-text min-h-[var(--target-min)]"
+                      className="inline-flex items-center gap-1 text-base font-bold text-text min-h-[var(--target-min)]"
                       aria-expanded={unchangedOpen[session.id] === true}
                       onClick={() =>
                         setUnchangedOpen((prev) => ({ ...prev, [session.id]: !prev[session.id] }))
@@ -427,7 +426,11 @@ export default function CountHistoryPage() {
                         ? '1 producto'
                         : `${unchangedLines.length} productos`}
                       )
-                      {unchangedOpen[session.id] ? ' ▾' : ' ▸'}
+                      {unchangedOpen[session.id] ? (
+                        <ChevronDown size={20} strokeWidth={1.75} aria-hidden="true" />
+                      ) : (
+                        <ChevronRight size={20} strokeWidth={1.75} aria-hidden="true" />
+                      )}
                     </button>
                     {unchangedOpen[session.id] ? (
                       <ul className="space-y-1">

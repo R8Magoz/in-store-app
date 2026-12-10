@@ -58,7 +58,7 @@ export default function VistaPreviaAvisoPage() {
           <div className="text-sm text-text-muted space-y-1">
             <p>
               Destinatarios:{' '}
-              {data.recipients.length ? data.recipients.join(', ') : 'ninguno (activa «Recibe avisos» en admins)'}
+              {data.recipients.length ? data.recipients.join(', ') : 'ninguno (activa “Recibe avisos” en admins)'}
             </p>
             <p>
               Conteo: {data.session.countedByName || 'Sin nombre'} · rev. {data.session.revision}
