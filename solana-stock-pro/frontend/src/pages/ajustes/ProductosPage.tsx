@@ -129,13 +129,16 @@ function SortableProductRow({ product: p, mode, selected, checked, onToggleCheck
         className={`flex-1 min-w-0 text-left min-h-[var(--target-min)] px-2 rounded-xl ${selected ? 'bg-alpha-teja-7' : ''}`}
         onClick={() => onEdit(p.id)}
       >
-        {/* Two lines at most: name, then unit · minimum · compulsory days. */}
-        <span className="flex items-center gap-2 min-w-0">
-          <span className="block font-semibold text-text truncate">{p.name}</span>
+        {/* Name in full (never truncated), then unit · minimum · days · supplier and the admin cues;
+            the cues move to a third line when they do not fit. */}
+        <span className="block font-semibold text-text break-words" data-testid="producto-nombre">
+          {p.name}
+        </span>
+        <span className="flex flex-wrap items-center gap-x-2 text-sm text-text-muted">
+          <span className="min-w-0 break-words">{productMetaLine(p)}</span>
           {!p.imgUrl ? <RowCue label="Sin foto" /> : null}
           {!hasSupplier(p) ? <RowCue label="Sin proveedor" /> : null}
         </span>
-        <span className="block text-sm text-text-muted truncate">{productMetaLine(p)}</span>
       </button>
       <Button
         type="button"

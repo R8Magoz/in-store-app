@@ -79,6 +79,18 @@ if (onlyPrefixes.length) {
   indexLines.splice(4, 0, `Filtered to screens starting with: ${onlyPrefixes.join(', ')}.`);
 }
 
+/** Optional viewport filter: SCREENSHOT_VIEWPORTS="phone,laptop". */
+const onlyViewports = (process.env.SCREENSHOT_VIEWPORTS || '')
+  .split(',')
+  .map((v) => v.trim())
+  .filter(Boolean);
+const CAPTURE_VIEWPORTS = onlyViewports.length
+  ? VIEWPORTS.filter((vp) => onlyViewports.includes(vp.id))
+  : VIEWPORTS;
+if (onlyViewports.length) {
+  indexLines.splice(4, 0, `Viewports filtered to: ${onlyViewports.join(', ')}.`);
+}
+
 async function shot(
   page: Page,
   screen: string,
@@ -92,7 +104,7 @@ async function shot(
     await page.setViewportSize({ width: laptop.width, height: laptop.height });
     return;
   }
-  for (const vp of VIEWPORTS) {
+  for (const vp of CAPTURE_VIEWPORTS) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.waitForTimeout(120);
     const file = `${screen}--${state}--${vp.id}.png`;
@@ -104,6 +116,9 @@ async function shot(
     }
     indexLines.push(`| \`${file}\` | ${opts.note || `${screen} / ${state}`} |`);
   }
+  // Always leave the laptop viewport, also when the viewport list is filtered.
+  const laptop = VIEWPORTS[VIEWPORTS.length - 1];
+  await page.setViewportSize({ width: laptop.width, height: laptop.height });
 }
 
 async function ensureOpenSession(page: Page) {
@@ -931,7 +946,7 @@ test('design review screenshot set', async ({ page, context }) => {
     await expect(sinProveedor).toHaveAttribute('aria-pressed', 'true');
     await shot(page, '17-proveedores', 'filtro-sin-proveedor', {
       fullPage: false,
-      note: 'Productos filtered to "Sin proveedor (N)": rows with the quiet Sin proveedor and Sin foto cues',
+      note: 'Productos filtered to "Sin proveedor (N)": full names; Sin foto and Sin proveedor cues after the second line',
     });
 
     const boxes = page.getByRole('checkbox', { name: /^Seleccionar / });
@@ -975,7 +990,7 @@ test('design review screenshot set', async ({ page, context }) => {
     await expect(page.locator('article[data-name]').first()).toBeVisible({ timeout: 20_000 });
     await shot(page, '17-proveedores', 'conteo-con-proveedor', {
       fullPage: false,
-      note: 'Conteo: preferred supplier as the last, faint item of the info line; left out where it would wrap',
+      note: 'Conteo (admin): supplier as the last, faint item of the info line; no Sin foto cue for any role',
     });
 
     await logoutViaUi(page);

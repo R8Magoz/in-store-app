@@ -801,25 +801,32 @@ export default function ConteoPage() {
                         return (
                       <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:gap-3">
                         <div className="flex items-start gap-3 min-w-0 min-[900px]:contents">
-                          <button
-                            type="button"
-                            className="shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-teja relative self-start"
-                            onClick={() => setPhotoProduct(product)}
-                            aria-label={`Ver foto de ${product.name}`}
-                          >
-                            <ProductThumb
-                              name={product.name}
-                              imgUrl={product.imgUrl}
-                              colorToken={product.familyColorToken}
-                              sizeClass="w-12 h-12"
-                              textClass="text-lg"
-                            />
-                            {isAdmin && !product.imgUrl ? (
-                              <span className="absolute -bottom-1 -right-1 rounded bg-sal border border-border px-1 text-xs font-bold text-text-faint">
-                                Sin foto
-                              </span>
-                            ) : null}
-                          </button>
+                          {product.imgUrl ? (
+                            <button
+                              type="button"
+                              className="shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-teja relative self-start"
+                              onClick={() => setPhotoProduct(product)}
+                              aria-label={`Ver foto de ${product.name}`}
+                            >
+                              <ProductThumb
+                                name={product.name}
+                                imgUrl={product.imgUrl}
+                                colorToken={product.familyColorToken}
+                                sizeClass="w-12 h-12"
+                                textClass="text-lg"
+                              />
+                            </button>
+                          ) : (
+                            // No photo: a plain letter tile, nothing to open and no "Sin foto" cue on Conteo.
+                            <span className="shrink-0 self-start" aria-hidden="true">
+                              <ProductThumb
+                                name={product.name}
+                                colorToken={product.familyColorToken}
+                                sizeClass="w-12 h-12"
+                                textClass="text-lg"
+                              />
+                            </span>
+                          )}
                           <div className="min-w-0 flex-1 space-y-1">
                             <h2 className={`text-base font-semibold leading-tight ${nameClass}`}>{product.name}</h2>
                             <p
@@ -1105,9 +1112,7 @@ export default function ConteoPage() {
       >
         {photoProduct?.imgUrl ? (
           <img src={photoProduct.imgUrl} alt="" className="w-full max-h-[70vh] object-contain rounded-xl" />
-        ) : (
-          <p className="text-base text-text-muted">Sin foto</p>
-        )}
+        ) : null}
       </Dialog>
 
       <Dialog

@@ -144,6 +144,8 @@ test.describe('Proveedor por producto', () => {
     });
     expect(shown.fits).toBe(true);
     await expect(page.locator('body')).not.toContainText('Sin proveedor');
+    // "Sin foto" is an Ajustes cue only, for every role.
+    await expect(page.locator('body')).not.toContainText('Sin foto');
 
     await page.setViewportSize({ width: 375, height: 812 });
     await page.waitForTimeout(200);
@@ -182,5 +184,34 @@ test.describe('Proveedor por producto', () => {
     await expect(page.locator('article[data-product-id]').first()).toBeVisible();
     await expect(page.locator('body')).not.toContainText('Sin foto');
     await expect(page.locator('body')).not.toContainText('Sin proveedor');
+  });
+
+  test('Productos on a phone shows long names in full, cues after the second line', async ({ page }) => {
+    await login(page, adminEmail, adminPassword);
+    const unit = await unitId(page);
+    const name = 'Bebida de avena';
+    const list = (await (await page.request.get('/api/products?inactive=1&limit=500')).json()).products as {
+      name: string;
+    }[];
+    if (!list.some((p) => p.name === name)) await createProduct(page, name, unit);
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/ajustes/productos');
+    await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible();
+    const row = page.locator(`li[data-product-name="${name}"]`).first();
+    const nameEl = row.getByTestId('producto-nombre');
+    await expect(nameEl).toHaveText(name);
+    const m = await nameEl.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return {
+        clipped: el.scrollWidth > el.clientWidth + 1,
+        ellipsis: cs.textOverflow === 'ellipsis',
+        nowrap: cs.whiteSpace === 'nowrap',
+      };
+    });
+    expect(m).toEqual({ clipped: false, ellipsis: false, nowrap: false });
+    // The cues are not on the name line.
+    await expect(nameEl.getByText('Sin foto')).toHaveCount(0);
+    await expect(nameEl.getByText('Sin proveedor')).toHaveCount(0);
   });
 });
