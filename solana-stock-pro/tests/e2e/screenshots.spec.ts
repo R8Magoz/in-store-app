@@ -66,12 +66,26 @@ async function logoutViaUi(page: Page) {
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible({ timeout: 15_000 });
 }
 
+/**
+ * Optional filter: SCREENSHOT_ONLY="02-,03-" captures only screens whose name starts
+ * with one of the listed prefixes. The flow still runs end to end (later screens
+ * depend on earlier state); only the capture is skipped.
+ */
+const onlyPrefixes = (process.env.SCREENSHOT_ONLY || '')
+  .split(',')
+  .map((p) => p.trim())
+  .filter(Boolean);
+if (onlyPrefixes.length) {
+  indexLines.splice(4, 0, `Filtered to screens starting with: ${onlyPrefixes.join(', ')}.`);
+}
+
 async function shot(
   page: Page,
   screen: string,
   state: string,
   opts: { fullPage?: boolean; clip?: Locator; note?: string } = {},
 ) {
+  if (onlyPrefixes.length && !onlyPrefixes.some((p) => screen.startsWith(p))) return;
   for (const vp of VIEWPORTS) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.waitForTimeout(120);
