@@ -1,0 +1,208 @@
+name: Screenshots
+
+# Design-review screenshots for a PR.
+# - Manual: Actions > Screenshots > Run workflow, with the PR number and optional screen prefixes.
+# - Automatic: on PRs carrying the `screenshots` label (when labelled and on each new push).
+#   To limit screens on a labelled PR, put a line like `screenshots-only: 02-,03-` in the PR description.
+#
+# Two jobs so the PR's own code never runs with a write token:
+#   capture  (read-only): runs the app against the test DB and uploads the PNGs + INDEX.md.
+#   publish  (write):     never checks out PR code; force-pushes the artifact to review/screenshots-pr-<n>.
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Pull request number'
+        required: true
+        type: string
+      only:
+        description: 'Optional: comma-separated screen prefixes, e.g. 02-,03- (empty = all screens)'
+        required: false
+        default: ''
+        type: string
+  pull_request:
+    types: [labeled, synchronize]
+
+concurrency:
+  group: screenshots-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DATABASE_URL: postgresql://solana:solana@127.0.0.1:5432/solana_stock
+  DATABASE_URL_TEST: postgresql://solana:solana@127.0.0.1:5432/solana_stock_test
+  TEST_DATABASE_URL: postgresql://solana:solana@127.0.0.1:5432/solana_stock_test
+  SESSION_SECRET: ci-session-secret-at-least-32-characters!!
+  INITIAL_ADMIN_EMAIL: admin@solana.local
+  INITIAL_ADMIN_PASSWORD: AdminTemp01
+  E2E_ADMIN_PASSWORD: AdminTemp01
+  E2E_USER_EMAIL: user@solana.local
+  E2E_USER_PASSWORD: UserTemp01ab
+  CORS_ORIGIN: http://127.0.0.1:5173
+  PORT: '4000'
+  CI: true
+
+jobs:
+  capture:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.pull_request.labels.*.name, 'screenshots')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      pr_number: ${{ steps.target.outputs.pr_number }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: solana
+          POSTGRES_PASSWORD: solana
+          POSTGRES_DB: solana_stock
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U solana -d solana_stock"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Resolve PR number and screen filter
+        id: target
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_PR: ${{ inputs.pr_number }}
+          INPUT_ONLY: ${{ inputs.only }}
+          EVENT_PR: ${{ github.event.pull_request.number }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            pr="$INPUT_PR"; only="$INPUT_ONLY"
+          else
+            pr="$EVENT_PR"
+            only=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^[[:space:]]*screenshots-only:[[:space:]]*//p' | head -1)
+          fi
+          only=$(printf '%s' "$only" | tr -d ' ')
+          if ! printf '%s' "$pr" | grep -Eq '^[0-9]+$'; then
+            echo "::error::pr_number must be digits only, got '$pr'"; exit 1
+          fi
+          if [ -n "$only" ] && ! printf '%s' "$only" | grep -Eq '^[0-9a-z-]+(,[0-9a-z-]+)*$'; then
+            echo "::error::only must be comma-separated prefixes like 02-,03-, got '$only'"; exit 1
+          fi
+          echo "pr_number=$pr" >> "$GITHUB_OUTPUT"
+          echo "only=$only" >> "$GITHUB_OUTPUT"
+          echo "PR #$pr, screens: ${only:-all}"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/pull/{0}/head', steps.target.outputs.pr_number) || github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: |
+            solana-stock-pro/package-lock.json
+            solana-stock-pro/backend/package-lock.json
+            solana-stock-pro/frontend/package-lock.json
+
+      - name: Create test database
+        env:
+          PGPASSWORD: solana
+        run: psql -h 127.0.0.1 -U solana -d solana_stock -c "CREATE DATABASE solana_stock_test;"
+
+      - name: Install dependencies
+        working-directory: solana-stock-pro
+        run: |
+          npm ci
+          (cd backend && npm ci)
+          (cd frontend && npm ci)
+
+      - name: Migrate and seed isolated test DB
+        working-directory: solana-stock-pro/backend
+        env:
+          DATABASE_URL: ${{ env.DATABASE_URL_TEST }}
+        run: |
+          npm run migrate
+          npm run seed
+
+      - name: Install Playwright browser
+        working-directory: solana-stock-pro
+        run: npx playwright install --with-deps chromium
+
+      - name: Capture screenshots
+        working-directory: solana-stock-pro
+        env:
+          SCREENSHOT_ONLY: ${{ steps.target.outputs.only }}
+          E2E_API_BASE: http://127.0.0.1:4000
+        run: npm run screenshots
+
+      - name: Collect PNGs and INDEX.md
+        working-directory: solana-stock-pro
+        run: |
+          set -euo pipefail
+          src=$(find screenshots -mindepth 1 -maxdepth 1 -type d -name 'review-*' | sort | tail -1)
+          [ -n "$src" ] || { echo "::error::No screenshots/review-* folder produced"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/shots"
+          cp "$src"/*.png "$src/INDEX.md" "$RUNNER_TEMP/shots/"
+          echo "$(find "$RUNNER_TEMP/shots" -name '*.png' | wc -l) PNGs from $src"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-pr-${{ steps.target.outputs.pr_number }}
+          path: ${{ runner.temp }}/shots/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-playwright-report-pr-${{ steps.target.outputs.pr_number }}
+          path: solana-stock-pro/playwright-report/
+          retention-days: 7
+
+  publish:
+    needs: capture
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: screenshots-pr-${{ needs.capture.outputs.pr_number }}
+          path: shots
+
+      - name: Force-push to review/screenshots-pr-<n>
+        env:
+          PR: ${{ needs.capture.outputs.pr_number }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$PR" | grep -Eq '^[0-9]+$' || { echo "::error::bad PR number"; exit 1; }
+          branch="review/screenshots-pr-$PR"
+          # Hard guard: this job may only ever write to the review/screenshots-pr-* prefix.
+          case "$branch" in
+            review/screenshots-pr-[0-9]*) ;;
+            *) echo "::error::refusing to push to $branch"; exit 1 ;;
+          esac
+          cd shots
+          git init -q -b "$branch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Screenshots for PR #$PR ($RUN_URL)"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/$branch"
+          {
+            echo "### Screenshots for PR #$PR"
+            echo ""
+            echo "- Branch: [\`$branch\`](https://github.com/$REPO/tree/$branch) (see \`INDEX.md\`)"
+            echo "- PNGs: $(find . -name '*.png' -not -path './.git/*' | wc -l)"
+          } >> "$GITHUB_STEP_SUMMARY"
