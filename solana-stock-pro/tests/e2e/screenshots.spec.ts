@@ -511,6 +511,18 @@ test('design review screenshot set', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Editar' }).first().click();
   await expect(page.getByRole('heading', { name: 'Editar usuario' })).toBeVisible({ timeout: 8_000 });
   await shot(page, '11-ajustes-usuarios', 'edit-dialog', { note: 'Usuarios edit dialog/form' });
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
+  await page.getByRole('button', { name: 'Nuevo usuario' }).click();
+  const newUserDialog = page.getByRole('dialog');
+  await expect(newUserDialog.getByRole('heading', { name: 'Nuevo usuario' })).toBeVisible({ timeout: 8_000 });
+  await shot(page, '11-ajustes-usuarios', 'new-dialog-tienda', {
+    note: 'Nuevo usuario, rol tablet tienda (test mode: blank = 0000, forced change)',
+  });
+  await newUserDialog.locator('select').selectOption('admin');
+  await shot(page, '11-ajustes-usuarios', 'new-dialog-admin', {
+    note: 'Nuevo usuario, rol administrador (min 10, required in test mode)',
+  });
+  await newUserDialog.getByRole('button', { name: 'Cancelar' }).click();
 
   // ── 12 Resumen ──────────────────────────────────────────────────────────
   await page.goto('/ajustes/resumen');
