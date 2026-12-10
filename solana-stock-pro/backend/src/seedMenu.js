@@ -183,9 +183,9 @@ export async function seedCatalogue(actorId, data = menu) {
     await pool.query(
       `INSERT INTO product_suppliers (
          product_id, supplier_id, purchase_format, purchase_unit_id,
-         conversion_to_base, price, purchase_multiple, is_preferred, created_by, updated_by
-       ) VALUES ($1,$2,$3,$4,$5,$6,1,TRUE,$7,$7)`,
-      [productId, supplierId, p.purchaseFormat, unitBaseId, p.packQty, p.price, actorId],
+         conversion_to_base, purchase_multiple, is_preferred, created_by, updated_by
+       ) VALUES ($1,$2,$3,$4,$5,1,TRUE,$6,$6)`,
+      [productId, supplierId, p.purchaseFormat, unitBaseId, p.packQty, actorId],
     );
   }
 
