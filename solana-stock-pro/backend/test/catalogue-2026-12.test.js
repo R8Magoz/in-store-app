@@ -45,6 +45,10 @@ describe('approved product list 2026-12 (scripts/apply-catalogue-2026-12.mjs)', 
     await pool.query(`TRUNCATE products, families, units, suppliers RESTART IDENTITY CASCADE`);
     await seedCatalogue(null, previousMenu);
     expect(await scalar(`SELECT COUNT(*) FROM products`)).toBe(81);
+    // Live data still has supplier prices: give every link one.
+    await pool.query(`UPDATE product_suppliers SET price = 2.5`);
+    const pricedLinks = await scalar(`SELECT COUNT(*) FROM product_suppliers WHERE price IS NOT NULL`);
+    expect(pricedLinks).toBeGreaterThan(0);
 
     // History on products that get deactivated, renamed and one that stays as is.
     const levadura = await idOf('Levadura fresca');
@@ -89,6 +93,9 @@ describe('approved product list 2026-12 (scripts/apply-catalogue-2026-12.mjs)', 
     expect(dry.changes.filter((c) => c.kind === 'Desactivado')).toHaveLength(28);
     expect(dry.changes.filter((c) => c.kind === 'Creado')).toHaveLength(19);
     expect(dry.changes.filter((c) => c.kind === 'Renombrado')).toHaveLength(21);
+    expect(dry.pricesCleared).toBe(pricedLinks);
+    expect(out).toContain(`Precios borrados: ${pricedLinks}`);
+    expect(await scalar(`SELECT COUNT(*) FROM product_suppliers WHERE price IS NOT NULL`)).toBe(pricedLinks);
     // Nothing written.
     expect(await scalar(`SELECT COUNT(*) FROM products`)).toBe(81);
     expect(await scalar(`SELECT COUNT(*) FROM products WHERE is_active`)).toBe(81);
@@ -109,6 +116,9 @@ describe('approved product list 2026-12 (scripts/apply-catalogue-2026-12.mjs)', 
     // 0 hard-deleted: 81 previous rows + 19 new.
     expect(await scalar(`SELECT COUNT(*) FROM products`)).toBe(100);
     expect(await scalar(`SELECT COUNT(*) FROM products WHERE NOT is_active`)).toBe(28);
+    // No prices left on any supplier link (existing and new).
+    expect(await scalar(`SELECT COUNT(*) FROM product_suppliers WHERE price IS NOT NULL`)).toBe(0);
+    expect(await scalar(`SELECT COUNT(*) FROM product_suppliers`)).toBeGreaterThan(pricedLinks);
     // History rows untouched.
     expect(await historySnapshot()).toEqual(historyBefore);
 
@@ -192,6 +202,8 @@ describe('approved product list 2026-12 (scripts/apply-catalogue-2026-12.mjs)', 
     expect(
       await scalar(`SELECT COUNT(*) FROM products WHERE is_active AND cardinality(compulsory_days) = 7`),
     ).toBe(28);
+    // The seed writes no prices.
+    expect(await scalar(`SELECT COUNT(*) FROM product_suppliers WHERE price IS NOT NULL`)).toBe(0);
     // And the script finds nothing left to do there.
     const plan = await runCatalogue2026(pool, { dbLabel: 'test', log: () => {} });
     expect(plan.changes).toEqual([]);

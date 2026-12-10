@@ -148,6 +148,11 @@ describe('WP4 historial + export', () => {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(exported.body);
     expect(workbook.worksheets.map((s) => s.name)).toEqual(['Conteos', 'Correcciones', 'Productos']);
+    // No prices in the export (the app does not use them).
+    for (const sheet of workbook.worksheets) {
+      const headers = (sheet.getRow(1).values || []).filter(Boolean).map(String);
+      expect(headers.filter((h) => /precio|€/i.test(h))).toEqual([]);
+    }
     const conteos = workbook.getWorksheet('Conteos');
     expect(conteos.views?.[0]?.state).toBe('frozen');
     expect(conteos.getRow(1).getCell(1).value).toBe('Fecha envío');
