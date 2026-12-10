@@ -12,10 +12,11 @@ const router = Router();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Server time; tests may pass ?now= only in AUTH_TEST_MODE. */
+/** Server time; tests may pass ?now= only in AUTH_TEST_MODE (read at call time, as tests set it late). */
 function nowFor(req) {
   const raw = req.query?.now || req.body?.now;
-  if (config.authTestMode && raw) {
+  const testMode = config.authTestMode || process.env.AUTH_TEST_MODE === 'true';
+  if (testMode && process.env.NODE_ENV !== 'production' && raw) {
     const d = new Date(String(raw));
     if (!Number.isNaN(d.getTime())) return d;
   }
