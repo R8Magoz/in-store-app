@@ -154,9 +154,9 @@ test.describe('design review P1', () => {
     const row = page.getByTestId('supplier-row').first();
     if (await row.isVisible().catch(() => false)) {
       await row.click();
-      await expect(page.getByRole('button', { name: 'Fusionar con…' })).toBeVisible();
-      await shot(page, 'fusionar-proveedor', { width: 375, height: 812 });
-      await shot(page, 'fusionar-proveedor', { width: 1024, height: 768 });
+      await expect(page.getByRole('button', { name: 'Absorber duplicado…' })).toBeVisible();
+      await shot(page, 'absorber-duplicado', { width: 375, height: 812 });
+      await shot(page, 'absorber-duplicado', { width: 1024, height: 768 });
     }
   });
 

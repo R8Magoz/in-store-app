@@ -14,6 +14,7 @@ type Action = {
   label: string;
   onClick: () => void;
   loading?: boolean;
+  disabled?: boolean;
 };
 
 type Props = {
@@ -100,13 +101,19 @@ export function Dialog({
           type="button"
           variant="danger"
           loading={primaryAction.loading}
+          disabled={primaryAction.disabled}
           onClick={primaryAction.onClick}
         >
           {primaryAction.label}
         </Button>
       ) : null}
       {secondaryAction ? (
-        <Button type="button" variant="primary" onClick={secondaryAction.onClick}>
+        <Button
+          type="button"
+          variant="primary"
+          disabled={secondaryAction.disabled}
+          onClick={secondaryAction.onClick}
+        >
           {secondaryAction.label}
         </Button>
       ) : null}
@@ -114,7 +121,12 @@ export function Dialog({
   ) : (
     <>
       {secondaryAction ? (
-        <Button type="button" variant="secondary" onClick={secondaryAction.onClick}>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={secondaryAction.disabled}
+          onClick={secondaryAction.onClick}
+        >
           {secondaryAction.label}
         </Button>
       ) : null}
@@ -123,6 +135,7 @@ export function Dialog({
           type="button"
           variant="primary"
           loading={primaryAction.loading}
+          disabled={primaryAction.disabled}
           onClick={primaryAction.onClick}
         >
           {primaryAction.label}

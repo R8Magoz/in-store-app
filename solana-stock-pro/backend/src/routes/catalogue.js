@@ -871,6 +871,36 @@ router.post('/suppliers/:id/merge', requireAuth, requireAdmin, async (req, res, 
       }
     }
 
+    // Fill empty contact fields on the keeper from the duplicate being absorbed.
+    const empty = (v) => v == null || String(v).trim() === '';
+    const keep = targets[0];
+    const dup = sources[0];
+    const filled = {
+      contact_name: empty(keep.contact_name) ? dup.contact_name : keep.contact_name,
+      phone: empty(keep.phone) ? dup.phone : keep.phone,
+      whatsapp: empty(keep.whatsapp) ? dup.whatsapp : keep.whatsapp,
+      email: empty(keep.email) ? dup.email : keep.email,
+      website: empty(keep.website) ? dup.website : keep.website,
+      order_notes: empty(keep.order_notes) ? dup.order_notes : keep.order_notes,
+    };
+    const { rows: keptRows } = await client.query(
+      `UPDATE suppliers
+       SET contact_name = $1, phone = $2, whatsapp = $3, email = $4, website = $5,
+           order_notes = $6, updated_at = now(), updated_by = $7
+       WHERE id = $8
+       RETURNING id, name, contact_name, phone, whatsapp, email, website, order_notes, is_active`,
+      [
+        filled.contact_name,
+        filled.phone,
+        filled.whatsapp,
+        filled.email,
+        filled.website,
+        filled.order_notes,
+        actorUserId(req),
+        intoId,
+      ],
+    );
+
     const { rows: deactivated } = await client.query(
       `UPDATE suppliers SET is_active = FALSE, updated_at = now(), updated_by = $1
        WHERE id = $2
@@ -889,6 +919,7 @@ router.post('/suppliers/:id/merge', requireAuth, requireAdmin, async (req, res, 
         sourceName: sources[0].name,
         moved,
         skipped,
+        contactFilled: true,
       },
       req,
     });
@@ -896,7 +927,7 @@ router.post('/suppliers/:id/merge', requireAuth, requireAdmin, async (req, res, 
     await client.query('COMMIT');
     res.json({
       supplier: mapSupplier(deactivated[0]),
-      intoSupplier: mapSupplier(targets[0]),
+      intoSupplier: mapSupplier(keptRows[0]),
       moved,
       skipped,
     });

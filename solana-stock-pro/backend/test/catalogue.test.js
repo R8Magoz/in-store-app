@@ -198,6 +198,37 @@ describe('supplier merge', () => {
     expect(aLinks).toHaveLength(1);
     expect(aLinks[0].supplier_id).toBe(ids.supplierAId);
   });
+
+  it('copies empty contact fields from the absorbed duplicate onto the keeper', async () => {
+    const agent = await loginAs('admin', 'admin-merge-contacts@example.com');
+    const ids = await seedBaseCatalogue();
+
+    await agent.patch(`/api/suppliers/${ids.supplierAId}`).send({
+      contactName: 'Ana Keeper',
+      phone: '',
+      email: 'keeper@example.com',
+      website: '',
+    });
+    await agent.patch(`/api/suppliers/${ids.supplierBId}`).send({
+      contactName: 'Duplicado',
+      phone: '+34600111222',
+      email: 'dup@example.com',
+      website: 'https://dup.example',
+    });
+
+    const merge = await agent
+      .post(`/api/suppliers/${ids.supplierBId}/merge`)
+      .send({ intoSupplierId: ids.supplierAId });
+    expect(merge.status).toBe(200);
+    expect(merge.body.intoSupplier).toMatchObject({
+      contactName: 'Ana Keeper',
+      phone: '+34600111222',
+      email: 'keeper@example.com',
+      website: 'https://dup.example',
+      isActive: true,
+    });
+    expect(merge.body.supplier.isActive).toBe(false);
+  });
 });
 
 describe('preferred supplier swap', () => {
