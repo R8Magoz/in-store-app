@@ -85,7 +85,13 @@ async function shot(
   state: string,
   opts: { fullPage?: boolean; clip?: Locator; note?: string } = {},
 ) {
-  if (onlyPrefixes.length && !onlyPrefixes.some((p) => screen.startsWith(p))) return;
+  if (onlyPrefixes.length && !onlyPrefixes.some((p) => screen.startsWith(p))) {
+    // Leave the page in the same state as a captured shot (laptop viewport), so a filtered
+    // run follows the same flow as a full one.
+    const laptop = VIEWPORTS[VIEWPORTS.length - 1];
+    await page.setViewportSize({ width: laptop.width, height: laptop.height });
+    return;
+  }
   for (const vp of VIEWPORTS) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.waitForTimeout(120);
