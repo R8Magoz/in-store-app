@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { CountCorrection, CountLine, CountSession } from '../../api/client';
+import type { CountCorrection, CountLine, CountSession, DiscardedCorrection } from '../../api/client';
 import { stockApi, userFacingApiError} from '../../api/client';
 import { canAccessAdmin } from '../../auth/access';
 import { useAuth } from '../../auth/AuthContext';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { fechaOperativaConHora, madridDayKey } from '../../lib/fechaOperativa';
+import { correctionText } from './conteoScope';
 
 function fmtNum(n: number) {
   return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(n);
@@ -48,7 +49,7 @@ function QtyCell({
   );
 }
 
-type Detail = { lines: CountLine[]; corrections: CountCorrection[] };
+type Detail = { lines: CountLine[]; corrections: CountCorrection[]; discarded: DiscardedCorrection[] };
 
 export default function CountHistoryPage() {
   const { user } = useAuth();
@@ -87,10 +88,37 @@ export default function CountHistoryPage() {
       const detail = await stockApi.getSession(session.id);
       setDetails((prev) => ({
         ...prev,
-        [session.id]: { lines: detail.lines, corrections: detail.corrections || [] },
+        [session.id]: {
+          lines: detail.lines,
+          corrections: detail.corrections || [],
+          discarded: detail.discardedCorrections || [],
+        },
       }));
     } catch (e) {
       setErr(userFacingApiError(e, 'No se pudo cargar el conteo'));
+    }
+  }
+
+  /** Admin: apply one "Correcciones no enviadas" item, then refresh that card and the list. */
+  async function aplicarCorreccion(session: CountSession, correctionId: string) {
+    setBusyId(correctionId);
+    setErr('');
+    try {
+      await stockApi.applyDiscardedCorrection(session.id, correctionId);
+      const detail = await stockApi.getSession(session.id);
+      setDetails((prev) => ({
+        ...prev,
+        [session.id]: {
+          lines: detail.lines,
+          corrections: detail.corrections || [],
+          discarded: detail.discardedCorrections || [],
+        },
+      }));
+      await load();
+    } catch (e) {
+      setErr(userFacingApiError(e, 'No se pudo aplicar la corrección'));
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -300,6 +328,39 @@ export default function CountHistoryPage() {
                       </ul>
                     )}
                   </section>
+
+                  {(detail.discarded || []).length > 0 ? (
+                    <section className="space-y-2" aria-label="Correcciones no enviadas">
+                      <h2 className="text-base font-bold text-text">Correcciones no enviadas</h2>
+                      <p className="text-sm text-text-muted">
+                        Se descartaron al empezar un conteo nuevo. No cambiaron el stock.
+                      </p>
+                      <ul className="space-y-2">
+                        {detail.discarded.map((dc) => (
+                          <li
+                            key={dc.id}
+                            className="flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <span className="text-base text-text tabular-nums">
+                              {correctionText(dc.productName, dc.sentQty, dc.discardedQty, dc.unitAbrev)}
+                            </span>
+                            {dc.appliedAt ? (
+                              <Badge tone="approved">Aplicada</Badge>
+                            ) : isAdmin ? (
+                              <Button
+                                variant="secondary"
+                                loading={busyId === dc.id}
+                                disabled={busyId !== null}
+                                onClick={() => void aplicarCorreccion(session, dc.id)}
+                              >
+                                Aplicar corrección
+                              </Button>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ) : null}
 
                   {/* 3. Cambios desde el conteo anterior */}
                   <section className="space-y-2" aria-label="Cambios desde el conteo anterior">

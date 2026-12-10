@@ -50,6 +50,11 @@ export function parseQty(raw: string): number | null {
   return Math.round(n * 1000) / 1000;
 }
 
+/** "Harina de fuerza, de 2 a 4 kg" (no arrows: plain words). */
+export function correctionText(name: string, from: number, to: number, unit?: string | null) {
+  return `${name}, de ${fmtQty(from)} a ${fmtQty(to)}${unit ? `\u00A0${unit}` : ''}`;
+}
+
 /** Format a quantity for UI (es-ES). Pair with `tabular-nums` + nbsp before unit at call sites. */
 export function fmtQty(n: number) {
   return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(n);

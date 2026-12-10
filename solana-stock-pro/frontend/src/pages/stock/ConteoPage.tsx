@@ -20,7 +20,7 @@ import {
   saveOfflineSnapshot,
 } from './conteoOfflineQueue';
 import { diaSemana, fechaCorta, fechaOperativa, isPreviousMadridDay, madridDayKey } from '../../lib/fechaOperativa';
-import { fmtQty, madridWeekday, parseQty, productsDueOn } from './conteoScope';
+import { correctionText, fmtQty, madridWeekday, parseQty, productsDueOn } from './conteoScope';
 
 /** Session id the staff chose to finish and send ("Enviar el del …"), so the notice stays away. */
 const OLD_SESSION_ACCEPTED_KEY = 'solana.conteo.oldSessionAccepted';
@@ -105,6 +105,7 @@ export default function ConteoPage() {
   const corregirApplied = useRef(false);
   const [acceptedOldId, setAcceptedOldId] = useState<string | null>(readAcceptedOldSession);
   const [startingToday, setStartingToday] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
 
   // Due products for the session's own Madrid day (an old session keeps its day's scope).
   const sessionStartedAt = session?.startedAt;
@@ -526,6 +527,27 @@ export default function ConteoPage() {
   if (showOldNotice && session) {
     const oldDay = fechaCorta(session.startedAt);
     const productos = total === 1 ? 'producto' : 'productos';
+    // Sent, then reopened for corrections: starting today closes it back as sent.
+    const wasSent = Boolean(session.submittedAt);
+    const unsent = session.unsentCorrections || [];
+    const unsentText = unsent
+      .map((c) => correctionText(c.productName, c.sentQty, c.newQty, c.unitAbrev))
+      .join('; ');
+    const startToday = async (discardCorrections: boolean) => {
+      if (!session) return;
+      setErr('');
+      setStartingToday(true);
+      try {
+        await stockApi.abandonSession(session.id, discardCorrections);
+        setDiscardOpen(false);
+        setLoading(true);
+        await load();
+      } catch (e) {
+        setErr(userFacingApiError(e, 'No se pudo empezar el conteo de hoy'));
+      } finally {
+        setStartingToday(false);
+      }
+    };
     return (
       <div className="space-y-4">
         <div>
@@ -541,8 +563,9 @@ export default function ConteoPage() {
             Hay un conteo sin enviar del {oldDay} ({savedCount} de {total} {productos}).
           </p>
           <p className="text-base text-text-muted">
-            Si empiezas el de hoy, ese conteo queda en el Historial como abandonado: no cambia el stock y no se
-            envía ningún aviso.
+            {wasSent
+              ? 'Ese conteo ya se envió y se reabrió para corregirlo. Si empiezas el de hoy, vuelve a quedar como se envió y no se manda ningún aviso.'
+              : 'Si empiezas el de hoy, ese conteo queda en el Historial como abandonado: no cambia el stock y no se envía ningún aviso.'}
           </p>
           {err && (
             <p className="text-base text-rejected-text" role="alert">
@@ -551,20 +574,11 @@ export default function ConteoPage() {
           )}
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button
-              loading={startingToday}
+              loading={startingToday && !discardOpen}
               disabled={startingToday}
-              onClick={async () => {
-                setErr('');
-                setStartingToday(true);
-                try {
-                  await stockApi.abandonSession(session.id);
-                  setLoading(true);
-                  await load();
-                } catch (e) {
-                  setErr(userFacingApiError(e, 'No se pudo empezar el conteo de hoy'));
-                } finally {
-                  setStartingToday(false);
-                }
+              onClick={() => {
+                if (wasSent && unsent.length > 0) setDiscardOpen(true);
+                else void startToday(wasSent);
               }}
             >
               Empezar el conteo de hoy
@@ -586,6 +600,32 @@ export default function ConteoPage() {
             </Button>
           </div>
         </section>
+        <Dialog
+          open={discardOpen}
+          title="Descartar correcciones"
+          onClose={() => setDiscardOpen(false)}
+          secondaryAction={{
+            label: 'Volver al conteo',
+            disabled: startingToday,
+            onClick: () => setDiscardOpen(false),
+          }}
+          primaryAction={{
+            label: 'Descartar y empezar el de hoy',
+            loading: startingToday,
+            disabled: startingToday,
+            onClick: () => void startToday(true),
+          }}
+          destructive
+        >
+          <p className="text-base text-text">
+            {unsent.length === 1
+              ? `Se descartará 1 corrección sin enviar: ${unsentText}.`
+              : `Se descartarán ${unsent.length} correcciones sin enviar: ${unsentText}.`}
+          </p>
+          <p className="text-base text-text-muted mt-2">
+            Quedarán en el Historial como correcciones no enviadas.
+          </p>
+        </Dialog>
       </div>
     );
   }
@@ -597,7 +637,9 @@ export default function ConteoPage() {
           {isOldSession && session ? `Conteo del ${fechaCorta(session.startedAt)}` : 'Conteo del día'}
         </h1>
         <AlertStrip />
-        <p className="text-base text-text">{fechaOperativa(todayIso)}</p>
+        <p className="text-base text-text">
+          {isOldSession ? `Sin enviar · hoy es ${fechaCorta(todayIso)}` : fechaOperativa(todayIso)}
+        </p>
       </div>
 
       <div className="sticky top-[var(--store-header-offset,4.25rem)] z-30 -mx-4 px-4 py-2.5 bg-sal border-b border-border">
