@@ -19,7 +19,7 @@ const shotsDir = fs.existsSync('/opt/cursor/artifacts')
   : path.join(process.cwd(), 'artifacts/screenshots');
 
 async function login(page: Page, email: string, password: string) {
-  await page.goto('/login');
+  await page.goto('/login', { timeout: 30_000 });
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible({ timeout: 20_000 });
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(password);

@@ -13,7 +13,7 @@ const userEmail = (process.env.E2E_USER_EMAIL || 'user@solana.local').trim();
 const userPassword = process.env.E2E_USER_PASSWORD || 'UserTemp01ab';
 
 async function login(page: Page, email: string, password: string) {
-  await page.goto('/login');
+  await page.goto('/login', { timeout: 30_000 });
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible({ timeout: 20_000 });
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(password);

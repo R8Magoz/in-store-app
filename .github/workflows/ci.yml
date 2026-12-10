@@ -201,8 +201,9 @@ jobs:
           # Guard: API is localhost; Playwright webServer forces DATABASE_URL=test DB.
           E2E_API_BASE: http://127.0.0.1:4000
 
+      # Also after a run whose failures passed on retry ("flaky"), so the cause stays visible.
       - name: Print failure context
-        if: failure()
+        if: always() && steps.scope.outputs.level != 'skip'
         run: |
           for f in $(find test-results -name error-context.md 2>/dev/null | head -5); do
             echo "::group::$f"; cat "$f"; echo "::endgroup::"
