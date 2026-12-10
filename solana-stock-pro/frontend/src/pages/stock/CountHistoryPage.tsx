@@ -24,7 +24,8 @@ function signedDiff(diff: number, unit: string) {
 }
 
 function qtyText(n: number, unit = '') {
-  return `${fmtNum(n)}${unit ? ` ${unit}` : ''}`;
+  // Keep number+unit together for tabular spacing (call sites wrap with tabular-nums).
+  return `${fmtNum(n)}${unit ? `\u00A0${unit}` : ''}`;
 }
 
 /** Quantity in mono/tabular; optional body-font label (visible on phone, sr-only on desktop). */
@@ -40,7 +41,9 @@ function QtyCell({
   return (
     <span className="text-base text-text">
       {label ? <span className="text-sm text-text-muted font-sans min-[1024px]:sr-only">{label}: </span> : null}
-      <span className={`font-mono tabular-nums ${emphasize ? 'font-semibold' : ''}`.trim()}>{children}</span>
+      <span className={`tabular-nums whitespace-nowrap ${emphasize ? 'font-semibold' : ''}`.trim()}>
+        {children}
+      </span>
     </span>
   );
 }
@@ -163,9 +166,11 @@ export default function CountHistoryPage() {
                 <p className="text-sm text-text-muted mt-1">
                   {session.countedByName || 'Sin nombre'}
                   {' · '}
-                  {session.lineCount ?? 0} productos
+                  {(session.lineCount ?? 0) === 1
+                    ? '1 producto'
+                    : `${session.lineCount ?? 0} productos`}
                   {' · '}
-                  {below} bajo mínimo
+                  {below === 1 ? '1 bajo mínimo' : `${below} bajo mínimo`}
                 </p>
               </button>
 
@@ -194,7 +199,7 @@ export default function CountHistoryPage() {
                             >
                               <p className="text-base text-text min-[1024px]:contents">
                                 <span className="font-bold">{line.productName}</span>
-                                <span className="min-[1024px]:hidden text-text-muted">
+                                <span className="min-[1024px]:hidden text-text-muted tabular-nums">
                                   {' · '}
                                   {qtyText(line.countedQty, unit)}
                                   {' · mín. '}
@@ -258,7 +263,7 @@ export default function CountHistoryPage() {
                                 <QtyCell label="Antes">{qtyText(c.oldQty, unit)}</QtyCell>
                                 <QtyCell label="Después">{qtyText(c.newQty, unit)}</QtyCell>
                                 <span className="text-base text-text">{c.employeeName || '—'}</span>
-                                <span className="text-base text-text font-mono tabular-nums">{when}</span>
+                                <span className="text-base text-text tabular-nums">{when}</span>
                               </span>
                             </li>
                           );
@@ -290,12 +295,23 @@ export default function CountHistoryPage() {
                               key={line.productId}
                               className="grid grid-cols-1 gap-1 min-[1024px]:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] min-[1024px]:gap-3 min-[1024px]:items-baseline"
                             >
-                              <span className="text-base font-semibold text-text">{line.productName}</span>
-                              <QtyCell label="Anterior">{qtyText(prev, unit)}</QtyCell>
-                              <QtyCell label="Actual">{qtyText(cur, unit)}</QtyCell>
-                              <QtyCell label="Diferencia" emphasize>
-                                {signedDiff(diff, unit)}
-                              </QtyCell>
+                              <p className="text-base text-text min-[1024px]:contents">
+                                <span className="font-bold">{line.productName}</span>
+                                <span className="min-[1024px]:hidden text-text-muted tabular-nums">
+                                  {' · '}
+                                  {qtyText(prev, unit)}
+                                  {' → '}
+                                  {qtyText(cur, unit)}
+                                  {` · ${signedDiff(diff, unit)}`}
+                                </span>
+                              </p>
+                              <span className="hidden min-[1024px]:contents">
+                                <QtyCell label="Anterior">{qtyText(prev, unit)}</QtyCell>
+                                <QtyCell label="Actual">{qtyText(cur, unit)}</QtyCell>
+                                <QtyCell label="Diferencia" emphasize>
+                                  {signedDiff(diff, unit)}
+                                </QtyCell>
+                              </span>
                             </li>
                           );
                         })}
@@ -313,7 +329,11 @@ export default function CountHistoryPage() {
                         setUnchangedOpen((prev) => ({ ...prev, [session.id]: !prev[session.id] }))
                       }
                     >
-                      Sin cambios ({unchangedLines.length} productos)
+                      Sin cambios (
+                      {unchangedLines.length === 1
+                        ? '1 producto'
+                        : `${unchangedLines.length} productos`}
+                      )
                       {unchangedOpen[session.id] ? ' ▾' : ' ▸'}
                     </button>
                     {unchangedOpen[session.id] ? (
@@ -321,7 +341,7 @@ export default function CountHistoryPage() {
                         {unchangedLines.map((line) => (
                           <li key={line.productId} className="text-base text-text-muted">
                             {line.productName}:{' '}
-                            <span className="font-mono tabular-nums">
+                            <span className="tabular-nums whitespace-nowrap">
                               {qtyText(line.countedQty, line.unitAbrev || '')}
                             </span>
                           </li>

@@ -43,6 +43,7 @@ export function parseQty(raw: string): number | null {
   return Math.round(n * 1000) / 1000;
 }
 
+/** Format a quantity for UI (es-ES). Pair with `tabular-nums` + nbsp before unit at call sites. */
 export function fmtQty(n: number) {
   return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(n);
 }

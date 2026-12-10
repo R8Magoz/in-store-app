@@ -152,8 +152,12 @@ export default function ConteoRevisarPage() {
       <div className="space-y-4 max-w-xl">
         <h1 className="text-2xl text-text">Conteo enviado</h1>
         <p className="text-base text-text">
-          {done.productCount} productos
-          {done.belowMinCount > 0 ? ` · ${done.belowMinCount} bajo mínimo` : ''}
+          {done.productCount === 1 ? '1 producto' : `${done.productCount} productos`}
+          {done.belowMinCount > 0
+            ? done.belowMinCount === 1
+              ? ' · 1 bajo mínimo'
+              : ` · ${done.belowMinCount} bajo mínimo`
+            : ''}
         </p>
         <p className="text-base text-text">
           Registrado por <span className="font-semibold">{done.countedByName}</span>
@@ -200,7 +204,8 @@ export default function ConteoRevisarPage() {
         </Link>
         <h1 className="text-2xl text-text mt-2">Revisar y enviar</h1>
         <p className="text-base text-text-muted mt-1">
-          {summary.counted} de {summary.total} productos guardados.
+          {summary.counted} de {summary.total}{' '}
+          {summary.total === 1 ? 'producto guardado' : 'productos guardados'}.
         </p>
       </div>
 

@@ -518,14 +518,21 @@ export default function ConteoPage() {
               className="rounded-xl border border-pending-text/40 bg-pending-bg px-3 py-2 text-sm font-semibold text-pending-text"
               role="status"
             >
-              Sin conexión: {offlineCount} cambios pendientes
+              Sin conexión:{' '}
+              {offlineCount === 1 ? '1 cambio pendiente' : `${offlineCount} cambios pendientes`}
             </p>
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-base text-text">
               <span className="font-bold">{savedCount}</span> de {total} contados
               {reviewedCount > savedCount ? (
-                <span className="text-sm text-pending-text"> · {reviewedCount - savedCount} pendientes de enviar</span>
+                <span className="text-sm text-pending-text">
+                  {' '}
+                  ·{' '}
+                  {reviewedCount - savedCount === 1
+                    ? '1 pendiente de enviar'
+                    : `${reviewedCount - savedCount} pendientes de enviar`}
+                </span>
               ) : null}
             </p>
             {!allSaved && total > 0 ? (
@@ -625,7 +632,7 @@ export default function ConteoPage() {
             >
               <span className="text-lg font-semibold text-text">{group.name}</span>
               <span className="text-sm text-text-muted inline-flex items-center gap-1">
-                {pending === 0 ? 'Listo' : `${pending} pendientes`}
+                {pending === 0 ? 'Listo' : pending === 1 ? '1 pendiente' : `${pending} pendientes`}
                 <span aria-hidden="true">{closedGroup ? '▸' : '▾'}</span>
               </span>
             </button>
@@ -689,7 +696,9 @@ export default function ConteoPage() {
                               <span>
                                 Registrado:{' '}
                                 <span className="tabular-nums whitespace-nowrap">
-                                  {fmtQty(registered)} {unit}
+                                  {fmtQty(registered)}
+                                  {'\u00A0'}
+                                  {unit}
                                 </span>
                                 {product.minStock > 0 ? (
                                   <>
@@ -851,7 +860,9 @@ export default function ConteoPage() {
               ? 'Revisar y enviar'
               : allSaved
                 ? 'Revisar y enviar'
-                : `Faltan ${remaining} productos`}
+                : remaining === 1
+                  ? 'Falta 1 producto'
+                  : `Faltan ${remaining} productos`}
           </Button>
         </div>
       </div>
@@ -871,7 +882,11 @@ export default function ConteoPage() {
 
       <Dialog
         open={leaveOpen}
-        title={`Tienes ${unsavedTyped} productos sin guardar`}
+        title={
+          unsavedTyped === 1
+            ? 'Tienes 1 producto sin guardar'
+            : `Tienes ${unsavedTyped} productos sin guardar`
+        }
         onClose={() => {
           setLeaveOpen(false);
           if (blocker.state === 'blocked') blocker.reset();
