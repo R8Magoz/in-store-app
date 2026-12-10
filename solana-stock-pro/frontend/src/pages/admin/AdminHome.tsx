@@ -28,10 +28,11 @@ export default function AdminHome() {
     };
   }, []);
 
-  const sinStock = products.filter((p) => p.status === 'sin_stock').length;
+  // Legacy page (removed by the Panel PR): only kept compiling against the new statuses.
+  const sinStock = products.filter((p) => p.quantity <= 0).length;
   const isCritical = (p: StockProduct) => p.minStock > 0 && p.quantity <= p.minStock * 0.5;
   const critico = products.filter(isCritical).length;
-  const bajo = products.filter((p) => p.status === 'bajo_minimo' && !isCritical(p)).length;
+  const bajo = products.filter((p) => p.status === 'en_rotura' && !isCritical(p)).length;
   return (
     <div className="space-y-5">
       <div>
