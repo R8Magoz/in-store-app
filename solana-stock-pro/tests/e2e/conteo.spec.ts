@@ -145,10 +145,10 @@ test.describe('WP3 Conteo', () => {
     await saved;
 
     await expect(card.getByText(/Guardado/)).toBeVisible();
-    await expect(card.getByText(/Registrado:\s*4/)).toBeVisible();
-    // Bar marker (exact) — info line also contains "Mín. 6".
+    await expect(card.getByTestId('conteo-ahora')).toHaveText(/^4\s/);
+    // Bar marker (exact).
     await expect(card.getByText('Mín.', { exact: true })).toBeVisible();
-    await expect(card.getByText(/Bajo mínimo|OK/)).toBeVisible();
+    await expect(card.getByTestId('conteo-estado')).toHaveText('Por debajo del mínimo');
 
     for (const vp of viewports) {
       await shot(page, 'saved-card', vp);

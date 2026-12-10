@@ -197,17 +197,17 @@ export default function CountHistoryPage() {
                   {corrected ? <Badge tone="pending">Corregido</Badge> : null}
                   {abandoned ? <Badge tone="neutral">Abandonado</Badge> : null}
                 </div>
-                <p className="text-sm text-text-muted mt-1">
-                  {session.countedByName || 'Sin nombre'}
-                  {' · '}
-                  {(session.lineCount ?? 0) === 1
-                    ? '1 producto'
-                    : `${session.lineCount ?? 0} productos`}
-                  {' · '}
-                  {below === 1 ? '1 bajo mínimo' : `${below} bajo mínimo`}
-                  {(session.optionalCount ?? 0) > 0
-                    ? ` · ${session.optionalCount === 1 ? '1 opcional' : `${session.optionalCount} opcionales`}`
-                    : null}
+                <p className="text-sm text-text-muted mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
+                  <span>{session.countedByName || 'Sin nombre'}</span>
+                  <span>
+                    {(session.lineCount ?? 0) === 1
+                      ? '1 producto'
+                      : `${session.lineCount ?? 0} productos`}
+                  </span>
+                  <span>{below === 1 ? '1 bajo mínimo' : `${below} bajo mínimo`}</span>
+                  {(session.optionalCount ?? 0) > 0 ? (
+                    <span>{session.optionalCount === 1 ? '1 opcional' : `${session.optionalCount} opcionales`}</span>
+                  ) : null}
                 </p>
               </button>
 
@@ -260,12 +260,10 @@ export default function CountHistoryPage() {
                             >
                               <p className="text-base text-text min-[1024px]:contents">
                                 <span className="font-bold">{line.productName}</span>
-                                <span className="min-[1024px]:hidden text-text-muted tabular-nums">
-                                  {' · '}
-                                  {qtyText(line.countedQty, unit)}
-                                  {' · mín. '}
-                                  {qtyText(Number(line.minStock ?? 0), unit)}
-                                  {faltan > 0 ? ` · faltan ${qtyText(faltan, unit)}` : ''}
+                                <span className="min-[1024px]:hidden flex flex-wrap gap-x-4 text-text-muted tabular-nums">
+                                  <span>{`Registrado ${qtyText(line.countedQty, unit)}`}</span>
+                                  <span>{`Mínimo ${qtyText(Number(line.minStock ?? 0), unit)}`}</span>
+                                  {faltan > 0 ? <span>{`Faltan ${qtyText(faltan, unit)}`}</span> : null}
                                 </span>
                               </p>
                               <span className="hidden min-[1024px]:contents">
@@ -317,9 +315,12 @@ export default function CountHistoryPage() {
                               <p className="text-base text-text min-[1024px]:contents">
                                 <span className="font-semibold">{c.productName}</span>
                                 <span className="min-[1024px]:hidden text-text-muted">
-                                  {': '}
+                                  {', '}
                                   <span className="whitespace-nowrap">{`de ${fmtNum(c.oldQty)} a ${qtyText(c.newQty, unit)}`}</span>
-                                  {` · ${c.employeeName || 'Sin nombre'} · ${when}`}
+                                </span>
+                                <span className="min-[1024px]:hidden flex flex-wrap gap-x-4 text-sm text-text-muted">
+                                  <span>{c.employeeName || 'Sin nombre'}</span>
+                                  <span className="tabular-nums">{when}</span>
                                 </span>
                               </p>
                               <span className="hidden min-[1024px]:contents">
@@ -393,11 +394,11 @@ export default function CountHistoryPage() {
                             >
                               <p className="text-base text-text min-[1024px]:contents">
                                 <span className="font-bold">{line.productName}</span>
+                                {/* One change per line: "Harina de fuerza, de 4 a 8 kg", then the difference. */}
                                 <span className="min-[1024px]:hidden text-text-muted tabular-nums">
-                                  {' · '}
+                                  {', '}
                                   <span className="whitespace-nowrap" data-testid="cambio-valor">{`de ${fmtNum(prev)} a ${qtyText(cur, unit)}`}</span>
-                                  {' · '}
-                                  <span className="whitespace-nowrap" data-testid="cambio-diferencia">{signedDiff(diff, unit)}</span>
+                                  <span className="ml-3 whitespace-nowrap" data-testid="cambio-diferencia">{signedDiff(diff, unit)}</span>
                                 </span>
                               </p>
                               <span className="hidden min-[1024px]:contents">

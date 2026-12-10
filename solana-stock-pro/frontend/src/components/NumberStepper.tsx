@@ -19,6 +19,8 @@ type Props = {
   stepLabelPlus?: string;
   /** Hide visible label (keeps sr association) and tighten layout. */
   compact?: boolean;
+  /** Classes for a visible label (e.g. the small "Ahora" above the Conteo field). */
+  labelClassName?: string;
   className?: string;
 };
 
@@ -35,6 +37,7 @@ export function NumberStepper({
   stepLabelMinus,
   stepLabelPlus,
   compact = false,
+  labelClassName,
   className = '',
 }: Props) {
   function handleInput(e: ChangeEvent<HTMLInputElement>) {
@@ -43,7 +46,7 @@ export function NumberStepper({
 
   return (
     <div className={`number-stepper relative ${compact ? 'space-y-0' : 'space-y-1'} ${className}`.trim()}>
-      <label className={compact ? 'sr-only' : 'lbl'} htmlFor={id}>
+      <label className={labelClassName ?? (compact ? 'sr-only' : 'lbl')} htmlFor={id}>
         {label}
       </label>
       <div className="number-stepper__row">

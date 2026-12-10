@@ -115,13 +115,14 @@ test.describe('Proveedor por producto', () => {
     ).toBeVisible();
   });
 
-  test('Conteo shows the supplier at 1280px and never adds a line at 375px', async ({ page }) => {
+  test('Conteo shows the supplier on its own line under the name; it may truncate, the name never', async ({ page }) => {
     test.setTimeout(120_000);
     await login(page, adminEmail, adminPassword);
     const stamp = Date.now();
     const unit = await unitId(page);
     const shortId = await createProduct(page, `Prov corto ${stamp}`, unit);
-    const longId = await createProduct(page, `Prov largo con nombre de producto extenso ${stamp}`, unit);
+    const longName = `Prov largo con nombre de producto bastante extenso ${stamp}`;
+    const longId = await createProduct(page, longName, unit);
     const shortSupplier = `B-Grup ${stamp % 1000}`;
     await assign(page, [shortId], await createSupplier(page, shortSupplier));
     await assign(
@@ -135,38 +136,30 @@ test.describe('Proveedor por producto', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día', level: 1 })).toBeVisible({ timeout: 20_000 });
     const card = page.locator(`article[data-product-id="${shortId}"]`);
-    const supplier = card.getByTestId('conteo-supplier');
-    await expect(supplier).toContainText(shortSupplier);
-    const shown = await supplier.evaluate((box) => {
-      const b = box.getBoundingClientRect();
-      const t = (box.firstElementChild as HTMLElement).getBoundingClientRect();
-      return { fits: t.right <= b.right + 1 && t.top < b.bottom - 1 };
-    });
-    expect(shown.fits).toBe(true);
+    await expect(card.getByTestId('conteo-supplier')).toHaveText(shortSupplier);
     await expect(page.locator('body')).not.toContainText('Sin proveedor');
     // "Sin foto" is an Ajustes cue only, for every role.
     await expect(page.locator('body')).not.toContainText('Sin foto');
 
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.waitForTimeout(200);
-    const lines = page.getByTestId('conteo-info').filter({ has: page.getByTestId('conteo-supplier') });
-    const count = await lines.count();
-    expect(count).toBeGreaterThanOrEqual(2);
-    for (let i = 0; i < count; i++) {
-      const r = await lines.nth(i).evaluate((p) => {
-        const box = p.querySelector('[data-testid="conteo-supplier"]') as HTMLElement;
-        const withSupplier = p.getBoundingClientRect().height;
-        box.style.display = 'none';
-        const without = p.getBoundingClientRect().height;
-        box.style.display = '';
-        const b = box.getBoundingClientRect();
-        const t = (box.firstElementChild as HTMLElement).getBoundingClientRect();
-        const visible = t.top < b.bottom - 1;
-        return { withSupplier, without, clean: !visible || t.right <= b.right + 1 };
-      });
-      expect(Math.abs(r.withSupplier - r.without), `info line ${i} height with and without supplier`).toBeLessThanOrEqual(1);
-      expect(r.clean, `info line ${i}: supplier shown whole or not at all`).toBe(true);
-    }
+    const longCard = page.locator(`article[data-product-id="${longId}"]`);
+    await longCard.scrollIntoViewIfNeeded();
+    const m = await longCard.evaluate((el) => {
+      const name = el.querySelector('h2') as HTMLElement;
+      const sup = el.querySelector('[data-testid="conteo-supplier"]') as HTMLElement;
+      const lh = parseFloat(getComputedStyle(sup).lineHeight);
+      return {
+        nameClipped: name.scrollWidth > name.clientWidth + 1,
+        nameEllipsis: getComputedStyle(name).textOverflow === 'ellipsis',
+        supplierHeight: sup.getBoundingClientRect().height,
+        supplierLine: lh,
+        supplierBelowName: sup.getBoundingClientRect().top >= name.getBoundingClientRect().bottom - 1,
+      };
+    });
+    expect(m.nameClipped).toBe(false);
+    expect(m.nameEllipsis).toBe(false);
+    expect(m.supplierBelowName).toBe(true);
+    expect(m.supplierHeight).toBeLessThanOrEqual(m.supplierLine + 1);
   });
 
   test('Tienda sees no admin cues on Conteo', async ({ page }) => {

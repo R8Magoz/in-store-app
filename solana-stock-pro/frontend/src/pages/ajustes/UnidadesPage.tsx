@@ -205,7 +205,7 @@ export default function UnidadesPage() {
               {/* Phone: name and Desactivar on line 1, the step control on line 2. Wider: one line. */}
               <span className="order-1 flex-1 min-w-0 text-sm font-semibold text-text">
                 {u.name} ({u.abrev})
-                {u.isActive === false ? ' · inactiva' : ''}
+                {u.isActive === false ? <span className="ml-2 font-normal text-text-muted">inactiva</span> : null}
               </span>
               {u.isActive !== false ? (
                 <div className="order-3 w-full sm:order-2 sm:w-auto">
@@ -278,7 +278,7 @@ export default function UnidadesPage() {
             <li key={f.id} className="flex flex-wrap items-center gap-2 px-3 py-2 min-h-[var(--target-min)]">
               <span className="flex-1 text-sm font-semibold text-text">
                 {f.name}
-                {f.isActive === false ? ' · inactiva' : ''}
+                {f.isActive === false ? <span className="ml-2 font-normal text-text-muted">inactiva</span> : null}
               </span>
               {f.isActive !== false ? (
                 <Button

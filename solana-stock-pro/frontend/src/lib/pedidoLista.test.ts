@@ -48,7 +48,7 @@ describe('pedidoLista', () => {
 
   it('formats on-screen resumen line with base shortfall and pack to order', () => {
     expect(formatResumenLine(harina)).toBe(
-      'Registrado 8 kg · Mínimo 10 kg · Faltan 2 kg · Pedir 1 saco (25 kg)',
+      'Registrado 8 kg, Mínimo 10 kg, Faltan 2 kg, Pedir 1 saco (25 kg)',
     );
   });
 

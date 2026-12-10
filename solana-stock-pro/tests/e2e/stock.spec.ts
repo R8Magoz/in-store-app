@@ -125,7 +125,7 @@ test.describe('stock ledger e2e', () => {
       await card.getByRole('button', { name: 'Guardar' }).click();
       await saved;
       await expandDoneGroups();
-      await expect(card.getByText(/Registrado:/)).toBeVisible();
+      await expect(card.getByTestId('conteo-ahora')).toBeVisible();
     }
 
     const first = cardByName(names[0]);
@@ -139,7 +139,7 @@ test.describe('stock ledger e2e', () => {
     await first.getByRole('button', { name: 'Guardar' }).click();
     await savedAgain;
     await expandDoneGroups();
-    await expect(first.getByText(/Registrado:\s*3/)).toBeVisible();
+    await expect(first.getByTestId('conteo-ahora')).toHaveText(/^3\s/);
 
     await shot(page, 'conteo', 375);
     await shot(page, 'conteo', 1280);

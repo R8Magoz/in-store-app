@@ -21,7 +21,7 @@ async function login(page: Page) {
 
 /** The value fits in the input and the input (so its text) ends before the unit label. */
 async function expectValueVisible(card: Locator, expected: string) {
-  const input = card.getByRole('textbox', { name: 'Cantidad' });
+  const input = card.getByRole('textbox', { name: 'Ahora' });
   await expect(input).toHaveValue(expected);
   const m = await input.evaluate((el) => {
     const inp = el as HTMLInputElement;
@@ -68,10 +68,10 @@ test.describe('Campo de conteo en móvil', () => {
       await expect(page.getByRole('heading', { name: 'Conteo del día', level: 1 })).toBeVisible({ timeout: 20_000 });
       const card = page.locator(`article[data-product-id="${productId}"]`);
       await card.scrollIntoViewIfNeeded();
-      const input = card.getByRole('textbox', { name: 'Cantidad' });
+      const input = card.getByRole('textbox', { name: 'Ahora' });
       await expect(input).toHaveAttribute('placeholder', '0');
 
-      const plus = card.getByRole('button', { name: 'Sumar Cantidad' });
+      const plus = card.getByRole('button', { name: 'Sumar', exact: true });
       await plus.click();
       await plus.click();
       await plus.click();
@@ -81,7 +81,7 @@ test.describe('Campo de conteo en móvil', () => {
       await expectValueVisible(card, '12,5');
 
       if (width === 375) {
-        const minus = await card.getByRole('button', { name: 'Restar Cantidad' }).boundingBox();
+        const minus = await card.getByRole('button', { name: 'Restar', exact: true }).boundingBox();
         const field = await input.boundingBox();
         const plusBox = await plus.boundingBox();
         const save = await card.getByRole('button', { name: 'Guardar' }).boundingBox();

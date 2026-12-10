@@ -125,7 +125,7 @@ test.describe('WP4 Historial + Excel', () => {
     await expect(card.getByText(employeeName)).toBeVisible();
     await expect(card.getByText(/bajo mínimo/i)).toBeVisible();
     await expect(card.getByText('Corregido')).toBeVisible();
-    await expect(card.getByText(/·\s*\d{2}:\d{2}/)).toBeVisible();
+    await expect(card.getByText(/,\s*\d{2}:\d{2}/)).toBeVisible();
     await expect(card.getByText('Alertas')).toHaveCount(0);
     // Collapsed by default
     await expect(card.getByRole('heading', { name: 'Bajo mínimo' })).toHaveCount(0);
