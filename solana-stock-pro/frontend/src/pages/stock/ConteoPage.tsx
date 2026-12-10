@@ -1061,7 +1061,7 @@ export default function ConteoPage() {
                 {offlineCount === 1 ? '1 cambio pendiente' : `${offlineCount} cambios pendientes`}
               </p>
             ) : null}
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-base text-text inline-flex items-center gap-1.5 min-w-0" aria-live="polite">
                 {allSaved ? (
                   <>
@@ -1077,7 +1077,7 @@ export default function ConteoPage() {
                 )}
               </p>
               <Button
-                className="btn-conteo-faltan shrink-0"
+                className="btn-conteo-faltan shrink-0 px-3"
                 disabled={!allSaved}
                 onClick={() => nav('/conteo/revisar')}
               >
