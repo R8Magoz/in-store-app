@@ -41,7 +41,7 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
   const [newPasswordOptional, setNewPasswordOptional] = useState('');
   const [err, setErr] = useState('');
   const isAdminRole = role === 'admin';
-  const passwordPlaceholder = isAdminRole
+  const passwordHint = isAdminRole
     ? `Mínimo ${ADMIN_MIN_PASSWORD_LENGTH} caracteres`
     : testMode
       ? 'Vacía: 0000, se cambia al entrar'
@@ -199,22 +199,6 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
               autoComplete="off"
             />
           </div>
-          {!editing && (
-            <div>
-              <label className="lbl">
-                Contraseña inicial
-              </label>
-              <input
-                type="password"
-                required={!testMode || isAdminRole}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="inp"
-                placeholder={passwordPlaceholder}
-                autoComplete="new-password"
-              />
-            </div>
-          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="lbl">Rol</label>
@@ -255,6 +239,26 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
               </div>
             )}
           </div>
+          {!editing && (
+            <div>
+              <label className="lbl" htmlFor="new-user-password">
+                Contraseña inicial
+              </label>
+              <input
+                id="new-user-password"
+                type="password"
+                required={!testMode || isAdminRole}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="inp"
+                aria-describedby="new-user-password-hint"
+                autoComplete="new-password"
+              />
+              <p id="new-user-password-hint" className="mt-1 text-sm text-text-muted">
+                {passwordHint}
+              </p>
+            </div>
+          )}
           {(role === 'admin' || editing?.role === 'admin') && (
             <label className="inline-flex items-center gap-3 rounded-[7px] border border-border px-3 py-2 min-h-[44px] bg-sal cursor-pointer hover:bg-alpha-teja-7/80">
               <input
