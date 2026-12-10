@@ -52,7 +52,8 @@ test.describe('WP3 Conteo', () => {
   test('StockBar: último 10, mín 6 → OK', async () => {
     const { stockBarStatusLabel } = await import('../../frontend/src/components/stockBarStatus.ts');
     expect(stockBarStatusLabel(10, 6)).toBe('OK');
-    expect(stockBarStatusLabel(5, 6)).toBe('Bajo mínimo');
+    expect(stockBarStatusLabel(7, 6)).toBe('Casi en el mínimo');
+    expect(stockBarStatusLabel(5, 6)).toBe('En rotura');
   });
 
   test('+5 −1 Guardar = 4 with min marker; progress strip; unsaved dialog; submit name', { tag: '@smoke' }, async ({
@@ -161,7 +162,7 @@ test.describe('WP3 Conteo', () => {
     await expect(card.getByTestId('conteo-ahora')).toHaveText(/^4\s/);
     // Bar marker (exact).
     await expect(card.getByText('Mín.', { exact: true })).toBeVisible();
-    await expect(card.getByTestId('conteo-estado')).toHaveText('Por debajo del mínimo');
+    await expect(card.getByTestId('conteo-estado')).toHaveText('En rotura');
 
     for (const vp of viewports) {
       await shot(page, 'saved-card', vp);

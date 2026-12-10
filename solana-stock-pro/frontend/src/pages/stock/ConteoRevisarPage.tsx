@@ -1,3 +1,4 @@
+import { STOCK_LEVEL_LABEL, STOCK_LEVEL_TEXT_CLASS, VALOR_INUSUAL_CLASS, isValorInusual, stockLevel, type StockLevel } from '../../lib/stockLevel';
 import { CountFigures } from './CountFigures';
 import { ArrowLeft, Check } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -7,15 +8,13 @@ import { employeesApi, stockApi, userFacingApiError } from '../../api/client';
 import { Button } from '../../components/Button';
 import { fmtQty, isCompulsoryOn, madridIsoWeekday, productsInCount } from './conteoScope';
 
-function unusual(counted: number, last: number | null | undefined) {
-  if (last == null || last <= 0) return false;
-  return counted < last / 3 || counted > last * 3;
-}
+const unusual = isValorInusual;
 
 type Flagged = {
   product: StockProduct;
   line: CountLine;
   belowMin: boolean;
+  level: StockLevel;
   unusual: boolean;
 };
 
@@ -88,10 +87,11 @@ export default function ConteoRevisarPage() {
     for (const p of inCount) {
       const line = lineByProduct.get(p.id);
       if (!line?.reviewed) continue;
-      const belowMin = p.minStock > 0 && line.countedQty < p.minStock;
+      const level = stockLevel(line.countedQty, p.minStock, p.maxStock);
+      const belowMin = level === 'en_rotura';
       const isUnusual = unusual(line.countedQty, p.lastCountedQty);
-      if (belowMin || isUnusual) {
-        flagged.push({ product: p, line, belowMin, unusual: isUnusual });
+      if (level !== 'ok' || isUnusual) {
+        flagged.push({ product: p, line, belowMin, level, unusual: isUnusual });
       }
     }
     return {
@@ -166,8 +166,8 @@ export default function ConteoRevisarPage() {
           {done.productCount === 1 ? '1 producto' : `${done.productCount} productos`}
           {done.belowMinCount > 0
             ? done.belowMinCount === 1
-              ? ', 1 bajo mínimo'
-              : `, ${done.belowMinCount} bajo mínimo`
+              ? ', 1 en rotura'
+              : `, ${done.belowMinCount} en rotura`
             : ''}
         </p>
         <p className="text-base text-text">
@@ -277,7 +277,7 @@ export default function ConteoRevisarPage() {
         <section className="space-y-2" aria-label="Productos a revisar">
           <h2 className="text-lg font-semibold text-text">Revisa estos productos</h2>
           <ul className="space-y-2">
-            {summary.flagged.map(({ product: p, line, belowMin, unusual: isUnusual }) => {
+            {summary.flagged.map(({ product: p, line, level, unusual: isUnusual }) => {
               const unit = p.unitAbrev || '';
               return (
                 <li key={p.id} className="card space-y-2">
@@ -292,15 +292,15 @@ export default function ConteoRevisarPage() {
                     </button>
                   </div>
                   <CountFigures product={p} unit={unit} now={line.countedQty} />
-                  {belowMin || isUnusual ? (
+                  {level !== 'ok' || isUnusual ? (
                     <div className="flex flex-wrap gap-x-4 gap-y-1">
-                      {belowMin ? (
-                        <p className="text-sm font-semibold text-pending-text" data-testid="revisar-estado">
-                          Por debajo del mínimo
+                      {level !== 'ok' ? (
+                        <p className={`text-sm font-semibold ${STOCK_LEVEL_TEXT_CLASS[level]}`} data-testid="revisar-estado">
+                          {STOCK_LEVEL_LABEL[level]}
                         </p>
                       ) : null}
                       {isUnusual ? (
-                        <p className="text-sm font-semibold text-pending-text" data-testid="revisar-estado">
+                        <p className={`text-sm font-semibold ${VALOR_INUSUAL_CLASS}`} data-testid="revisar-inusual">
                           Valor inusual
                         </p>
                       ) : null}

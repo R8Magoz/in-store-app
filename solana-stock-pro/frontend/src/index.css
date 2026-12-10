@@ -64,6 +64,11 @@
   --color-rejected-text: #991b1b;
   --color-pending-bg: #fef3c7;
   --color-pending-text: #92400e;
+  /* Stock statuses (frontend/src/lib/stockLevel.ts) and the Valor inusual flag. */
+  --color-status-rotura: #b42318;
+  --color-status-casi: #876a00; /* #8A6D00 asked; 4.39:1 on harina, so 2 % darker for 4.5:1 */
+  --color-status-maximo: #c2410c;
+  --color-flag: #4e5596;
   --color-danger: #dc2626;
 
   --alpha-teja-04: rgba(188, 87, 93, 0.04);

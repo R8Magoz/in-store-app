@@ -34,6 +34,18 @@ Stock app ink:
 - pending: bg #FEF3C7 / text #92400E
 - danger: #DC2626
 
+## Stock statuses
+
+Three statuses, the same words and colours on every screen (`frontend/src/lib/stockLevel.ts`; API, emails and the order summary use `backend/src/services/stockLevel.js`). Plain coloured text, never a pill.
+
+| Status | When | Token |
+|---|---|---|
+| En rotura | below the minimum (0 included) | `status-rotura` #B42318 |
+| Casi en el mínimo | at the minimum or up to 20 % above it (`CASI_MINIMO_MARGIN`) | `status-casi` #876A00 (asked #8A6D00, darkened 2 % for 4.5:1 on harina) |
+| Por encima del máximo | above the maximum, only when one is set | `status-maximo` #C2410C |
+
+No minimum: the first two never apply. No maximum: the third never applies. "Valor inusual" is a flag, not a status, in the accent colour `flag` #4E5596.
+
 ## Logo
 
 Use `logo.png` only. Place on **sal**, **sol**, or **oliva** backgrounds only. Never on dark, teja, azulejo, or harina. Never recolour (white only if explicitly approved).

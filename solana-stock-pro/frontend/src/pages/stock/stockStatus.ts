@@ -1,15 +1,8 @@
 import type { StockStatus } from '../../api/client';
+import { STOCK_LEVEL_LABEL, STOCK_LEVEL_TEXT_CLASS } from '../../lib/stockLevel';
 
+/** Status from the API (shared rule, lib/stockLevel.ts) as plain coloured text. */
 export function statusBadge(status: StockStatus): { label: string; className: string } {
-  switch (status) {
-    case 'sin_stock':
-      return { label: 'Sin stock', className: 'badge badge--rejected' };
-    case 'bajo_minimo':
-      return { label: 'Bajo mínimo', className: 'badge badge--pending' };
-    case 'sobre_objetivo':
-      // target_stock unused; treat as OK if ever returned
-      return { label: 'OK', className: 'badge badge--approved' };
-    default:
-      return { label: 'OK', className: 'badge badge--approved' };
-  }
+  const key = status in STOCK_LEVEL_LABEL ? status : 'ok';
+  return { label: STOCK_LEVEL_LABEL[key], className: `badge ${STOCK_LEVEL_TEXT_CLASS[key]}` };
 }

@@ -94,7 +94,7 @@ test.describe('WP4 Historial + Excel', () => {
     await page.request.post('/api/stock/movements', {
       data: { productId, type: 'inicial', quantity: 10, reason: 'hist' },
     });
-    // Its own product below the minimum, so "Bajo mínimo" never depends on other tests' data.
+    // Its own product below the minimum, so "En rotura" never depends on other tests' data.
     const lowCreated = await page.request.post('/api/products', {
       data: { name: `HistBajo ${stamp}`, unitBaseId: unitId, minStock: 6, countOrder: 0, isActive: true },
     });
@@ -129,16 +129,16 @@ test.describe('WP4 Historial + Excel', () => {
     const card = page.locator(`li[data-session-id="${sessionId}"]`);
     await expect(card).toBeVisible({ timeout: 15_000 });
     await expect(card.getByText(employeeName)).toBeVisible();
-    await expect(card.getByText(/bajo mínimo/i)).toBeVisible();
+    await expect(card.getByText(/en rotura/i)).toBeVisible();
     await expect(card.getByText('Corregido')).toBeVisible();
     await expect(card.getByText(/,\s*\d{2}:\d{2}/)).toBeVisible();
     await expect(card.getByText('Alertas')).toHaveCount(0);
     // Collapsed by default
-    await expect(card.getByRole('heading', { name: 'Bajo mínimo' })).toHaveCount(0);
+    await expect(card.getByRole('heading', { name: 'En rotura' })).toHaveCount(0);
     await shot(page, 'list', { width: 1280, height: 800 });
 
     await card.getByRole('button').first().click();
-    await expect(card.getByRole('heading', { name: 'Bajo mínimo' })).toBeVisible();
+    await expect(card.getByRole('heading', { name: 'En rotura' })).toBeVisible();
     await expect(card.getByText('Faltan', { exact: true }).first()).toBeVisible();
     await expect(card.getByRole('heading', { name: 'Correcciones' })).toBeVisible();
     await expect(card.getByRole('heading', { name: 'Cambios desde el conteo anterior' })).toBeVisible();

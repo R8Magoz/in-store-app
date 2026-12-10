@@ -47,7 +47,11 @@ type SortableRowProps = {
 
 /** Second-line items of a product row, shown side by side with a gap (no separators). */
 function productMetaParts(p: Product): string[] {
-  const parts = [p.unitAbrev || 'Sin unidad', `Mínimo ${p.minStock ?? 0}`, compulsoryDaysText(p.compulsoryDays ?? ALL_DAYS)];
+  const unit = p.unitAbrev || '';
+  const withUnit = (n: number) => (unit ? `${fmtNum(n)} ${unit}` : fmtNum(n));
+  const parts = [p.unitAbrev || 'Sin unidad', `Mínimo ${withUnit(p.minStock ?? 0)}`];
+  if (p.maxStock != null) parts.push(`Máximo ${withUnit(p.maxStock)}`);
+  parts.push(compulsoryDaysText(p.compulsoryDays ?? ALL_DAYS));
   if (p.preferredSupplierName) parts.push(p.preferredSupplierName);
   return parts;
 }
@@ -59,6 +63,20 @@ function RowCue({ label }: { label: string }) {
 
 function hasSupplier(p: Product) {
   return Boolean(p.preferredSupplierId);
+}
+
+function fmtNum(n: number) {
+  return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(n);
+}
+
+/** The maximum must be empty or greater than the minimum ("lo que cabe en tienda"). */
+function maxStockError(minRaw: string, maxRaw: string): string | null {
+  const t = maxRaw.trim();
+  if (t === '') return null;
+  const max = Number(t.replace(',', '.'));
+  if (!Number.isFinite(max) || max < 0) return 'El máximo tiene que ser un número';
+  const min = Number(String(minRaw).replace(',', '.')) || 0;
+  return max > min ? null : 'El máximo tiene que ser mayor que el mínimo';
 }
 
 function productosText(n: number) {
@@ -165,6 +183,7 @@ type Draft = {
   unitBaseId: string;
   familyId: string;
   minStock: string;
+  maxStock: string;
   compulsoryDays: number[];
   supplierId: string;
   conversionToBase: string;
@@ -178,6 +197,7 @@ const emptyDraft = (defaultMin = '0'): Draft => ({
   unitBaseId: '',
   familyId: '',
   minStock: defaultMin,
+  maxStock: '',
   compulsoryDays: [...ALL_DAYS],
   supplierId: '',
   conversionToBase: '1',
@@ -343,6 +363,7 @@ export default function ProductosPage() {
         unitBaseId: product.unitBaseId || '',
         familyId: product.familyId || '',
         minStock: String(product.minStock ?? 0),
+        maxStock: product.maxStock != null ? String(product.maxStock) : '',
         compulsoryDays: product.compulsoryDays ?? [...ALL_DAYS],
         supplierId: preferred?.supplierId || '',
         conversionToBase: String(preferred?.conversionToBase ?? 1),
@@ -424,6 +445,7 @@ export default function ProductosPage() {
         unitBaseId: draft.unitBaseId || null,
         familyId: draft.familyId || null,
         minStock: Number(draft.minStock),
+        maxStock: draft.maxStock.trim() === '' ? null : Number(draft.maxStock.trim().replace(',', '.')),
         compulsoryDays: draft.compulsoryDays,
         imgUrl: draft.imgUrl,
         isActive: draft.isActive,
@@ -451,6 +473,11 @@ export default function ProductosPage() {
 
   async function onSave(e: FormEvent) {
     e.preventDefault();
+    const maxErr = maxStockError(draft.minStock, draft.maxStock);
+    if (maxErr) {
+      setErr(maxErr);
+      return;
+    }
     if (showUnitChangeHint) {
       setUnitConfirmOpen(true);
       return;
@@ -718,6 +745,17 @@ export default function ProductosPage() {
         inputMode="decimal"
         value={draft.minStock}
         onChange={(e) => setDraft((d) => ({ ...d, minStock: e.target.value }))}
+      />
+
+      <Field
+        id="producto-max"
+        label="Máximo (lo que cabe en tienda)"
+        type="text"
+        inputMode="decimal"
+        value={draft.maxStock}
+        onChange={(e) => setDraft((d) => ({ ...d, maxStock: e.target.value }))}
+        error={maxStockError(draft.minStock, draft.maxStock) ?? undefined}
+        hint={`Opcional, en ${draft.unitBaseId ? units.find((u) => u.id === draft.unitBaseId)?.abrev || 'la unidad del producto' : 'la unidad del producto'}.`}
       />
 
       <CompulsoryDaysPicker
