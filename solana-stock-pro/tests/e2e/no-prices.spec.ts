@@ -26,7 +26,7 @@ async function expectNoPrices(page: Page) {
   expect(text).not.toMatch(/\bprecio\b/i);
 }
 
-test.describe('No prices on Productos, Proveedores and Resumen', () => {
+test.describe('No prices on Productos, Proveedores and the Panel', () => {
   test('no € or price field on these pages', async ({ page }) => {
     test.setTimeout(120_000);
     await login(page, adminEmail, adminPassword);
@@ -44,10 +44,9 @@ test.describe('No prices on Productos, Proveedores and Resumen', () => {
     await expect(page.getByRole('heading', { name: 'Proveedores', level: 1 })).toBeVisible({ timeout: 20_000 });
     await expectNoPrices(page);
 
-    await page.goto('/ajustes/resumen');
-    await expect(page.getByRole('heading', { name: 'Resumen de pedido', level: 1 })).toBeVisible({
-      timeout: 20_000,
-    });
+    // Resumen de pedido is now the Panel's Pedidos por proveedor.
+    await page.goto('/panel');
+    await expect(page.getByRole('heading', { name: 'Pedidos por proveedor' })).toBeVisible({ timeout: 20_000 });
     await expectNoPrices(page);
   });
 });
