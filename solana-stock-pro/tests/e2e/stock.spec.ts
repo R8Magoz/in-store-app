@@ -90,8 +90,8 @@ test.describe('stock ledger e2e', () => {
     await expect(page).toHaveURL(/\/$/);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
-    await expect(page.getByText(/de \d+ contados/)).toBeVisible();
-    await expect(page.getByRole('button', { name: /Faltan \d+ productos|Revisar y enviar/ })).toBeDisabled();
+    await expect(page.getByText(/Faltan \d+ obligatorios|Falta 1 obligatorio/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Revisar y enviar' })).toBeDisabled();
 
     const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
     if (await startBtn.isVisible()) {

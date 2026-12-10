@@ -155,8 +155,9 @@ test.describe('WP3 Conteo', () => {
       await articles.nth(count - 1).scrollIntoViewIfNeeded();
     }
     await expect(page.getByRole('progressbar', { name: 'Progreso del conteo' })).toBeVisible();
-    await expect(page.getByText(/de \d+ contados/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Siguiente pendiente' })).toBeVisible();
+    await expect(page.getByText(/Faltan \d+ obligatorios|Falta 1 obligatorio|Todo listo/)).toBeVisible();
+    // "Siguiente pendiente" is gone: every compulsory product has to be registered anyway.
+    await expect(page.getByRole('button', { name: 'Siguiente pendiente' })).toHaveCount(0);
 
     for (const vp of viewports) {
       await shot(page, 'mid-scroll', vp);
