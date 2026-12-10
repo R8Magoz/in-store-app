@@ -167,7 +167,7 @@ test.describe('WP3 Conteo', () => {
     await card.getByRole('button', { name: 'Editar', exact: true }).click();
     await plus.click();
     await page.getByRole('link', { name: 'Historial' }).click();
-    await expect(page.getByRole('heading', { name: /productos sin guardar/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /productos? sin guardar/i })).toBeVisible();
     await page.getByRole('button', { name: 'Seguir contando', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
 
