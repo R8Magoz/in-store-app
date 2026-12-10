@@ -19,6 +19,8 @@ type Props = {
   stepLabelPlus?: string;
   /** Hide visible label (keeps sr association) and tighten layout. */
   compact?: boolean;
+  /** Classes for a visible label (e.g. the small "Ahora" above the Conteo field). */
+  labelClassName?: string;
   className?: string;
 };
 
@@ -35,6 +37,7 @@ export function NumberStepper({
   stepLabelMinus,
   stepLabelPlus,
   compact = false,
+  labelClassName,
   className = '',
 }: Props) {
   function handleInput(e: ChangeEvent<HTMLInputElement>) {
@@ -43,7 +46,7 @@ export function NumberStepper({
 
   return (
     <div className={`number-stepper relative ${compact ? 'space-y-0' : 'space-y-1'} ${className}`.trim()}>
-      <label className={compact ? 'sr-only' : 'lbl'} htmlFor={id}>
+      <label className={labelClassName ?? (compact ? 'sr-only' : 'lbl')} htmlFor={id}>
         {label}
       </label>
       <div className="number-stepper__row">
@@ -94,7 +97,11 @@ export function NumberStepper({
       {error ? (
         <p
           id={`${id}-error`}
-          className={`text-sm text-rejected-text ${compact ? 'absolute left-0 right-0 top-full mt-0.5 z-10' : ''}`}
+          // Out of the flow in rows with a button beside the stepper: when the message appears or
+          // clears (on blur), the button must not move under the finger.
+          className={`text-sm text-rejected-text ${
+            compact || labelClassName ? 'absolute left-0 right-0 top-full mt-0.5 z-10' : ''
+          }`}
           role="alert"
         >
           {error}

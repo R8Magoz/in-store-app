@@ -392,8 +392,8 @@ export default function DirectorioPage() {
                     >
                       <span className="block font-semibold text-text">{s.name}</span>
                       <span className="block text-sm text-text-muted mt-0.5">
-                        {[s.contactName, s.phone].filter(Boolean).join(' · ') || 'Sin contacto'}
-                        {' · '}
+                        {[s.contactName, s.phone].filter(Boolean).join(', ') || 'Sin contacto'}
+                        {', '}
                         {count === 1 ? '1 producto' : `${count} productos`}
                       </span>
                     </button>

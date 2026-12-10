@@ -111,7 +111,18 @@ test.describe('WP3 Conteo', () => {
     await expect(page.getByText(/Escopinyes/i)).toHaveCount(0);
 
     const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
+    // Issue #56: wait until Conteo has loaded (an enabled count field, or "Empezar conteo")
+    // before deciding; reading the button on the first frame raced the data and left the
+    // fields disabled until the 3-minute timeout.
+    await expect(
+      startBtn.or(page.locator('article input[inputmode="decimal"]:not([disabled])')).first(),
+    ).toBeVisible({ timeout: 20_000 });
     if (await startBtn.isVisible()) await startBtn.click();
+    // Wait for the count to be open (enabled fields) before going on: the click starts the
+    // session asynchronously, and going offline or typing too early hung the test (#56).
+    await expect(page.locator('article input[inputmode="decimal"]:not([disabled])').first()).toBeVisible({
+      timeout: 20_000,
+    });
 
     for (const vp of viewports) {
       await shot(page, 'top', vp);
@@ -125,8 +136,10 @@ test.describe('WP3 Conteo', () => {
     await page.waitForTimeout(150);
     const pendingBox = await card.boundingBox();
     expect(pendingBox, 'pending card should have a box at 1280').toBeTruthy();
-    // One-row layout at ≥900px: height must stay within a single control row (+ card padding).
-    expect(pendingBox!.height).toBeLessThanOrEqual(96);
+    // The card is stacked at every width (name, Antes and Mínimo, bar, then Ahora and the controls).
+    const pendingCard = page.locator(`article[data-name="${productName}"]`);
+    await expect(pendingCard.getByTestId('conteo-antes')).toBeVisible();
+    await expect(pendingCard.getByRole('textbox', { name: 'Ahora' })).toBeVisible();
 
     for (const vp of viewports) {
       await shot(page, 'pending-card', vp);
@@ -145,10 +158,10 @@ test.describe('WP3 Conteo', () => {
     await saved;
 
     await expect(card.getByText(/Guardado/)).toBeVisible();
-    await expect(card.getByText(/Registrado:\s*4/)).toBeVisible();
-    // Bar marker (exact) — info line also contains "Mín. 6".
+    await expect(card.getByTestId('conteo-ahora')).toHaveText(/^4\s/);
+    // Bar marker (exact).
     await expect(card.getByText('Mín.', { exact: true })).toBeVisible();
-    await expect(card.getByText(/Bajo mínimo|OK/)).toBeVisible();
+    await expect(card.getByTestId('conteo-estado')).toHaveText('Por debajo del mínimo');
 
     for (const vp of viewports) {
       await shot(page, 'saved-card', vp);

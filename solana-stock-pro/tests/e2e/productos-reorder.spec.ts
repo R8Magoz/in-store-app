@@ -95,7 +95,18 @@ async function assertPersistsAndMatchesConteo(
   await login(page, userEmail, userPassword);
   await page.goto('/');
   const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
+  // Issue #56: wait until Conteo has loaded (an enabled count field, or "Empezar conteo")
+  // before deciding; reading the button on the first frame raced the data and left the
+  // fields disabled until the 3-minute timeout.
+  await expect(
+    startBtn.or(page.locator('article input[inputmode="decimal"]:not([disabled])')).first(),
+  ).toBeVisible({ timeout: 20_000 });
   if (await startBtn.isVisible()) await startBtn.click();
+  // Wait for the count to be open (enabled fields) before going on: the click starts the
+  // session asynchronously, and going offline or typing too early hung the test (#56).
+  await expect(page.locator('article input[inputmode="decimal"]:not([disabled])').first()).toBeVisible({
+    timeout: 20_000,
+  });
   await expect.poll(async () => {
     const order = await namesInConteoFamily(page, familyName);
     return order.filter((n) => n === first || n === second);

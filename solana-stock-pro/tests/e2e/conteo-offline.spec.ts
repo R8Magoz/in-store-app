@@ -65,7 +65,18 @@ test.describe('WP3 Conteo offline queue', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
     const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
+    // Issue #56: wait until Conteo has loaded (an enabled count field, or "Empezar conteo")
+    // before deciding; reading the button on the first frame raced the data and left the
+    // fields disabled until the 3-minute timeout.
+    await expect(
+      startBtn.or(page.locator('article input[inputmode="decimal"]:not([disabled])')).first(),
+    ).toBeVisible({ timeout: 20_000 });
     if (await startBtn.isVisible()) await startBtn.click();
+    // Wait for the count to be open (enabled fields) before going on: the click starts the
+    // session asynchronously, and going offline or typing too early hung the test (#56).
+    await expect(page.locator('article input[inputmode="decimal"]:not([disabled])').first()).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(page.locator(`article[data-name="${names[0]}"]`)).toBeVisible({ timeout: 15_000 });
 
     const sessionRes = await page.request.get('/api/stock/counts/sessions/open');
@@ -96,9 +107,9 @@ test.describe('WP3 Conteo offline queue', () => {
     for (let i = 0; i < 3; i++) {
       const card = page.locator(`article[data-name="${names[i]}"]`);
       await expect(card.getByText('Pendiente de enviar')).toBeVisible();
-      // Offline save collapses to saved-card layout (no stepper); qty shows as Registrado.
+      // Offline save collapses to saved-card layout (no stepper); qty shows as Ahora.
       await expect(card.locator('input[inputmode="decimal"]')).toHaveCount(0);
-      await expect(card.getByText(new RegExp(`Registrado:\\s*${qtys[i]}`))).toBeVisible();
+      await expect(card.getByTestId('conteo-ahora')).toHaveText(new RegExp(`^${qtys[i]}\\s`));
     }
 
     const putBodies: string[] = [];

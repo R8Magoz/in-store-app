@@ -92,6 +92,12 @@ test.describe('stock ledger e2e', () => {
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
 
     const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
+    // Issue #56: wait until Conteo has loaded (an enabled count field, or "Empezar conteo")
+    // before deciding; reading the button on the first frame raced the data and left the
+    // fields disabled until the 3-minute timeout.
+    await expect(
+      startBtn.or(page.locator('article input[inputmode="decimal"]:not([disabled])')).first(),
+    ).toBeVisible({ timeout: 20_000 });
     if (await startBtn.isVisible()) {
       await startBtn.click();
     }
@@ -124,8 +130,11 @@ test.describe('stock ledger e2e', () => {
       );
       await card.getByRole('button', { name: 'Guardar' }).click();
       await saved;
-      await expandDoneGroups();
-      await expect(card.getByText(/Registrado:/)).toBeVisible();
+      // The family may fold into "Listo" just after the save: retry expanding until the card shows.
+      await expect(async () => {
+        await expandDoneGroups();
+        await expect(card.getByTestId('conteo-ahora')).toBeVisible({ timeout: 1_000 });
+      }).toPass({ timeout: 15_000 });
     }
 
     const first = cardByName(names[0]);
@@ -138,8 +147,10 @@ test.describe('stock ledger e2e', () => {
     );
     await first.getByRole('button', { name: 'Guardar' }).click();
     await savedAgain;
-    await expandDoneGroups();
-    await expect(first.getByText(/Registrado:\s*3/)).toBeVisible();
+    await expect(async () => {
+      await expandDoneGroups();
+      await expect(first.getByTestId('conteo-ahora')).toHaveText(/^3\s/, { timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
 
     await shot(page, 'conteo', 375);
     await shot(page, 'conteo', 1280);

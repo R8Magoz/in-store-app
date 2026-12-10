@@ -266,9 +266,9 @@ function ProductsList({
             <span className="flex-1 min-w-0">
               <span className="block font-semibold text-text truncate">{p.name}</span>
               <span className="block text-xs text-text-muted">
-                {[p.familyName, p.unitAbrev].filter(Boolean).join(' · ') || 'Sin familia'}
-                {p.minStock != null ? ` · mín ${p.minStock ?? 0}` : ''}
-                {!p.isActive ? ' · Inactivo' : ''}
+                {[p.familyName, p.unitAbrev].filter(Boolean).join(', ') || 'Sin familia'}
+                {p.minStock != null ? `, mínimo ${p.minStock ?? 0}` : ''}
+                {!p.isActive ? ', inactivo' : ''}
               </span>
             </span>
             {p.imgUrl ? (
@@ -1013,7 +1013,7 @@ function FamiliesTab({
               <>
                 <span className="flex-1 font-semibold text-text">
                   {f.name}
-                  {!f.isActive ? <span className="text-text-muted font-normal"> · Inactiva</span> : null}
+                  {!f.isActive ? <span className="ml-2 text-text-muted font-normal">Inactiva</span> : null}
                 </span>
                 <SolanaButton type="button" variant="secondary" className="!text-xs" onClick={() => startEdit(f)}>
                   Editar
@@ -1120,7 +1120,7 @@ function UnitsTab({
                   {u.name}{' '}
                   <span className="text-text-muted font-normal">({u.abrev})</span>
                   {u.isActive === false ? (
-                    <span className="text-text-muted font-normal"> · Inactiva</span>
+                    <span className="ml-2 text-text-muted font-normal">Inactiva</span>
                   ) : null}
                 </span>
                 <SolanaButton
@@ -1256,10 +1256,10 @@ function SuppliersTab({
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-text">
                     {s.name}
-                    {!s.isActive ? <span className="text-text-muted font-normal"> · Inactivo</span> : null}
+                    {!s.isActive ? <span className="ml-2 text-text-muted font-normal">Inactivo</span> : null}
                   </p>
                   <p className="text-xs text-text-muted mt-0.5">
-                    {[s.contactName, s.phone, s.email].filter(Boolean).join(' · ') || 'Sin contacto'}
+                    {[s.contactName, s.phone, s.email].filter(Boolean).join(', ') || 'Sin contacto'}
                   </p>
                 </div>
                 <SolanaButton

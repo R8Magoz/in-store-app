@@ -119,7 +119,7 @@ export default function PedidosPage() {
                     <p className="font-semibold text-text">{line.productName}</p>
                     <p className="text-xs text-text-muted">
                       {line.purchaseFormat || 'Sin formato'}
-                      {line.supplierSku ? ` · ${line.supplierSku}` : ''}
+                      {line.supplierSku ? `, ${line.supplierSku}` : ''}
                     </p>
                   </td>
                   <td className="px-3 py-2">{fmtQty(line.quantity)}</td>
@@ -174,8 +174,8 @@ export default function PedidosPage() {
                           {new Date(order.sentAt).toLocaleString('es-ES', {
                             dateStyle: 'medium',
                             timeStyle: 'short',
-                          })}{' '}
-                          · {order.lineCount} líneas
+                          })}
+                          {`, ${order.lineCount} líneas`}
                         </span>
                       </span>
                       <span className="flex items-center gap-2">

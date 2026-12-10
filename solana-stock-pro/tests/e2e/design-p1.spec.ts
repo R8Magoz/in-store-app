@@ -178,7 +178,7 @@ test.describe('design review P1', () => {
       expect(Math.abs(box.y - minus.y)).toBeLessThan(24);
       expect(box.x + box.width).toBeLessThanOrEqual(375 + 8);
     }
-    await expect(card.getByText(/Sin registro anterior|Último:|Registrado:/)).toBeVisible();
+    await expect(card.getByTestId('conteo-antes')).toBeVisible();
     await shot(page, '13-conteo-phone-card', { width: 375, height: 812 });
   });
 });

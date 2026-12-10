@@ -371,13 +371,11 @@ export default function UsuariosPage() {
                 <p className="text-sm text-text-muted truncate">{u.email}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2 lg:gap-3">
-                <span className="inline-flex items-center rounded-full px-2.5 py-1 text-sm font-semibold bg-alpha-teja-7 text-text border border-border/60">
+                <span className="text-sm font-semibold text-text">
                   {roleLabel(u.role)}
                 </span>
                 <span
-                  className={`inline-flex rounded-full px-2.5 py-1 text-sm font-semibold ${
-                    u.isActive !== false ? 'badge badge--approved' : 'badge badge--pending'
-                  }`}
+                  className={u.isActive !== false ? 'badge badge--approved' : 'badge badge--pending'}
                 >
                   {u.isActive !== false ? 'Activa' : 'Desactivada'}
                 </span>

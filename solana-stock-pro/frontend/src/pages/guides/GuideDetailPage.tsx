@@ -335,7 +335,7 @@ export default function GuideDetailPage({ basePath }: Props) {
             />
             {!draft.isPublished && (
               <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
-                Borrador · la tienda no la ve
+                Borrador, la tienda no la ve
               </span>
             )}
           </div>

@@ -53,7 +53,7 @@ export function horaOperativa(iso: string, at = new Date(iso)) {
 
 /** Date + time for Historial list cards. */
 export function fechaOperativaConHora(iso: string, at = new Date(iso)) {
-  return `${fechaOperativa(iso, at)} · ${horaOperativa(iso, at)}`;
+  return `${fechaOperativa(iso, at)}, ${horaOperativa(iso, at)}`;
 }
 
 /** Calendar day key YYYY-MM-DD in Europe/Madrid. */

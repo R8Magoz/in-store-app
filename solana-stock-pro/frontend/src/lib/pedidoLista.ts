@@ -76,7 +76,7 @@ export function formatResumenLine(line: PedidoLine): string {
     `Mínimo ${withUnit(line.minStock, unit)}`,
     `Faltan ${withUnit(line.shortfallBase, unit)}`,
   ];
-  let text = parts.join(' · ');
+  let text = parts.join(', ');
   if (line.pedir > 0) {
     const parsed = parsePurchaseFormat(line.purchaseFormat);
     if (parsed) {
@@ -89,9 +89,9 @@ export function formatResumenLine(line: PedidoLine): string {
       const pedirPart = size
         ? `Pedir ${fmtQty(line.pedir)} ${noun} (${size})`
         : `Pedir ${fmtQty(line.pedir)} ${noun}`;
-      text += ` · ${pedirPart}`;
+      text += `, ${pedirPart}`;
     } else {
-      text += ` · Pedir ${fmtQty(line.pedir)}`;
+      text += `, Pedir ${fmtQty(line.pedir)}`;
     }
   }
   return text;

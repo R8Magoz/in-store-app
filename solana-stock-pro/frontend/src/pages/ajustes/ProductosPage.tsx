@@ -45,22 +45,16 @@ type SortableRowProps = {
   onMove: (id: string, dir: -1 | 1) => void;
 };
 
-function productMetaLine(p: Product): string {
-  const unit = p.unitAbrev || 'sin unidad';
-  const min = `mín. ${p.minStock ?? 0}`;
-  const parts = [unit, min, compulsoryDaysText(p.compulsoryDays ?? ALL_DAYS)];
+/** Second-line items of a product row, shown side by side with a gap (no separators). */
+function productMetaParts(p: Product): string[] {
+  const parts = [p.unitAbrev || 'Sin unidad', `Mínimo ${p.minStock ?? 0}`, compulsoryDaysText(p.compulsoryDays ?? ALL_DAYS)];
   if (p.preferredSupplierName) parts.push(p.preferredSupplierName);
-  return parts.join(' · ');
+  return parts;
 }
 
-/** Quiet admin cue on a product row, same style for "Sin foto" and "Sin proveedor". */
+/** Quiet admin cue on a product row ("Sin foto", "Sin proveedor"): plain muted text, no dot. */
 function RowCue({ label }: { label: string }) {
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-text-muted" title={label}>
-      <span className="inline-block w-1.5 h-1.5 rounded-full bg-pending-text" aria-hidden="true" />
-      {label}
-    </span>
-  );
+  return <span className="shrink-0 text-sm text-text-muted">{label}</span>;
 }
 
 function hasSupplier(p: Product) {
@@ -129,13 +123,17 @@ function SortableProductRow({ product: p, mode, selected, checked, onToggleCheck
         className={`flex-1 min-w-0 text-left min-h-[var(--target-min)] px-2 rounded-xl ${selected ? 'bg-alpha-teja-7' : ''}`}
         onClick={() => onEdit(p.id)}
       >
-        {/* Name in full (never truncated), then unit · minimum · days · supplier and the admin cues;
-            the cues move to a third line when they do not fit. */}
+        {/* Name in full (never truncated), then unit, minimum, days, supplier and the admin cues
+            as separate items with a gap; they wrap to a third line when they do not fit. */}
         <span className="block font-semibold text-text break-words" data-testid="producto-nombre">
           {p.name}
         </span>
-        <span className="flex flex-wrap items-center gap-x-2 text-sm text-text-muted">
-          <span className="min-w-0 break-words">{productMetaLine(p)}</span>
+        <span className="flex flex-wrap items-center gap-x-3 text-sm text-text-muted" data-testid="producto-detalles">
+          {productMetaParts(p).map((part, i) => (
+            <span key={i} className="min-w-0 break-words">
+              {part}
+            </span>
+          ))}
           {!p.imgUrl ? <RowCue label="Sin foto" /> : null}
           {!hasSupplier(p) ? <RowCue label="Sin proveedor" /> : null}
         </span>
@@ -945,8 +943,9 @@ export default function ProductosPage() {
                             onClick={() => void openEdit(p.id)}
                           >
                             <span className="block font-semibold text-text">{p.name}</span>
-                            <span className="block text-sm text-text-muted">
-                              {p.unitAbrev || 'sin unidad'} · inactivo
+                            <span className="flex flex-wrap gap-x-3 text-sm text-text-muted">
+                              <span>{p.unitAbrev || 'Sin unidad'}</span>
+                              <span>Inactivo</span>
                             </span>
                           </button>
                         </li>

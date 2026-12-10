@@ -55,10 +55,14 @@ These apply to every UI string, API error message, email, export file content an
 
 - **No em dash or en dash.** Rewrite with a comma, a colon or "de ... a ...". Examples: "Stock: acceso interno", "del 7 nov 2026 al 6 dic 2026", "Conteo bajo mínimo, 6 dic".
 - **No arrow characters** (left, right, up and down arrows, small triangles, guillemets, or `->`). A back button says only "Volver al conteo" or "Volver a la lista". Direction and disclosure use Lucide icons (`ArrowLeft`, `ArrowUp`, `ArrowDown`, `ChevronDown`, `ChevronRight`, `ChevronUp`) with `aria-hidden="true"`. Quote names with “…”.
-- **Changes read "de X a Y unidad":** "de 12 a 2 kg". A previous value reads "antes: 8 kg".
+- **Changes read "de X a Y unidad":** "de 12 a 2 kg". A previous value is the pair "Antes 8 kg".
+- **No dot separators.** The middle dot (U+00B7) is never used to separate items. Use layout (separate elements with a gap, columns, or one item per line), or a comma where it reads as a sentence ("Harina de fuerza, de 4 a 8 kg").
+- **No pill labels for status; plain coloured text.** "Bajo mínimo", "Sin stock", "OK", "Valor inusual", "Abandonado" and the like are plain text in their tone colour (`Badge`, `.badge--*`): no background, no border, no rounded shape, no bullet dot.
+- **No hoy or ayer next to counted values.** A count shows its value ("Antes 8 kg"), never "(hoy)" or "(ayer)".
+- **Counted values are label and value pairs:** "Antes" (the last counted value, or "Sin dato"), "Ahora" (the value being entered or saved) and "Mínimo" (only when there is one). Labels 13px muted in sentence case, values 15px with tabular figures.
 - **Empty values are words, not a dash:** "Sin dato", "Sin nombre", "Sin fecha", "Ninguno".
 - **Cerrar sesión** is the label for ending the tablet session, in the menu, the dialog title and the confirm button.
-- **Enforced in CI:** `npm run check` runs `scripts/check-copy.mjs`. It scans string literals and JSX text in `frontend/src/**/*.{ts,tsx}`, `backend/src/**/*.js` and `menu-v4.json`, prints `file:line` for every hit and fails. Comments, tests and `console.*` lines are exempt; a line can opt out with a `copy-check: allow` comment only when the text never reaches a person.
+- **Enforced in CI:** `npm run check` runs `scripts/check-copy.mjs` (dashes, arrows and the middle dot). It scans string literals and JSX text in `frontend/src/**/*.{ts,tsx}`, `backend/src/**/*.js` and `menu-v4.json`, prints `file:line` for every hit and fails. Comments, tests and `console.*` lines are exempt; a line can opt out with a `copy-check: allow` comment only when the text never reaches a person.
 
 ## App header
 

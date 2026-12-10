@@ -22,7 +22,8 @@ describe('fechaOperativa', () => {
 
   it('includes Madrid time on list cards', () => {
     const withTime = fechaOperativaConHora('2026-12-06T22:24:41.196Z');
-    expect(withTime).toMatch(/·/);
+    expect(withTime).toMatch(/, \d{2}:\d{2}$/);
+    expect(withTime).not.toMatch(/\u00b7/);
     expect(horaOperativa('2026-12-06T22:24:41.196Z')).toBe('23:24');
     expect(withTime).toContain('23:24');
   });

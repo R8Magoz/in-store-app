@@ -1,5 +1,5 @@
 {
-  "source": "Ingeniería de menú v4 · lista aprobada 2026-12",
+  "source": "Ingeniería de menú v4, lista aprobada 2026-12",
   "families": [
     {
       "name": "Despensa seca",
@@ -2379,7 +2379,7 @@
       "title": "Bocaditos de Falafel",
       "slug": "bocaditos-de-falafel",
       "category": "Snacks",
-      "summary": "Falafel en formato bocado, hierbas frescas y salsa a elegir. Etiqueta: V Alérgenos: Leche (salsa de yogur con ajo) · verificar fritura compartida Ficha de montaje: Falafel bites",
+      "summary": "Falafel en formato bocado, hierbas frescas y salsa a elegir. Etiqueta: V Alérgenos: Leche (salsa de yogur con ajo), verificar fritura compartida Ficha de montaje: Falafel bites",
       "yieldQty": 143.0,
       "yieldUnit": "g",
       "ingredients": [
@@ -2414,7 +2414,7 @@
       "title": "Patatas Doradas",
       "slug": "patatas-doradas",
       "category": "Snacks",
-      "summary": "Patatas doradas, sal, AOVE y salsa a elegir. Etiqueta: V · VG sólo con salsa vegana Alérgenos: Leche (salsa de yogur con ajo, salsa por defecto) Ficha de montaje: Patatas",
+      "summary": "Patatas doradas, sal, AOVE y salsa a elegir. Etiqueta: V, VG sólo con salsa vegana Alérgenos: Leche (salsa de yogur con ajo, salsa por defecto) Ficha de montaje: Patatas",
       "yieldQty": 220.0,
       "yieldUnit": "g",
       "ingredients": [
@@ -2456,7 +2456,7 @@
       "title": "Boniato Crujiente",
       "slug": "boniato-crujiente",
       "category": "Snacks",
-      "summary": "Boniato crujiente, especias suaves y salsa a elegir. Etiqueta: V · VG sólo con salsa vegana Alérgenos: Leche (salsa de yogur con ajo, salsa por defecto) Ficha de montaje: Boniato",
+      "summary": "Boniato crujiente, especias suaves y salsa a elegir. Etiqueta: V, VG sólo con salsa vegana Alérgenos: Leche (salsa de yogur con ajo, salsa por defecto) Ficha de montaje: Boniato",
       "yieldQty": 214.0,
       "yieldUnit": "g",
       "ingredients": [

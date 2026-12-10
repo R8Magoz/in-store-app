@@ -42,7 +42,7 @@ export default function AdminLayout() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <SolanaLogo />
-              <span className="text-text-muted text-sm">Stock · Administración</span>
+              <span className="text-text-muted text-sm">Administración de stock</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-sm text-text-muted max-w-[220px] truncate" title={user?.email ?? ''}>

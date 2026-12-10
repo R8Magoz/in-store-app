@@ -90,7 +90,7 @@ export default function StockPage({ basePath }: Props) {
           <p className="text-sm text-text-muted mt-1">
             Stock: <span className="font-semibold text-text">{selected.quantity}</span>{' '}
             {selected.unitAbrev || ''}
-            <span className={`ml-2 inline-block text-xs font-bold px-2 py-0.5 rounded ${badge.className}`}>
+            <span className={`ml-2 ${badge.className}`}>
               {badge.label}
             </span>
           </p>
@@ -141,7 +141,7 @@ export default function StockPage({ basePath }: Props) {
                 <div>
                   <p className="font-semibold text-text">
                     {m.quantity > 0 ? '+' : ''}
-                    {m.quantity} · {m.type}
+                    {m.quantity}, {m.type}
                   </p>
                   <p className="text-xs text-text-muted">{m.reason || 'Sin motivo'}</p>
                 </div>
@@ -259,14 +259,14 @@ export default function StockPage({ basePath }: Props) {
                   <span className="flex-1 min-w-0">
                     <span className="block font-semibold text-text truncate">{p.name}</span>
                     <span className="block text-xs text-text-muted">
-                      {p.familyName || 'Sin familia'} · mín {p.minStock}
+                      {p.familyName || 'Sin familia'}, mínimo {p.minStock}
                     </span>
                   </span>
                   <span className="text-right shrink-0">
                     <span className="block font-bold text-text">
                       {p.quantity} {p.unitAbrev || ''}
                     </span>
-                    <span className={`inline-block text-[10px] font-bold px-1.5 py-0.5 rounded ${badge.className}`}>
+                    <span className={badge.className}>
                       {badge.label}
                     </span>
                   </span>

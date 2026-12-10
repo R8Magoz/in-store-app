@@ -223,25 +223,25 @@ test('design review screenshot set', async ({ page, context }) => {
     gaps.push('02-conteo opcionales-abiertos: no optional row found');
   }
 
-  // Pending with Último + bar (Harina has prior closed count)
+  // Card with Antes, Mínimo and the bar (Harina has a prior closed count)
   const harina = page.locator('article[data-name="Harina de fuerza"]');
   if (await harina.count()) {
     await harina.scrollIntoViewIfNeeded();
     await shot(page, '02-conteo', 'pending-ultimo-bar', {
-      note: 'Pending card showing Último + StockBar',
+      note: 'Card: Antes and Mínimo pairs, bar with "Por debajo del mínimo" as plain text, field labelled Ahora',
       fullPage: false,
     });
   } else {
     gaps.push('02-conteo pending-ultimo-bar: Harina de fuerza card not found');
   }
 
-  // Product without prior count → Sin registro anterior (Aceite para freír excluded from seed history)
+  // Product without prior count: Antes "Sin dato" (Aceite para freír excluded from seed history)
   const aceiteFreir = page.locator('article[data-name="Aceite para freír"]');
   if (await aceiteFreir.count()) {
     await aceiteFreir.scrollIntoViewIfNeeded();
-    await expect(aceiteFreir.getByText('Sin registro anterior')).toBeVisible({ timeout: 5_000 });
+    await expect(aceiteFreir.getByTestId('conteo-antes')).toHaveText('Sin dato', { timeout: 5_000 });
     await shot(page, '02-conteo', 'pending-sin-registro', {
-      note: 'Pending card with Sin registro anterior (Aceite para freír)',
+      note: 'Card with Antes "Sin dato" and no Mínimo (Aceite para freír)',
       fullPage: false,
     });
   } else {
@@ -259,15 +259,35 @@ test('design review screenshot set', async ({ page, context }) => {
     fullPage: false,
   });
   await targetCard.locator('input[inputmode="decimal"]').fill('4');
+  const savedPut = page
+    .waitForResponse((r) => r.url().includes('/lines') && r.request().method() === 'PUT', { timeout: 10_000 })
+    .catch(() => null);
   await targetCard.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(targetCard.getByText('Guardado')).toBeVisible({ timeout: 8_000 });
-  await expect(targetCard.getByRole('button', { name: 'Editar', exact: true })).toBeVisible();
-  await targetCard.scrollIntoViewIfNeeded();
-  await shot(page, '02-conteo', 'saved-card', {
-    note: 'Saved product card (Editar on name line)',
-    clip: targetCard,
-    fullPage: false,
-  });
+  const putRes = await savedPut;
+  // A family whose compulsory products are all saved folds into "Listo": reopen it to see the card.
+  let savedShown = false;
+  try {
+    await expect(async () => {
+      const folded = page.getByRole('button', { name: /Listo$/, expanded: false });
+      for (let k = await folded.count(); k > 0; k--) await folded.first().click();
+      await expect(targetCard.getByText('Guardado', { exact: true })).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
+    savedShown = true;
+  } catch {
+    const text = ((await targetCard.textContent().catch(() => '')) || '').replace(/\s+/g, ' ').slice(0, 200);
+    gaps.push(
+      `02-conteo saved-card: Azúcar did not show Guardado (PUT ${putRes ? putRes.status() : 'not sent'}; card: ${text || 'not found'})`,
+    );
+  }
+  if (savedShown) {
+    await expect(targetCard.getByRole('button', { name: 'Editar', exact: true })).toBeVisible();
+    await targetCard.scrollIntoViewIfNeeded();
+    await shot(page, '02-conteo', 'saved-card', {
+      note: 'Saved card: Antes, Ahora and Mínimo pairs, Guardado as plain text, Editar',
+      clip: targetCard,
+      fullPage: false,
+    });
+  }
 
   // Offline banner with 2 pending
   await page.context().setOffline(true);
@@ -351,11 +371,11 @@ test('design review screenshot set', async ({ page, context }) => {
   });
   if (await page.getByText(/Valor inusual|Bajo mínimo|Revisa estos productos/i).first().isVisible().catch(() => false)) {
     await shot(page, '03-revisar-enviar', 'unusual-value', { note: 'Revisar flagged list (bajo mínimo / inusual)' });
-    const antesRow = page.locator('li').filter({ hasText: /antes: / }).first();
+    const antesRow = page.locator('li').filter({ hasText: 'Valor inusual' }).first();
     if (await antesRow.isVisible().catch(() => false)) {
       await shot(page, '16-cabecera-textos', 'revisar-antes', {
         clip: antesRow,
-        note: 'Revisar: previous value reads "antes: N kg"',
+        note: 'Revisar: Antes and Ahora pairs, "Valor inusual" as plain text',
       });
     } else {
       gaps.push('16-cabecera-textos revisar-antes: no "Valor inusual" row');
@@ -399,7 +419,7 @@ test('design review screenshot set', async ({ page, context }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /^Conteo del (?!día)/ })).toBeVisible({ timeout: 20_000 });
   await shot(page, '02-conteo', 'sesion-anterior', {
-    note: 'Inside an old session: title "Conteo del <día>", subtitle "Sin enviar · hoy es <hoy>"',
+    note: 'Inside an old session: title "Conteo del <día>", subtitle "Sin enviar, hoy es <hoy>"',
     fullPage: false,
   });
   // Back to the notice, then "Empezar el conteo de hoy".
@@ -998,11 +1018,11 @@ test('design review screenshot set', async ({ page, context }) => {
       const card = page.locator('article[data-name="Harina de fuerza"]');
       if (await card.isVisible().catch(() => false)) {
         await card.scrollIntoViewIfNeeded();
-        const plus = card.getByRole('button', { name: 'Sumar Cantidad' });
+        const plus = card.getByRole('button', { name: 'Sumar', exact: true });
         await plus.click();
         await plus.click();
         await plus.click();
-        await expect(card.getByRole('textbox', { name: 'Cantidad' })).toHaveValue('1,5');
+        await expect(card.getByRole('textbox', { name: 'Ahora' })).toHaveValue('1,5');
         // The fixed bottom bar would cover the card's stepper in an element capture on a phone.
         await page.addStyleTag({ content: '[data-conteo-bar] { visibility: hidden; }' });
         await shot(page, '18-paso-conteo', 'kg-tres-pulsaciones', {

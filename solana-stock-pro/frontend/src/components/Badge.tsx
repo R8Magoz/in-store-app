@@ -1,5 +1,6 @@
 /**
- * Badge — compact status label. Caption size (12px). Never below 12px.
+ * Badge: status as plain text in its tone colour (14px semibold). No background, border or
+ * rounded shape (docs/BRAND.md, "No pill labels for status").
  * Props: tone approved|rejected|pending|neutral, children.
  */
 import type { ReactNode } from 'react';
@@ -16,7 +17,7 @@ const toneClass: Record<Tone, string> = {
   approved: 'badge badge--approved',
   rejected: 'badge badge--rejected',
   pending: 'badge badge--pending',
-  neutral: 'badge border border-border bg-sal text-text',
+  neutral: 'badge badge--neutral',
 };
 
 export function Badge({ tone = 'neutral', children, className = '' }: Props) {

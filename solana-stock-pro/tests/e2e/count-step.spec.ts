@@ -57,8 +57,8 @@ test.describe('Paso de + y − en Conteo', () => {
 
     // kg: + twice from empty gives 1 (0,5 then 1); typing 0,3 saves 0.3.
     const kg = page.locator(`article[data-product-id="${kgId}"]`);
-    const kgInput = kg.getByRole('textbox', { name: 'Cantidad' });
-    const kgPlus = kg.getByRole('button', { name: 'Sumar Cantidad' });
+    const kgInput = kg.getByRole('textbox', { name: 'Ahora' });
+    const kgPlus = kg.getByRole('button', { name: 'Sumar', exact: true });
     await kgPlus.click();
     await expect(kgInput).toHaveValue('0,5');
     await kgPlus.click();
@@ -77,8 +77,8 @@ test.describe('Paso de + y − en Conteo', () => {
 
     // botella: + from empty gives 1.
     const bot = page.locator(`article[data-product-id="${botId}"]`);
-    const botInput = bot.getByRole('textbox', { name: 'Cantidad' });
-    await bot.getByRole('button', { name: 'Sumar Cantidad' }).click();
+    const botInput = bot.getByRole('textbox', { name: 'Ahora' });
+    await bot.getByRole('button', { name: 'Sumar', exact: true }).click();
     await expect(botInput).toHaveValue('1');
 
     // A second decimal shows the inline message and saves nothing.

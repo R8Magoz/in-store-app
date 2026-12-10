@@ -6,12 +6,12 @@ import { stockApi, userFacingApiError } from '../../api/client';
 import { canAccessAdmin } from '../../auth/access';
 import { useAuth } from '../../auth/AuthContext';
 import { AlertStrip } from '../../components/Alerts';
-import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { NumberStepper } from '../../components/NumberStepper';
 import { ProductThumb } from '../../components/ProductThumb';
-import { StockBar, stockBarStatusLabel } from '../../components/StockBar';
+import { StockBar } from '../../components/StockBar';
+import { CountFigures } from './CountFigures';
 import {
   dequeueSave,
   enqueueSave,
@@ -69,31 +69,33 @@ function sameLocalDay(iso?: string | null) {
   return madridDayKey(iso) === madridDayKey();
 }
 
-/** Yesterday’s Madrid calendar date (YYYY-MM-DD), from today’s Madrid key. */
-function madridYesterdayKey(now = new Date()) {
-  const today = madridDayKey(undefined, now);
-  const [y, m, d] = today.split('-').map(Number);
-  const prev = new Date(Date.UTC(y, m - 1, d, 12, 0, 0) - 24 * 60 * 60 * 1000);
-  const py = prev.getUTCFullYear();
-  const pm = String(prev.getUTCMonth() + 1).padStart(2, '0');
-  const pd = String(prev.getUTCDate()).padStart(2, '0');
-  return `${py}-${pm}-${pd}`;
+/** Preferred supplier on its own faint line; it may truncate, the name above never does. */
+function SupplierLine({ product }: { product: StockProduct }) {
+  if (!product.preferredSupplierName) return null;
+  return (
+    <p className="truncate text-sm text-text-faint" data-testid="conteo-supplier">
+      {product.preferredSupplierName}
+    </p>
+  );
 }
 
-function relativeLastLabel(iso?: string | null) {
-  if (!iso) return null;
-  const last = madridDayKey(iso);
-  const today = madridDayKey();
-  const yesterday = madridYesterdayKey();
-  if (last === today) return 'hoy';
-  if (last === yesterday) return 'ayer';
-  return new Intl.DateTimeFormat('es-ES', {
-    timeZone: 'Europe/Madrid',
-    day: 'numeric',
-    month: 'short',
-  }).format(new Date(iso));
+/** Stock bar plus "Por debajo del mínimo" as plain warning text when the value is under the minimum. */
+function BarWithState({ product, unit, value }: { product: StockProduct; unit: string; value: number | null }) {
+  const below = product.minStock > 0 && value != null && value < product.minStock;
+  if (!(product.minStock > 0) || value == null) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <div className="w-full max-w-xs">
+        <StockBar actual={value} minimo={product.minStock} unidad={unit} />
+      </div>
+      {below ? (
+        <p className="text-sm font-semibold text-pending-text" data-testid="conteo-estado">
+          Por debajo del mínimo
+        </p>
+      ) : null}
+    </div>
+  );
 }
-
 
 export default function ConteoPage() {
   const { user } = useAuth();
@@ -529,36 +531,6 @@ export default function ConteoPage() {
     });
   }
 
-  function infoParts(product: StockProduct, valueForStatus: number | null) {
-    const unit = product.unitAbrev || 'ud';
-    const parts = [unit];
-    if (product.lastCountedQty != null) {
-      const when = relativeLastLabel(product.lastCountedAt);
-      parts.push(`Último: ${fmtQty(product.lastCountedQty)} ${unit}${when ? ` (${when})` : ''}`);
-    } else {
-      parts.push('Sin registro anterior');
-    }
-    if (product.minStock > 0) {
-      parts.push(`Mín. ${fmtQty(product.minStock)}`);
-    } else {
-      parts.push('Sin mínimo');
-    }
-    const status =
-      product.minStock > 0 && valueForStatus != null
-        ? stockBarStatusLabel(valueForStatus, product.minStock)
-        : null;
-    return { text: parts.join(' · '), status };
-  }
-
-  function StatusOnInfo({ status }: { status: string | null }) {
-    if (!status || status === 'Sin mínimo') return null;
-    return (
-      <Badge tone={status === 'OK' ? 'approved' : 'pending'} className="align-middle">
-        {status}
-      </Badge>
-    );
-  }
-
   if (loading && products.length === 0) {
     return (
       <div className="space-y-3" aria-busy="true" aria-label="Cargando conteo">
@@ -677,12 +649,9 @@ export default function ConteoPage() {
   }
 
   const renderCard = (product: StockProduct) => {
-                // Optional: muted name, "Opcional" on the info line, no status badge until saved.
+                // Optional: muted name and a plain "Opcional" at the right of the name row.
                 const optional = !isCompulsoryOn(product, countIsoDay);
                 const nameClass = optional ? 'text-text-muted' : 'text-text';
-                const optionalLabel = optional ? (
-                  <span className="text-xs text-text-faint">Opcional</span>
-                ) : null;
                 const state = rowState(product.id);
                 const meta = lines[product.id];
                 const draft = drafts[product.id] ?? '';
@@ -706,62 +675,37 @@ export default function ConteoPage() {
                     className="card"
                   >
                     {(state === 'saved' || state === 'pending') && registered != null ? (
-                      (() => {
-                        const savedInfo = infoParts(product, registered);
-                        return (
-                      <div className="flex items-start gap-2">
-                        {state === 'pending' ? (
-                          <Clock
-                            className="shrink-0 mt-0.5 text-pending-text"
-                            size={20}
-                            strokeWidth={2.25}
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Check
-                            className="shrink-0 mt-0.5 text-approved-text"
-                            size={20}
-                            strokeWidth={2.25}
-                            aria-hidden="true"
-                          />
-                        )}
-                        <div className="min-w-0 flex-1 flex items-start justify-between gap-2">
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                              <h2 className={`text-base font-semibold ${nameClass}`}>{product.name}</h2>
+                      <div className="space-y-2">
+                        <div className="flex items-start gap-3">
+                          {state === 'pending' ? (
+                            <Clock
+                              className="shrink-0 mt-0.5 text-pending-text"
+                              size={20}
+                              strokeWidth={2.25}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Check
+                              className="shrink-0 mt-0.5 text-approved-text"
+                              size={20}
+                              strokeWidth={2.25}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                              <h2 className={`min-w-0 break-words text-base font-semibold ${nameClass}`}>
+                                {product.name}
+                              </h2>
                               {state === 'pending' ? (
-                                <span className="text-sm font-semibold text-pending-text">
-                                  Pendiente de enviar
-                                </span>
+                                <span className="text-sm font-semibold text-pending-text">Pendiente de enviar</span>
                               ) : (
                                 <span className="text-sm font-semibold text-approved-text">Guardado</span>
                               )}
+                              {optional ? <span className="text-sm text-text-muted">Opcional</span> : null}
                             </div>
-                            <p className="text-sm text-text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                              <span>
-                                Registrado:{' '}
-                                <span className="tabular-nums whitespace-nowrap">
-                                  {fmtQty(registered)}
-                                  {'\u00A0'}
-                                  {unit}
-                                </span>
-                                {product.minStock > 0 ? (
-                                  <>
-                                    {' · Mín. '}
-                                    <span className="tabular-nums whitespace-nowrap">
-                                      {fmtQty(product.minStock)}
-                                    </span>
-                                  </>
-                                ) : (
-                                  ' · Sin mínimo'
-                                )}
-                              </span>
-                              <StatusOnInfo status={savedInfo.status} />
-                              {optionalLabel}
-                            </p>
-                            <div className="max-w-xs min-[900px]:w-44">
-                              <StockBar actual={registered} minimo={product.minStock} unidad={unit} />
-                            </div>
+                            <SupplierLine product={product} />
+                            <CountFigures product={product} unit={unit} now={registered} />
                           </div>
                           <button
                             type="button"
@@ -784,22 +728,21 @@ export default function ConteoPage() {
                             Editar
                           </button>
                         </div>
+                        <BarWithState product={product} unit={unit} value={registered} />
                       </div>
-                        );
-                      })()
                     ) : (
                       (() => {
                         const typed = draft.trim() !== '' ? parseQty(draft) : null;
+                        // With nothing entered yet, the bar and its state follow "Antes".
                         const barActual: number | null =
                           typed != null
                             ? typed
                             : product.lastCountedQty != null
                               ? Number(product.lastCountedQty)
                               : null;
-                        const info = infoParts(product, barActual);
                         return (
-                      <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:gap-3">
-                        <div className="flex items-start gap-3 min-w-0 min-[900px]:contents">
+                      <div className="space-y-3">
+                        <div className="flex items-start gap-3">
                           {product.imgUrl ? (
                             <button
                               type="button"
@@ -827,36 +770,26 @@ export default function ConteoPage() {
                             </span>
                           )}
                           <div className="min-w-0 flex-1 space-y-1">
-                            <h2 className={`text-base font-semibold leading-tight ${nameClass}`}>{product.name}</h2>
-                            <p
-                              className="conteo-info text-sm text-text-muted flex flex-wrap items-center gap-x-2"
-                              data-testid="conteo-info"
-                            >
-                              <span>{info.text}</span>
-                              {optional ? null : <StatusOnInfo status={info.status} />}
-                              {optionalLabel}
-                              {product.preferredSupplierName ? (
-                                // Last item; CSS hides it whole when it would not fit on the same line.
-                                <span className="conteo-info-supplier text-text-faint" data-testid="conteo-supplier">
-                                  <span>{`· ${product.preferredSupplierName}`}</span>
-                                </span>
-                              ) : null}
-                            </p>
-                            <div className="w-full max-w-xs min-[900px]:hidden">
-                              <StockBar actual={barActual} minimo={product.minStock} unidad={unit} />
+                            <div className="flex items-start justify-between gap-3">
+                              <h2 className={`min-w-0 break-words text-base font-semibold leading-tight ${nameClass}`}>
+                                {product.name}
+                              </h2>
+                              {optional ? <span className="shrink-0 text-sm text-text-muted">Opcional</span> : null}
                             </div>
+                            <SupplierLine product={product} />
+                            <CountFigures product={product} unit={unit} />
                           </div>
                         </div>
-                        <div className="hidden min-[900px]:block min-[900px]:w-44 min-[900px]:shrink-0">
-                          <StockBar actual={barActual} minimo={product.minStock} unidad={unit} />
-                        </div>
-                        <div className="count-controls shrink-0 w-full min-[900px]:w-auto" data-testid="conteo-controles">
+                        <BarWithState product={product} unit={unit} value={barActual} />
+                        <div className="count-controls" data-testid="conteo-controles">
                           <NumberStepper
                             id={`conteo-${product.id}`}
-                            label="Cantidad"
+                            label="Ahora"
+                            labelClassName="block text-[13px] text-text-muted"
+                            stepLabelMinus="Restar"
+                            stepLabelPlus="Sumar"
                             value={draft}
                             unit={unit}
-                            compact
                             disabled={!session || savingId === product.id}
                             error={errors[product.id]}
                             onChange={(v) => {
@@ -891,7 +824,7 @@ export default function ConteoPage() {
                           </Button>
                         </div>
                         {state === 'error' && saveErrors[product.id] ? (
-                          <div className="flex flex-wrap items-center gap-2 min-[900px]:basis-full">
+                          <div className="flex flex-wrap items-center gap-2">
                             <p className="text-sm text-rejected-text" role="alert">
                               {saveErrors[product.id]}
                             </p>
@@ -916,7 +849,7 @@ export default function ConteoPage() {
         </h1>
         <AlertStrip />
         <p className="text-base text-text">
-          {isOldSession ? `Sin enviar · hoy es ${fechaCorta(todayIso)}` : fechaOperativa(todayIso)}
+          {isOldSession ? `Sin enviar, hoy es ${fechaCorta(todayIso)}` : fechaOperativa(todayIso)}
         </p>
       </div>
 

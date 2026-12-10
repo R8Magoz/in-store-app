@@ -1,9 +1,9 @@
+import { CountFigures } from './CountFigures';
 import { ArrowLeft, Check } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { CountLine, Employee, StockProduct } from '../../api/client';
 import { employeesApi, stockApi, userFacingApiError } from '../../api/client';
-import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { fmtQty, isCompulsoryOn, madridIsoWeekday, productsInCount } from './conteoScope';
 
@@ -166,8 +166,8 @@ export default function ConteoRevisarPage() {
           {done.productCount === 1 ? '1 producto' : `${done.productCount} productos`}
           {done.belowMinCount > 0
             ? done.belowMinCount === 1
-              ? ' · 1 bajo mínimo'
-              : ` · ${done.belowMinCount} bajo mínimo`
+              ? ', 1 bajo mínimo'
+              : `, ${done.belowMinCount} bajo mínimo`
             : ''}
         </p>
         <p className="text-base text-text">
@@ -217,7 +217,7 @@ export default function ConteoRevisarPage() {
         <h1 className="text-2xl text-text mt-2">Revisar y enviar</h1>
         <p className="text-base text-text-muted mt-1">
           {summary.counted === 1 ? '1 obligatorio registrado' : `${summary.counted} obligatorios registrados`}
-          {' · '}
+          {', '}
           {summary.savedTotal - summary.counted === 1
             ? '1 opcional registrado'
             : `${summary.savedTotal - summary.counted} opcionales registrados`}
@@ -291,31 +291,21 @@ export default function ConteoRevisarPage() {
                       Corregir
                     </button>
                   </div>
-                  <p className="text-sm text-text-muted">
-                    <span className="tabular-nums whitespace-nowrap">
-                      {fmtQty(line.countedQty)}
-                      {unit ? ` ${unit}` : ''}
-                    </span>
-                    {belowMin ? (
-                      <>
-                        {' · mín. '}
-                        <span className="tabular-nums whitespace-nowrap">{fmtQty(p.minStock)}</span>
-                      </>
-                    ) : null}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {belowMin ? <Badge tone="pending">Bajo mínimo</Badge> : null}
-                    {isUnusual ? (
-                      <Badge tone="pending">
-                        <span>
-                          {'Valor inusual, antes: '}
-                          <span className="tabular-nums whitespace-nowrap">
-                            {`${fmtQty(p.lastCountedQty ?? 0)}${unit ? ` ${unit}` : ''}`}
-                          </span>
-                        </span>
-                      </Badge>
-                    ) : null}
-                  </div>
+                  <CountFigures product={p} unit={unit} now={line.countedQty} />
+                  {belowMin || isUnusual ? (
+                    <div className="flex flex-wrap gap-x-4 gap-y-1">
+                      {belowMin ? (
+                        <p className="text-sm font-semibold text-pending-text" data-testid="revisar-estado">
+                          Por debajo del mínimo
+                        </p>
+                      ) : null}
+                      {isUnusual ? (
+                        <p className="text-sm font-semibold text-pending-text" data-testid="revisar-estado">
+                          Valor inusual
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </li>
               );
             })}

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Copy rules (docs/BRAND.md): no dashes and no arrow characters in text.
+ * Copy rules (docs/BRAND.md): no dashes, no arrow characters and no dot separators in text.
  *
- * Fails when "—", "–", "←", "→", "↑", "↓", "▸", "▾", "▴", "»", "«" or "->" appears in:
+ * Fails when "—", "–", "←", "→", "↑", "↓", "▸", "▾", "▴", "»", "«", the middle dot (U+00B7) or "->" appears in:
  * - frontend/src/**\/*.{ts,tsx}: string literals and JSX text,
  * - backend/src/**\/*.js: user-facing strings (error messages, emails, export),
  * - backend/src/content/menu-v4.json.
@@ -19,7 +19,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SELF = fileURLToPath(import.meta.url);
 
 // Built from code points so this file never contains the characters it forbids.
-const CHARS = [0x2014, 0x2013, 0x2190, 0x2192, 0x2191, 0x2193, 0x25b8, 0x25be, 0x25b4, 0x00bb, 0x00ab].map((c) =>
+const CHARS = [0x2014, 0x2013, 0x2190, 0x2192, 0x2191, 0x2193, 0x25b8, 0x25be, 0x25b4, 0x00bb, 0x00ab, 0x00b7].map((c) =>
   String.fromCodePoint(c),
 );
 const FORBIDDEN = new RegExp(`[${CHARS.join('')}]|-${String.fromCharCode(62)}`, 'g');
