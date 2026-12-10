@@ -56,6 +56,12 @@ test.describe('Conteo bottom bar and optional products', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 20_000 });
     const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
+    // Issue #56: wait until Conteo has loaded (an enabled count field, or "Empezar conteo")
+    // before deciding; reading the button on the first frame raced the data and left the
+    // fields disabled until the 3-minute timeout.
+    await expect(
+      startBtn.or(page.locator('article input[inputmode="decimal"]:not([disabled])')).first(),
+    ).toBeVisible({ timeout: 20_000 });
     if (await startBtn.isVisible().catch(() => false)) await startBtn.click();
     await expect(page.locator('article[data-name]').first()).toBeVisible({ timeout: 20_000 });
 
