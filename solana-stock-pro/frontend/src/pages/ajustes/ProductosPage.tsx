@@ -425,10 +425,10 @@ export default function ProductosPage() {
 
   const formPanel = (
     <form
-      className="card space-y-3 h-full overflow-y-auto lg:sticky lg:top-4 lg:self-start"
+      className="card space-y-3 h-full overflow-y-auto xl:sticky xl:top-4 xl:self-start"
       onSubmit={(e) => void onSave(e)}
     >
-      <div className="flex items-center gap-2 lg:hidden">
+      <div className="flex items-center gap-2 xl:hidden">
         <button
           type="button"
           className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link"
@@ -639,8 +639,8 @@ export default function ProductosPage() {
       ) : null}
       {toast ? <p className="text-base text-approved-text">{toast}</p> : null}
 
-      <div className={`grid grid-cols-1 gap-6 ${formOpen ? 'lg:grid-cols-2' : ''}`}>
-        <div className={`space-y-3 ${formOpen ? 'max-lg:hidden' : ''}`}>
+      <div className={`grid grid-cols-1 gap-6 ${formOpen ? 'xl:grid-cols-2' : ''}`}>
+        <div className={`space-y-3 ${formOpen ? 'max-xl:hidden' : ''}`}>
           <Field
             id="productos-buscar"
             label="Buscar"
@@ -730,7 +730,7 @@ export default function ProductosPage() {
         </div>
 
         {formOpen ? (
-          <div className="fixed inset-0 z-50 min-h-dvh overflow-y-auto bg-harina p-4 pt-[max(1rem,env(safe-area-inset-top))] lg:static lg:z-auto lg:min-h-0 lg:overflow-visible lg:bg-transparent lg:p-0 lg:self-start">
+          <div className="fixed inset-0 z-50 min-h-dvh overflow-y-auto bg-harina p-4 pt-[max(1rem,env(safe-area-inset-top))] xl:static xl:z-auto xl:min-h-0 xl:overflow-visible xl:bg-transparent xl:p-0 xl:self-start">
             {formPanel}
           </div>
         ) : null}
