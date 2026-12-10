@@ -850,14 +850,13 @@ export default function ConteoPage() {
                         <div className="hidden min-[900px]:block min-[900px]:w-44 min-[900px]:shrink-0">
                           <StockBar actual={barActual} minimo={product.minStock} unidad={unit} />
                         </div>
-                        <div className="flex flex-nowrap items-end gap-1.5 shrink-0 w-full min-[900px]:w-auto">
+                        <div className="count-controls shrink-0 w-full min-[900px]:w-auto" data-testid="conteo-controles">
                           <NumberStepper
                             id={`conteo-${product.id}`}
                             label="Cantidad"
                             value={draft}
                             unit={unit}
                             compact
-                            className="min-w-0 flex-1 max-w-[9.5rem] min-[600px]:max-w-[11rem] min-[900px]:max-w-[220px] min-[900px]:flex-none"
                             disabled={!session || savingId === product.id}
                             error={errors[product.id]}
                             onChange={(v) => {
@@ -883,7 +882,7 @@ export default function ConteoPage() {
                             onStep={(d) => onStep(product, d)}
                           />
                           <Button
-                            className="shrink-0 !px-2.5 !text-sm"
+                            className="count-controls__save !px-2.5 !text-sm"
                             onClick={() => void guardar(product)}
                             disabled={!session || savingId === product.id}
                             loading={savingId === product.id}

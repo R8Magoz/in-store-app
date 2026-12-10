@@ -199,6 +199,113 @@
     box-shadow: 0 0 0 3px var(--alpha-teja-09);
   }
 
+  /*
+   * NumberStepper: −, field, +. The field takes the free space (at least 6.5rem); the number is
+   * right-aligned with tabular figures, at 20px (iOS never zooms), and the unit follows it as a
+   * quiet suffix on the same line ("1,5 kg"). The input box ends where the unit begins.
+   */
+  .number-stepper__row {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .number-stepper__field {
+    flex: 1 1 auto;
+    min-width: 6.5rem;
+    display: flex;
+    align-items: baseline;
+    gap: 0.25rem;
+    background: var(--color-harina);
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-control);
+    padding: var(--space-2) 11px;
+    min-height: var(--target-min);
+    transition:
+      border-color var(--motion-duration-micro) var(--motion-ease-standard),
+      box-shadow var(--motion-duration-micro) var(--motion-ease-standard);
+  }
+
+  .number-stepper__field:focus-within {
+    border-color: var(--color-teja);
+    box-shadow: 0 0 0 3px var(--alpha-teja-09);
+  }
+
+  .number-stepper__field--invalid {
+    border-color: var(--color-danger);
+    box-shadow: 0 0 0 1px var(--color-danger);
+  }
+
+  .number-stepper__field--disabled {
+    opacity: 0.6;
+  }
+
+  .number-stepper__input {
+    /* Takes the room the unit leaves; never narrower than four digits ("12,5"). */
+    flex: 1 1 0;
+    min-width: 4ch;
+    width: 0;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    outline: none;
+    text-align: right;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--color-text);
+  }
+
+  .number-stepper__input::placeholder {
+    color: var(--color-text-faint);
+  }
+
+  .number-stepper__unit {
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: var(--text-secondary);
+    color: var(--color-text-muted);
+    white-space: nowrap;
+  }
+
+  /*
+   * Conteo card control row: the stepper takes the free space, Guardar keeps its size.
+   * The stepper's minimum is its content (two 44px buttons, a field of at least 6.5rem holding
+   * four digits plus the unit). When the row is narrower than that plus Guardar, Guardar wraps
+   * to its own full-width row; the tiny grow factor only matters once it is alone there.
+   */
+  .count-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.375rem;
+  }
+
+  .count-controls > .number-stepper {
+    flex: 1000 1 0;
+  }
+
+  .count-controls > .count-controls__save {
+    flex: 1 0 auto;
+  }
+
+  /* Wide cards: controls sit beside the product; the stepper keeps a fixed width. */
+  @media (min-width: 900px) {
+    .count-controls {
+      flex-wrap: nowrap;
+    }
+
+    .count-controls > .number-stepper {
+      flex: none;
+      width: 15rem;
+    }
+
+    .count-controls > .count-controls__save {
+      flex: none;
+    }
+  }
+
   .inp--invalid {
     border-color: var(--color-danger);
     box-shadow: 0 0 0 1px var(--color-danger);
