@@ -144,8 +144,8 @@ test.describe('WP4 Historial + Excel', () => {
     await expect(corrections.getByText('Antes', { exact: true }).first()).toBeVisible();
     await expect(corrections.getByText('Después', { exact: true }).first()).toBeVisible();
     await expect(corrections.getByText('Quién', { exact: true }).first()).toBeVisible();
-    await expect(corrections.locator('.font-mono').filter({ hasText: '4' }).first()).toBeVisible();
-    await expect(corrections.locator('.font-mono').filter({ hasText: '8' }).first()).toBeVisible();
+    await expect(corrections.locator('.tabular-nums').filter({ hasText: '4' }).first()).toBeVisible();
+    await expect(corrections.locator('.tabular-nums').filter({ hasText: '8' }).first()).toBeVisible();
     await shot(page, 'detail', { width: 1280, height: 800 });
     await shot(page, 'detail', { width: 375, height: 812 });
 
