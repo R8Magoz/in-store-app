@@ -102,7 +102,7 @@ function SupplierLine({ product }: { product: StockProduct }) {
 /** "Antes 3 kg" on the name row: the last counted value, or "Sin dato". */
 function AntesInline({ product, unit }: { product: StockProduct; unit: string }) {
   return (
-    <p className="count-card__antes whitespace-nowrap text-[13px] text-text-muted">
+    <p className="count-card__antes flex-none whitespace-nowrap pt-0.5 text-[13px] text-text-muted">
       Antes{' '}
       <span className="text-[15px] font-semibold text-text tabular-nums" data-testid="conteo-antes">
         {product.lastCountedQty != null ? qtyWithUnit(Number(product.lastCountedQty), unit) : 'Sin dato'}
@@ -684,16 +684,15 @@ export default function ConteoPage() {
           className={cardClass}
           data-testid="conteo-guardado"
         >
-          {/* A long name keeps its width: the value and Cambiar move under it instead. */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <div className="flex min-w-[12rem] flex-1 items-center gap-3">
-              <Thumb product={product} size="w-10 h-10" onOpen={() => setPhotoProduct(product)} />
-              <div className="min-w-0 flex-1">
-                <h3 className="min-w-0 break-words text-base font-bold text-text">{product.name}</h3>
-                <SupplierLine product={product} />
-              </div>
+          {/* One compact row: photo, name and supplier; at the right the value with Cambiar under it
+              (beside it from 640px). */}
+          <div className="flex items-center gap-3">
+            <Thumb product={product} size="w-10 h-10" onOpen={() => setPhotoProduct(product)} />
+            <div className="min-w-0 flex-1">
+              <h3 className="min-w-0 break-words text-base font-bold text-text">{product.name}</h3>
+              <SupplierLine product={product} />
             </div>
-            <div className="ml-auto flex shrink-0 items-center gap-x-3">
+            <div className="flex shrink-0 flex-col items-end sm:flex-row sm:items-center sm:gap-x-3">
               <p className="whitespace-nowrap text-base">
                 {state === 'pending' ? (
                   <span className="inline-flex items-center gap-1 font-semibold text-pending-text">
@@ -709,7 +708,7 @@ export default function ConteoPage() {
               </p>
               <button
                 type="button"
-                className="min-h-[var(--target-min)] text-base font-semibold text-link underline underline-offset-2"
+                className="-mb-2 min-h-[var(--target-min)] text-base font-semibold text-link underline underline-offset-2 sm:mb-0"
                 onClick={() => reopenCard(product, registered)}
               >
                 Cambiar
@@ -735,8 +734,11 @@ export default function ConteoPage() {
           <div className="count-card__id flex items-start gap-3">
             <Thumb product={product} size="w-12 h-12" onOpen={() => setPhotoProduct(product)} />
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-baseline gap-x-3">
-                <h3 className="min-w-0 break-words text-[17px] font-bold leading-tight text-text">{product.name}</h3>
+              {/* Antes stays top right on a phone; a long name wraps in its own column. */}
+              <div className="flex items-start gap-x-3">
+                <h3 className="min-w-0 flex-1 break-words text-[17px] font-bold leading-tight text-text sm:flex-initial">
+                  {product.name}
+                </h3>
                 <AntesInline product={product} unit={unit} />
               </div>
               <SupplierLine product={product} />
@@ -748,6 +750,7 @@ export default function ConteoPage() {
               label="Ahora"
               labelClassName="sr-only"
               stepClassName="btn-step"
+              fitContent
               stepLabelMinus="Restar"
               stepLabelPlus="Sumar"
               value={shown}
@@ -853,6 +856,9 @@ export default function ConteoPage() {
               return closed.countedByName ? `${when}.` : `${when.charAt(0).toUpperCase()}${when.slice(1)}.`;
             })()}
           </p>
+          {sentToday ? (
+            <p className="text-base text-text-muted">Puedes corregirlo hoy hasta las 23:59.</p>
+          ) : null}
           {(isAdmin || sentToday) && (
             <Button
               variant="secondary"

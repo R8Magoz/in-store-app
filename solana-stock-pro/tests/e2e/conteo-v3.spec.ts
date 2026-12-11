@@ -132,6 +132,7 @@ test.describe('Conteo v3', () => {
     const sent = page.getByTestId('conteo-enviado');
     await expect(sent.getByRole('heading', { name: 'Conteo enviado' })).toBeVisible({ timeout: 20_000 });
     await expect(sent).toContainText(`Por ${employeeName}, hoy a las `);
+    await expect(sent).toContainText('Puedes corregirlo hoy hasta las 23:59.');
     await expect(sent.getByRole('button', { name: 'Corregir conteo' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Empezar conteo' })).toHaveCount(0);
 

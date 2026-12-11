@@ -221,6 +221,24 @@ test('design review screenshot set', async ({ page, context }) => {
     gaps.push('02-conteo opcionales: no optional products');
   }
 
+  // Long names on a phone: Antes stays top right, the name wraps in its own column.
+  for (const [name, slug] of [
+    ['Pan de masa madre', 'nombre-largo-pan'],
+    ['Tomàquet de penjar', 'nombre-largo-tomaquet'],
+  ] as const) {
+    const card = page.locator(`article[data-name="${name}"]`).first();
+    if (await card.count()) {
+      await card.scrollIntoViewIfNeeded();
+      await shot(page, '02-conteo', slug, {
+        note: `Card with a long name (${name}): Antes top right, the name wraps under itself, supplier below`,
+        clip: card,
+        fullPage: false,
+      });
+    } else {
+      gaps.push(`02-conteo ${slug}: no product named ${name}`);
+    }
+  }
+
   // Card v2 with Antes, the bar (Mín. and Máx. ticks) and the status (Harina has a prior closed count)
   const harina = page.locator('article[data-name="Harina de fuerza"]');
   if (await harina.count()) {

@@ -23,6 +23,8 @@ type Props = {
   labelClassName?: string;
   /** Classes for the − and + buttons (Conteo uses the larger tinted `btn-step`). */
   stepClassName?: string;
+  /** Size the input to its value (HTML `size`), so the field can grow with number and unit. */
+  fitContent?: boolean;
   className?: string;
 };
 
@@ -41,6 +43,7 @@ export function NumberStepper({
   compact = false,
   labelClassName,
   stepClassName = 'btn-secondary min-w-[var(--target-min)] px-0 shrink-0',
+  fitContent = false,
   className = '',
 }: Props) {
   function handleInput(e: ChangeEvent<HTMLInputElement>) {
@@ -74,6 +77,7 @@ export function NumberStepper({
             inputMode="decimal"
             className="number-stepper__input"
             placeholder="0"
+            size={fitContent ? Math.max(2, value.length + 1) : undefined}
             value={value}
             disabled={disabled}
             onChange={handleInput}
