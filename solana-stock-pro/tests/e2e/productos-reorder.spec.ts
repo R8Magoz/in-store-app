@@ -119,7 +119,7 @@ test.describe('Productos reorder (dnd-kit)', () => {
     await login(page, adminEmail, adminPassword);
     const { familyName, aName, bName } = await ensureFamilyWithTwoProducts(page);
 
-    await page.goto('/ajustes/productos');
+    await page.goto('/admin/productos');
     await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible();
     await expect(page.getByText(aName)).toBeVisible();
 
@@ -164,7 +164,7 @@ test.describe('Productos reorder touch', () => {
     await login(page, adminEmail, adminPassword);
     const { familyName, aName, bName } = await ensureFamilyWithTwoProducts(page);
 
-    await page.goto('/ajustes/productos');
+    await page.goto('/admin/productos');
     await expect(page.getByText(aName)).toBeVisible();
 
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: familyName }) });

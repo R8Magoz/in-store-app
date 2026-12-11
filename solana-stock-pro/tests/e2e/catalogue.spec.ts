@@ -41,9 +41,9 @@ test.describe('catalogue via Productos', () => {
   test('admin manages product under Productos; units under Unidades', { tag: '@smoke' }, async ({ page }) => {
     test.setTimeout(90_000);
     await login(page, adminEmail, adminPassword);
-    await expect(page).toHaveURL(/\/panel$/);
+    await expect(page).toHaveURL(/\/$/);
 
-    await page.goto('/ajustes/productos');
+    await page.goto('/admin/productos');
     await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Familias' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Hacer o elegir foto' })).toHaveCount(0);
@@ -64,26 +64,26 @@ test.describe('catalogue via Productos', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.getByText(productName).first()).toBeVisible();
 
-    await page.goto('/ajustes/unidades');
+    await page.goto('/admin/unidades');
     await expect(page.getByRole('heading', { name: 'Unidades y familias', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Mínimo por defecto' })).toBeVisible();
     // exact: avoid matching h1 “Unidades y familias”
     await expect(page.getByRole('heading', { name: 'Familias', exact: true })).toBeVisible();
   });
 
-  test('admin Ajustes tienda redirected; Unidades keeps default min', async ({ page }) => {
+  test('admin Admin tienda redirected; Unidades keeps default min', async ({ page }) => {
     await login(page, adminEmail, adminPassword);
-    await page.goto('/ajustes/tienda');
-    await expect(page).toHaveURL(/\/ajustes(\/productos)?\/?$/);
-    await page.goto('/ajustes/unidades');
+    await page.goto('/admin/tienda');
+    await expect(page).toHaveURL(/\/admin(\/panel)?\/?$/);
+    await page.goto('/admin/unidades');
     await expect(page.getByRole('heading', { name: 'Mínimo por defecto' })).toBeVisible();
   });
 
   test('tienda without elevation cannot open productos', { tag: '@smoke' }, async ({ page }) => {
     await login(page, userEmail, userPassword);
     await expect(page).toHaveURL(/\/$/);
-    await page.goto('/ajustes/productos');
-    await expect(page).toHaveURL(/\/ajustes\/?$/);
+    await page.goto('/admin/productos');
+    await expect(page).toHaveURL(/\/admin\/?$/);
     await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible();
   });
 });

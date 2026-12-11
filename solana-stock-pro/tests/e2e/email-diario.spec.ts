@@ -21,7 +21,7 @@ async function login(page: Page) {
 
 const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
-test.describe('Ajustes, Email diario', () => {
+test.describe('Admin, Email diario', () => {
   test('add an address, apply 20:00 from Monday to every day, save, and both are kept after reload', async ({
     page,
   }) => {
@@ -37,7 +37,7 @@ test.describe('Ajustes, Email diario', () => {
     });
     expect(reset.ok()).toBeTruthy();
 
-    await page.goto('/ajustes/email-diario');
+    await page.goto('/admin/email-diario');
     await expect(page.getByRole('heading', { name: 'Email diario', level: 1 })).toBeVisible({ timeout: 20_000 });
 
     const email = `encargado.${Date.now()}@solana.example`;

@@ -78,10 +78,10 @@ These apply to every UI string, API error message, email, export file content an
 
 ## App header
 
-- Conteo, Historial and Ajustes headers use the same inner container as the page content (`max-w-*` and `px-4`). The logo's left edge lines up with the page title; the gear's right edge lines up with the cards' right edge.
+- One header for every page (`AppHeader`), in the same inner container as the page content (`max-w-*` and `px-4`). The logo's left edge lines up with the page title (Conteo, Historial) or the Admin menu.
 - Logo 36px tall on tablet and desktop, 32px below 640px, aspect ratio kept, no padding around the image (`SolanaLogo variant="header"`).
-- Logo, segmented control and gear sit on one line, vertically centred. The gear is a 44×44 icon button with a 24px icon.
-- Ajustes header: line 1 is the plain title "Ajustes" (not a link, nothing after it). Line 2, muted 14px, is the person's name, or "Modo encargado: {nombre}, 10 min" with the time left. No "·" in this header. "Volver al conteo" (with `ArrowLeft`) sits at the right edge of the same container.
+- Logo and the segmented control **Conteo | Historial | Admin** sit on one line, vertically centred. No gear.
+- Admin: the same header with Admin highlighted. Above the menu, muted 14px, the person's name, or "Modo encargado: {nombre}, 10 min" with the time left. No "·". No "Volver al conteo": the Conteo tab goes back (and ends Modo encargado).
 
 ## Component metrics (solana-auth)
 
@@ -94,4 +94,4 @@ These apply to every UI string, API error message, email, export file content an
 
 ## Shell
 
-Shop tabs in the header's segmented control: **Panel** (admins and Modo encargado only; admins land on it), **Conteo** and **Historial**. The Tienda account sees only Conteo and Historial. Recetas is no longer in the app (removed from navigation and routes). Ajustes (gear) is for admin work and Modo encargado on the Tienda tablet. Office destinations (Productos, Empleados, Proveedores, Usuarios, Email diario, Exportar) open from Ajustes. The suggested order is in the Panel. There is no clock-in.
+Tabs in the header's segmented control, for every account: **Conteo**, **Historial** and **Admin**. Everyone lands on Conteo. Admin opens the Panel (its first menu item); the Tienda account first gives an admin email and password (Modo encargado). Office destinations (Panel, Productos, Unidades y familias, Empleados, Proveedores, Usuarios, Email diario, Exportar a Excel, Contraseña) are in the Admin menu. The suggested order is in the Panel. Recetas is no longer in the app. There is no clock-in.

@@ -237,8 +237,8 @@ function ProximosTable({ pedidos }: { pedidos: Panel['pedidos'] }) {
                 Sin proveedor
               </th>
               <td>
-                <Link className="text-link underline-offset-2 hover:underline" to="/ajustes/productos">
-                  Asigna un proveedor en Ajustes
+                <Link className="text-link underline-offset-2 hover:underline" to="/admin/productos">
+                  Asigna un proveedor en Admin
                 </Link>
               </td>
               <td className={rotura ? 'text-status-rotura font-semibold' : 'text-text-muted'}>
@@ -249,8 +249,8 @@ function ProximosTable({ pedidos }: { pedidos: Panel['pedidos'] }) {
               <tr data-testid="proximos-sin-dias">
                 <td colSpan={3} className="text-text">
                   {pedidos.sinDias === 1 ? '1 proveedor sin días de reparto.' : `${pedidos.sinDias} proveedores sin días de reparto.`}{' '}
-                  <Link className="text-link underline-offset-2 hover:underline" to="/ajustes/proveedores">
-                    {pedidos.sinDias === 1 ? 'Configúralo en Ajustes, Proveedores.' : 'Configúralos en Ajustes, Proveedores.'}
+                  <Link className="text-link underline-offset-2 hover:underline" to="/admin/proveedores">
+                    {pedidos.sinDias === 1 ? 'Configúralo en Admin, Proveedores.' : 'Configúralos en Admin, Proveedores.'}
                   </Link>
                 </td>
               </tr>

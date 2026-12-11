@@ -137,7 +137,7 @@ test.describe('design review P1', () => {
 
   test('Historial empty copy and Empleados deactivate dialog', async ({ page }) => {
     await login(page, adminEmail, adminPassword);
-    await page.goto('/ajustes/empleados');
+    await page.goto('/admin/empleados');
     await expect(page.getByRole('heading', { name: 'Empleados' })).toBeVisible();
     const deactivate = page.getByRole('button', { name: 'Desactivar' }).first();
     if (await deactivate.isVisible().catch(() => false)) {
@@ -149,7 +149,7 @@ test.describe('design review P1', () => {
       await dialog.getByRole('button', { name: 'Cancelar' }).click();
     }
 
-    await page.goto('/ajustes/proveedores');
+    await page.goto('/admin/proveedores');
     const row = page.getByTestId('supplier-row').first();
     if (await row.isVisible().catch(() => false)) {
       await row.click();

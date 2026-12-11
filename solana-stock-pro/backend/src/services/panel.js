@@ -455,13 +455,6 @@ async function openCountInfo(client = pool) {
   return rows[0] || null;
 }
 
-function durationText(minutes) {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m} min`;
-  return m ? `${h} h ${m} min` : `${h} h`;
-}
-
 async function lastEmailLine(client = pool) {
   const { rows } = await client.query(
     `SELECT el.status, el.recipients, el.created_at,
@@ -493,17 +486,22 @@ export async function buildPanel({ now = new Date() } = {}) {
   const settings = await loadDailyEmailSettings();
   const open = await openCountInfo();
   const warn = open ? stuckCountWarning({ startedAt: open.started_at }, now, settings) : null;
+  const last = data.sessions[data.sessions.length - 1] || null;
+  // "Empezado el jueves 10 a las 17:17 por Administrador. 5 de 71 productos contados.
+  // Último conteo enviado: miércoles 9 a las 21:41." A warning only: no duration line.
   const warning = warn
     ? {
         reason: warn.reason,
         text:
-          `Empezado ${madridDay(open.started_at) === today ? 'hoy' : `el ${dayLabel(madridDay(open.started_at))}`} ` +
-          `a las ${madridTime(open.started_at)}${open.started_by_name ? ` por ${open.started_by_name}` : ''}. ` +
-          `${open.saved} de ${open.total} productos contados. Lleva ${durationText(warn.minutesOpen)} abierto.`,
+          `Empezado el ${dayLabel(madridDay(open.started_at))} a las ${madridTime(open.started_at)}` +
+          `${open.started_by_name ? ` por ${open.started_by_name}` : ''}. ` +
+          `${open.saved} de ${open.total} productos contados. ` +
+          (last
+            ? `Último conteo enviado: ${dayLabel(madridDay(last.sentAt))} a las ${madridTime(last.sentAt)}.`
+            : 'Aún no hay ningún conteo enviado.'),
       }
     : null;
 
-  const last = data.sessions[data.sessions.length - 1] || null;
   const summary = {
     countText: last
       ? `Último conteo: ${dayLabel(last.day)}, ${madridTime(last.sentAt)}, enviado por ${last.by}.`

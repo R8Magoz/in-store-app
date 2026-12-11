@@ -1,12 +1,10 @@
 /**
- * Panel (admins and Modo encargado): the landing page for admins. Sections in the order of
- * the approved artboard: warning, summary, three figures, Estado de los productos, Pedidos por
+ * Panel (admins and Modo encargado): the Admin landing page. Sections in the order of
+ * the approved artboard: warning, three figures, Estado de los productos, Pedidos por
  * proveedor, Recepción, Tendencias de uso, Registro. Data: GET /api/panel.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { panelApi, userFacingApiError, type Panel, type PanelFigure, type PanelPendingSupplier } from '../../api/client';
-import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { Toast } from '../../components/Toast';
@@ -14,7 +12,6 @@ import { FigureCards } from './FigureCards';
 import { EstadoSection, PedidosSection, RecepcionSection, RegistroSection, TendenciasSection } from './PanelSections';
 
 export default function PanelPage() {
-  const nav = useNavigate();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [err, setErr] = useState('');
   const [filter, setFilter] = useState<PanelFigure['status'] | null>(null);
@@ -89,29 +86,17 @@ export default function PanelPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl text-text">Panel</h1>
-        {panel ? (
-          <div className="text-base text-text-muted">
-            <p>{panel.summary.countText}</p>
-            {panel.summary.emailText ? <p>{panel.summary.emailText}</p> : null}
-          </div>
-        ) : null}
-      </div>
+      <h1 className="text-3xl text-text">Panel</h1>
 
       {panel?.warning ? (
         <section
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-aviso-border bg-aviso-bg px-4 py-3"
+          className="rounded-[var(--radius-card)] border border-aviso-border bg-aviso-bg px-4 py-3"
           data-testid="aviso-conteo"
         >
-          <div className="min-w-0">
-            <p className="text-base font-semibold text-aviso-text">Conteo sin enviar</p>
-            <p className="text-base text-text">{panel.warning.text}</p>
-          </div>
-          <Button variant="secondary" onClick={() => nav('/')}>
-            Abrir el conteo
-          </Button>
+          {/* A warning only: a manager asks someone to finish the count. */}
+          <p className="text-base font-semibold text-aviso-text">Conteo sin enviar</p>
+          <p className="text-base text-text">{panel.warning.text}</p>
         </section>
       ) : null}
 

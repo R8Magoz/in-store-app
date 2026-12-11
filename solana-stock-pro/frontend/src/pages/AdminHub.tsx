@@ -6,8 +6,11 @@ import { useAuth } from '../auth/AuthContext';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 
-/** Hub: only Modo encargado until elevated (or native admin). */
-export default function AjustesHub() {
+/**
+ * Admin tab: the Tienda account gets the Modo encargado form (admin email and password);
+ * once elevated, and for admin accounts straight away, it opens the Panel.
+ */
+export default function AdminHub() {
   const { user, setUser } = useAuth();
   const officeAccess = canAccessAdmin(user);
   const [elevateEmail, setElevateEmail] = useState('');
@@ -16,7 +19,7 @@ export default function AjustesHub() {
   const [elevateBusy, setElevateBusy] = useState(false);
 
   if (officeAccess) {
-    return <Navigate to="/ajustes/productos" replace />;
+    return <Navigate to="/admin/panel" replace />;
   }
 
   async function onElevate(e: FormEvent) {

@@ -164,4 +164,40 @@ describe('Panel API', () => {
     ]);
     expect(res.body.registro.nextBefore).toBeNull();
   });
+  it('"Conteo sin enviar": who and when it started, how many saved, and the last sent count', async () => {
+    const admin = await agentFor('admin', 'panel-aviso@example.com', 'Administrador');
+    const { rows: users } = await pool.query(`SELECT id FROM users WHERE email = 'panel-aviso@example.com'`);
+    const unit = await pool.query(`INSERT INTO units (name, abrev) VALUES ('Kilos aviso', 'kg') RETURNING id`);
+    const { rows: products } = await pool.query(
+      `INSERT INTO products (name, unit_base_id, min_stock, compulsory_days)
+       VALUES ('Tomate aviso', $1, 8, '{1,2,3,4,5,6,7}') RETURNING id`,
+      [unit.rows[0].id],
+    );
+    // Open since viernes 11 at 17:17 Madrid, 1 product saved; at 19:30 it has been open over 2 hours.
+    const { rows: open } = await pool.query(
+      `INSERT INTO count_sessions (status, started_at, started_by) VALUES ('abierto', '2026-12-11T16:17:00Z', $1) RETURNING id`,
+      [users[0].id],
+    );
+    await pool.query(
+      `INSERT INTO count_lines (session_id, product_id, counted_qty, reviewed) VALUES ($1, $2, 4, TRUE)`,
+      [open[0].id, products[0].id],
+    );
+    const now = '2026-12-11T18:30:00.000Z';
+
+    const none = (await admin.get(`/api/panel?now=${now}`)).body.panel;
+    expect(none.warning.text).toBe(
+      'Empezado el viernes 11 a las 17:17 por Administrador. 1 de 1 productos contados. Aún no hay ningún conteo enviado.',
+    );
+
+    // A count sent jueves 10 at 21:41 Madrid.
+    await pool.query(
+      `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, first_submitted_at, counted_by_name, revision)
+       VALUES ('cerrado', '2026-12-10T20:10:00Z', '2026-12-10T20:41:00Z', '2026-12-10T20:41:00Z', '2026-12-10T20:41:00Z', 'Ana', 1)`,
+    );
+    const withLast = (await admin.get(`/api/panel?now=${now}`)).body.panel;
+    expect(withLast.warning.text).toBe(
+      'Empezado el viernes 11 a las 17:17 por Administrador. 1 de 1 productos contados. Último conteo enviado: jueves 10 a las 21:41.',
+    );
+    expect(withLast.warning.text).not.toContain('Lleva');
+  });
 });

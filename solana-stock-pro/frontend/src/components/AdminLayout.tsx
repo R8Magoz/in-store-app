@@ -1,20 +1,23 @@
-import { ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '../api/client';
 import { canAccessAdmin } from '../auth/access';
 import { useAuth } from '../auth/AuthContext';
+import { AppHeader } from './AppHeader';
 import { Dialog } from './Dialog';
 
-export const AJUSTES_NAV = [
-  { to: '/ajustes/productos', label: 'Productos' },
-  { to: '/ajustes/unidades', label: 'Unidades y familias' },
-  { to: '/ajustes/empleados', label: 'Empleados' },
-  { to: '/ajustes/proveedores', label: 'Proveedores' },
-  { to: '/ajustes/usuarios', label: 'Usuarios' },
-  { to: '/ajustes/email-diario', label: 'Email diario' },
-  { to: '/ajustes/exportar', label: 'Exportar a Excel' },
-  { to: '/ajustes/clave', label: 'Contraseña' },
+/** The Admin menu: Panel first (the Admin landing page), Cerrar sesión last (below). */
+export const ADMIN_NAV = [
+  { to: '/admin/panel', label: 'Panel' },
+  { to: '/admin/productos', label: 'Productos' },
+  { to: '/admin/unidades', label: 'Unidades y familias' },
+  { to: '/admin/empleados', label: 'Empleados' },
+  { to: '/admin/proveedores', label: 'Proveedores' },
+  { to: '/admin/usuarios', label: 'Usuarios' },
+  { to: '/admin/email-diario', label: 'Email diario' },
+  { to: '/admin/exportar', label: 'Exportar a Excel' },
+  { to: '/admin/clave', label: 'Contraseña' },
 ] as const;
 
 function remainingFromElevation(elevatedAt?: number, idleMs?: number) {
@@ -32,16 +35,15 @@ function navClass(isActive: boolean) {
 }
 
 function currentLabel(pathname: string) {
-  const ranked = [...AJUSTES_NAV].sort((a, b) => b.to.length - a.to.length);
-  return ranked.find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))?.label ?? 'Ajustes';
+  const ranked = [...ADMIN_NAV].sort((a, b) => b.to.length - a.to.length);
+  return ranked.find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))?.label ?? 'Admin';
 }
 
-export function AjustesLayout() {
-  const { user, setUser, refresh } = useAuth();
+export function AdminLayout() {
+  const { user, refresh } = useAuth();
   const nav = useNavigate();
   const { pathname } = useLocation();
   const officeAccess = canAccessAdmin(user);
-  const isNativeAdmin = user?.role === 'admin';
   const encargadoName =
     user?.elevated?.fullName || user?.elevated?.email || user?.fullName || user?.email || '';
   const [remaining, setRemaining] = useState(() =>
@@ -97,18 +99,6 @@ export function AjustesLayout() {
     return () => document.removeEventListener('keydown', onKey);
   }, [menuOpen]);
 
-  async function volverAlConteo() {
-    if (user?.elevated && !isNativeAdmin) {
-      const { user: next } = await authApi.deelevate();
-      // Leave the admin route first: React Router 7 runs navigations as transitions, so
-      // updating the user first would let the admin guard redirect to /ajustes after this.
-      nav('/', { replace: true, flushSync: true });
-      setUser(next);
-      return;
-    }
-    nav('/', { replace: true });
-  }
-
   function requestLogout() {
     setMenuOpen(false);
     setLogoutOpen(true);
@@ -128,27 +118,16 @@ export function AjustesLayout() {
 
   return (
     <div className="min-h-dvh flex flex-col bg-harina">
-      <header className="sticky top-0 z-40 border-b border-border bg-sal">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
-          <div className="min-w-0 flex-1" data-testid="ajustes-header-title">
-            <p className="text-base font-semibold text-text truncate">Ajustes</p>
-            {headerDetail ? <p className="text-sm text-text-muted break-words">{headerDetail}</p> : null}
-          </div>
-          <button
-            type="button"
-            className="inline-flex items-center justify-center gap-1.5 min-h-[var(--target-min)] px-3 rounded-xl border border-border bg-sal text-sm font-semibold text-text hover:bg-alpha-teja-7"
-            data-testid="ajustes-volver"
-            onClick={() => void volverAlConteo()}
-          >
-            <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
-            Volver al conteo
-          </button>
-        </div>
-      </header>
+      <AppHeader width="max-w-7xl" />
 
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 md:flex-row md:gap-6 md:py-6">
         {officeAccess ? (
-          <aside className="w-full shrink-0 md:w-56 md:flex md:flex-col" aria-label="Menú de Ajustes">
+          <aside className="w-full shrink-0 md:w-56 md:flex md:flex-col" aria-label="Menú de Admin">
+            {headerDetail ? (
+              <p className="mb-2 px-1 text-sm text-text-muted break-words md:mb-3" data-testid="admin-quien">
+                {headerDetail}
+              </p>
+            ) : null}
             <div className="relative md:hidden">
               <button
                 ref={menuButtonRef}
@@ -156,7 +135,7 @@ export function AjustesLayout() {
                 className="flex min-h-[var(--target-min)] w-full items-center justify-between rounded-xl border border-border bg-sal px-3 text-left text-sm font-bold text-text shadow-card"
                 aria-expanded={menuOpen}
                 aria-haspopup="listbox"
-                aria-label="Elegir sección de Ajustes"
+                aria-label="Elegir sección de Admin"
                 onClick={() => setMenuOpen((open) => !open)}
               >
                 <span className="truncate">{currentLabel(pathname)}</span>
@@ -171,7 +150,7 @@ export function AjustesLayout() {
                   role="listbox"
                   className="absolute left-0 right-0 top-[calc(100%+0.375rem)] z-30 max-h-[70vh] overflow-y-auto rounded-xl border border-border bg-sal py-1 shadow-card"
                 >
-                  {AJUSTES_NAV.map((item) => (
+                  {ADMIN_NAV.map((item) => (
                     <li key={item.to} role="option" aria-selected={currentLabel(pathname) === item.label}>
                       <NavLink
                         to={item.to}
@@ -198,8 +177,8 @@ export function AjustesLayout() {
               ) : null}
             </div>
 
-            <nav className="hidden flex-1 flex-col gap-1 md:flex" aria-label="Ajustes">
-              {AJUSTES_NAV.map((item) => (
+            <nav className="hidden flex-1 flex-col gap-1 md:flex" aria-label="Admin">
+              {ADMIN_NAV.map((item) => (
                 <NavLink key={item.to} to={item.to} className={({ isActive }) => navClass(isActive)}>
                   {item.label}
                 </NavLink>

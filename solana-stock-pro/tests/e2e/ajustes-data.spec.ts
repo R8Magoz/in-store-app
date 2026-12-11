@@ -23,15 +23,17 @@ async function login(page: Page, email: string, password: string) {
   await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
 }
 
-test.describe('WP2 Ajustes data', () => {
+test.describe('WP2 Admin data', () => {
   test('elevate, Productos compulsory days, Empleados add/rename', async ({ page }) => {
     await login(page, userEmail, userPassword);
-    await page.getByRole('link', { name: 'Ajustes' }).click();
+    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Admin' }).click();
     await page.locator('#encargado-email').fill(adminEmail);
     await page.locator('#encargado-clave').fill(adminPassword);
     await page.getByRole('button', { name: 'Entrar como encargado' }).click();
     await expect(page.getByText(/^Modo encargado: .+, (\d+ min|expira ya)$/)).toBeVisible();
-    await expect(page).toHaveURL(/\/ajustes\/productos\/?$/);
+    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
+    await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Productos' }).click();
+    await expect(page).toHaveURL(/\/admin\/productos\/?$/);
     await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible();
     await page.getByRole('button', { name: 'Nuevo producto' }).click();
     const form = page.locator('form').filter({ has: page.locator('#producto-nombre') });
@@ -46,8 +48,8 @@ test.describe('WP2 Ajustes data', () => {
     await expect(lunes).toHaveAttribute('aria-pressed', 'true');
     await expect(form.getByText('Los demás días aparece como opcional.')).toBeVisible();
 
-    await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('link', { name: 'Empleados' }).click();
-    await expect(page).toHaveURL(/\/ajustes\/empleados\/?$/);
+    await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Empleados' }).click();
+    await expect(page).toHaveURL(/\/admin\/empleados\/?$/);
     const empName = `E2E Emp ${Date.now()}`;
     await page.locator('#empleado-nombre').fill(empName);
     await page.getByRole('button', { name: 'Añadir' }).click();

@@ -15,13 +15,13 @@ async function login(page: Page) {
   await page.locator('input[type="email"]').fill(adminEmail);
   await page.locator('input[type="password"]').fill(adminPassword);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page).toHaveURL(/\/panel$/);
+  await expect(page).toHaveURL(/\/$/);
 }
 
 test('Resumen de pedido now lives in the Panel; purchase orders stay disabled', async ({ page }) => {
   await login(page);
-  await page.goto('/ajustes/resumen');
-  await expect(page).toHaveURL(/\/panel$/);
+  await page.goto('/admin/resumen');
+  await expect(page).toHaveURL(/\/admin\/panel$/);
   await expect(page.getByRole('heading', { name: 'Pedidos por proveedor' })).toBeVisible({ timeout: 15_000 });
   const create = await page.request.post('/api/orders', {
     data: { supplierId: '00000000-0000-4000-8000-000000000001', lines: [{ productId: '00000000-0000-4000-8000-000000000002', quantity: 1 }] },
