@@ -63,10 +63,10 @@ export function excelDate(dayKey) {
   return new Date(Date.UTC(y, m - 1, d));
 }
 
-/** "mar 24" */
-export function dayColumnLabel(dayKey) {
-  const { d, dow } = parts(dayKey);
-  return `${WEEKDAYS_SHORT[dow]} ${d}`;
+/** "mar 24", or "mié 11 nov" when the period covers more than one month. */
+export function dayColumnLabel(dayKey, withMonth = false) {
+  const { m, d, dow } = parts(dayKey);
+  return withMonth ? `${WEEKDAYS_SHORT[dow]} ${d} ${MONTHS_SHORT[m - 1]}` : `${WEEKDAYS_SHORT[dow]} ${d}`;
 }
 
 /** "10 dic 2026" */
@@ -136,7 +136,8 @@ function weekLabel(week, monday) {
 export function periodColumns(desde, hasta, mode = exportMode(desde, hasta)) {
   const cols = [];
   if (mode === 'day') {
-    for (let d = desde; d <= hasta; d = addDays(d, 1)) cols.push({ key: d, label: dayColumnLabel(d), from: d, to: d });
+    const withMonth = desde.slice(0, 7) !== hasta.slice(0, 7);
+    for (let d = desde; d <= hasta; d = addDays(d, 1)) cols.push({ key: d, label: dayColumnLabel(d, withMonth), from: d, to: d });
     return cols;
   }
   if (mode === 'week') {
