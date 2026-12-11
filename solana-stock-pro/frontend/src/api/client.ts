@@ -640,7 +640,10 @@ export type Panel = {
     headline: string;
     pending: PanelPendingSupplier[];
     done: PanelDoneSupplier[];
+    /** Suppliers with products, Días de reparto and nothing to order. */
     idle: PanelIdleSupplier[];
+    /** Suppliers with products but no Días de reparto (folded into one line). */
+    sinDias: number;
     sinProveedor: { enRotura: number };
   };
   recepcion: PanelRecepcionRow[];

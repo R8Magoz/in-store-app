@@ -166,7 +166,7 @@ describe('daily email processing', () => {
     await product('Croissant', 0);
     // A supplier you order from (preferred for an active product) with nothing to order.
     const croissant = (await pool.query(`SELECT id FROM products WHERE name = 'Croissant'`)).rows[0].id;
-    const nomad = await pool.query(`INSERT INTO suppliers (name) VALUES ('Nomad Coffee') RETURNING id`);
+    const nomad = await pool.query(`INSERT INTO suppliers (name, delivery_days) VALUES ('Nomad Coffee', '{1}') RETURNING id`);
     await pool.query(`INSERT INTO suppliers (name) VALUES ('Sin productos')`);
     await pool.query(
       `INSERT INTO product_suppliers (product_id, supplier_id, conversion_to_base, is_preferred) VALUES ($1, $2, 1, TRUE)`,
@@ -195,7 +195,7 @@ describe('daily email processing', () => {
     expect(snap.recipients).toEqual(['marc@solana.example']);
     expect(snap.builtAt).toBe(AT_TIME.toISOString());
     expect(snap.html).toMatch(/<table/);
-    expect(snap.text).toMatch(/Próximos: Nomad Coffee, nada que pedir\./);
+    expect(snap.text).toMatch(/Próximos: Nomad Coffee \(domingo 13 antes de las 12:00\), nada que pedir\./);
     // The Panel's suggestion: no use data yet, so top up to the minimum.
     expect(snap.content.suppliers).toEqual([
       {

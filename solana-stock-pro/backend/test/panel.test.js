@@ -85,11 +85,24 @@ describe('Panel API', () => {
       `INSERT INTO count_lines (session_id, product_id, counted_qty, reviewed) VALUES ($1, $2, 3, TRUE)`,
       [s[0].id, products[0].id],
     );
+    // A supplier with a product but no Días de reparto: folded into one line, not a Próximos row.
+    const other = await pool.query(`INSERT INTO suppliers (name) VALUES ('Sin reparto panel') RETURNING id`);
+    const otherProduct = await pool.query(
+      `INSERT INTO products (name, unit_base_id, min_stock) VALUES ('Pepino panel', $1, 2) RETURNING id`,
+      [unit.rows[0].id],
+    );
+    await pool.query(
+      `INSERT INTO product_suppliers (product_id, supplier_id, conversion_to_base, is_preferred) VALUES ($1, $2, 1, TRUE)`,
+      [otherProduct.rows[0].id, other.rows[0].id],
+    );
     const now = '2026-12-10T22:00:00.000Z'; // jueves 23:00 Madrid
 
     const before = (await admin.get(`/api/panel?now=${now}`)).body.panel;
     expect(before.summary.countText).toBe('Último conteo: jueves 10, 21:48, enviado por Ana.');
     expect(before.figures[0]).toMatchObject({ count: 1, names: ['Tomate panel'], more: 0 });
+    expect(before.estado.rows[0]).toMatchObject({ name: 'Tomate panel', minText: '8 kg', maxText: '' });
+    expect(before.pedidos.idle).toEqual([]);
+    expect(before.pedidos.sinDias).toBe(1);
     expect(before.pedidos.headline).toBe('1 pendiente, el primero antes del domingo 13 a las 12:00');
     const block = before.pedidos.pending[0];
     expect(block).toMatchObject({

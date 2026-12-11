@@ -164,7 +164,9 @@ function isDaily(p) {
 
 /**
  * Suggested order per supplier, shared by the Panel and the daily email.
- * @returns {{ pending: object[], done: object[], idle: object[], sinProveedor: { enRotura: number } }}
+ * @returns {{ pending: object[], done: object[], idle: object[], sinDias: number, sinProveedor: { enRotura: number } }}
+ *   `idle`: suppliers with products and Días de reparto and nothing to order; `sinDias`: how many
+ *   suppliers with products have no Días de reparto and nothing to order.
  */
 export function buildSupplierOrders(data, now) {
   const today = madridDayKey(now);
@@ -193,6 +195,7 @@ export function buildSupplierOrders(data, now) {
   const pending = [];
   const done = [];
   const idle = [];
+  let sinDias = 0;
   for (const s of data.suppliers) {
     const prods = productsBySupplier.get(s.id);
     if (!prods?.length) continue;
@@ -268,12 +271,13 @@ export function buildSupplierOrders(data, now) {
         rows,
         copyText: ['Producto\tCantidad\tUnidad', ...rows.map((r) => `${r.name}\t${fmtNum(r.packs)}\t${r.unitText}`)].join('\n'),
       });
+    } else if (!s.deliveryDays.length) {
+      // Folded into one line under Próximos pedidos.
+      sinDias += 1;
     } else {
       idle.push({
         ...base,
-        whenText: next
-          ? `${dayLabelCap(next.orderDay)} antes de las ${madridTime(next.deadline)}, ${base.deliveryText}`
-          : 'Sin días de reparto',
+        whenText: `${dayLabelCap(next.orderDay)} antes de las ${madridTime(next.deadline)}, ${base.deliveryText}`,
       });
     }
   }
@@ -282,7 +286,7 @@ export function buildSupplierOrders(data, now) {
   pending.sort(byDeadline);
   done.sort(byDeadline);
   idle.sort(byDeadline);
-  return { pending, done, idle, sinProveedor: { enRotura: sinProveedorRotura } };
+  return { pending, done, idle, sinDias, sinProveedor: { enRotura: sinProveedorRotura } };
 }
 
 /** Latest registered value per product, with what the Estado table needs. */
@@ -316,8 +320,9 @@ function productStates(data, today) {
       min: p.min,
       max: p.max,
       stockText: withUnit(last.qty, p.unit),
-      minText: p.min > 0 ? withUnit(p.min, p.unit) : 'Sin dato',
-      maxText: p.max != null ? withUnit(p.max, p.unit) : 'Sin dato',
+      // Estado shows an empty cell when there is no minimum or maximum.
+      minText: p.min > 0 ? withUnit(p.min, p.unit) : '',
+      maxText: p.max != null ? withUnit(p.max, p.unit) : '',
       sinceText: since,
       supplierName: p.supplierId ? supplierName.get(p.supplierId) || 'Sin proveedor' : 'Sin proveedor',
       inusual,

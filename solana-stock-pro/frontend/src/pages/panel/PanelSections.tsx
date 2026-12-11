@@ -201,6 +201,72 @@ function DoneBlock({ s, busy, onUndo }: { s: PanelDoneSupplier; busy: boolean; o
   );
 }
 
+const PROXIMOS_SHOWN = 6;
+
+/**
+ * Próximos pedidos: suppliers with Días de reparto and nothing to order (6 rows, then
+ * "Ver más"), "Sin proveedor", and one last line for the suppliers without Días de reparto.
+ */
+function ProximosTable({ pedidos }: { pedidos: Panel['pedidos'] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? pedidos.idle : pedidos.idle.slice(0, PROXIMOS_SHOWN);
+  const rotura = pedidos.sinProveedor.enRotura;
+  return (
+    <div className="space-y-2">
+      <div className="panel-table-wrap" data-testid="proximos-pedidos">
+        <table className="panel-table">
+          <thead>
+            <tr>
+              <th scope="col">Próximos pedidos</th>
+              <th scope="col">Cuándo</th>
+              <th scope="col">Ahora mismo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((s) => (
+              <tr key={s.supplierId} data-testid="proximo-row">
+                <th scope="row" className="font-normal text-text min-w-[9rem]">
+                  {s.name}
+                </th>
+                <td className="text-text">{s.whenText}</td>
+                <td className="text-approved-text whitespace-nowrap">Nada que pedir</td>
+              </tr>
+            ))}
+            <tr>
+              <th scope="row" className="font-normal text-text">
+                Sin proveedor
+              </th>
+              <td>
+                <Link className="text-link underline-offset-2 hover:underline" to="/ajustes/productos">
+                  Asigna un proveedor en Ajustes
+                </Link>
+              </td>
+              <td className={rotura ? 'text-status-rotura font-semibold' : 'text-text-muted'}>
+                {rotura === 0 ? 'Ninguno en rotura' : `${rotura} ${rotura === 1 ? 'producto' : 'productos'} en rotura`}
+              </td>
+            </tr>
+            {pedidos.sinDias > 0 ? (
+              <tr data-testid="proximos-sin-dias">
+                <td colSpan={3} className="text-text">
+                  {pedidos.sinDias === 1 ? '1 proveedor sin días de reparto.' : `${pedidos.sinDias} proveedores sin días de reparto.`}{' '}
+                  <Link className="text-link underline-offset-2 hover:underline" to="/ajustes/proveedores">
+                    Configúralos en Ajustes, Proveedores.
+                  </Link>
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+      {!all && pedidos.idle.length > PROXIMOS_SHOWN ? (
+        <Button variant="secondary" onClick={() => setAll(true)}>
+          Ver más
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 export function PedidosSection({
   pedidos,
   busyId,
@@ -214,7 +280,7 @@ export function PedidosSection({
   onUndo: (hechoId: string) => void;
   onCopy: (s: PanelPendingSupplier) => void;
 }) {
-  const nothing = !pedidos.pending.length && !pedidos.done.length && !pedidos.idle.length;
+  const nothing = !pedidos.pending.length && !pedidos.done.length && !pedidos.idle.length && !pedidos.sinDias;
   return (
     <section className="space-y-3" aria-labelledby="pedidos-title">
       <SectionHeading id="pedidos-title" title="Pedidos por proveedor" aside={pedidos.headline} />
@@ -238,45 +304,7 @@ export function PedidosSection({
       {pedidos.done.map((s) => (
         <DoneBlock key={s.supplierId} s={s} busy={busyId === s.hecho.id} onUndo={() => onUndo(s.hecho.id)} />
       ))}
-      {!nothing ? (
-        <div className="panel-table-wrap max-h-[24rem]">
-          <table className="panel-table">
-            <thead>
-              <tr>
-                <th scope="col">Próximos pedidos</th>
-                <th scope="col">Cuándo</th>
-                <th scope="col">Ahora mismo</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pedidos.idle.map((s) => (
-                <tr key={s.supplierId}>
-                  <th scope="row" className="font-normal text-text min-w-[9rem]">
-                    {s.name}
-                  </th>
-                  <td className="text-text">{s.whenText}</td>
-                  <td className="text-approved-text whitespace-nowrap">Nada que pedir</td>
-                </tr>
-              ))}
-              <tr>
-                <th scope="row" className="font-normal text-text">
-                  Sin proveedor
-                </th>
-                <td>
-                  <Link className="text-link underline-offset-2 hover:underline" to="/ajustes/productos">
-                    Asigna un proveedor en Ajustes
-                  </Link>
-                </td>
-                <td className={pedidos.sinProveedor.enRotura ? 'text-status-rotura font-semibold' : 'text-text-muted'}>
-                  {pedidos.sinProveedor.enRotura === 0
-                    ? 'Ninguno en rotura'
-                    : `${pedidos.sinProveedor.enRotura} ${pedidos.sinProveedor.enRotura === 1 ? 'producto' : 'productos'} en rotura`}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      ) : null}
+      {!nothing ? <ProximosTable pedidos={pedidos} /> : null}
     </section>
   );
 }
