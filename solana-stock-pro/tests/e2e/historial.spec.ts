@@ -153,25 +153,27 @@ test.describe('WP4 Historial + Excel', () => {
     await shot(page, 'detail', { width: 1280, height: 800 });
     await shot(page, 'detail', { width: 375, height: 812 });
 
+    // An admin downloads one month and gets an .xlsx with the four sheets.
     await page.goto('/ajustes/exportar');
     await expect(page.getByRole('heading', { name: 'Exportar a Excel' })).toBeVisible();
     await expect(page.getByText(/Europe\/Madrid/)).toHaveCount(0);
-    await expect(page.getByTestId('export-range-summary')).toBeVisible();
-    await expect(page.locator('#export-desde')).toBeVisible();
-    await expect(page.locator('#export-hasta')).toBeVisible();
+    await page.getByRole('button', { name: 'Un mes', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Un mes', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#export-desde')).toHaveValue(/^\d{4}-\d{2}-01$/);
+    await expect(page.getByTestId('export-archivo')).toContainText(/Conteos: una fila por producto y conteo, \d+ conteos? y [\d.]+ filas?\./);
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Descargar Excel' }).click(),
     ]);
     await expect(page.getByText('Excel descargado')).toBeVisible();
+    expect(download.suggestedFilename()).toMatch(/^Solana conteos 1 a \d{2} [a-z]+ \d{4}\.xlsx$/);
     const filePath = await download.path();
     expect(filePath).toBeTruthy();
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.readFile(filePath!);
-    expect(workbook.worksheets.map((s) => s.name)).toEqual(['Conteos', 'Correcciones', 'Productos']);
+    expect(workbook.worksheets.map((s) => s.name)).toEqual(['Resumen', 'Conteos', 'Por producto', 'Incidencias']);
     expect(workbook.getWorksheet('Conteos')!.views?.[0]?.state).toBe('frozen');
-    const dateVal = workbook.getWorksheet('Conteos')!.getRow(2).getCell(1).value;
-    expect(dateVal instanceof Date || (typeof dateVal === 'object' && dateVal !== null)).toBeTruthy();
+    expect(workbook.getWorksheet('Conteos')!.getRow(1).getCell(1).value).toBe('Fecha');
     await shot(page, 'exportar', { width: 1280, height: 800 });
   });
 });

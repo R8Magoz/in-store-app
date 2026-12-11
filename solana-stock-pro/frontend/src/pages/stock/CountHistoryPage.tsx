@@ -3,7 +3,8 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { CountCorrection, CountLine, CountSession, DiscardedCorrection } from '../../api/client';
-import { stockApi, userFacingApiError} from '../../api/client';
+import { exportsApi, stockApi, userFacingApiError } from '../../api/client';
+import { saveBlob } from '../../lib/exportar';
 import { canAccessAdmin } from '../../auth/access';
 import { useAuth } from '../../auth/AuthContext';
 import { Badge } from '../../components/Badge';
@@ -118,6 +119,23 @@ function StatusSection({ level, lines }: { level: Exclude<StockLevel, 'ok'>; lin
 export default function CountHistoryPage() {
   const { user } = useAuth();
   const isAdmin = canAccessAdmin(user);
+  const [excelBusy, setExcelBusy] = useState<string | null>(null);
+  const [excelErr, setExcelErr] = useState<{ id: string; text: string } | null>(null);
+
+  /** Admins: the Excel file of Ajustes, Exportar a Excel, for this count's day. */
+  async function downloadExcel(session: CountSession) {
+    const day = madridDayKey(session.startedAt);
+    setExcelBusy(session.id);
+    setExcelErr(null);
+    try {
+      const { blob, filename } = await exportsApi.countsXlsx({ desde: day, hasta: day });
+      saveBlob(blob, filename);
+    } catch (e) {
+      setExcelErr({ id: session.id, text: userFacingApiError(e, 'No se pudo descargar el Excel') });
+    } finally {
+      setExcelBusy(null);
+    }
+  }
   const nav = useNavigate();
   const [sessions, setSessions] = useState<CountSession[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -301,6 +319,23 @@ export default function CountHistoryPage() {
                     </section>
                   ) : (
                   <>
+                  {isAdmin ? (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button
+                        variant="secondary"
+                        loading={excelBusy === session.id}
+                        onClick={() => void downloadExcel(session)}
+                        data-testid="historial-excel"
+                      >
+                        Descargar Excel
+                      </Button>
+                      {excelErr?.id === session.id ? (
+                        <p className="text-sm text-rejected-text" role="alert">
+                          {excelErr.text}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
                   {/* 1. Statuses: En rotura always; Casi en el mínimo and Por encima del máximo when they have products. */}
                   <StatusSection level="en_rotura" lines={belowLines} />
                   {casiLines.length > 0 ? <StatusSection level="casi_minimo" lines={casiLines} /> : null}

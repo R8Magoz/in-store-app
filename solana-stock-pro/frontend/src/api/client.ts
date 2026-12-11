@@ -917,11 +917,33 @@ export const exportsApi = {
       throw new Error(message || 'No se pudo exportar');
     }
     const disposition = res.headers.get('Content-Disposition') || '';
-    const match = /filename="?([^"]+)"?/i.exec(disposition);
-    const filename = match?.[1] || 'solana-conteos.xlsx';
+    // Prefer the UTF-8 name ("Solana conteos 1 a 30 nov 2026.xlsx").
+    const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+    const plain = /filename="?([^";]+)"?/i.exec(disposition);
+    const filename = utf8 ? decodeURIComponent(utf8[1]) : plain?.[1] || 'Solana conteos.xlsx';
     const blob = await res.blob();
     return { blob, filename };
   },
+  preview: (q: { desde: string; hasta: string }) =>
+    api<{ preview: ExportPreview }>(
+      `/api/exports/preview?desde=${encodeURIComponent(q.desde)}&hasta=${encodeURIComponent(q.hasta)}`,
+    ),
+};
+
+/** What the Excel file for a period will hold (Ajustes, Exportar a Excel). */
+export type ExportPreview = {
+  desde: string;
+  hasta: string;
+  fileName: string;
+  /** Por producto: one column per day (up to 31 days), week (up to 6 months) or month. */
+  mode: 'day' | 'week' | 'month';
+  days: number;
+  counts: number;
+  sentDays: number;
+  rows: number;
+  products: number;
+  columns: number;
+  incidencias: number;
 };
 
 export type OrderLevel = 'critico' | 'bajo' | 'ok';
