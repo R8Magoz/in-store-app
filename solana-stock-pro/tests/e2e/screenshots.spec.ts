@@ -927,6 +927,14 @@ test('design review screenshot set', async ({ page, context }) => {
       );
     }
     await pool.query(`UPDATE products SET compulsory_days = '{1,2,3,4,5,6,7}' WHERE id = ANY($1::uuid[])`, [prods.map((p) => p.id)]);
+    // Delivery days for every other supplier but the last two by name, so Próximos pedidos shows
+    // its 6 rows, "Ver más" and the line for suppliers without Días de reparto.
+    await pool.query(
+      `UPDATE suppliers SET delivery_days = '{2,5}', lead_days = 1, cutoff_time = '10:00'
+       WHERE is_active AND NOT (id = ANY($1::uuid[]))
+         AND id NOT IN (SELECT id FROM suppliers WHERE is_active ORDER BY name DESC LIMIT 2)`,
+      [supplierIds],
+    );
     for (let d = 21; d >= 1; d -= 1) {
       const { rows: s } = await pool.query(
         `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, first_submitted_at, counted_by_name, revision)
@@ -975,6 +983,12 @@ test('design review screenshot set', async ({ page, context }) => {
     await shot(page, '20-panel', 'aviso-conteo-sin-enviar', {
       fullPage: false,
       note: 'Panel: "Conteo sin enviar" warning (open for more than 2 hours)',
+    });
+
+    const proximos = page.getByTestId('proximos-pedidos');
+    await shot(page, '20-panel', 'proximos-pedidos', {
+      clip: proximos,
+      note: 'Próximos pedidos: suppliers with Días de reparto (6 rows, then Ver más) and one line for the rest',
     });
 
     const pool2 = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
