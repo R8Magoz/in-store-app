@@ -19,6 +19,7 @@ This repo holds the Solana in-store stock app (`solana-stock-pro/`). Read these 
 - **This chat has no network: GitHub CI is the test runner.** Open every PR as a **draft**, wait for CI, read the results through GitHub, fix failures, and mark it ready only when CI is green.
 - **Evidence in every PR description:** the CI run link with pass counts (`npm run check`, backend tests, e2e), not local output. When the task asks for screenshots, they come from the Screenshots workflow: label the PR `screenshots`, add a line `screenshots-only: 02-,03-` (prefixes of the touched screens) to the PR description, and link the resulting `review/screenshots-pr-<n>` branch (pushed by the workflow, with `INDEX.md`; never merged).
 - **Never edit `package.json` / `package-lock.json` versions by hand.** Dependency updates come from Dependabot.
+- Hand edits to package.json are allowed only when the task file names the packages; list every version change in the PR.
 - **Tests use the test database only** (`DATABASE_URL_TEST`). Never point tests or scripts at the Render database. Data scripts are dry-run by default; **never run `--apply` yourself**, paste the dry-run output and let Marc run it.
 - **The seed never runs automatically** and never updates existing rows. Live data is edited only in the app or through reviewed, dry-run-first scripts.
 - **Copy rules:** Spanish UI, plain words, no em dashes or en dashes, no arrow glyphs (use Lucide icons with `aria-hidden`), correct Spanish plurals.
