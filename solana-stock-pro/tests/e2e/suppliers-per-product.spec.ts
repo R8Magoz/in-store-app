@@ -77,7 +77,7 @@ test.describe('Proveedor por producto', () => {
     await createSupplier(page, supplierName);
 
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/ajustes/productos');
+    await page.goto('/admin/productos');
     await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible();
     await expect(sinProveedorButton(page)).toBeVisible();
     // The count is only meaningful once the list has loaded.
@@ -189,7 +189,7 @@ test.describe('Proveedor por producto', () => {
     if (!list.some((p) => p.name === name)) await createProduct(page, name, unit);
 
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto('/ajustes/productos');
+    await page.goto('/admin/productos');
     await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible();
     const row = page.locator(`li[data-product-name="${name}"]`).first();
     const nameEl = row.getByTestId('producto-nombre');

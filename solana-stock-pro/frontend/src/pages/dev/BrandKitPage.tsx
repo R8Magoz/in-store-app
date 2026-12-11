@@ -175,8 +175,8 @@ export default function BrandKitPage() {
                 icon: <BookOpen size={ICON_TAB} strokeWidth={ICON_STROKE} aria-hidden="true" />,
               },
               {
-                to: '/ajustes',
-                label: 'Ajustes',
+                to: '/admin',
+                label: 'Admin',
                 icon: <Settings size={ICON_GEAR} strokeWidth={ICON_STROKE} aria-hidden="true" />,
               },
             ]}

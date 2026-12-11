@@ -17,9 +17,8 @@ async function login(page: Page, email: string, password: string) {
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  // Admins land on the Panel and the Tienda account on Conteo; these tests start from Conteo.
-  await expect(page).not.toHaveURL(/\/login/);
-  await page.goto('/');
+  // Everyone lands on Conteo, admins included.
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
 }
 
@@ -40,7 +39,7 @@ test.describe('nav shell', () => {
       expect(scrollWidth, `overflow at ${vp.name}`).toBeLessThanOrEqual(clientWidth + 1);
 
       const nav = page.getByRole('navigation', { name: 'Principal' });
-      for (const label of ['Conteo', 'Historial']) {
+      for (const label of ['Conteo', 'Historial', 'Admin']) {
         const link = nav.getByRole('link', { name: label });
         await expect(link).toBeVisible();
         const box = await link.boundingBox();
@@ -49,11 +48,9 @@ test.describe('nav shell', () => {
       }
       await expect(nav.getByRole('link', { name: 'Recetas' })).toHaveCount(0);
 
-      const gear = page.getByRole('link', { name: 'Ajustes' });
-      await expect(gear).toBeVisible();
-      const gearBox = await gear.boundingBox();
-      expect(gearBox!.height).toBeGreaterThanOrEqual(44);
-      expect(gearBox!.width).toBeGreaterThanOrEqual(44);
+      // No gear any more: Admin is a tab.
+      await expect(page.getByTestId('store-gear')).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Ajustes' })).toHaveCount(0);
 
       await expect(page.getByRole('banner').getByRole('button', { name: 'Salir' })).toHaveCount(0);
     });
@@ -62,30 +59,64 @@ test.describe('nav shell', () => {
   test('tienda without elevation cannot open admin usuarios', { tag: '@smoke' }, async ({ page }) => {
     await login(page, userEmail, userPassword);
     await page.goto('/admin/usuarios');
-    await expect(page).toHaveURL(/\/ajustes\/?$/);
+    await expect(page).toHaveURL(/\/admin\/?$/);
     await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible();
   });
 
-  test('modo encargado elevates then opens usuarios in Ajustes layout', async ({ page }) => {
+  test('Tienda presses Admin, gets the password form, and after logging in sees the Panel', { tag: '@smoke' }, async ({ page }) => {
     await login(page, userEmail, userPassword);
-    await page.getByRole('link', { name: 'Ajustes' }).click();
+    const tabs = page.getByRole('navigation', { name: 'Principal' });
+    await tabs.getByRole('link', { name: 'Admin' }).click();
+    await expect(page).toHaveURL(/\/admin\/?$/);
     await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible();
     await page.locator('#encargado-email').fill(adminEmail);
     await page.locator('#encargado-clave').fill(adminPassword);
     await page.getByRole('button', { name: 'Entrar como encargado' }).click();
+    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
+    await expect(page.getByRole('heading', { name: 'Panel', level: 1 })).toBeVisible();
+    await expect(tabs.getByRole('link', { name: 'Admin' })).toHaveClass(/bg-azulejo-strong/);
     await expect(page.getByText(/^Modo encargado: .+, (\d+ min|expira ya)$/)).toBeVisible();
-    await expect(page).toHaveURL(/\/ajustes\/productos\/?$/);
-    await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('link', { name: 'Usuarios' }).click();
-    await expect(page).toHaveURL(/\/ajustes\/usuarios\/?$/);
+  });
+
+  test('modo encargado opens usuarios in the Admin menu; Conteo ends it', async ({ page }) => {
+    await login(page, userEmail, userPassword);
+    const tabs = page.getByRole('navigation', { name: 'Principal' });
+    await tabs.getByRole('link', { name: 'Admin' }).click();
+    await page.locator('#encargado-email').fill(adminEmail);
+    await page.locator('#encargado-clave').fill(adminPassword);
+    await page.getByRole('button', { name: 'Entrar como encargado' }).click();
+    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
+    await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Usuarios' }).click();
+    await expect(page).toHaveURL(/\/admin\/usuarios\/?$/);
     await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Oficina' })).toHaveCount(0);
     await expect(page.getByText(/^Modo encargado: .+, (\d+ min|expira ya)$/)).toBeVisible();
 
-    await page.getByRole('button', { name: 'Volver al conteo' }).click();
+    await tabs.getByRole('link', { name: 'Conteo' }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
-    await page.getByRole('link', { name: 'Ajustes' }).click();
+    await tabs.getByRole('link', { name: 'Admin' }).click();
     await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible();
+  });
+
+  test('admins land on Conteo and the Admin tab opens the Panel; old routes redirect', async ({ page }) => {
+    await login(page, adminEmail, adminPassword);
+    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Admin' }).click();
+    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
+    await expect(page.getByRole('heading', { name: 'Panel', level: 1 })).toBeVisible();
+    const menu = page.getByRole('navigation', { name: 'Admin' });
+    const labels = await menu.getByRole('link').allTextContents();
+    expect(labels).toEqual([
+      'Panel', 'Productos', 'Unidades y familias', 'Empleados', 'Proveedores',
+      'Usuarios', 'Email diario', 'Exportar a Excel', 'Contraseña',
+    ]);
+    await expect(menu.getByRole('button', { name: 'Cerrar sesión', exact: true })).toBeVisible();
+    await page.goto('/admin/usuarios');
+    await expect(page).toHaveURL(/\/admin\/usuarios\/?$/);
+    await page.goto('/panel');
+    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
+    await page.goto('/ajustes');
+    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
   });
 
   test('/recetas redirects to conteo', async ({ page }) => {

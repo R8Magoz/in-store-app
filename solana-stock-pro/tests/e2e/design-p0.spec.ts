@@ -37,9 +37,9 @@ async function shot(page: Page, name: string, size: { width: number; height: num
 }
 
 test.describe('design review P0', () => {
-  test('tienda ajustes shows only Modo encargado before elevation', async ({ page }) => {
+  test('tienda Admin shows only Modo encargado before elevation', async ({ page }) => {
     await login(page, userEmail, userPassword);
-    await page.goto('/ajustes');
+    await page.goto('/admin');
     await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Cambiar contraseña' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Cerrar sesión', exact: true })).toHaveCount(0);
@@ -49,7 +49,7 @@ test.describe('design review P0', () => {
 
   test('Exportar validation is Field error without Reintentar', async ({ page }) => {
     await login(page, adminEmail, adminPassword);
-    await page.goto('/ajustes/exportar');
+    await page.goto('/admin/exportar');
     await page.locator('#export-desde').fill('2026-12-10');
     await page.locator('#export-hasta').fill('2026-12-01');
     await page.getByRole('button', { name: 'Descargar Excel' }).click();
@@ -83,13 +83,13 @@ test.describe('design review P0', () => {
 
   test('Proveedores title and Resumen empty/copy', async ({ page }) => {
     await login(page, adminEmail, adminPassword);
-    await page.goto('/ajustes/proveedores');
+    await page.goto('/admin/proveedores');
     await expect(page.getByRole('heading', { name: 'Proveedores' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Directorio' })).toHaveCount(0);
     await shot(page, '10-proveedores', { width: 375, height: 812 });
     await shot(page, '10-proveedores', { width: 1024, height: 768 });
 
-    await page.goto('/panel');
+    await page.goto('/admin/panel');
     await expect(page.getByRole('heading', { name: 'Pedidos por proveedor' })).toBeVisible({ timeout: 15_000 });
     await shot(page, '12-panel', { width: 375, height: 812 });
     await shot(page, '12-panel', { width: 1024, height: 768 });

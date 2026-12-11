@@ -2,7 +2,7 @@
  * The daily email: content (from the database) and rendering (pure).
  *
  * The content is built once, rendered to HTML and text, and stored as a snapshot with
- * its email_log row, so the Ajustes list and the Panel's Registro show it as it was.
+ * its email_log row, so the Admin list and the Panel's Registro show it as it was.
  * All values are formatted to strings when built, so a snapshot never changes later.
  */
 import { pool } from '../db.js';
@@ -155,7 +155,7 @@ export async function buildCountEmailContent(sessionId, { correction = false, no
     suppliers,
     idleSuppliers,
     idleMore,
-    panelUrl: `${appUrl()}/panel`,
+    panelUrl: `${appUrl()}/admin/panel`,
   };
 }
 
@@ -187,7 +187,7 @@ export async function buildNoCountContent(now, client = pool) {
     day,
     dayLabel: madridLongDay(now),
     open,
-    panelUrl: `${appUrl()}/panel`,
+    panelUrl: `${appUrl()}/admin/panel`,
   };
 }
 
@@ -211,7 +211,7 @@ const HEAD_BG = '#F9F8F4';
 const TEJA = '#BC575D';
 const FONT = 'font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif';
 export const FOOTER_TEXT =
-  'Este email también queda guardado tal como se envió, en Ajustes, Email diario, Últimos envíos.';
+  'Este email también queda guardado tal como se envió, en Admin, Email diario, Últimos envíos.';
 
 /** "A, B y C". */
 export function joinY(items) {

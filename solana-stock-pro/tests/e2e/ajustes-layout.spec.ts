@@ -17,13 +17,14 @@ const shotsDir = fs.existsSync('/opt/cursor/artifacts')
   : path.join(process.cwd(), 'artifacts/screenshots');
 
 const AJUSTES_LINKS = [
-  { label: 'Productos', path: /\/ajustes\/productos\/?$/ },
-  { label: 'Unidades y familias', path: /\/ajustes\/unidades\/?$/ },
-  { label: 'Empleados', path: /\/ajustes\/empleados\/?$/ },
-  { label: 'Proveedores', path: /\/ajustes\/proveedores\/?$/ },
-  { label: 'Usuarios', path: /\/ajustes\/usuarios\/?$/ },
-  { label: 'Email diario', path: /\/ajustes\/email-diario\/?$/ },
-  { label: 'Exportar a Excel', path: /\/ajustes\/exportar\/?$/ },
+  { label: 'Panel', path: /\/admin\/panel\/?$/ },
+  { label: 'Productos', path: /\/admin\/productos\/?$/ },
+  { label: 'Unidades y familias', path: /\/admin\/unidades\/?$/ },
+  { label: 'Empleados', path: /\/admin\/empleados\/?$/ },
+  { label: 'Proveedores', path: /\/admin\/proveedores\/?$/ },
+  { label: 'Usuarios', path: /\/admin\/usuarios\/?$/ },
+  { label: 'Email diario', path: /\/admin\/email-diario\/?$/ },
+  { label: 'Exportar a Excel', path: /\/admin\/exportar\/?$/ },
 ] as const;
 
 async function login(page: Page, email: string, password: string) {
@@ -38,10 +39,12 @@ async function login(page: Page, email: string, password: string) {
 }
 
 async function assertAjustesChrome(page: Page) {
-  await expect(page.getByRole('button', { name: 'Volver al conteo' })).toBeVisible();
-  await expect(page.getByTestId('ajustes-header-title').getByText('Ajustes', { exact: true })).toBeVisible();
-  const desktopNav = page.getByRole('navigation', { name: 'Ajustes' });
-  const phoneMenu = page.getByRole('button', { name: 'Elegir sección de Ajustes' });
+  // The app header with the Admin tab highlighted; no Volver al conteo, no gear.
+  const tabs = page.getByRole('navigation', { name: 'Principal' });
+  await expect(tabs.getByRole('link', { name: 'Admin' })).toHaveClass(/bg-azulejo-strong/);
+  await expect(page.getByRole('button', { name: 'Volver al conteo' })).toHaveCount(0);
+  const desktopNav = page.getByRole('navigation', { name: 'Admin' });
+  const phoneMenu = page.getByRole('button', { name: 'Elegir sección de Admin' });
   const hasDesktop = await desktopNav.isVisible().catch(() => false);
   const hasPhone = await phoneMenu.isVisible().catch(() => false);
   expect(hasDesktop || hasPhone).toBeTruthy();
@@ -55,12 +58,12 @@ async function assertAjustesChrome(page: Page) {
   }
 }
 
-test.describe('Ajustes layout', () => {
+test.describe('Admin layout', () => {
   test('cerrar sesión asks for confirmation', { tag: '@smoke' }, async ({ page }) => {
     await login(page, adminEmail, adminPassword);
-    await page.goto('/ajustes');
+    await page.goto('/admin');
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Admin' }).getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('heading', { name: '¿Cerrar sesión?' })).toBeVisible();
@@ -74,22 +77,22 @@ test.describe('Ajustes layout', () => {
     });
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page).toHaveURL(/\/ajustes/);
+    await expect(page).toHaveURL(/\/admin/);
   });
 
-  test('every Ajustes link keeps header and sidebar; screenshots', async ({ page }) => {
+  test('every Admin link keeps header and sidebar; screenshots', async ({ page }) => {
     test.setTimeout(120_000);
     await login(page, adminEmail, adminPassword);
-    await page.goto('/ajustes');
-    await expect(page).toHaveURL(/\/ajustes\/productos\/?$/);
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
     await assertAjustesChrome(page);
 
     for (const item of AJUSTES_LINKS) {
-      const desktopNav = page.getByRole('navigation', { name: 'Ajustes' });
+      const desktopNav = page.getByRole('navigation', { name: 'Admin' });
       if (await desktopNav.isVisible()) {
         await desktopNav.getByRole('link', { name: item.label }).click();
       } else {
-        await page.getByRole('button', { name: 'Elegir sección de Ajustes' }).click();
+        await page.getByRole('button', { name: 'Elegir sección de Admin' }).click();
         await page.getByRole('listbox').getByRole('link', { name: item.label }).click();
       }
       await expect(page).toHaveURL(item.path);

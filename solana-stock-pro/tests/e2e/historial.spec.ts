@@ -154,7 +154,7 @@ test.describe('WP4 Historial + Excel', () => {
     await shot(page, 'detail', { width: 375, height: 812 });
 
     // An admin downloads one month and gets an .xlsx with the four sheets.
-    await page.goto('/ajustes/exportar');
+    await page.goto('/admin/exportar');
     await expect(page.getByRole('heading', { name: 'Exportar a Excel' })).toBeVisible();
     await expect(page.getByText(/Europe\/Madrid/)).toHaveCount(0);
     await page.getByRole('button', { name: 'Un mes', exact: true }).click();

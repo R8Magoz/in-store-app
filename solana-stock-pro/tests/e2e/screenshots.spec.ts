@@ -573,8 +573,13 @@ test('design review screenshot set', async ({ page, context }) => {
   // ── 06 Modo encargado ───────────────────────────────────────────────────
   await logoutViaUi(page);
   await login(page, userEmail, userPassword);
-  await page.goto('/ajustes');
+  // The Tienda account presses the Admin tab: the Modo encargado form.
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Admin' }).click();
   await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible({ timeout: 15_000 });
+  await shot(page, '06-modo-encargado', 'formulario', {
+    fullPage: false,
+    note: 'Admin tab for the Tienda account: the Modo encargado form, with the Conteo | Historial | Admin tabs',
+  });
   await page.locator('#encargado-email').fill(adminEmail);
   await page.locator('#encargado-clave').fill('definitely-wrong-password');
   await page.getByRole('button', { name: 'Entrar como encargado' }).click();
@@ -586,7 +591,9 @@ test('design review screenshot set', async ({ page, context }) => {
   // Elevate for admin ajustes screens
   await page.locator('#encargado-clave').fill(adminPassword);
   await page.getByRole('button', { name: 'Entrar como encargado' }).click();
-  await expect(page).toHaveURL(/\/ajustes\/productos/, { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/admin\/panel/, { timeout: 15_000 });
+  await page.goto('/admin/productos');
+  await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible({ timeout: 15_000 });
 
   // ── 07 Productos ────────────────────────────────────────────────────────
   await shot(page, '07-ajustes-productos', 'list-activos', { note: 'Productos Activos list' });
@@ -626,7 +633,7 @@ test('design review screenshot set', async ({ page, context }) => {
   await page.unroute('**/api/products/photo');
 
   // Unit-change warning: open product with movements (AUTH_TEST_MODE hint)
-  await page.goto('/ajustes/productos');
+  await page.goto('/admin/productos');
   await expect(page.locator('[data-product-name]').first()).toBeVisible({ timeout: 15_000 });
   const harinaRow = page.locator('[data-product-name="Harina de fuerza"]');
   await expect(harinaRow).toBeVisible({ timeout: 10_000 });
@@ -651,7 +658,7 @@ test('design review screenshot set', async ({ page, context }) => {
   });
 
   // Compulsory days: chips in the form ("Obligatorio los días")
-  await page.goto('/ajustes/productos');
+  await page.goto('/admin/productos');
   await expect(page.locator('[data-product-name="Harina de fuerza"]')).toBeVisible({ timeout: 15_000 });
   await page.locator('[data-product-name="Harina de fuerza"]').locator('button').nth(1).click();
   await expect(page.getByText('Obligatorio los días')).toBeVisible({ timeout: 8_000 });
@@ -662,7 +669,7 @@ test('design review screenshot set', async ({ page, context }) => {
   });
 
   // Bulk "Días obligatorios…" on three always-optional products, then undo.
-  await page.goto('/ajustes/productos');
+  await page.goto('/admin/productos');
   // Phone list: plain rows by default; "Seleccionar" shows checkboxes, "Ordenar" the reorder controls.
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(page.locator('[data-product-name]').first()).toBeVisible({ timeout: 15_000 });
@@ -711,7 +718,7 @@ test('design review screenshot set', async ({ page, context }) => {
   await expect(page.getByText('Cambio deshecho')).toBeVisible({ timeout: 10_000 });
 
   // Drag in progress
-  await page.goto('/ajustes/productos');
+  await page.goto('/admin/productos');
   await expect(page.locator('[data-dnd-handle]').first()).toBeVisible({ timeout: 15_000 });
   const handle = page.locator('[data-dnd-handle]').first();
   const box = await handle.boundingBox();
@@ -729,14 +736,14 @@ test('design review screenshot set', async ({ page, context }) => {
   }
 
   // ── 08 Unidades y familias ──────────────────────────────────────────────
-  await page.goto('/ajustes/unidades');
+  await page.goto('/admin/unidades');
   await expect(page.getByRole('heading', { name: 'Unidades y familias', exact: true })).toBeVisible({
     timeout: 10_000,
   });
-  await shot(page, '08-ajustes-unidades', 'list', { note: 'Ajustes Unidades y familias: "Paso de + y −" (1 or 0,5) per unit' });
+  await shot(page, '08-ajustes-unidades', 'list', { note: 'Admin, Unidades y familias: "Paso de + y −" (1 or 0,5) per unit' });
 
   // ── 09 Empleados ────────────────────────────────────────────────────────
-  await page.goto('/ajustes/empleados');
+  await page.goto('/admin/empleados');
   await expect(page.getByRole('heading', { name: 'Empleados', exact: true })).toBeVisible();
   await shot(page, '09-ajustes-empleados', 'list', { note: 'Empleados list (3+ names)' });
   await page.locator('#empleado-nombre').fill('Pau Serra');
@@ -756,7 +763,7 @@ test('design review screenshot set', async ({ page, context }) => {
   });
 
   // ── 10 Proveedores ──────────────────────────────────────────────────────
-  await page.goto('/ajustes/proveedores');
+  await page.goto('/admin/proveedores');
   await expect(page.getByRole('heading', { name: 'Proveedores', exact: true })).toBeVisible({
     timeout: 10_000,
   });
@@ -800,7 +807,7 @@ test('design review screenshot set', async ({ page, context }) => {
   // ── 11 Usuarios (needs real admin session — Editar is hidden for elevated tablet) ─
   await logoutViaUi(page);
   await login(page, adminEmail, adminPassword);
-  await page.goto('/ajustes/usuarios');
+  await page.goto('/admin/usuarios');
   await expect(page.getByRole('heading', { name: 'Usuarios', exact: true })).toBeVisible({
     timeout: 10_000,
   });
@@ -870,11 +877,11 @@ test('design review screenshot set', async ({ page, context }) => {
       },
     });
 
-    await page.goto('/ajustes/email-diario');
+    await page.goto('/admin/email-diario');
     await expect(page.getByRole('heading', { name: 'Email diario', level: 1 })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('destinatario').first()).toBeVisible({ timeout: 15_000 });
     await shot(page, '19-email-diario', 'ajustes', {
-      note: 'Ajustes, Email diario: switch, Destinatarios, Hora de envío (domingo Sin email), Últimos envíos',
+      note: 'Admin, Email diario: switch, Destinatarios, Hora de envío (domingo Sin email), Últimos envíos',
     });
 
     const firstVer = page.getByTestId('ultimos-envios').getByRole('button', { name: /^Ver el email/ }).first();
@@ -976,13 +983,15 @@ test('design review screenshot set', async ({ page, context }) => {
     await pool.end();
     seedInfo.push(`Panel: 21 daily counts for ${prods.length} products, delivery days for ${Math.min(2, supplierIds.length)} suppliers, one Hecho with nothing risen, an open count from 2 h 10 min ago`);
 
-    await page.goto('/panel');
+    await page.goto('/admin/panel');
     await expect(page.getByRole('heading', { name: 'Panel', level: 1 })).toBeVisible({ timeout: 15_000 });
     const aviso = page.getByTestId('aviso-conteo');
     await expect(aviso).toBeVisible({ timeout: 15_000 });
+    await expect(aviso).not.toContainText('Lleva');
+    await expect(aviso.getByRole('button')).toHaveCount(0);
     await shot(page, '20-panel', 'aviso-conteo-sin-enviar', {
       fullPage: false,
-      note: 'Panel: "Conteo sin enviar" warning (open for more than 2 hours)',
+      note: 'Panel top: no subtitle lines; "Conteo sin enviar" is a warning only (who, when, how many saved, last sent count), no button',
     });
 
     const proximos = page.getByTestId('proximos-pedidos');
@@ -1025,7 +1034,7 @@ test('design review screenshot set', async ({ page, context }) => {
   }
 
   // ── 13 Exportar ─────────────────────────────────────────────────────────
-  await page.goto('/ajustes/exportar');
+  await page.goto('/admin/exportar');
   await expect(page.getByRole('heading', { name: 'Exportar a Excel', exact: true })).toBeVisible();
   await expect(page.getByTestId('export-archivo')).toHaveAttribute('data-mode', 'day', { timeout: 15_000 });
   await shot(page, '13-ajustes-exportar', 'default', { note: 'Exportar: Un mes (the last complete month) with "El archivo tendrá"' });
@@ -1061,8 +1070,8 @@ test('design review screenshot set', async ({ page, context }) => {
   await shot(page, '13-ajustes-exportar', 'invalid-range', { note: 'Exportar invalid range ErrorState' });
 
   // ── 14 Cerrar sesión dialog ─────────────────────────────────────────────
-  await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('button', { name: 'Cerrar sesión', exact: true }).click().catch(async () => {
-    const menu = page.getByRole('button', { name: 'Elegir sección de Ajustes' });
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('button', { name: 'Cerrar sesión', exact: true }).click().catch(async () => {
+    const menu = page.getByRole('button', { name: 'Elegir sección de Admin' });
     if (await menu.isVisible()) await menu.click();
     await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).first().click();
   });
@@ -1134,7 +1143,7 @@ test('design review screenshot set', async ({ page, context }) => {
       await page.screenshot({ path: path.join(outDir, file), fullPage: false });
       indexLines.push(`| \`${file}\` | ${note} |`);
     };
-    // Tienda session: Conteo header, then Modo encargado in Ajustes.
+    // Tienda session: Conteo header, then Modo encargado in Admin.
     await logoutViaUi(page);
     await login(page, userEmail, userPassword);
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -1142,38 +1151,38 @@ test('design review screenshot set', async ({ page, context }) => {
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 20_000 });
     await shot(page, '16-cabecera-textos', 'conteo-cabecera', {
       fullPage: false,
-      note: 'Conteo header: logo 36px (32px on phone) aligned with the title, gear 44×44 aligned with the cards',
+      note: 'Header: logo 36px (32px on phone) aligned with the title, tabs Conteo | Historial | Admin, no gear',
     });
 
-    await page.goto('/ajustes');
+    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Admin' }).click();
     await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible({ timeout: 15_000 });
     await page.locator('#encargado-email').fill(adminEmail);
     await page.locator('#encargado-clave').fill(adminPassword);
     await page.getByRole('button', { name: 'Entrar como encargado' }).click();
-    await expect(page).toHaveURL(/\/ajustes\/productos/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/admin\/panel/, { timeout: 15_000 });
     await expect(page.getByText(/^Modo encargado: .+, (\d+ min|expira ya)$/)).toBeVisible({ timeout: 15_000 });
-    await shot(page, '16-cabecera-textos', 'ajustes-modo-encargado', {
-      clip: page.locator('header').first(),
-      note: 'Ajustes header in Modo encargado: "Ajustes" / "Modo encargado: {nombre}, N min", Volver al conteo',
+    await shot(page, '16-cabecera-textos', 'admin-modo-encargado', {
+      fullPage: false,
+      note: 'Admin in Modo encargado: Admin tab highlighted, "Modo encargado: {nombre}, N min" above the menu, Panel first',
     });
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.getByRole('button', { name: 'Elegir sección de Ajustes' }).click();
+    await page.getByRole('button', { name: 'Elegir sección de Admin' }).click();
     await expect(page.getByRole('listbox')).toBeVisible();
-    await shotPhone('menu-sesion-abierto', 'Ajustes session menu open (phone): last item "Cerrar sesión"');
+    await shotPhone('menu-sesion-abierto', 'Admin menu open (phone): Panel first, last item "Cerrar sesión"');
     await page.getByRole('listbox').getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 8_000 });
     await shotPhone('dialogo-cerrar-sesion', 'Cerrar sesión dialog opened from the phone menu');
     await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
 
-    // Admin login: Ajustes header shows the name only.
+    // Admin login: the name above the Admin menu.
     await logoutViaUi(page);
     await login(page, adminEmail, adminPassword);
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/ajustes/productos');
+    await page.goto('/admin/productos');
     await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible({ timeout: 15_000 });
-    await shot(page, '16-cabecera-textos', 'ajustes-admin', {
-      clip: page.locator('header').first(),
-      note: 'Ajustes header for an admin: "Ajustes" / name, Volver al conteo',
+    await shot(page, '16-cabecera-textos', 'admin-menu', {
+      fullPage: false,
+      note: 'Admin menu for an admin account: name, then Panel, Productos ... Contraseña, Cerrar sesión',
     });
   }
 
@@ -1181,7 +1190,7 @@ test('design review screenshot set', async ({ page, context }) => {
   {
     // Admin session from section 16.
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/ajustes/productos');
+    await page.goto('/admin/productos');
     await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible({ timeout: 15_000 });
     const sinProveedor = page
       .getByRole('group', { name: 'Filtrar por estado' })

@@ -1,0 +1,71 @@
+import type { MouseEvent } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { authApi } from '../api/client';
+import { useAuth } from '../auth/AuthContext';
+import { SolanaLogo } from './SolanaLogo';
+
+function segmentClass(isActive: boolean) {
+  const tone = isActive
+    ? 'bg-azulejo-strong text-sal shadow-card'
+    : 'text-text hover:bg-alpha-teja-7';
+  // Three segments must fit a 375px phone next to the logo.
+  return `inline-flex items-center justify-center min-h-[var(--target-min)] min-w-[4.5rem] px-4 text-sm font-semibold rounded-xl ${tone}`;
+}
+
+/**
+ * The one header of the app, for every account: logo and the tabs Conteo | Historial | Admin.
+ * Leaving Admin for Conteo or Historial ends Modo encargado (the Tienda account), as the old
+ * "Volver al conteo" did; the next Admin tap asks for the password again.
+ */
+export function AppHeader({ width = 'max-w-6xl' }: { width?: 'max-w-6xl' | 'max-w-7xl' }) {
+  const { pathname } = useLocation();
+  const { user, setUser } = useAuth();
+  const nav = useNavigate();
+  const inAdmin = pathname === '/admin' || pathname.startsWith('/admin/');
+  const inConteo = pathname === '/' || pathname.startsWith('/conteo');
+  const endsEncargado = Boolean(user?.elevated) && user?.role !== 'admin';
+
+  async function leaveAdmin(e: MouseEvent<HTMLAnchorElement>, to: string) {
+    if (!endsEncargado) return;
+    e.preventDefault();
+    const { user: next } = await authApi.deelevate();
+    // Leave the admin route first: React Router 7 runs navigations as transitions, so updating
+    // the user first would let the admin guard redirect back to /admin.
+    nav(to, { flushSync: true });
+    setUser(next);
+  }
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-border bg-sal">
+      <div className={`mx-auto flex w-full ${width} items-center gap-2 px-4 py-2`}>
+        <NavLink
+          to="/"
+          className="shrink-0 inline-flex items-center rounded-md focus-visible:ring-2 focus-visible:ring-teja"
+          title="Ir a Conteo"
+          data-testid="store-logo"
+          onClick={(e) => void leaveAdmin(e, '/')}
+        >
+          <SolanaLogo variant="header" />
+        </NavLink>
+        <nav
+          className="mx-auto flex items-center gap-1 rounded-2xl border border-border bg-harina p-1"
+          aria-label="Principal"
+        >
+          <NavLink to="/" end className={() => segmentClass(inConteo)} onClick={(e) => void leaveAdmin(e, '/')}>
+            Conteo
+          </NavLink>
+          <NavLink
+            to="/historial"
+            className={({ isActive }) => segmentClass(isActive)}
+            onClick={(e) => void leaveAdmin(e, '/historial')}
+          >
+            Historial
+          </NavLink>
+          <NavLink to="/admin" className={() => segmentClass(inAdmin)} data-testid="tab-admin">
+            Admin
+          </NavLink>
+        </nav>
+      </div>
+    </header>
+  );
+}

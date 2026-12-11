@@ -17,7 +17,9 @@ async function login(page: Page) {
   await page.locator('input[type="email"]').fill(adminEmail);
   await page.locator('input[type="password"]').fill(adminPassword);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page).toHaveURL(/\/panel$/);
+  // Everyone lands on Conteo; the Panel is Admin's first page.
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto('/admin/panel');
 }
 
 /** A supplier delivering every day with one product below its minimum in a sent count. */
@@ -87,7 +89,7 @@ test.describe('Panel', () => {
     await expect(block).toBeVisible();
     await expect(done).toHaveCount(0);
 
-    // On a 375px phone the header (Panel, Conteo, Historial) and the page fit without sideways scroll.
+    // On a 375px phone the header (Conteo, Historial, Admin) and the page fit without sideways scroll.
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(block).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);

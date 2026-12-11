@@ -40,27 +40,19 @@ async function login(page: Page, email: string, password: string) {
 }
 
 test.describe('smoke', () => {
-  test('admin lands on the Panel with Panel|Conteo|Historial segments', { tag: '@smoke' }, async ({ page }) => {
+  test('admin lands on Conteo with Conteo|Historial|Admin tabs; Admin opens the Panel', { tag: '@smoke' }, async ({ page }) => {
     const consoleGuard = attachConsoleGuards(page);
     await login(page, adminEmail, adminPassword);
-    await expect(page).toHaveURL(/\/panel$/);
-    await expect(page.getByRole('heading', { name: 'Panel', level: 1 })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Panel' })).toBeVisible();
-    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Conteo' }).click();
+    await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
     const nav = page.getByRole('navigation', { name: 'Principal' });
-    await expect(nav.getByRole('link', { name: 'Conteo' })).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Historial' })).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Recetas' })).toHaveCount(0);
-    await expect(nav.getByRole('link', { name: 'Tienda' })).toHaveCount(0);
-    await expect(nav.getByRole('link', { name: 'Admin' })).toHaveCount(0);
-    await expect(nav.getByRole('link', { name: 'Fichar' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Ajustes' })).toBeVisible();
-    await page.getByRole('link', { name: 'Ajustes' }).click();
-    await expect(page).toHaveURL(/\/ajustes\/productos\/?$/);
-    await expect(page.getByTestId('ajustes-header-title').getByText('Ajustes', { exact: true })).toBeVisible();
-    await page.getByRole('navigation', { name: 'Ajustes' }).getByRole('link', { name: 'Usuarios' }).click();
-    await expect(page).toHaveURL(/\/ajustes\/usuarios\/?$/);
+    expect(await nav.getByRole('link').allTextContents()).toEqual(['Conteo', 'Historial', 'Admin']);
+    await expect(page.getByTestId('store-gear')).toHaveCount(0);
+    await nav.getByRole('link', { name: 'Admin' }).click();
+    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
+    await expect(page.getByRole('heading', { name: 'Panel', level: 1 })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Usuarios' }).click();
+    await expect(page).toHaveURL(/\/admin\/usuarios\/?$/);
     await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();
     consoleGuard.assertClean();
   });
@@ -74,11 +66,13 @@ test.describe('smoke', () => {
     await expect(nav.getByRole('link', { name: 'Conteo' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Historial' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Recetas' })).toHaveCount(0);
-    await expect(nav.getByRole('link', { name: 'Admin' })).toHaveCount(0);
-    // The Tienda account never sees the Panel; its /panel route goes back to Conteo.
+    await expect(nav.getByRole('link', { name: 'Admin' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Panel' })).toHaveCount(0);
+    // The Tienda account reaches the Panel only through Modo encargado.
     await page.goto('/panel');
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/admin\/?$/);
+    await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible();
+    await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
     await nav.getByRole('link', { name: 'Historial' }).click();
     await expect(page).toHaveURL(/\/historial\/?$/);

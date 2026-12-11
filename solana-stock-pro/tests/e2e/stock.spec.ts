@@ -59,7 +59,7 @@ test.describe('stock ledger e2e', () => {
     test.setTimeout(90_000);
     // Ensure some inicial stock via admin API session
     await login(page, adminEmail, adminPassword);
-    await expect(page).toHaveURL(/\/panel$/);
+    await expect(page).toHaveURL(/\/$/);
 
     const openRes = await page.request.get('/api/stock/counts/sessions/open');
     const openBody = await openRes.json();
@@ -67,7 +67,7 @@ test.describe('stock ledger e2e', () => {
       await page.request.post(`/api/stock/counts/sessions/${openBody.session.id}/cancel`);
     }
 
-    // Stock / Merma UIs are hidden from Ajustes; seed movements via API.
+    // Stock / Merma UIs are hidden from Admin; seed movements via API.
     const stockRes = await page.request.get('/api/stock');
     const products = (await stockRes.json()).products as { id: string; quantity: number; name: string }[];
     expect(products.length).toBeGreaterThan(0);
@@ -81,8 +81,8 @@ test.describe('stock ledger e2e', () => {
       expect(move.ok()).toBeTruthy();
     }
 
-    await page.goto('/ajustes/stock');
-    await expect(page).toHaveURL(/\/ajustes\/productos\/?$/);
+    await page.goto('/admin/stock');
+    await expect(page).toHaveURL(/\/admin\/productos\/?$/);
 
     // Logout admin → user counts
     await logout(page);

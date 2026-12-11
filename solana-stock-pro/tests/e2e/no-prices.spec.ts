@@ -31,7 +31,7 @@ test.describe('No prices on Productos, Proveedores and the Panel', () => {
     test.setTimeout(120_000);
     await login(page, adminEmail, adminPassword);
 
-    await page.goto('/ajustes/productos');
+    await page.goto('/admin/productos');
     await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('[data-product-name]').first()).toBeVisible({ timeout: 20_000 });
     await expectNoPrices(page);
@@ -40,12 +40,12 @@ test.describe('No prices on Productos, Proveedores and the Panel', () => {
     await expect(page.getByText('Obligatorio los días')).toBeVisible({ timeout: 10_000 });
     await expectNoPrices(page);
 
-    await page.goto('/ajustes/proveedores');
+    await page.goto('/admin/proveedores');
     await expect(page.getByRole('heading', { name: 'Proveedores', level: 1 })).toBeVisible({ timeout: 20_000 });
     await expectNoPrices(page);
 
     // Resumen de pedido is now the Panel's Pedidos por proveedor.
-    await page.goto('/panel');
+    await page.goto('/admin/panel');
     await expect(page.getByRole('heading', { name: 'Pedidos por proveedor' })).toBeVisible({ timeout: 20_000 });
     await expectNoPrices(page);
   });

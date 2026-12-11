@@ -155,25 +155,23 @@ test.describe('Reglas de texto y cabecera', () => {
     await expectOneLine(cambioRow.getByTestId('cambio-diferencia'), 'Cambios difference');
   });
 
-  test('Ajustes title is plain text and the session menu says "Cerrar sesión"', async ({ page }) => {
+  test('Admin uses the app header (no "Ajustes") and the session menu says "Cerrar sesión"', async ({ page }) => {
     await login(page);
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/ajustes/productos');
+    await page.goto('/admin/productos');
     await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible();
 
-    const header = page.getByTestId('ajustes-header-title');
-    const title = header.getByText('Ajustes', { exact: true });
-    await expect(title).toBeVisible();
-    expect(await title.evaluate((el) => Boolean(el.closest('a, [role="link"]')))).toBe(false);
-    await expect(header.locator('a, [role="link"]')).toHaveCount(0);
+    const header = page.getByRole('banner');
+    await expect(header.getByRole('link', { name: 'Admin' })).toHaveClass(/bg-azulejo-strong/);
+    await expect(header).not.toContainText('Ajustes');
     await expect(header).not.toContainText('·');
 
     await expect(
-      page.getByRole('navigation', { name: 'Ajustes' }).getByRole('button', { name: 'Cerrar sesión', exact: true }),
+      page.getByRole('navigation', { name: 'Admin' }).getByRole('button', { name: 'Cerrar sesión', exact: true }),
     ).toBeVisible();
 
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.getByRole('button', { name: 'Elegir sección de Ajustes' }).click();
+    await page.getByRole('button', { name: 'Elegir sección de Admin' }).click();
     await expect(page.getByRole('listbox').getByRole('button', { name: 'Cerrar sesión', exact: true })).toBeVisible();
     expect(await page.content()).not.toContain('de la tablet');
   });
@@ -193,17 +191,14 @@ test.describe('Reglas de texto y cabecera', () => {
       await expect(h1).toBeVisible({ timeout: 20_000 });
       const card = page.locator('article[data-name]').first();
       const logo = await box(page.getByTestId('store-logo').locator('img'));
-      const gear = await box(page.getByTestId('store-gear'));
+      await expect(page.getByTestId('store-gear')).toHaveCount(0);
       const titleBox = await box(h1);
       const cardBox = await box(card);
 
       expect(Math.abs(logo.x - titleBox.x), `logo.left vs title.left at ${size.width}px`).toBeLessThanOrEqual(1);
-      expect(
-        Math.abs(gear.x + gear.width - (cardBox.x + cardBox.width)),
-        `gear.right vs card.right at ${size.width}px`,
-      ).toBeLessThanOrEqual(1);
-      expect(Math.round(gear.width)).toBe(44);
-      expect(Math.round(gear.height)).toBe(44);
+      // The tabs stay inside the content width.
+      const tabs = await box(page.getByRole('navigation', { name: 'Principal' }));
+      expect(tabs.x + tabs.width, `tabs.right vs card.right at ${size.width}px`).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1);
       expect(Math.round(logo.height)).toBe(size.width < 640 ? 32 : 36);
       if (size.width === 375) {
         const counter = page.getByTestId('family-counter').first();
@@ -213,22 +208,16 @@ test.describe('Reglas de texto y cabecera', () => {
     }
   });
 
-  test('Ajustes header lines up with the page content at 1280px and 375px', async ({ page }) => {
+  test('Admin header lines up with the menu at 1280px and 375px', async ({ page }) => {
     await login(page);
     for (const size of SIZES) {
       await page.setViewportSize(size);
-      await page.goto('/ajustes/productos');
+      await page.goto('/admin/productos');
       await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible();
-      const title = await box(page.getByTestId('ajustes-header-title'));
-      const volver = await box(page.getByTestId('ajustes-volver'));
-      const menu = await box(page.getByRole('complementary', { name: 'Menú de Ajustes' }));
-      const content = await box(page.locator('main > *').first());
-
-      expect(Math.abs(title.x - menu.x), `title.left vs content.left at ${size.width}px`).toBeLessThanOrEqual(1);
-      expect(
-        Math.abs(volver.x + volver.width - (content.x + content.width)),
-        `volver.right vs content.right at ${size.width}px`,
-      ).toBeLessThanOrEqual(1);
+      const logo = await box(page.getByTestId('store-logo').locator('img'));
+      const menu = await box(page.getByRole('complementary', { name: 'Menú de Admin' }));
+      expect(Math.abs(logo.x - menu.x), `logo.left vs menu.left at ${size.width}px`).toBeLessThanOrEqual(1);
+      await expect(page.getByTestId('ajustes-volver')).toHaveCount(0);
     }
   });
 
@@ -240,12 +229,12 @@ test.describe('Reglas de texto y cabecera', () => {
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page).not.toHaveURL(/\/login/);
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto('/ajustes');
+    await page.goto('/admin');
     await expect(page.getByRole('heading', { name: 'Modo encargado' })).toBeVisible({ timeout: 15_000 });
     await page.locator('#encargado-email').fill(adminEmail);
     await page.locator('#encargado-clave').fill(adminPassword);
     await page.getByRole('button', { name: 'Entrar como encargado' }).click();
-    await expect(page).toHaveURL(/\/ajustes\/productos/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/admin\/panel/, { timeout: 15_000 });
     const remaining = page.getByTestId('encargado-remaining');
     await expect(remaining).toHaveText(/^(\d+ min|expira ya)$/);
     await expectOneLine(remaining, 'N min');

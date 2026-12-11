@@ -219,7 +219,7 @@ export default function ConteoRevisarPage() {
       <fieldset className="space-y-2 border-0 p-0 m-0">
         <legend className="text-lg font-semibold text-text mb-1">¿Quién ha hecho el conteo?</legend>
         {employees.length === 0 ? (
-          <p className="text-base text-text-muted">No hay empleados activos. Añádelos en Ajustes.</p>
+          <p className="text-base text-text-muted">No hay empleados activos. Añádelos en Admin, Empleados.</p>
         ) : (
           <div role="radiogroup" aria-label="Quién ha hecho el conteo" className="grid gap-2">
             {employees.map((e) => {

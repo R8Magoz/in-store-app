@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import ChangePasswordPage from './pages/ChangePasswordPage';
 import LoginPage from './pages/LoginPage';
@@ -14,8 +14,8 @@ import ConteoRevisarPage from './pages/stock/ConteoRevisarPage';
 import CountHistoryPage from './pages/stock/CountHistoryPage';
 import { ColdStartGate } from './components/ColdStartGate';
 import { StoreLayout } from './components/StoreLayout';
-import { AjustesLayout } from './components/AjustesLayout';
-import AjustesHub from './pages/AjustesHub';
+import { AdminLayout } from './components/AdminLayout';
+import AdminHub from './pages/AdminHub';
 import ProductosAjustesPage from './pages/ajustes/ProductosPage';
 import UnidadesPage from './pages/ajustes/UnidadesPage';
 import EmpleadosPage from './pages/ajustes/EmpleadosPage';
@@ -56,7 +56,7 @@ function RequirePasswordOk() {
 
 function RequireAdmin() {
   const { user } = useAuth();
-  if (!canAccessAdmin(user)) return <Navigate to="/ajustes" replace />;
+  if (!canAccessAdmin(user)) return <Navigate to="/admin" replace />;
   return <Outlet />;
 }
 
@@ -64,15 +64,14 @@ function HomeRedirect() {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
   if (user.passwordResetRequired) return <Navigate to="/cambiar-clave" replace />;
-  // Admins land on the Panel; the Tienda account on Conteo.
-  return <Navigate to={canAccessAdmin(user) ? '/panel' : '/'} replace />;
+  // Everyone lands on Conteo, admins included.
+  return <Navigate to="/" replace />;
 }
 
-/** The Panel is for admins and Modo encargado; anyone else goes to Conteo. */
-function RequirePanel() {
-  const { user } = useAuth();
-  if (!canAccessAdmin(user)) return <Navigate to="/" replace />;
-  return <Outlet />;
+/** Old Ajustes routes: /ajustes/x becomes /admin/x (query kept). */
+function AjustesRedirect() {
+  const { pathname, search } = useLocation();
+  return <Navigate to={`${pathname.replace(/^\/ajustes/, '/admin')}${search}`} replace />;
 }
 
 function LoginGate() {
@@ -133,7 +132,7 @@ const router = createBrowserRouter([
                 element: <StoreLayout />,
                 children: [
                   { index: true, element: <ConteoPage /> },
-                  { element: <RequirePanel />, children: [{ path: 'panel', element: <PanelPage /> }] },
+                  { path: 'panel', element: <Navigate to="/admin/panel" replace /> },
                   { path: 'conteo/revisar', element: <ConteoRevisarPage /> },
                   { path: 'historial', element: <CountHistoryPage /> },
                   { path: 'recetas', element: <Navigate to="/" replace /> },
@@ -141,48 +140,47 @@ const router = createBrowserRouter([
                 ],
               },
               {
-                path: '/ajustes',
-                element: <AjustesLayout />,
+                path: '/admin',
+                element: <AdminLayout />,
                 children: [
-                  { index: true, element: <AjustesHub /> },
+                  { index: true, element: <AdminHub /> },
                   {
                     element: <RequireAdmin />,
                     children: [
+                      { path: 'panel', element: <PanelPage /> },
                       { path: 'productos', element: <ProductosAjustesPage /> },
                       { path: 'unidades', element: <UnidadesPage /> },
                       { path: 'empleados', element: <EmpleadosPage /> },
                       { path: 'usuarios', element: <UsuariosPage /> },
                       { path: 'proveedores', element: <DirectorioPage /> },
-                      // Resumen de pedido is now the Panel's Pedidos por proveedor.
-                      { path: 'resumen', element: <Navigate to="/panel" replace /> },
+                      // Resumen de pedido is the Panel's Pedidos por proveedor.
+                      { path: 'resumen', element: <Navigate to="/admin/panel" replace /> },
                       { path: 'email-diario', element: <EmailDiarioPage /> },
                       { path: 'exportar', element: <ExportarPage /> },
                       { path: 'clave', element: <ClaveTabletPage /> },
-                      // Hidden surfaces → hub (APIs/tables kept).
-                      { path: 'notificaciones', element: <Navigate to="/ajustes/email-diario" replace /> },
-                      { path: 'merma', element: <Navigate to="/ajustes" replace /> },
-                      { path: 'pedidos', element: <Navigate to="/ajustes" replace /> },
-                      { path: 'stock', element: <Navigate to="/ajustes" replace /> },
-                      { path: 'stock/*', element: <Navigate to="/ajustes" replace /> },
-                      { path: 'catalogo', element: <Navigate to="/ajustes/productos" replace /> },
-                      { path: 'tienda', element: <Navigate to="/ajustes" replace /> },
+                      // Hidden surfaces (APIs and tables kept).
+                      { path: 'notificaciones', element: <Navigate to="/admin/email-diario" replace /> },
+                      { path: 'merma', element: <Navigate to="/admin" replace /> },
+                      { path: 'pedidos', element: <Navigate to="/admin" replace /> },
+                      { path: 'stock', element: <Navigate to="/admin" replace /> },
+                      { path: 'stock/*', element: <Navigate to="/admin" replace /> },
+                      { path: 'catalogo', element: <Navigate to="/admin/productos" replace /> },
+                      { path: 'tienda', element: <Navigate to="/admin" replace /> },
+                      // Legacy Oficina routes.
+                      { path: 'planificar', element: <Navigate to="/admin/panel" replace /> },
+                      { path: 'directorio', element: <Navigate to="/admin/proveedores" replace /> },
+                      { path: 'ajustes', element: <Navigate to="/admin" replace /> },
+                      { path: 'log-pedidos', element: <Navigate to="/admin/panel" replace /> },
                     ],
                   },
+                  { path: 'log-conteos', element: <Navigate to="/historial" replace /> },
+                  { path: 'guias', element: <Navigate to="/" replace /> },
+                  { path: 'guias/:idOrSlug', element: <Navigate to="/" replace /> },
                 ],
               },
-              // Legacy Oficina routes → Ajustes.
-              { path: '/admin', element: <Navigate to="/panel" replace /> },
-              { path: '/admin/usuarios', element: <Navigate to="/ajustes/usuarios" replace /> },
-              { path: '/admin/planificar', element: <Navigate to="/panel" replace /> },
-              { path: '/admin/directorio', element: <Navigate to="/ajustes/proveedores" replace /> },
-              { path: '/admin/ajustes', element: <Navigate to="/ajustes" replace /> },
-              { path: '/admin/catalogo', element: <Navigate to="/ajustes/productos" replace /> },
-              { path: '/admin/stock', element: <Navigate to="/ajustes" replace /> },
-              { path: '/admin/stock/*', element: <Navigate to="/ajustes" replace /> },
-              { path: '/admin/log-conteos', element: <Navigate to="/historial" replace /> },
-              { path: '/admin/log-pedidos', element: <Navigate to="/panel" replace /> },
-              { path: '/admin/guias', element: <Navigate to="/" replace /> },
-              { path: '/admin/guias/:idOrSlug', element: <Navigate to="/" replace /> },
+              // "Ajustes" is now "Admin": old links keep working.
+              { path: '/ajustes', element: <AjustesRedirect /> },
+              { path: '/ajustes/*', element: <AjustesRedirect /> },
               { path: '/tienda', element: <Navigate to="/" replace /> },
               { path: '/tienda/*', element: <Navigate to="/" replace /> },
             ],

@@ -36,7 +36,7 @@ test.describe('Estados de stock', () => {
     const productId = (await created.json()).product.id as string;
 
     // The maximum is shown in Ajustes, Productos.
-    await page.goto('/ajustes/productos');
+    await page.goto('/admin/productos');
     const row = page.locator(`li[data-product-name="${name}"]`);
     await expect(row.getByTestId('producto-detalles')).toContainText('Mínimo 10 kg');
     await expect(row.getByTestId('producto-detalles')).toContainText('Máximo 20 kg');

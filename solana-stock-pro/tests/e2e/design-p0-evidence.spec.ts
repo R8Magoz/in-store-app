@@ -154,7 +154,7 @@ test.describe('design P0 missing evidence', () => {
     expect(submitted.ok()).toBeTruthy();
 
     // Productos edit fullscreen
-    await page.goto('/ajustes/productos');
+    await page.goto('/admin/productos');
     await page.setViewportSize({ width: 375, height: 812 });
     const firstProduct = page.locator('[data-product-id]').first();
     await expect(firstProduct).toBeVisible({ timeout: 20_000 });
@@ -163,7 +163,7 @@ test.describe('design P0 missing evidence', () => {
     await shot(page, '07-productos-edit-fullscreen', { width: 375, height: 812 });
 
     // Proveedor detail
-    await page.goto('/ajustes/proveedores');
+    await page.goto('/admin/proveedores');
     await page.getByTestId('supplier-row').first().click();
     await expect(page.getByLabel(/^Nombre$/i)).toBeVisible({ timeout: 10_000 });
     await shot(page, '10-proveedor-detail', { width: 375, height: 812 });
@@ -171,7 +171,7 @@ test.describe('design P0 missing evidence', () => {
 
     // Network error Spanish
     await page.route('**/api/exports/**', (route) => route.abort('failed'));
-    await page.goto('/ajustes/exportar');
+    await page.goto('/admin/exportar');
     await page.locator('#export-desde').fill('2026-11-01');
     await page.locator('#export-hasta').fill('2026-12-01');
     await page.getByRole('button', { name: 'Descargar Excel' }).click();
