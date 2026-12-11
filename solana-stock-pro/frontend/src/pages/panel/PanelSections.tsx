@@ -17,7 +17,7 @@ import type {
   PanelTrendRow,
 } from '../../api/client';
 import { Button } from '../../components/Button';
-import { STOCK_LEVEL_LABEL, STOCK_LEVEL_TEXT_CLASS, VALOR_INUSUAL_CLASS } from '../../lib/stockLevel';
+import { STOCK_LEVEL_EDGE_CLASS, STOCK_LEVEL_LABEL, STOCK_LEVEL_TEXT_CLASS, VALOR_INUSUAL_CLASS } from '../../lib/stockLevel';
 
 export function SectionHeading({ title, aside, id }: { title: string; aside?: string; id: string }) {
   return (
@@ -121,13 +121,13 @@ export function EstadoSection({
                 {groups.map((g) => (
                   <Fragment key={g.status}>
                     {/* The label keeps the meaning when the colour edge can't be seen. */}
-                    <tr className={`estado-group panel-edge--${g.status}`} data-testid="estado-group" data-status={g.status}>
+                    <tr className={`estado-group panel-edge ${STOCK_LEVEL_EDGE_CLASS[g.status]}`} data-testid="estado-group" data-status={g.status}>
                       <th scope="colgroup" colSpan={5} className={`text-sm font-semibold ${STOCK_LEVEL_TEXT_CLASS[g.status]}`}>
                         {STOCK_LEVEL_LABEL[g.status]}, {g.rows.length}
                       </th>
                     </tr>
                     {g.rows.map((r) => (
-                      <tr key={r.productId} className={`panel-edge--${r.status}`} data-testid="estado-row" data-status={r.status}>
+                      <tr key={r.productId} className={`panel-edge ${STOCK_LEVEL_EDGE_CLASS[r.status]}`} data-testid="estado-row" data-status={r.status}>
                         <th scope="row" className="min-w-[9rem] font-semibold text-text">
                           {r.name}
                           {r.inusual ? (
@@ -489,12 +489,12 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
         <>
           {/* Laptop and tablet: a weekly grid. */}
           <div className="panel-table-wrap hidden sm:block" data-testid="calendario-tabla">
-            <table className="panel-table">
+            <table className="panel-table panel-table--compact">
               <thead>
                 <tr>
                   <th scope="col">Proveedor</th>
                   {visible.map((d) => (
-                    <th key={d.day} scope="col" className="text-center whitespace-nowrap">
+                    <th key={d.day} scope="col" className="whitespace-nowrap text-center">
                       {d.short}
                     </th>
                   ))}
@@ -504,11 +504,11 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.supplierId} data-testid="calendario-row" data-supplier={r.name}>
-                    <th scope="row" className="min-w-[10rem] align-middle font-semibold text-text">
+                    <th scope="row" className="min-w-[9rem] align-middle font-semibold text-text">
                       {r.name}
                     </th>
                     {visible.map((d) => (
-                      <td key={d.day} className="whitespace-nowrap text-center align-middle">
+                      <td key={d.day} className="whitespace-nowrap text-center align-middle text-sm">
                         <CalendarCell entrega={r.cells[d.i].entrega} pedir={r.cells[d.i].pedir} />
                       </td>
                     ))}

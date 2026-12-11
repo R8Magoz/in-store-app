@@ -1015,6 +1015,20 @@ test('design review screenshot set', async ({ page, context }) => {
         [supplierIds[1], admins[0]?.id ?? null],
       );
     }
+    if (!supplierIds[1]) {
+      // No ha llegado on another supplier when all planted products share one.
+      const { rows: other } = await pool.query(
+        `SELECT id FROM suppliers WHERE is_active AND NOT (id = ANY($1::uuid[])) ORDER BY name LIMIT 1`,
+        [supplierIds],
+      );
+      if (other[0]) {
+        await pool.query(
+          `INSERT INTO supplier_orders_done (supplier_id, done_by, done_by_name, done_at, delivery_date)
+           VALUES ($1, $2, 'Sergio', now() - interval '6 days', (now() - interval '4 days')::date)`,
+          [other[0].id, admins[0]?.id ?? null],
+        );
+      }
+    }
     // Recibido: Hecho with a delivery 3 days ago, the day the stock rose.
     await pool.query(
       `INSERT INTO supplier_orders_done (supplier_id, done_by, done_by_name, done_at, delivery_date)

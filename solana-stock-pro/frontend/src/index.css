@@ -702,6 +702,12 @@
     background: var(--color-harina);
   }
 
+  /* Calendario de pedidos: tighter cells so a week fits a laptop. */
+  .panel-table--compact th,
+  .panel-table--compact td {
+    padding: var(--space-2);
+  }
+
   .panel-table .num {
     text-align: right;
     white-space: nowrap;
@@ -726,7 +732,7 @@
   }
 
   /* Control de stock figures: about 64px high, a 6px left edge, the label and the number. */
-  .panel-figure {
+  .card.panel-figure {
     min-height: 4rem;
     padding-top: var(--space-2);
     padding-bottom: var(--space-2);
@@ -735,7 +741,13 @@
       0 1px 4px var(--alpha-black-06);
   }
 
-  .panel-figure[aria-pressed='true'] {
+  .card.panel-figure:hover {
+    box-shadow:
+      inset 6px 0 0 var(--edge),
+      0 3px 10px var(--alpha-black-09);
+  }
+
+  .card.panel-figure[aria-pressed='true'] {
     outline: 2px solid var(--color-azulejo-strong);
     outline-offset: -2px;
   }
@@ -769,7 +781,7 @@
   }
 
   /* Estado: a 4px colour edge on every row; group label rows on harina. */
-  .panel-table tr[class*='panel-edge--'] > :first-child {
+  .panel-table tr.panel-edge > :first-child {
     box-shadow:
       inset 4px 0 0 var(--edge),
       1px 0 0 var(--color-border-light);

@@ -30,6 +30,14 @@ export const STOCK_LEVEL_LABEL: Record<StockLevel, string> = {
 };
 
 /** Plain coloured text for each status (never a pill). */
+/** Colour edge of a figure card or an Estado row (sets `--edge`; full names so the CSS is kept). */
+export const STOCK_LEVEL_EDGE_CLASS: Record<StockLevel, string> = {
+  en_rotura: 'panel-edge--en_rotura',
+  casi_minimo: 'panel-edge--casi_minimo',
+  encima_maximo: 'panel-edge--encima_maximo',
+  ok: 'panel-edge--ok',
+};
+
 export const STOCK_LEVEL_TEXT_CLASS: Record<StockLevel, string> = {
   en_rotura: 'text-status-rotura',
   casi_minimo: 'text-status-casi',
