@@ -100,7 +100,11 @@ export function AjustesLayout() {
   async function volverAlConteo() {
     if (user?.elevated && !isNativeAdmin) {
       const { user: next } = await authApi.deelevate();
+      // Leave the admin route first: React Router 7 runs navigations as transitions, so
+      // updating the user first would let the admin guard redirect to /ajustes after this.
+      nav('/', { replace: true, flushSync: true });
       setUser(next);
+      return;
     }
     nav('/', { replace: true });
   }
