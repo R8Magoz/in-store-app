@@ -115,36 +115,6 @@ jobs:
       - name: Install root dependencies
         run: npm ci
 
-      - name: TEMP dependency audit report (remove before ready)
-        continue-on-error: true
-        run: |
-          git fetch -q --depth=1 origin ad0a5613599454070b2119a69a8a0b39b6364a9e
-          cat > /tmp/audit-detail.mjs <<'JS'
-          import { readFileSync } from 'node:fs';
-          const [label, file] = process.argv.slice(2);
-          const r = JSON.parse(readFileSync(file, 'utf8'));
-          console.log(`AUDIT ${label}: ${JSON.stringify(r.metadata?.vulnerabilities || {})}`);
-          for (const [name, x] of Object.entries(r.vulnerabilities || {})) {
-            const fix = typeof x.fixAvailable === 'object' ? `fix ${x.fixAvailable.name}@${x.fixAvailable.version}${x.fixAvailable.isSemVerMajor ? ' (major)' : ''}` : `fix ${x.fixAvailable}`;
-            for (const y of x.via || []) {
-              if (typeof y === 'object') console.log(`AUDIT ${label} | ${x.severity} | ${name}@${x.range} | ADVISORY ${y.url?.split('/').pop()} | ${y.title} | vulnerable ${y.range} | ${fix} | nodes ${(x.nodes || []).join(' ')}`);
-              else console.log(`AUDIT ${label} | ${x.severity} | ${name}@${x.range} | VIA ${y} | ${fix}`);
-            }
-          }
-          JS
-          for name in root backend frontend; do
-            if [ "$name" = root ]; then sub=""; dir=.; else sub="$name/"; dir="$name"; fi
-            (cd "$dir" && npm audit --package-lock-only --json > "/tmp/audit-now-$name.json" || true)
-            (cd "$dir" && npm audit --package-lock-only --omit=dev --json > "/tmp/audit-prod-$name.json" || true)
-            mkdir -p "/tmp/base-$name"
-            git show "ad0a5613599454070b2119a69a8a0b39b6364a9e:solana-stock-pro/${sub}package.json" > "/tmp/base-$name/package.json"
-            git show "ad0a5613599454070b2119a69a8a0b39b6364a9e:solana-stock-pro/${sub}package-lock.json" > "/tmp/base-$name/package-lock.json"
-            (cd "/tmp/base-$name" && npm audit --package-lock-only --json > "/tmp/audit-base-$name.json" || true)
-            node /tmp/audit-detail.mjs "before $name" "/tmp/audit-base-$name.json" | head -1
-            node /tmp/audit-detail.mjs "now $name" "/tmp/audit-now-$name.json"
-            node /tmp/audit-detail.mjs "prod $name" "/tmp/audit-prod-$name.json" | head -1
-          done
-
       - name: Install backend dependencies
         run: npm ci
         working-directory: solana-stock-pro/backend

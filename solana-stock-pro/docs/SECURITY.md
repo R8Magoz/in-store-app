@@ -11,3 +11,15 @@ The app only writes workbooks: `POST /api/exports/counts.xlsx` calls exceljs `xl
 ## Fixed by a pin
 
 - `uuid` GHSA-w5hq-g745-h8pq (moderate, via exceljs): fixed in the backend and the root with `"overrides": {"exceljs": {"uuid": "^11.1.1"}}`. exceljs only calls `v4()`, which 11.1.1 still exports.
+
+## Status on 11 December 2026
+
+From `npm audit --package-lock-only` on main after #107. Counts are packages, as `npm audit` reports them, not advisories.
+
+| Folder | Before #103 | Now | Production only |
+|---|---|---|---|
+| `solana-stock-pro` (root) | 8 | 7 (2 high, 5 moderate) | 0 (exceljs is a dev dependency here) |
+| `backend` | 14 (2 critical) | 7 (2 high, 5 moderate) | 7 |
+| `frontend` | 8 (2 critical) | 0 | 0 |
+
+Everything left comes from the two exceljs advisories above, GHSA-2756-j7rr-9464 (unzipper) and GHSA-c6wh-w8c3-cv3g (glob), dismissed in GitHub as "Vulnerable code is not used". `solana-deploy/` has no lockfile, so it is not covered by `npm audit`. From here on, Dependabot's monthly grouped PRs are the normal path for updates.
