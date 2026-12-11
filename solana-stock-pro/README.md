@@ -8,7 +8,7 @@ Stock (niveles, conteos, mermas y pedidos a proveedor) y recetas/guías con víd
 
 ## Requisitos
 
-- Node.js 20+
+- Node 24 LTS
 - PostgreSQL 14+
 
 ## Setup mínimo
@@ -110,7 +110,7 @@ Variables ya definidas en el Blueprint (no hace falta inventarlas):
 
 El script `scripts/apply-catalogue-2026-12.mjs` cambia el catálogo de la base de Render (desactiva, renombra y crea productos, familias, proveedores y días obligatorios). Por defecto **solo simula**: lee la base, imprime una tabla con todos los cambios y no escribe nada. Con `--apply` hace todos los cambios en una sola transacción: si algo falla, no cambia nada. Se puede repetir sin riesgo: la segunda vez dice «ningún cambio: ya aplicado».
 
-1. **Node 20.** En PowerShell, `node -v` debe mostrar `v20...`. Si no, instala Node 20 LTS desde nodejs.org.
+1. **Node 24 LTS.** En PowerShell, `node -v` debe mostrar `v24...`. Si no, instala Node 24 LTS desde nodejs.org.
 2. **Código actualizado y desplegado.** En la carpeta del repo, con los PR ya fusionados: `git checkout main` y `git pull`. Espera a que Render haya desplegado `main`: al arrancar aplica la migración 026 (precio opcional), que el script necesita para borrar los precios. Sin ella, la simulación lo avisa en «Notas» y `--apply` se niega a escribir.
 3. **Carpeta correcta.** Abre PowerShell en la carpeta `solana-stock-pro` (la que tiene `package.json` y la carpeta `scripts`), por ejemplo:
    ```powershell
