@@ -68,16 +68,18 @@ describe('Excel export', () => {
     const wb = await roundTrip(data('2026-11-30', '2026-11-30', '2026-11-23'));
     expect(wb.worksheets.map((w) => w.name)).toEqual(SHEET_NAMES);
     expect(headers(wb.getWorksheet('Conteos'))).toEqual([
-      'Fecha', 'Día', 'Hora', 'Contado por', 'Familia', 'Producto', 'Unidad', 'Antes', 'Ahora', 'Diferencia', 'Mínimo', 'Estado', 'Proveedor', 'Corregido por',
+      'Fecha', 'Día', 'Hora', 'Turno', 'Contado por', 'Familia', 'Producto', 'Unidad', 'Antes', 'Ahora', 'Diferencia', 'Mínimo', 'Estado', 'Proveedor', 'Corregido por',
     ]);
     expect(headers(wb.getWorksheet('Por producto'))).toEqual(['Producto', 'Unidad', 'Mínimo', 'lun 30']);
     const conteos = wb.getWorksheet('Conteos');
     // lunes 30: Croissant 0 after 14 (En rotura), Harina 12 corrected by Sergio, Tomate 40 after 28.
     const rows = conteos.getSheetValues().slice(2).map((r) => r.slice(1));
-    const croissant = rows.find((r) => r[5] === 'Croissant');
-    expect(croissant.slice(1, 4)).toEqual(['lunes', '21:52', 'Laia']);
+    const croissant = rows.find((r) => r[6] === 'Croissant');
+    expect([croissant[1], croissant[2], croissant[4]]).toEqual(['lunes', '21:52', 'Laia']);
+    // One count that day: the Turno cell is empty.
+    expect(croissant[3] ?? null).toBeNull();
     expect(croissant[0]).toEqual(new Date(Date.UTC(2026, 10, 30)));
-    expect(croissant.slice(7, 12)).toEqual([14, 0, -14, 10, 'En rotura']);
+    expect(croissant.slice(8, 13)).toEqual([14, 0, -14, 10, 'En rotura']);
     expect(rows.find((r) => r[5] === 'Harina de fuerza')[13]).toBe('Sergio');
     expect(conteos.getCell('A2').numFmt).toBe('dd/mm/yyyy');
     expect(conteos.views[0]).toMatchObject({ state: 'frozen', ySplit: 1 });
@@ -99,7 +101,7 @@ describe('Excel export', () => {
     const wb = await roundTrip(d);
     const conteos = wb.getWorksheet('Conteos');
     const estadoCol = headers(conteos).indexOf('Estado') + 1;
-    const row = conteos.getRows(2, conteos.rowCount - 1).find((r) => r.getCell(6).value === 'Tomate');
+    const row = conteos.getRows(2, conteos.rowCount - 1).find((r) => r.getCell(7).value === 'Tomate');
     expect(row.getCell(estadoCol).value).toBe('Correcto');
     expect(row.getCell(estadoCol).font?.color?.argb).toBe('FF2F6B3F');
     // Por producto holds values only; Incidencias lists only what needs attention. No sheet says "OK".
@@ -186,5 +188,24 @@ describe('Excel export', () => {
     const cols = periodColumns('2026-10-30', '2026-11-30', 'week');
     expect(cols[0]).toMatchObject({ from: '2026-10-30', to: '2026-11-01' });
     expect(cols[cols.length - 1]).toMatchObject({ from: '2026-11-30', to: '2026-11-30' });
+  });
+  it('two counts a day: Conteos names the turn, Por producto takes the night count', async () => {
+    const d = data('2026-11-30', '2026-11-30', '2026-11-23');
+    // lunes 30: a midday count (Tomate 20) before the night one (Tomate 40).
+    d.sessions.push({ id: 'm-30', day: '2026-11-30', time: '15:47', sentAt: '2026-11-30T14:47:00.000Z', by: 'Jordi', turno: 'mediodia' });
+    d.sessions.find((x) => x.id === 's-2026-11-30').turno = 'noche';
+    const tomate = d.series.get('t');
+    tomate.splice(tomate.length - 1, 0, { day: '2026-11-30', qty: 20, sessionId: 'm-30', turno: 'mediodia' });
+    tomate[tomate.length - 1].turno = 'noche';
+    const wb = await roundTrip(d);
+    const rows = wb.getWorksheet('Conteos').getSheetValues().slice(2).map((r) => r.slice(1));
+    const tomateRows = rows.filter((r) => r[6] === 'Tomate');
+    expect(tomateRows.map((r) => [r[2], r[3]])).toEqual([
+      ['21:52', 'Noche'],
+      ['15:47', 'Mediodía'],
+    ]);
+    const porProducto = wb.getWorksheet('Por producto');
+    const tomateRow = porProducto.getRows(2, porProducto.rowCount - 1).find((r) => r.getCell(1).value === 'Tomate');
+    expect(tomateRow.getCell(4).value).toBe(40);
   });
 });

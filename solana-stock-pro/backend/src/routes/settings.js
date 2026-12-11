@@ -11,6 +11,7 @@ import {
   previewLatestCountEmails,
 } from '../services/countEmails.js';
 import { normaliseTimes } from '../services/dailyEmailSchedule.js';
+import { loadConteosSettings, validateConteosSettings } from '../services/turnos.js';
 
 export const MAX_RECIPIENTS = 10;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -197,6 +198,42 @@ router.put('/daily-email', requireAuth, requireAdmin, async (req, res, next) => 
       req,
     });
     res.json({ dailyEmail: await loadDailyEmailSettings() });
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Admin-only: Conteos (two counts a day: switch, times, days, compulsory at midday). */
+router.get('/conteos', requireAuth, requireAdmin, async (_req, res, next) => {
+  try {
+    res.json({ conteos: await loadConteosSettings() });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.put('/conteos', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const checked = validateConteosSettings(req.body);
+    if (checked.error) return res.status(400).json({ error: checked.error });
+    const c = checked.settings;
+    await pool.query(
+      `UPDATE app_settings
+       SET dos_conteos_enabled = $1, conteo_mediodia_desde = $2, conteo_noche_desde = $3,
+           dos_conteos_dias = $4::smallint[], obligatorios_mediodia = $5,
+           updated_at = now(), updated_by = $6
+       WHERE id = 1`,
+      [c.enabled, c.mediodiaDesde, c.nocheDesde, c.dias, c.obligatoriosMediodia, actorUserId(req)],
+    );
+    await writeAudit({
+      actorUserId: actorUserId(req),
+      action: ACTIONS.SETTINGS_UPDATED,
+      entityType: 'app_settings',
+      entityId: null,
+      metadata: { conteos: c },
+      req,
+    });
+    res.json({ conteos: await loadConteosSettings() });
   } catch (e) {
     next(e);
   }

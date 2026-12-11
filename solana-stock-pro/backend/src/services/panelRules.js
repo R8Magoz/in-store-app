@@ -86,6 +86,22 @@ export function hechoDeliveryDate(supplier, now) {
 /* ------------------------------------------------------------------ daily use */
 
 /**
+ * One point per day for daily use: the day's night count, or its only (last) count. With two
+ * counts a day the midday count feeds statuses, Recepción and the latest stock, never use per
+ * day, so a two-count day gives the same daily use as that day with only its night count.
+ * @param {{ day: string, qty: number, turno?: string|null }[]} series oldest first
+ */
+export function dayEndSeries(series) {
+  const byDay = new Map();
+  for (const pt of series) {
+    const kept = byDay.get(pt.day);
+    // The night count wins; otherwise the later count of the day.
+    if (!kept || pt.turno === 'noche' || kept.turno !== 'noche') byDay.set(pt.day, pt);
+  }
+  return [...byDay.values()];
+}
+
+/**
  * Consecutive count pairs of one product.
  * @param {{ day: string, qty: number }[]} series one entry per sent count that saved the product, oldest first
  * @param {string[]} hechoDates expected delivery dates of "Hecho" orders for the product's supplier

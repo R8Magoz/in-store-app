@@ -19,7 +19,8 @@ import {
   isValorInusual,
   stockStatus,
 } from './stockLevel.js';
-import { addDays, dayDiff, useIntervals } from './panelRules.js';
+import { addDays, dayDiff, dayEndSeries, useIntervals } from './panelRules.js';
+import { TURNO_LABEL } from './turnos.js';
 import { isoWeekdayOfDayKey, madridDayKey } from './dailyEmailSchedule.js';
 
 const MADRID = 'Europe/Madrid';
@@ -225,6 +226,7 @@ export function buildRows(data) {
       conteos.push({
         day: point.day,
         time: s.time,
+        turno: s.turno || null,
         sortKey: s.sentAt,
         countedBy: s.by,
         family: p.family || '',
@@ -274,8 +276,10 @@ export function buildPorProducto(data, mode, columns) {
     const series = data.series.get(p.id) || [];
     const inPeriod = series.filter((pt) => pt.day >= data.desde && pt.day <= data.hasta);
     const last = inPeriod[inPeriod.length - 1];
+    // A day's value is its night count, or its only count (dayEndSeries); a week or a month
+    // takes the last of those.
     const lastIn = (from, to) => {
-      const pts = inPeriod.filter((pt) => pt.day >= from && pt.day <= to);
+      const pts = dayEndSeries(inPeriod.filter((pt) => pt.day >= from && pt.day <= to));
       return pts.length ? pts[pts.length - 1].qty : null;
     };
     if (mode === 'day') {
@@ -287,7 +291,7 @@ export function buildPorProducto(data, mode, columns) {
     if (weekly) {
       values = columns.map((c) => lastIn(c.from, c.to));
     } else {
-      const intervals = useIntervals(series, data.hechoDates.get(p.supplierId) || []).filter((iv) => !iv.skipped);
+      const intervals = useIntervals(dayEndSeries(series), data.hechoDates.get(p.supplierId) || []).filter((iv) => !iv.skipped);
       values = columns.map((c) => {
         const ivs = intervals.filter((iv) => iv.toDay >= c.from && iv.toDay <= c.to);
         if (!ivs.length) return null;
@@ -409,6 +413,7 @@ export function buildExportWorkbook(data) {
     { header: 'Fecha', key: 'fecha', width: 12, style: { numFmt: DATE_FMT } },
     { header: 'Día', key: 'dia', width: 11 },
     { header: 'Hora', key: 'hora', width: 8 },
+    { header: 'Turno', key: 'turno', width: 10 },
     { header: 'Contado por', key: 'por', width: 16 },
     { header: 'Familia', key: 'familia', width: 18 },
     { header: 'Producto', key: 'producto', width: 30 },
@@ -426,6 +431,8 @@ export function buildExportWorkbook(data) {
       fecha: excelDate(r.day),
       dia: WEEKDAYS[parts(r.day).dow],
       hora: r.time,
+      // Mediodía or Noche on two-count days; an empty cell on one-count days.
+      turno: r.turno ? TURNO_LABEL[r.turno] : null,
       por: r.countedBy,
       familia: r.family,
       producto: r.product,
@@ -440,7 +447,7 @@ export function buildExportWorkbook(data) {
     });
     colour(row.getCell('estado'), r.status);
   }
-  finishTable(ws, 1, 14, ws.rowCount);
+  finishTable(ws, 1, 15, ws.rowCount);
 
   // 3. Por producto
   const pp = wb.addWorksheet('Por producto');
@@ -513,7 +520,7 @@ export function buildExportWorkbook(data) {
 export async function loadExportData({ desde, hasta, now = new Date(), userId = null }, client = pool) {
   const from = addDays(desde, -LOOKBACK_DAYS);
   const { rows: sessions } = await client.query(
-    `SELECT id, started_at, counted_by_name, COALESCE(first_submitted_at, submitted_at) AS sent_at
+    `SELECT id, started_at, counted_by_name, turno, COALESCE(first_submitted_at, submitted_at) AS sent_at
      FROM count_sessions
      WHERE status = 'cerrado' AND submitted_at IS NOT NULL
        AND (started_at AT TIME ZONE 'Europe/Madrid')::date BETWEEN $1::date AND $2::date
@@ -563,6 +570,7 @@ export async function loadExportData({ desde, hasta, now = new Date(), userId = 
     sentAt: new Date(s.sent_at).toISOString(),
     time: new Intl.DateTimeFormat('es-ES', { timeZone: MADRID, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(s.sent_at)),
     by: s.counted_by_name || 'Sin nombre',
+    turno: s.turno || null,
   }));
   const order = new Map(sessionList.map((s, i) => [s.id, i]));
   const series = new Map();
@@ -570,7 +578,9 @@ export async function loadExportData({ desde, hasta, now = new Date(), userId = 
     const idx = order.get(l.session_id);
     if (idx == null) continue;
     if (!series.has(l.product_id)) series.set(l.product_id, []);
-    series.get(l.product_id).push({ idx, day: sessionList[idx].day, qty: Number(l.qty), sessionId: l.session_id });
+    series
+      .get(l.product_id)
+      .push({ idx, day: sessionList[idx].day, qty: Number(l.qty), sessionId: l.session_id, turno: sessionList[idx].turno });
   }
   for (const list of series.values()) list.sort((a, b) => a.idx - b.idx);
   const hechoDates = new Map();

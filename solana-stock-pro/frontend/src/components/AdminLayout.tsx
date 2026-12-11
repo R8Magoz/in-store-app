@@ -20,6 +20,7 @@ export const ADMIN_NAV: readonly { to: string; label: string; divider?: boolean 
   { to: '/admin/proveedores', label: 'Proveedores' },
   { to: '/admin/usuarios', label: 'Usuarios' },
   { to: '/admin/email-diario', label: 'Email diario' },
+  { to: '/admin/conteos', label: 'Conteos' },
   { to: '/admin/exportar', label: 'Exportar a Excel' },
   { to: '/admin/clave', label: 'Contraseña' },
 ];

@@ -186,10 +186,12 @@ export async function processDueCountEmails(opts = {}) {
 /** At most one "Hoy no se ha enviado el conteo" email per Madrid day. */
 async function processNoCountEmail({ settings, now }) {
   const day = madridDayKey(now);
+  // On a two-count day only the night count stops this email: a midday count does not.
   const { rows: closedToday } = await pool.query(
     `SELECT submitted_at AS "submittedAt"
      FROM count_sessions
      WHERE status = 'cerrado' AND submitted_at IS NOT NULL
+       AND turno IS DISTINCT FROM 'mediodia'
        AND (started_at AT TIME ZONE 'Europe/Madrid')::date = $1::date`,
     [day],
   );

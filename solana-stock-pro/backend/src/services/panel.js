@@ -7,10 +7,12 @@ import { pool } from '../db.js';
 import { STOCK_STATUS_LABELS, isValorInusual, stockStatus } from './stockLevel.js';
 import { madridDayKey } from './dailyEmailSchedule.js';
 import { loadDailyEmailSettings } from './countEmails.js';
+import { TURNO_LABEL } from './turnos.js';
 import {
   TREND_SHOWN,
   addDays,
   calendarWeekStart,
+  dayEndSeries,
   compareBySeverity,
   dailyUse,
   deliveryAfter,
@@ -69,7 +71,7 @@ function mapSupplier(r) {
 export async function loadPanelData(now, client = pool) {
   const since = new Date(new Date(now).getTime() - HISTORY_DAYS * 86400000).toISOString();
   const { rows: sessions } = await client.query(
-    `SELECT id, started_at, counted_by_name, revision,
+    `SELECT id, started_at, counted_by_name, revision, turno,
             COALESCE(first_submitted_at, submitted_at) AS sent_at, submitted_at
      FROM count_sessions
      WHERE status = 'cerrado' AND submitted_at IS NOT NULL
@@ -122,6 +124,7 @@ export async function loadPanelData(now, client = pool) {
     submittedAt: s.submitted_at,
     by: s.counted_by_name || 'Sin nombre',
     revision: Number(s.revision) || 1,
+    turno: s.turno || null,
   }));
   const order = new Map(sessionList.map((s, i) => [s.id, i]));
   const seriesByProduct = new Map();
@@ -129,7 +132,9 @@ export async function loadPanelData(now, client = pool) {
     const idx = order.get(l.session_id);
     if (idx == null) continue;
     if (!seriesByProduct.has(l.product_id)) seriesByProduct.set(l.product_id, []);
-    seriesByProduct.get(l.product_id).push({ idx, day: sessionList[idx].day, qty: Number(l.qty), sessionId: l.session_id });
+    seriesByProduct
+      .get(l.product_id)
+      .push({ idx, day: sessionList[idx].day, qty: Number(l.qty), sessionId: l.session_id, turno: sessionList[idx].turno });
   }
   for (const list of seriesByProduct.values()) list.sort((a, b) => a.idx - b.idx);
 
@@ -234,7 +239,8 @@ export function buildSupplierOrders(data, now) {
       let useNeeded = null;
       let usePerDay = null;
       if (!weekly) {
-        daily = dailyUse(useIntervals(series, hechoDates.get(s.id) || []), last.day);
+        // Use per day between each day's last count (option A); the stock is the latest count.
+        daily = dailyUse(useIntervals(dayEndSeries(series), hechoDates.get(s.id) || []), last.day);
         if (daily && next) {
           const after = deliveryAfter(s, next.deliveryDate) || next.deliveryDate;
           const span = useOverDays(daily, last.day, addDays(after, -1));
@@ -378,7 +384,7 @@ function tendencias(data) {
   for (const p of data.products) {
     if (!isDaily(p)) continue;
     const series = data.seriesByProduct.get(p.id) || [];
-    const trend = usageTrend(useIntervals(series), lastDay);
+    const trend = usageTrend(useIntervals(dayEndSeries(series)), lastDay);
     if (!trend || trend.change == null) continue;
     const label = trendLabel(trend.change);
     // Uso al día: the last 7 days against Antes, the average of the 4 weeks before them.
@@ -545,7 +551,10 @@ export async function buildPanel({ now = new Date() } = {}) {
     estado: {
       rows: states,
       correctCount: states.filter((s) => s.status === 'ok').length,
-      footText: last ? `Según el último conteo, ${dayLabel(last.day)} a las ${madridTime(last.sentAt)}.` : null,
+      // The latest sent count, midday included ("…, mediodía" on a two-count day).
+      footText: last
+        ? `Según el último conteo, ${dayLabel(last.day)} a las ${madridTime(last.sentAt)}${last.turno ? `, ${TURNO_LABEL[last.turno].toLowerCase()}` : ''}.`
+        : null,
     },
     pedidos: {
       headline: pendingCount

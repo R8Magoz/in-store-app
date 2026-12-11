@@ -688,6 +688,12 @@ export const dailyEmailApi = {
     api<{ envio: DailyEmailSnapshot }>(`/api/settings/daily-email/envios/${encodeURIComponent(id)}`),
 };
 
+export const conteosApi = {
+  get: () => api<{ conteos: ConteosSettings }>('/api/settings/conteos'),
+  save: (body: ConteosSettings) =>
+    api<{ conteos: ConteosSettings }>('/api/settings/conteos', { method: 'PUT', body: JSON.stringify(body) }),
+};
+
 export const settingsApi = {
   get: () => api<{ settings: AppSettings }>('/api/settings'),
   patch: (body: Partial<AppSettings> & { storeName?: string; allowedVideoHosts?: string[] }) =>
@@ -766,6 +772,40 @@ export type CountSession = {
   reviewedCount?: number;
   /** Open session that was sent and reopened: corrections not sent yet. */
   unsentCorrections?: UnsentCorrection[];
+  /** Two counts a day: 'mediodia' or 'noche'; null on one-count days. */
+  turno?: Turno | null;
+  /** Open session only: midday with "Solo en el conteo de noche", every product optional. */
+  allOptional?: boolean;
+};
+
+export type Turno = 'mediodia' | 'noche';
+
+export type SentTurn = {
+  id: string;
+  turno: Turno;
+  countedByName: string | null;
+  submittedAt: string;
+  closedAt: string | null;
+  startedAt: string;
+};
+
+/** Today's counts for the Conteo cards (GET /api/stock/counts/today). */
+export type CountsToday = {
+  twoCounts: boolean;
+  mediodiaDesde: string;
+  nocheDesde: string;
+  obligatoriosMediodia: boolean;
+  sent: SentTurn[];
+};
+
+/** Admin, Conteos. */
+export type ConteosSettings = {
+  enabled: boolean;
+  mediodiaDesde: string;
+  nocheDesde: string;
+  /** ISO weekdays, 1 lunes to 7 domingo. */
+  dias: number[];
+  obligatoriosMediodia: boolean;
 };
 
 export type UnsentCorrection = {
@@ -859,11 +899,12 @@ export const stockApi = {
     }>(
       `/api/stock/counts/sessions/${id}`,
     ),
-  startSession: (notes?: string) =>
+  startSession: (notes?: string, turno?: Turno | null) =>
     api<{ session: CountSession }>('/api/stock/counts/sessions', {
       method: 'POST',
-      body: JSON.stringify({ notes: notes || null }),
+      body: JSON.stringify({ notes: notes || null, ...(turno ? { turno } : {}) }),
     }),
+  today: () => api<{ today: CountsToday }>('/api/stock/counts/today'),
   saveLine: (
     sessionId: string,
     body: { productId: string; countedQty: number; note?: string; reviewed?: boolean },

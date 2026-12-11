@@ -1,7 +1,7 @@
 import { Clock } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useSearchParams } from 'react-router-dom';
-import type { CountSession, StockProduct } from '../../api/client';
+import type { CountSession, CountsToday, StockProduct, Turno } from '../../api/client';
 import { stockApi, userFacingApiError } from '../../api/client';
 import { canAccessAdmin } from '../../auth/access';
 import { useAuth } from '../../auth/AuthContext';
@@ -13,6 +13,7 @@ import { StockBar } from '../../components/StockBar';
 import { Toast } from '../../components/Toast';
 import { VALOR_INUSUAL_CLASS } from '../../lib/stockLevel';
 import { barGeometry, cardValorInusual } from '../../lib/stockBar';
+import { TURNO_NAME, turnCards } from '../../lib/turnos';
 import { qtyWithUnit } from './CountFigures';
 import {
   dequeueSave,
@@ -143,6 +144,9 @@ export default function ConteoPage() {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<CountSession | null>(null);
   const [closed, setClosed] = useState<CountSession | null>(null);
+  /** Two counts a day: today's turns (null when it could not be loaded). */
+  const [today, setToday] = useState<CountsToday | null>(null);
+  const [turnBusy, setTurnBusy] = useState<string | null>(null);
   const [products, setProducts] = useState<StockProduct[]>([]);
   const [lines, setLines] = useState<Record<string, LineMeta>>({});
   /** Only what the person typed or stepped; the Antes prefill is not a draft (prefilling is not saving). */
@@ -171,13 +175,15 @@ export default function ConteoPage() {
   const sessionStartedAt = session?.startedAt;
   const countIsoDay = madridIsoWeekday(sessionStartedAt ? new Date(sessionStartedAt) : new Date());
   const inCount = useMemo(() => productsInCount(products), [products]);
+  // Midday with "Solo en el conteo de noche": every product is optional (session.allOptional).
+  const allOptional = session?.allOptional === true;
   const compulsory = useMemo(
-    () => inCount.filter((p) => isCompulsoryOn(p, countIsoDay)),
-    [inCount, countIsoDay],
+    () => (allOptional ? [] : inCount.filter((p) => isCompulsoryOn(p, countIsoDay))),
+    [inCount, countIsoDay, allOptional],
   );
   const optionalProducts = useMemo(
-    () => inCount.filter((p) => !isCompulsoryOn(p, countIsoDay)),
-    [inCount, countIsoDay],
+    () => (allOptional ? inCount : inCount.filter((p) => !isCompulsoryOn(p, countIsoDay))),
+    [inCount, countIsoDay, allOptional],
   );
   const compulsoryFamilies = useMemo(() => byFamily(compulsory), [compulsory]);
   const optionalFamilies = useMemo(() => byFamily(optionalProducts), [optionalProducts]);
@@ -229,14 +235,17 @@ export default function ConteoPage() {
       }
     }
     try {
-      const [openRes, stockRes, closedRes] = await Promise.all([
+      const [openRes, stockRes, closedRes, todayRes] = await Promise.all([
         stockApi.openSession(),
         stockApi.list(),
         stockApi.listSessions('cerrado'),
+        stockApi.today().catch(() => null),
       ]);
       let open = openRes.session;
       const latestClosed = closedRes.sessions[0] || null;
-      if (!open && !sameLocalDay(latestClosed?.closedAt)) {
+      const todayInfo = todayRes?.today ?? null;
+      // On a two-count day nothing starts by itself: the person picks the turn on its card.
+      if (!open && !todayInfo?.twoCounts && !sameLocalDay(latestClosed?.closedAt)) {
         try {
           const started = await stockApi.startSession();
           open = started.session;
@@ -249,6 +258,7 @@ export default function ConteoPage() {
       setSession(open);
       setProducts(stockRes.products);
       setClosed(latestClosed);
+      setToday(todayInfo);
       const next: Record<string, LineMeta> = {};
       if (open) {
         const detail = await stockApi.getSession(open.id);
@@ -822,7 +832,37 @@ export default function ConteoPage() {
       </div>
     ));
 
-  const showClosedBanner = !session && closed?.status === 'cerrado' && closed.closedAt;
+  const twoCounts = today?.twoCounts === true;
+  const cards = turnCards(today, session?.turno ?? null, Boolean(session));
+  const showClosedBanner = !twoCounts && !session && closed?.status === 'cerrado' && closed.closedAt;
+
+  async function startTurn(turno: Turno) {
+    setErr('');
+    setTurnBusy(turno);
+    try {
+      await stockApi.startSession(undefined, turno);
+      setLoading(true);
+      await load();
+    } catch (e) {
+      setErr(userFacingApiError(e, 'No se pudo empezar el conteo'));
+    } finally {
+      setTurnBusy(null);
+    }
+  }
+
+  async function correctTurn(sessionId: string) {
+    setErr('');
+    setTurnBusy(sessionId);
+    try {
+      await stockApi.reopenSession(sessionId);
+      setLoading(true);
+      await load();
+    } catch (e) {
+      setErr(userFacingApiError(e, 'No se pudo reabrir'));
+    } finally {
+      setTurnBusy(null);
+    }
+  }
   const sentToday = Boolean(closed?.closedAt && sameLocalDay(closed.closedAt));
   // The section right under the date sits 8px below it (gap-4 minus 2).
   const firstSectionPull = '-mt-2';
@@ -831,7 +871,11 @@ export default function ConteoPage() {
     <div className={`flex flex-col gap-4 ${session ? 'conteo-bar-pad' : 'pb-6'}`}>
       <div>
         <h1 className="text-2xl text-text">
-          {isOldSession && session ? `Conteo del ${fechaCorta(session.startedAt)}` : 'Conteo del día'}
+          {isOldSession && session
+            ? `Conteo del ${fechaCorta(session.startedAt)}`
+            : session?.turno
+              ? `Conteo de ${TURNO_NAME[session.turno]}`
+              : 'Conteo del día'}
         </h1>
         <p className="text-base text-text">
           {isOldSession ? `Sin enviar, hoy es ${fechaCorta(todayIso)}` : fechaOperativa(todayIso)}
@@ -885,8 +929,52 @@ export default function ConteoPage() {
         </p>
       )}
 
+      {/* Two counts a day: one card per turn that is not the open count. */}
+      {cards.length ? (
+        <div className={`space-y-3 ${session ? '' : firstSectionPull}`} data-testid="conteo-turnos">
+          {cards.map((c) =>
+            c.state === 'sent' ? (
+              <section
+                key={c.turno}
+                className="card bg-approved-bg space-y-3"
+                aria-label={c.title}
+                data-testid={`turno-${c.turno}`}
+              >
+                <h2 className="text-lg font-semibold text-approved-text">{c.title}</h2>
+                <p className="text-base text-text">
+                  {c.sent.countedByName ? `Por ${c.sent.countedByName}, hoy` : 'Hoy'} a las {horaMadrid(c.sent.submittedAt)}.
+                </p>
+                <Button
+                  variant="secondary"
+                  disabled={!c.canCorrect || turnBusy !== null}
+                  loading={turnBusy === c.sent.id}
+                  onClick={() => void correctTurn(c.sent.id)}
+                >
+                  Corregir
+                </Button>
+              </section>
+            ) : (
+              <section key={c.turno} className="card space-y-3" aria-label={c.title} data-testid={`turno-${c.turno}`}>
+                <div>
+                  <h2 className="text-lg font-semibold text-text">{c.title}</h2>
+                  <p className="text-base text-text-muted">{c.fromText}</p>
+                </div>
+                {c.blockedText ? <p className="text-base text-pending-text">{c.blockedText}</p> : null}
+                <Button
+                  disabled={!c.canStart || turnBusy !== null}
+                  loading={turnBusy === c.turno}
+                  onClick={() => void startTurn(c.turno)}
+                >
+                  {c.action}
+                </Button>
+              </section>
+            ),
+          )}
+        </div>
+      ) : null}
+
       {/* No "Empezar conteo" while today's count is sent; tomorrow it comes back. */}
-      {!session && !sentToday && (
+      {!twoCounts && !session && !sentToday && (
         <Button
           className="self-start"
           onClick={async () => {
@@ -910,7 +998,7 @@ export default function ConteoPage() {
 
       {session && compulsory.length > 0 ? (
         <section
-          className={`space-y-3 ${showClosedBanner || err ? '' : firstSectionPull}`}
+          className={`space-y-3 ${showClosedBanner || err || cards.length ? '' : firstSectionPull}`}
           aria-labelledby="conteo-obligatorios"
           data-testid="conteo-obligatorios"
         >
@@ -928,7 +1016,7 @@ export default function ConteoPage() {
 
       {session && optionalProducts.length > 0 ? (
         <section
-          className={`space-y-3 ${compulsory.length === 0 && !err ? firstSectionPull : ''}`}
+          className={`space-y-3 ${compulsory.length === 0 && !err && !cards.length ? firstSectionPull : ''}`}
           aria-labelledby="conteo-opcionales"
           data-testid="conteo-opcionales"
         >

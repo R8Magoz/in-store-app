@@ -1117,6 +1117,48 @@ test('design review screenshot set', async ({ page, context }) => {
     });
   }
 
+  // ── 22 Dos conteos ──────────────────────────────────────────────────────
+  // Admin, Conteos switched on for every day, then the midday count sent: Conteo shows the
+  // sent midday card with Corregir and the night card with "Empezar conteo de noche".
+  {
+    const pg = await import('pg');
+    const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
+    await pool.query(`UPDATE count_sessions SET status = 'cancelado' WHERE status = 'abierto' OR turno IS NOT NULL`);
+    const on = { enabled: true, mediodiaDesde: '15:00', nocheDesde: '20:00', dias: [1, 2, 3, 4, 5, 6, 7], obligatoriosMediodia: false };
+    expect((await page.request.put('/api/settings/conteos', { data: on })).ok()).toBeTruthy();
+    await page.goto('/admin/conteos');
+    await expect(page.getByRole('heading', { name: 'Conteos', level: 1 })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('switch', { name: 'Dos conteos al día' })).toBeChecked();
+    await shot(page, '22-dos-conteos', 'admin-conteos', {
+      note: 'Admin, Conteos: the switch, the two times, the days with two counts, Productos obligatorios, Guardar',
+    });
+
+    const started = await page.request.post('/api/stock/counts/sessions', { data: { turno: 'mediodia' } });
+    expect(started.ok()).toBeTruthy();
+    const sessionId = (await started.json()).session.id as string;
+    const { rows: someProducts } = await pool.query(`SELECT id FROM products WHERE is_active ORDER BY name LIMIT 3`);
+    for (const p of someProducts) {
+      await page.request.put(`/api/stock/counts/sessions/${sessionId}/lines`, {
+        data: { productId: p.id, countedQty: 4, reviewed: true },
+      });
+    }
+    const { rows: emp } = await pool.query(`SELECT id FROM employees WHERE is_active ORDER BY name LIMIT 1`);
+    expect((await page.request.post(`/api/stock/counts/sessions/${sessionId}/submit`, { data: { employeeId: emp[0].id } })).ok()).toBeTruthy();
+
+    await page.goto('/');
+    await expect(page.getByTestId('turno-mediodia').getByRole('heading', { name: 'Conteo de mediodía enviado' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('turno-noche').getByRole('button', { name: 'Empezar conteo de noche' })).toBeVisible();
+    await shot(page, '22-dos-conteos', 'conteo-un-turno-enviado', {
+      fullPage: false,
+      note: 'Conteo with the midday count sent (Por …, hoy a las HH:MM, Corregir) and the night card (A partir de las 20:00, Empezar conteo de noche)',
+    });
+
+    // Back to one count a day for the rest of the run.
+    await page.request.put('/api/settings/conteos', { data: { ...on, enabled: false, dias: [] } });
+    await pool.query(`UPDATE count_sessions SET status = 'cancelado' WHERE turno IS NOT NULL`);
+    await pool.end();
+  }
+
   // ── 13 Exportar ─────────────────────────────────────────────────────────
   await page.goto('/admin/exportar');
   await expect(page.getByRole('heading', { name: 'Exportar a Excel', exact: true })).toBeVisible();

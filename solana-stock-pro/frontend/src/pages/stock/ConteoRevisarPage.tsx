@@ -22,6 +22,8 @@ export default function ConteoRevisarPage() {
   const [err, setErr] = useState('');
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [sessionStartedAt, setSessionStartedAt] = useState<string | null>(null);
+  /** Midday with "Solo en el conteo de noche": nothing is compulsory. */
+  const [allOptional, setAllOptional] = useState(false);
   const [lines, setLines] = useState<CountLine[]>([]);
   const [products, setProducts] = useState<StockProduct[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -44,6 +46,7 @@ export default function ConteoRevisarPage() {
       const detail = await stockApi.getSession(openRes.session.id);
       setSessionId(openRes.session.id);
       setSessionStartedAt(openRes.session.startedAt);
+      setAllOptional(openRes.session.allOptional === true);
       setLines(detail.lines);
       setProducts(stockRes.products);
       setEmployees(empRes.employees.filter((e) => e.isActive));
@@ -62,8 +65,8 @@ export default function ConteoRevisarPage() {
   const inCount = useMemo(() => productsInCount(products), [products]);
   const due = useMemo(() => {
     const isoDay = madridIsoWeekday(sessionStartedAt ? new Date(sessionStartedAt) : new Date());
-    return inCount.filter((p) => isCompulsoryOn(p, isoDay));
-  }, [inCount, sessionStartedAt]);
+    return allOptional ? [] : inCount.filter((p) => isCompulsoryOn(p, isoDay));
+  }, [inCount, sessionStartedAt, allOptional]);
   const lineByProduct = useMemo(() => {
     const map = new Map<string, CountLine>();
     for (const line of lines) map.set(line.productId, line);

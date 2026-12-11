@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { CountCorrection, CountLine, CountSession, DiscardedCorrection } from '../../api/client';
+import { TURNO_LABEL } from '../../lib/turnos';
 import { exportsApi, stockApi, userFacingApiError } from '../../api/client';
 import { saveBlob } from '../../lib/exportar';
 import { canAccessAdmin } from '../../auth/access';
@@ -275,7 +276,11 @@ export default function CountHistoryPage() {
                 onClick={() => void open(session)}
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-base font-semibold text-text">{fechaOperativaConHora(whenIso)}</p>
+                  <p className="text-base font-semibold text-text">
+                    {fechaOperativaConHora(whenIso)}
+                    {/* Two counts a day: the turn after the date ("…, Mediodía"). */}
+                    {session.turno ? <span data-testid="historial-turno">, {TURNO_LABEL[session.turno]}</span> : null}
+                  </p>
                   {corrected ? <Badge tone="pending">Corregido</Badge> : null}
                   {abandoned ? <Badge tone="neutral">Abandonado</Badge> : null}
                 </div>

@@ -108,7 +108,7 @@ test.describe('nav shell', () => {
     const labels = await menu.getByRole('link').allTextContents();
     expect(labels).toEqual([
       'Control de stock', 'Tendencias', 'Productos', 'Unidades y familias', 'Empleados', 'Proveedores',
-      'Usuarios', 'Email diario', 'Exportar a Excel', 'Contraseña',
+      'Usuarios', 'Email diario', 'Conteos', 'Exportar a Excel', 'Contraseña',
     ]);
     await expect(menu.getByRole('button', { name: 'Cerrar sesión', exact: true })).toBeVisible();
     await page.goto('/admin/usuarios');

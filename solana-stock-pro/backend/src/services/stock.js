@@ -1,6 +1,7 @@
 import { stockStatus } from './stockLevel.js';
 import { pool } from '../db.js';
 import { noteCountClosed, noteLowStock } from './notifications.js';
+import { isTwoCountDay, loadConteosSettings, nextTurn, sentTurnError, turnHasCompulsory } from './turnos.js';
 
 const MOVEMENT_TYPES = new Set([
   'inicial',
@@ -198,8 +199,9 @@ function pendingCompulsorySql(sessionParam, isoWeekdayParam) {
           LIMIT 1`;
 }
 
-/** Ids of active products compulsory on the session's Madrid day (snapshot stored on send). */
-async function compulsoryProductIds(client, startedAt) {
+/** Ids of active products compulsory on the session's Madrid day and turn (snapshot stored on send). */
+async function compulsoryProductIds(client, startedAt, turno = null) {
+  if (!turnHasCompulsory(await loadConteosSettings(client), turno)) return [];
   const { rows } = await client.query(
     `SELECT id FROM products WHERE is_active = TRUE AND $1::smallint = ANY (compulsory_days)`,
     [madridIsoWeekday(new Date(startedAt))],
@@ -217,7 +219,7 @@ export async function closeCountSession(sessionId, actorUserId, options = {}) {
   try {
     await client.query('BEGIN');
     const { rows: sessions } = await client.query(
-      `SELECT id, status, revision, submitted_at, started_at
+      `SELECT id, status, revision, submitted_at, started_at, turno
        FROM count_sessions WHERE id = $1 FOR UPDATE`,
       [sessionId],
     );
@@ -227,12 +229,16 @@ export async function closeCountSession(sessionId, actorUserId, options = {}) {
     if (sessions[0].status !== 'abierto') {
       throw Object.assign(new Error('La sesión de conteo ya no está abierta'), { status: 409 });
     }
+    if (options.submit) await assertTurnNotSent(client, sessions[0]);
 
     if (!allowPartial) {
       if (dueToday) {
-        // Compulsory products for the session's own Madrid day must be saved; optional may be empty.
+        // Compulsory products for the session's own Madrid day and turn must be saved; optional may be empty.
         const isoDay = madridIsoWeekday(new Date(sessions[0].started_at));
-        const { rows: pending } = await client.query(pendingCompulsorySql('$1', '$2'), [sessionId, isoDay]);
+        const hasCompulsory = turnHasCompulsory(await loadConteosSettings(client), sessions[0].turno);
+        const { rows: pending } = hasCompulsory
+          ? await client.query(pendingCompulsorySql('$1', '$2'), [sessionId, isoDay])
+          : { rows: [] };
         if (pending.length > 0) {
           throw Object.assign(new Error('Faltan productos por revisar y confirmar'), { status: 400 });
         }
@@ -286,7 +292,7 @@ export async function closeCountSession(sessionId, actorUserId, options = {}) {
     }
 
     // Snapshot of the compulsory set for the session's day (Historial / email stay correct later).
-    const snapshot = await compulsoryProductIds(client, sessions[0].started_at);
+    const snapshot = await compulsoryProductIds(client, sessions[0].started_at, sessions[0].turno);
     await client.query(
       `UPDATE count_sessions
        SET status = 'cerrado', closed_by = $1, closed_at = now(), compulsory_product_ids = $3
@@ -307,7 +313,8 @@ export async function closeCountSession(sessionId, actorUserId, options = {}) {
              counted_by_name = $2,
              submitted_at = now(),
              first_submitted_at = COALESCE(first_submitted_at, now()),
-             email_due_at = now() + interval '15 minutes',
+             -- A midday count never emails: the daily email goes after the night count.
+             email_due_at = CASE WHEN turno = 'mediodia' THEN NULL ELSE now() + interval '15 minutes' END,
              email_sent_at = NULL,
              revision = revision + 1
          WHERE id = $3
@@ -368,7 +375,15 @@ export function isFromPreviousMadridDay(startedAt, now = new Date()) {
  * Progress for a session against the products due on the session's own Madrid day:
  * { dueCount, reviewedCount } (reviewed = confirmed lines among the due products).
  */
-export async function sessionDueProgress(sessionId, startedAt, client = pool) {
+export async function sessionDueProgress(sessionId, startedAt, client = pool, turno = null) {
+  if (!turnHasCompulsory(await loadConteosSettings(client), turno)) {
+    const { rows } = await client.query(
+      `SELECT 0 AS "dueCount", COUNT(*)::int AS "reviewedCount"
+       FROM count_lines WHERE session_id = $1 AND reviewed = TRUE`,
+      [sessionId],
+    );
+    return rows[0];
+  }
   const isoDay = madridIsoWeekday(new Date(startedAt));
   const { rows } = await client.query(
     `SELECT COUNT(*)::int AS "dueCount",
@@ -477,11 +492,16 @@ export async function abandonAndStartToday(sessionId, actorUserId, { discardCorr
       );
       previous = rows[0];
     }
+    // On a two-count day today's count takes the first turn not sent yet.
+    const conteos = await loadConteosSettings(client);
+    const todayTurno = isTwoCountDay(conteos, madridIsoWeekday())
+      ? nextTurn((await sentTurnsOn(madridDayKey(), client)).map((r) => r.turno))
+      : null;
     const { rows: startedRows } = await client.query(
-      `INSERT INTO count_sessions (started_by)
-       VALUES ($1)
-       RETURNING id, status, started_at AS "startedAt", notes, started_by AS "startedBy"`,
-      [actorUserId],
+      `INSERT INTO count_sessions (started_by, turno)
+       VALUES ($1, $2)
+       RETURNING id, status, started_at AS "startedAt", notes, started_by AS "startedBy", turno`,
+      [actorUserId, todayTurno],
     );
     await client.query('COMMIT');
     return { previous, discarded, session: startedRows[0] };
@@ -587,6 +607,33 @@ function sameMadridDay(isoA, isoB = new Date()) {
  * First submit closes the ledger and stamps employee name snapshot.
  * Later submits (after reopen) write count_corrections + delta movements.
  */
+/** One sent count per Madrid day and turn: another sent count of the same turn blocks sending. */
+async function assertTurnNotSent(client, session) {
+  if (!session.turno) return;
+  const { rows } = await client.query(
+    `SELECT 1 FROM count_sessions
+     WHERE id <> $1 AND turno = $2 AND status = 'cerrado' AND submitted_at IS NOT NULL
+       AND (started_at AT TIME ZONE 'Europe/Madrid')::date = ($3::timestamptz AT TIME ZONE 'Europe/Madrid')::date
+     LIMIT 1`,
+    [session.id, session.turno, session.started_at],
+  );
+  if (rows.length) throw Object.assign(new Error(sentTurnError(session.turno)), { status: 409 });
+}
+
+/** Turns sent today (Madrid), with who and when, for the Conteo cards. */
+export async function sentTurnsOn(dayKey, client = pool) {
+  const { rows } = await client.query(
+    `SELECT id, turno, counted_by_name AS "countedByName", submitted_at AS "submittedAt",
+            closed_at AS "closedAt", started_at AS "startedAt"
+     FROM count_sessions
+     WHERE status = 'cerrado' AND submitted_at IS NOT NULL AND turno IS NOT NULL
+       AND (started_at AT TIME ZONE 'Europe/Madrid')::date = $1::date
+     ORDER BY submitted_at ASC`,
+    [dayKey],
+  );
+  return rows;
+}
+
 export async function submitCountSession(sessionId, actorUserId, { employeeId }) {
   if (!employeeId) {
     throw Object.assign(new Error('Elige quién ha hecho el conteo'), { status: 400 });
@@ -633,15 +680,19 @@ export async function submitCountSession(sessionId, actorUserId, { employeeId })
   try {
     await client.query('BEGIN');
     const { rows: locked } = await client.query(
-      `SELECT id, status, revision, started_at FROM count_sessions WHERE id = $1 FOR UPDATE`,
+      `SELECT id, status, revision, started_at, turno FROM count_sessions WHERE id = $1 FOR UPDATE`,
       [sessionId],
     );
     if (!locked[0] || locked[0].status !== 'abierto') {
       throw Object.assign(new Error('La sesión de conteo no está abierta'), { status: 409 });
     }
+    await assertTurnNotSent(client, locked[0]);
 
     const isoDay = madridIsoWeekday(new Date(locked[0].started_at));
-    const { rows: pending } = await client.query(pendingCompulsorySql('$1', '$2'), [sessionId, isoDay]);
+    const hasCompulsory = turnHasCompulsory(await loadConteosSettings(client), locked[0].turno);
+    const { rows: pending } = hasCompulsory
+      ? await client.query(pendingCompulsorySql('$1', '$2'), [sessionId, isoDay])
+      : { rows: [] };
     if (pending.length > 0) {
       throw Object.assign(new Error('Faltan productos por revisar y confirmar'), { status: 400 });
     }
@@ -701,7 +752,7 @@ export async function submitCountSession(sessionId, actorUserId, { employeeId })
            counted_by_name = $3,
            submitted_at = now(),
            first_submitted_at = COALESCE(first_submitted_at, now()),
-           email_due_at = now() + interval '15 minutes',
+           email_due_at = CASE WHEN turno = 'mediodia' THEN NULL ELSE now() + interval '15 minutes' END,
            email_sent_at = NULL,
            revision = revision + 1
        WHERE id = $4

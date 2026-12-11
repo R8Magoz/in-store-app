@@ -6,6 +6,7 @@ import ChangePasswordPage from './pages/ChangePasswordPage';
 import LoginPage from './pages/LoginPage';
 import ControlPage from './pages/panel/ControlPage';
 import TendenciasPage from './pages/panel/TendenciasPage';
+import ConteosPage from './pages/ajustes/ConteosPage';
 import UsuariosPage from './pages/admin/UsuariosPage';
 import DirectorioPage from './pages/admin/DirectorioPage';
 import BrandKitPage from './pages/dev/BrandKitPage';
@@ -160,6 +161,7 @@ const router = createBrowserRouter([
                       // Resumen de pedido is Control de stock's Pedidos por proveedor.
                       { path: 'resumen', element: <Navigate to="/admin/control" replace /> },
                       { path: 'email-diario', element: <EmailDiarioPage /> },
+                      { path: 'conteos', element: <ConteosPage /> },
                       { path: 'exportar', element: <ExportarPage /> },
                       { path: 'clave', element: <ClaveTabletPage /> },
                       // Hidden surfaces (APIs and tables kept).

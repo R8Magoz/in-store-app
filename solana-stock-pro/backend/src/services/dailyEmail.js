@@ -182,10 +182,19 @@ export async function buildNoCountContent(now, client = pool) {
         total: rows[0].total,
       }
     : null;
+  // Two-count day with only the midday count sent: say so.
+  const { rows: midday } = await client.query(
+    `SELECT COALESCE(first_submitted_at, submitted_at) AS sent_at FROM count_sessions
+     WHERE status = 'cerrado' AND submitted_at IS NOT NULL AND turno = 'mediodia'
+       AND (started_at AT TIME ZONE 'Europe/Madrid')::date = $1::date
+     ORDER BY sent_at DESC LIMIT 1`,
+    [day],
+  );
   return {
     kind: 'no_count',
     day,
     dayLabel: madridLongDay(now),
+    middayLine: midday[0] ? noCountMiddayLine(madridTime(midday[0].sent_at)) : null,
     open,
     panelUrl: `${appUrl()}/admin/control`,
   };
@@ -228,6 +237,11 @@ export function countSubject(c) {
 
 export function noCountSubject() {
   return 'Hoy no se ha enviado el conteo';
+}
+
+/** Two-count day, only the midday count sent: "No se ha enviado el conteo de noche. El de mediodía sí, a las 15:47." */
+export function noCountMiddayLine(time) {
+  return `No se ha enviado el conteo de noche. El de mediodía sí, a las ${time}.`;
 }
 
 /** "Enviado a las 21:48 por Ana. 72 productos contados: 6 en rotura, 4 casi en el mínimo, 1 por encima del máximo." */
@@ -355,11 +369,13 @@ export function renderNoCountEmail(c) {
   const subject = noCountSubject();
   const open = openLine(c.open);
   const t = [subject, c.dayLabel];
+  if (c.middayLine) t.push('', c.middayLine);
   if (open) t.push('', open);
   t.push('', `Abrir Control de stock: ${c.panelUrl}`, '', FOOTER_TEXT);
   const inner =
     `<h1 style="margin:0 0 8px;font-size:26px;line-height:1.25;font-weight:700">${escapeHtml(subject)}</h1>` +
     `<p style="margin:0;font-size:16px;color:${MUTED}">${escapeHtml(c.dayLabel)}</p>` +
+    (c.middayLine ? `<p style="margin:16px 0 0;font-size:16px;line-height:1.45">${escapeHtml(c.middayLine)}</p>` : '') +
     (open ? `<p style="margin:16px 0 0;font-size:16px;line-height:1.45">${escapeHtml(open)}</p>` : '');
   return { subject, text: `${t.join('\n')}\n`, html: shell(inner, c.panelUrl) };
 }
