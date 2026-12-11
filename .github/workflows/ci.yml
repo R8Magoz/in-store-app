@@ -115,13 +115,6 @@ jobs:
       - name: Install root dependencies
         run: npm ci
 
-      - name: TEMP regenerate backend lockfile (remove before ready)
-        run: |
-          node -e "const fs=require('fs');const f='backend/package-lock.json';const l=JSON.parse(fs.readFileSync(f));for(const k of Object.keys(l.packages))if(/(^|\/)node_modules\/uuid$/.test(k))delete l.packages[k];fs.writeFileSync(f,JSON.stringify(l,null,2)+'\n')"
-          (cd backend && npm install --package-lock-only --no-audit --no-fund --ignore-scripts)
-          node -e "const p=require('./backend/package-lock.json').packages;for(const k of Object.keys(p))if(/node_modules\/uuid$/.test(k))console.log('LOCK',k,p[k].version)"
-          echo "LOCKTAR-BEGIN"; tar -czf - backend/package.json backend/package-lock.json | base64 -w 76 | sed 's/^/LOCKTAR:/'; echo "LOCKTAR-END"
-
       - name: Install backend dependencies
         run: npm ci
         working-directory: solana-stock-pro/backend
@@ -161,6 +154,34 @@ jobs:
           grep -rnE "require\(['\"](uuid|unzipper|archiver|jszip|glob|rimraf|tmp)['\"]\)|uuid\.|uuidv|unzip\.|archiver\(|\.glob\(|\.directory\(|\.append\(" $m/exceljs/lib | sed 's/^/CODE /' | head -60
           grep -rnE "require\(['\"]glob['\"]\)|glob\.sync|glob\(" $m/archiver-utils/*.js $m/archiver/lib/*.js | sed 's/^/CODE /' | head -20
           node -e "const {v4}=require('./$m/uuid');console.log('CODE uuid v4 via require:', v4())"
+          cat > /tmp/sample.mjs <<'JS'
+          const root = process.env.GITHUB_WORKSPACE + '/solana-stock-pro/backend/src/services/';
+          const { buildExportWorkbook } = await import(root + 'excelExport.js');
+          const { addDays } = await import(root + 'panelRules.js');
+          function data(desde, hasta, first = desde, last = hasta) {
+            const products = [
+              { id: 't', name: 'Tomate', family: 'Frescos', unit: 'kg', min: 8, max: 25, compulsoryDays: [1, 2, 3, 4, 5, 6, 7], supplierId: 's1', supplierName: 'Asentador Mercabarna', isActive: true },
+              { id: 'c', name: 'Croissant', family: 'Bollería y pan', unit: 'ud', min: 10, max: null, compulsoryDays: [1], supplierId: 's2', supplierName: 'Distribuidor panadería', isActive: true },
+              { id: 'h', name: 'Harina de fuerza', family: 'Despensa seca', unit: 'kg', min: 10, max: 50, compulsoryDays: [], supplierId: null, supplierName: null, isActive: true },
+            ];
+            const sessions = [];
+            const series = new Map(products.map((p) => [p.id, []]));
+            let i = 0;
+            for (let d = first; d <= last; d = addDays(d, 1)) {
+              const id = `s-${d}`;
+              sessions.push({ id, day: d, time: '21:52', sentAt: `${d}T20:52:00.000Z`, by: i % 2 ? 'Laia' : 'Ana' });
+              series.get('t').push({ day: d, qty: 40 - (i % 7) * 2, sessionId: id });
+              series.get('h').push({ day: d, qty: 12, sessionId: id });
+              if (new Date(`${d}T12:00:00Z`).getUTCDay() === 1) series.get('c').push({ day: d, qty: series.get('c').length % 2 ? 0 : 14, sessionId: id });
+              i += 1;
+            }
+            return { desde, hasta, generatedAt: new Date('2026-12-10T21:40:00Z'), generatedBy: 'Marc', products, sessions, series, corrections: new Map([[`s-${last}|h`, 'Sergio']]), hechoDates: new Map() };
+          }
+          const buf = await buildExportWorkbook(data('2026-11-11', '2026-12-10')).xlsx.writeBuffer();
+          process.stdout.write(Buffer.from(buf).toString('base64'));
+          process.exit(0);
+          JS
+          DATABASE_URL="$DATABASE_URL_TEST" node /tmp/sample.mjs | fold -w 76 | sed 's/^/XLSX:/'
 
       - name: Migrate and seed (app DB, not used by tests)
         run: |
