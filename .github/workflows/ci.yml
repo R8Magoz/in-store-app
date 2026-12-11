@@ -115,33 +115,6 @@ jobs:
       - name: Install root dependencies
         run: npm ci
 
-      - name: Dependency audit, main against this branch (temporary, for the PR description)
-        continue-on-error: true
-        run: |
-          cat > /tmp/audit-summary.mjs <<'JS'
-          import { readFileSync } from 'node:fs';
-          const [label, file] = process.argv.slice(2);
-          const r = JSON.parse(readFileSync(file, 'utf8'));
-          const v = r.vulnerabilities || {};
-          const by = { critical: [], high: [], moderate: [], low: [], info: [] };
-          for (const [name, x] of Object.entries(v)) {
-            const advisories = (x.via || []).filter((y) => typeof y === 'object').map((y) => `${y.title} (${y.url?.split('/').pop()})`);
-            by[x.severity].push(`${name} [${x.range}]${x.isDirect ? ' direct' : ''}${advisories.length ? ': ' + advisories.join('; ') : ' via ' + (x.via || []).join(', ')}`);
-          }
-          console.log(`AUDIT ${label}: ${JSON.stringify(r.metadata?.vulnerabilities || {})}`);
-          for (const sev of Object.keys(by)) for (const line of by[sev]) console.log(`AUDIT ${label} ${sev}: ${line}`);
-          JS
-          for name in root backend frontend; do
-            if [ "$name" = root ]; then sub=""; dir=.; else sub="$name/"; dir="$name"; fi
-            (cd "$dir" && npm audit --package-lock-only --json > "/tmp/audit-branch-$name.json" || true)
-            mkdir -p "/tmp/main-$name"
-            git show "origin/main:solana-stock-pro/${sub}package.json" > "/tmp/main-$name/package.json"
-            git show "origin/main:solana-stock-pro/${sub}package-lock.json" > "/tmp/main-$name/package-lock.json"
-            (cd "/tmp/main-$name" && npm audit --package-lock-only --json > "/tmp/audit-main-$name.json" || true)
-            node /tmp/audit-summary.mjs "main $name" "/tmp/audit-main-$name.json"
-            node /tmp/audit-summary.mjs "branch $name" "/tmp/audit-branch-$name.json"
-          done
-
       - name: Install backend dependencies
         run: npm ci
         working-directory: solana-stock-pro/backend
