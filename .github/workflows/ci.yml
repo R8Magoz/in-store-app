@@ -117,8 +117,8 @@ jobs:
 
       - name: TEMP regenerate lockfiles (remove before ready)
         run: |
-          (cd backend && npm install --package-lock-only --no-audit --no-fund --ignore-scripts)
-          (cd frontend && npm install --package-lock-only --no-audit --no-fund --ignore-scripts)
+          (cd backend && npm install --package-lock-only --no-audit --no-fund --ignore-scripts vitest@^5.1.2)
+          (cd frontend && npm install --package-lock-only --no-audit --no-fund --ignore-scripts vite@^8.4.2 vitest@^5.1.2 @vitejs/plugin-react@^6.0.0)
           mkdir -p "$RUNNER_TEMP/locks/backend" "$RUNNER_TEMP/locks/frontend"
           cp backend/package.json backend/package-lock.json "$RUNNER_TEMP/locks/backend/"
           cp frontend/package.json frontend/package-lock.json "$RUNNER_TEMP/locks/frontend/"
