@@ -15,7 +15,6 @@ export const ADMIN_NAV: readonly { to: string; label: string; divider?: boolean 
   { to: '/admin/control', label: 'Control de stock' },
   { to: '/admin/tendencias', label: 'Tendencias' },
   { to: '/admin/productos', label: 'Productos', divider: true },
-  { to: '/admin/productos', label: 'Productos' },
   { to: '/admin/unidades', label: 'Unidades y familias' },
   { to: '/admin/empleados', label: 'Empleados' },
   { to: '/admin/proveedores', label: 'Proveedores' },
