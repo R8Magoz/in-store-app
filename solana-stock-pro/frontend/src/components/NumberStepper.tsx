@@ -77,7 +77,7 @@ export function NumberStepper({
             inputMode="decimal"
             className="number-stepper__input"
             placeholder="0"
-            size={fitContent ? Math.max(2, value.length + 1) : undefined}
+            size={fitContent ? Math.max(2, value.length) : undefined}
             value={value}
             disabled={disabled}
             onChange={handleInput}
