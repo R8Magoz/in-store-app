@@ -117,6 +117,7 @@ jobs:
 
       - name: TEMP regenerate lockfiles (remove before ready)
         run: |
+          for d in backend frontend; do node -e "const f=process.argv[1]; const fs=require('fs'); const l=JSON.parse(fs.readFileSync(f)); const re=/(^|\/)node_modules\/(vite|vitest|vite-node|@vitest\/[^/]+|@vitejs\/plugin-react)(\/|$)/; let n=0; for (const k of Object.keys(l.packages)) if (re.test(k)) { delete l.packages[k]; n++; } fs.writeFileSync(f, JSON.stringify(l, null, 2)+'\n'); console.log('PRUNED', f, n);" "$d/package-lock.json"; done
           (cd backend && npm install --package-lock-only --no-audit --no-fund --ignore-scripts vitest@^5.1.2)
           (cd frontend && npm install --package-lock-only --no-audit --no-fund --ignore-scripts vite@^8.4.2 vitest@^5.1.2 @vitejs/plugin-react@^6.0.0)
           mkdir -p "$RUNNER_TEMP/locks/backend" "$RUNNER_TEMP/locks/frontend"
