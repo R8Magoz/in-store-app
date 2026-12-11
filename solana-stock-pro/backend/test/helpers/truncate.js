@@ -15,4 +15,10 @@ export async function truncateTables(pool) {
     `INSERT INTO app_settings (id) VALUES (1)
      ON CONFLICT (id) DO NOTHING`,
   );
+  // One count a day unless a test turns two counts on (Admin, Conteos).
+  await pool.query(
+    `UPDATE app_settings SET dos_conteos_enabled = FALSE, dos_conteos_dias = '{}',
+       obligatorios_mediodia = FALSE, conteo_mediodia_desde = '15:00', conteo_noche_desde = '20:00'
+     WHERE id = 1`,
+  );
 }

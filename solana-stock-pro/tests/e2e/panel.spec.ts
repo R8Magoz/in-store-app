@@ -69,7 +69,7 @@ test.describe('Control de stock and Tendencias', () => {
     const nav = page.getByRole('navigation', { name: 'Admin' });
     await expect(nav.getByRole('link')).toHaveText([
       'Control de stock', 'Tendencias', 'Productos', 'Unidades y familias', 'Empleados', 'Proveedores',
-      'Usuarios', 'Email diario', 'Exportar a Excel', 'Contraseña',
+      'Usuarios', 'Email diario', 'Conteos', 'Exportar a Excel', 'Contraseña',
     ]);
     // Estado de los productos sits right under the figures: its table starts inside 1280 by 800.
     const estado = page.getByRole('heading', { name: 'Estado de los productos' });

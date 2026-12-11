@@ -17,8 +17,11 @@ import {
   isFromPreviousMadridDay,
   listUnsentCorrections,
   madridDayKey,
+  madridIsoWeekday,
+  sentTurnsOn,
   sessionDueProgress,
 } from '../services/stock.js';
+import { isTwoCountDay, loadConteosSettings, turnForStart, turnHasCompulsory } from '../services/turnos.js';
 
 const router = Router();
 
@@ -149,6 +152,7 @@ router.get('/counts/sessions', requireAuth, async (req, res, next) => {
                       cs.submitted_at AS "submittedAt", cs.email_due_at AS "emailDueAt",
                       cs.revision, cs.counted_by_name AS "countedByName",
                       cs.counted_by_employee_id AS "countedByEmployeeId",
+                      cs.turno,
                       u.full_name AS "startedByName",
                       closer.full_name AS "closedByName",
                       (SELECT COUNT(*)::int FROM count_lines cl WHERE cl.session_id = cs.id AND cl.reviewed = TRUE) AS "lineCount",
@@ -180,20 +184,44 @@ router.get('/counts/sessions', requireAuth, async (req, res, next) => {
   }
 });
 
+/**
+ * Today's counts for the Conteo cards: whether today has two counts, the settings it needs
+ * (times, compulsory at midday) and the turns already sent, with who and when.
+ */
+router.get('/counts/today', requireAuth, async (_req, res, next) => {
+  try {
+    const conteos = await loadConteosSettings();
+    const twoCounts = isTwoCountDay(conteos, madridIsoWeekday());
+    const sent = twoCounts ? await sentTurnsOn(madridDayKey()) : [];
+    res.json({
+      today: {
+        twoCounts,
+        mediodiaDesde: conteos.mediodiaDesde,
+        nocheDesde: conteos.nocheDesde,
+        obligatoriosMediodia: conteos.obligatoriosMediodia,
+        sent,
+      },
+    });
+  } catch (e) {
+    next(e);
+  }
+});
+
 router.get('/counts/sessions/open', requireAuth, async (_req, res, next) => {
   try {
     const { rows } = await pool.query(
       `SELECT id, status, started_at AS "startedAt", notes, started_by AS "startedBy",
               submitted_at AS "submittedAt", email_due_at AS "emailDueAt", revision,
               counted_by_name AS "countedByName",
-              counted_by_employee_id AS "countedByEmployeeId"
+              counted_by_employee_id AS "countedByEmployeeId", turno
        FROM count_sessions WHERE status = 'abierto' LIMIT 1`,
     );
     const open = rows[0];
     if (!open) return res.json({ session: null });
     // Madrid day of the session, whether it is older than today, and progress
-    // against the products due on that day ("19 de 81 productos").
-    const progress = await sessionDueProgress(open.id, open.startedAt);
+    // against the products due on that day and turn ("19 de 81 productos").
+    const progress = await sessionDueProgress(open.id, open.startedAt, pool, open.turno);
+    const conteos = await loadConteosSettings();
     // Sent then reopened: corrections not sent yet (shown before discarding them).
     const unsentCorrections = open.submittedAt ? await listUnsentCorrections(open.id) : [];
     res.json({
@@ -203,6 +231,8 @@ router.get('/counts/sessions/open', requireAuth, async (_req, res, next) => {
         isPreviousDay: isFromPreviousMadridDay(open.startedAt),
         dueCount: progress.dueCount,
         reviewedCount: progress.reviewedCount,
+        // Midday with "Solo en el conteo de noche": every product is optional.
+        allOptional: !turnHasCompulsory(conteos, open.turno),
         unsentCorrections,
       },
     });
@@ -219,7 +249,7 @@ router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
               submitted_at AS "submittedAt", email_due_at AS "emailDueAt", revision,
               counted_by_name AS "countedByName",
               counted_by_employee_id AS "countedByEmployeeId",
-              compulsory_product_ids AS "compulsoryProductIds"
+              compulsory_product_ids AS "compulsoryProductIds", turno
        FROM count_sessions WHERE id = $1`,
       [req.params.id],
     );
@@ -298,11 +328,17 @@ router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
 router.post('/counts/sessions', requireAuth, async (req, res, next) => {
   try {
     const notes = req.body?.notes != null ? String(req.body.notes).trim() || null : null;
+    // The turn is fixed now, from today's settings (null on a one-count day).
+    const asked = req.body?.turno ? String(req.body.turno) : null;
+    const conteos = await loadConteosSettings();
+    const sent = (await sentTurnsOn(madridDayKey())).map((r) => r.turno);
+    const turn = turnForStart(conteos, madridIsoWeekday(), asked, sent);
+    if (turn.error) return res.status(turn.status).json({ error: turn.error });
     const { rows } = await pool.query(
-      `INSERT INTO count_sessions (started_by, notes)
-       VALUES ($1, $2)
-       RETURNING id, status, started_at AS "startedAt", notes, started_by AS "startedBy"`,
-      [actorUserId(req), notes],
+      `INSERT INTO count_sessions (started_by, notes, turno)
+       VALUES ($1, $2, $3)
+       RETURNING id, status, started_at AS "startedAt", notes, started_by AS "startedBy", turno`,
+      [actorUserId(req), notes, turn.turno],
     );
     await writeAudit({
       actorUserId: actorUserId(req),
