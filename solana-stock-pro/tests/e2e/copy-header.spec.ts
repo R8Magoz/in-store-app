@@ -216,7 +216,14 @@ test.describe('Reglas de texto y cabecera', () => {
         });
         expect(lines, `${await tab.innerText()} tab lines at ${size.width}px`).toBe(1);
       }
-      const shown = (await clock.innerText()).trim();
+      // The text a sighted user sees (the screen reader copy is sr-only).
+      const shown = await clock.evaluate((el) =>
+        Array.from(el.children)
+          .filter((c) => !c.classList.contains('sr-only') && getComputedStyle(c).display !== 'none')
+          .map((c) => c.textContent)
+          .join('')
+          .trim(),
+      );
       if (size.width < 640) {
         expect(shown, 'short date on phone').toMatch(/^(Lun|Mar|Mié|Jue|Vie|Sáb|Dom) \d{1,2} [a-z]{3}$/);
       } else {
