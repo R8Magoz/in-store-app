@@ -118,12 +118,12 @@ jobs:
           echo "viewports=$viewports" >> "$GITHUB_OUTPUT"
           echo "PR #$pr, screens: ${only:-all}, viewports: ${viewports:-all}"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/pull/{0}/head', steps.target.outputs.pr_number) || github.event.pull_request.head.sha }}
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -184,7 +184,7 @@ jobs:
           find "$src" -maxdepth 1 -name '*.xlsx' -exec cp {} "$RUNNER_TEMP/shots/" \;
           echo "$(find "$RUNNER_TEMP/shots" -name '*.png' | wc -l) PNGs from $src"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: screenshots-pr-${{ steps.target.outputs.pr_number }}
           path: ${{ runner.temp }}/shots/
@@ -193,7 +193,7 @@ jobs:
 
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: screenshots-playwright-report-pr-${{ steps.target.outputs.pr_number }}
           path: solana-stock-pro/playwright-report/
@@ -205,7 +205,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: screenshots-pr-${{ needs.capture.outputs.pr_number }}
           path: shots
