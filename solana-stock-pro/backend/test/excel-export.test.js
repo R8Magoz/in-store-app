@@ -104,12 +104,13 @@ describe('Excel export', () => {
     expect(wb.getWorksheet('Por producto').getCell('E2').value).toBeNull();
   });
 
-  it('31 days: still one column per day', async () => {
+  it('31 days: still one column per day; across two months the day headers include the month', async () => {
     const wb = await roundTrip(data('2026-10-31', '2026-11-30'));
     const h = headers(wb.getWorksheet('Por producto'));
     expect(h).toHaveLength(3 + 31);
-    expect(h[3]).toBe('sáb 31');
-    expect(h[33]).toBe('lun 30');
+    expect(h[3]).toBe('sáb 31 oct');
+    expect(h[4]).toBe('dom 1 nov');
+    expect(h[33]).toBe('lun 30 nov');
     expect(wb.getWorksheet('Resumen').getCell('B4').value).toBe('31 de 31 días');
   });
 
