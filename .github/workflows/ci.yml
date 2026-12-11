@@ -112,14 +112,6 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U solana -d solana_stock -c "CREATE DATABASE solana_stock_test;"
 
-      - name: TEMP regenerate root lockfile (remove before ready)
-        run: |
-          node -e "const fs=require('fs');const f='package-lock.json';const l=JSON.parse(fs.readFileSync(f));for(const k of Object.keys(l.packages))if(/(^|\/)node_modules\/uuid$/.test(k))delete l.packages[k];fs.writeFileSync(f,JSON.stringify(l,null,2)+'\n')"
-          npm install --package-lock-only --no-audit --no-fund --ignore-scripts
-          node -e "const p=require('./package-lock.json').packages;for(const k of Object.keys(p))if(/node_modules\/uuid$/.test(k))console.log('LOCK',k,p[k].version)"
-          echo "LOCKTAR-BEGIN"; tar -czf - package.json package-lock.json | base64 -w 76 | sed 's/^/LOCKTAR:/'; echo "LOCKTAR-END"
-          node -e "const {v4}=require('uuid');console.log('CODE uuid v4 via require:', v4())" || true
-
       - name: Install root dependencies
         run: npm ci
 
