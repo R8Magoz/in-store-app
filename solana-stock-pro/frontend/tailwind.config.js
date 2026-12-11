@@ -16,6 +16,7 @@ export default {
         },
         link: 'var(--color-link)',
         sol: 'var(--color-sol)',
+        'sol-border': 'var(--color-sol-border)',
         harina: 'var(--color-harina)',
         sal: 'var(--color-sal)',
         text: {

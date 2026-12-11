@@ -232,7 +232,7 @@ test.describe('WP3 Conteo', () => {
     await login(page, adminEmail, adminPassword);
     await page.goto('/admin');
     await expect(page).toHaveURL(/\/admin\/panel\/?$/);
-    await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Admin' })).toHaveClass(/bg-azulejo-strong/);
+    await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Admin' })).toHaveClass(/bg-sol/);
     await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Usuarios' }).click();
     await expect(page).toHaveURL(/\/admin\/usuarios\/?$/);
     await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();

@@ -4,12 +4,15 @@ import { authApi } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { SolanaLogo } from './SolanaLogo';
 
-function segmentClass(isActive: boolean) {
+/** Conteo and Historial are azulejo when active; Admin is sol, so Admin mode is obvious. */
+function segmentClass(isActive: boolean, admin = false) {
   const tone = isActive
-    ? 'bg-azulejo-strong text-sal shadow-card'
-    : 'text-text hover:bg-alpha-teja-7';
+    ? admin
+      ? 'bg-sol border-sol-border text-text shadow-card'
+      : 'bg-azulejo-strong border-azulejo-strong text-sal shadow-card'
+    : 'border-transparent text-text hover:bg-alpha-teja-7';
   // Three segments must fit a 375px phone next to the logo.
-  return `inline-flex items-center justify-center min-h-[var(--target-min)] min-w-[4.5rem] px-4 text-sm font-semibold rounded-xl ${tone}`;
+  return `inline-flex items-center justify-center min-h-[var(--target-min)] min-w-[4.5rem] px-4 text-sm font-semibold rounded-xl border ${tone}`;
 }
 
 /**
@@ -61,7 +64,7 @@ export function AppHeader({ width = 'max-w-6xl' }: { width?: 'max-w-6xl' | 'max-
           >
             Historial
           </NavLink>
-          <NavLink to="/admin" className={() => segmentClass(inAdmin)} data-testid="tab-admin">
+          <NavLink to="/admin" className={() => segmentClass(inAdmin, true)} data-testid="tab-admin">
             Admin
           </NavLink>
         </nav>
