@@ -21,6 +21,9 @@
  *   correction, about 6 En rotura, 4 Casi en el mínimo and 2 Por encima del máximo after the
  *   last count, and one daily email log row per day (only logged, no email sent).
  * - Today: an open count started by the Tienda account, 5 products saved, not sent.
+ * - Real counts closed on or after the demo's first day are set to 'cancelado' (listed in the
+ *   dry run) so they do not interleave with the demo; --remove puts them back to 'cerrado'.
+ *   A real open count is left as it is.
  *
  * Every row is marked: count sessions have notes = 'demo'; their lines, corrections,
  * movements (ref_id) and email rows hang off them; the ids of everything else, and the
@@ -267,7 +270,7 @@ export function dbHost(url) {
 
 /* ------------------------------------------------------------------ reading */
 
-async function readState(db) {
+async function readState(db, now = new Date()) {
   const { rows: products } = await db.query(
     `SELECT p.id, p.name, p.min_stock::float8 AS min, p.max_stock::float8 AS max, p.img_url,
             p.compulsory_days, u.abrev AS unit, COALESCE(u.count_step, 1)::float8 AS step,
@@ -297,6 +300,18 @@ async function readState(db) {
   );
   const { rows: settings } = await db.query(`SELECT notify_emails FROM app_settings WHERE id = 1`);
   const { rows: open } = await db.query(`SELECT id FROM count_sessions WHERE status = 'abierto' LIMIT 1`);
+  // Real counts closed on or after the demo's first day would interleave with it in the Panel.
+  const since = madridAt(addDays(madridDayKey(now), -DAYS), 0, 0);
+  const { rows: real } = await db.query(
+    `SELECT cs.id, cs.status, COALESCE(cs.first_submitted_at, cs.submitted_at, cs.closed_at) AS at,
+            cs.counted_by_name,
+            (SELECT COUNT(*)::int FROM count_lines cl WHERE cl.session_id = cs.id AND cl.reviewed = TRUE) AS products
+     FROM count_sessions cs
+     WHERE cs.status = 'cerrado' AND cs.notes IS DISTINCT FROM $1
+       AND COALESCE(cs.first_submitted_at, cs.submitted_at, cs.closed_at) >= $2
+     ORDER BY 3 ASC`,
+    [DEMO_NOTE, since],
+  );
   return {
     products: products.map((p) => ({
       ...p,
@@ -311,6 +326,7 @@ async function readState(db) {
     adminUser: admin[0] || null,
     recipients: (settings[0]?.notify_emails || []).map((e) => String(e).trim().toLowerCase()).filter(Boolean),
     hasOpenCount: open.length > 0,
+    realSessions: real,
   };
 }
 
@@ -386,8 +402,9 @@ export function buildPlan(state, now = new Date()) {
     return s && s.deliveryDays.length ? s.deliveryDays : PICKUP_DAYS;
   };
 
-  /* Counted days: daily products every day, the others on lunes. */
-  const countedOn = (p, day) => p.daily || isoWeekday(day) === 1;
+  /* Counted days: each product's own compulsory days; lunes when it has none. */
+  const countedOn = (p, day) =>
+    p.compulsoryDays.length ? p.compulsoryDays.includes(isoWeekday(day)) : isoWeekday(day) === 1;
 
   /* Focus events in the last 7 days. */
   const focusDays = days.filter((d) => d > focusFrom);
@@ -667,7 +684,7 @@ async function findPhotos(products, key, { log, fetchImpl = globalThis.fetch }) 
   const out = new Map();
   for (const p of products) {
     if (p.img_url) continue;
-    for (const [query, locale] of [[p.name, 'es-ES'], [p.english, 'en-US']]) {
+    for (const [query, locale] of [[p.english, 'en-US'], [p.name, 'es-ES']]) {
       if (!query) continue;
       try {
         const url = `https://api.pexels.com/v1/search?per_page=1&locale=${locale}&query=${encodeURIComponent(query)}`;
@@ -728,7 +745,14 @@ async function applyPlan(client, plan, state, photos) {
     today: plan.today,
     previous: { products: {}, suppliers: {} },
     created: { employees: [], sessions: [], hechos: [], emails: [] },
+    cancelled: [],
   };
+
+  /* Real counts in the window: cancelled while the demo is applied, restored by --remove. */
+  for (const r of state.realSessions) {
+    await client.query(`UPDATE count_sessions SET status = 'cancelado' WHERE id = $1`, [r.id]);
+    meta.cancelled.push({ id: r.id, status: r.status });
+  }
 
   /* Products: minimum, maximum and photo, keeping the previous values. */
   for (const p of plan.products) {
@@ -927,6 +951,9 @@ async function removeDemo(client, demo) {
        AND NOT EXISTS (SELECT 1 FROM count_corrections c WHERE c.employee_id = e.id)`,
     [meta.created?.employees || []],
   );
+  for (const c of meta.cancelled || []) {
+    await del('count_sessions (restaurados)', `UPDATE count_sessions SET status = $2 WHERE id = $1 AND status = 'cancelado'`, [c.id, c.status || 'cerrado']);
+  }
   let products = 0;
   for (const [id, prev] of Object.entries(meta.previous?.products || {})) {
     const res = await client.query(
@@ -979,6 +1006,7 @@ export async function runDemoSemana(pool, opts = {}) {
     log(`Se borrarán: ${meta.created?.sessions?.length || 0} conteos (con sus líneas, correcciones y movimientos), ` +
       `${meta.created?.emails?.length || 0} filas de email, ${meta.created?.hechos?.length || 0} marcas Hecho, ` +
       `${meta.created?.employees?.length || 0} empleados creados por la demo.`);
+    if (meta.cancelled?.length) log(`Se devolverán a cerrado: ${meta.cancelled.length} conteos reales cancelados por la demo.`);
     log(`Se restaurarán: mínimo, máximo y foto de ${Object.keys(meta.previous?.products || {}).length} productos, ` +
       `y los ajustes de ${Object.keys(meta.previous?.suppliers || {}).length} proveedores.`);
     if (!apply) {
@@ -1008,7 +1036,7 @@ export async function runDemoSemana(pool, opts = {}) {
     return { applied: false, alreadyApplied: true };
   }
 
-  const state = await readState(pool);
+  const state = await readState(pool, now);
   const plan = buildPlan(state, now);
   const linesTotal = plan.sessions.reduce((n, s) => n + s.lines.length, 0) + (state.hasOpenCount ? 0 : plan.openLines.length);
   const name = (id) => plan.products.find((p) => p.id === id)?.name;
@@ -1019,7 +1047,7 @@ export async function runDemoSemana(pool, opts = {}) {
   log(`- products: mínimo y máximo en ${plan.products.length}`);
   log(`- suppliers: ajustes de pedido en ${plan.supplierSettings.length} (sin días de reparto: ${plan.noDays.map((id) => plan.supplierById.get(id).name).join(', ') || 'ninguno'})`);
   log(`- employees: ${EMPLOYEES.filter((n) => !state.employees.some((e) => norm(e.name) === norm(n))).length} nuevos (${EMPLOYEES.join(', ')})`);
-  log(`- count_sessions: ${DAYS} enviados${state.hasOpenCount ? '' : ' y 1 abierto hoy'}`);
+  log(`- count_sessions: ${DAYS} enviados${state.hasOpenCount ? '' : ' y 1 abierto hoy'}; ${state.realSessions.length} reales pasan a cancelado`);
   log(`- count_lines: ${linesTotal}`);
   log(`- count_corrections: ${plan.correction ? 1 : 0}`);
   log(`- stock_movements: hasta ${linesTotal + (plan.correction ? 1 : 0)} (ajustes de conteo)`);
@@ -1037,7 +1065,15 @@ export async function runDemoSemana(pool, opts = {}) {
   for (const h of plan.hechos) {
     log(`Hecho: ${plan.supplierById.get(h.supplierId).name}, entrega el ${h.deliveryDate}${h.rise ? '' : ' (no sube nada)'}.`);
   }
-  if (state.hasOpenCount) log('Ya hay un conteo abierto: no se crea el de hoy.');
+  if (state.realSessions.length) {
+    log(`Conteos reales cerrados desde el ${plan.first} (se cancelan con --apply y vuelven con --remove --apply): ${state.realSessions.length}`);
+    for (const r of state.realSessions) {
+      log(`- ${madridDayKey(r.at)} ${madridTime(r.at)}, ${r.counted_by_name || 'Sin nombre'}, ${r.products} ${r.products === 1 ? 'producto' : 'productos'}`);
+    }
+  } else {
+    log(`Conteos reales cerrados desde el ${plan.first}: ninguno.`);
+  }
+  if (state.hasOpenCount) log('Ya hay un conteo abierto (real): se deja como está y no se crea el de hoy.');
   else log(`Hoy: conteo abierto a las ${madridTime(plan.openStart)} por ${state.shopUser?.full_name || 'Sin nombre'}, ${plan.openLines.length} productos guardados.`);
   if (!state.shopUser) log('ATENCIÓN: no hay cuenta Tienda activa; los conteos quedan sin usuario.');
   log('');

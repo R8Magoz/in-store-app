@@ -23,6 +23,7 @@ async function snapshot() {
   }
   return {
     counts,
+    sessions: await q(`SELECT id, status FROM count_sessions ORDER BY id`),
     products: await q(`SELECT id, min_stock::float8 AS min, max_stock::float8 AS max, img_url FROM products ORDER BY id`),
     suppliers: await q(
       `SELECT id, delivery_days, lead_days, cutoff_time::text AS cutoff, order_method, min_order FROM suppliers ORDER BY id`,
@@ -52,12 +53,29 @@ describe('demo data (scripts/demo-semana.mjs)', () => {
     await insertUser(pool, { email: 'admin-demo@example.com', password: 'ValidPass12', role: 'admin', passwordResetRequired: false, fullName: 'Marc Prueba' });
     const log = () => {};
     const now = new Date();
+
+    // A real count sent an hour ago, inside the demo's window, with an odd Tomate value.
+    const { rows: tomate } = await pool.query(`SELECT id FROM products WHERE name = 'Tomate'`);
+    const sentAt = new Date(now.getTime() - 60 * 60000);
+    const { rows: real } = await pool.query(
+      `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, first_submitted_at, counted_by_name, revision)
+       VALUES ('cerrado', $1, $2, $2, $2, 'Prueba Real', 1) RETURNING id`,
+      [new Date(sentAt.getTime() - 20 * 60000), sentAt],
+    );
+    await pool.query(
+      `INSERT INTO count_lines (session_id, product_id, counted_qty, submitted_qty, reviewed, reviewed_at)
+       VALUES ($1, $2, 999, 999, TRUE, $3)`,
+      [real[0].id, tomate[0].id, sentAt],
+    );
     const start = await snapshot();
 
     // Dry run.
     const dry = await runDemoSemana(pool, { now, log });
     expect(dry.applied).toBe(false);
     expect(dry.plan.sessions).toHaveLength(35);
+    const lines = [];
+    await runDemoSemana(pool, { now, log: (l) => lines.push(l) });
+    expect(lines.some((l) => l.includes('Prueba Real, 1 producto'))).toBe(true);
     expect(await snapshot()).toEqual(start);
 
     // Apply.
@@ -65,7 +83,8 @@ describe('demo data (scripts/demo-semana.mjs)', () => {
     expect(applied.applied).toBe(true);
     expect(applied.photos).toBe(72);
     const after = await snapshot();
-    expect(after.counts.count_sessions).toBe(36);
+    expect(after.counts.count_sessions).toBe(37);
+    expect(after.sessions.find((x) => x.id === real[0].id).status).toBe('cancelado');
     expect(after.counts.count_corrections).toBe(1);
     expect(after.counts.email_log).toBe(7);
     expect(after.counts.supplier_orders_done).toBeGreaterThanOrEqual(2);
@@ -92,6 +111,9 @@ describe('demo data (scripts/demo-semana.mjs)', () => {
     expect(panel.recepcion.some((r) => r.kind === 'sin_subida')).toBe(true);
     expect(panel.recepcion.some((r) => r.kind === 'subida' && r.hechoText.startsWith('Marcado por'))).toBe(true);
     expect(panel.registro.rows.length).toBeGreaterThan(0);
+    // The real count is ignored while the demo is applied.
+    expect(panel.summary.countText).not.toContain('Prueba Real');
+    expect(panel.estado.rows.find((r) => r.name === 'Tomate')?.stock).not.toBe(999);
 
     // A second --apply is refused.
     const again = await runDemoSemana(pool, { apply: true, now, log });
@@ -103,5 +125,8 @@ describe('demo data (scripts/demo-semana.mjs)', () => {
     const removed = await runDemoSemana(pool, { remove: true, apply: true, log });
     expect(removed.removed).toBe(true);
     expect(await snapshot()).toEqual(start);
+    // And the real count is back.
+    const back = await admin.get('/api/panel');
+    expect(back.body.panel.summary.countText).toContain('Prueba Real');
   }, 120000);
 });
