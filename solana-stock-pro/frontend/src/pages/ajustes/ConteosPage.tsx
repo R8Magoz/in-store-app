@@ -1,5 +1,6 @@
 /**
- * Admin, Conteos: two counts a day. The switch, the time each count starts ("a partir de"),
+ * Admin, Conteos: two counts a day. The switch, the time each count starts ("a partir de",
+ * a 24-hour select like Email diario, so no AM or PM whatever the browser's language),
  * the days with two counts and which counts have compulsory products. Layout follows the
  * "Admin, Conteos" artboard (right column of "Revisar y dos conteos").
  */
@@ -10,6 +11,7 @@ import { CompulsoryDaysPicker } from '../../components/CompulsoryDaysPicker';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { Toast } from '../../components/Toast';
+import { TIME_OPTIONS } from '../../lib/emailDiario';
 
 export default function ConteosPage() {
   const [settings, setSettings] = useState<ConteosSettings | null>(null);
@@ -86,25 +88,35 @@ export default function ConteosPage() {
                 <label htmlFor="conteo-mediodia" className="lbl">
                   Conteo de mediodía, a partir de
                 </label>
-                <input
+                <select
                   id="conteo-mediodia"
-                  type="time"
                   className="inp"
                   value={settings.mediodiaDesde}
                   onChange={(e) => update({ mediodiaDesde: e.target.value })}
-                />
+                >
+                  {TIME_OPTIONS.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="space-y-1">
                 <label htmlFor="conteo-noche" className="lbl">
                   Conteo de noche, a partir de
                 </label>
-                <input
+                <select
                   id="conteo-noche"
-                  type="time"
                   className="inp"
                   value={settings.nocheDesde}
                   onChange={(e) => update({ nocheDesde: e.target.value })}
-                />
+                >
+                  {TIME_OPTIONS.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
