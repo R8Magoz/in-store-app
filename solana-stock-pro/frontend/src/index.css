@@ -293,41 +293,29 @@
   }
 
   /*
-   * Conteo card v3 (design "Conteo v3"). One element per piece, placed by grid areas:
-   * - phone: photo, name and Antes on one row (Antes at the right), supplier under the name; the
-   *   controls on their own row; the bar; the "Valor inusual" flag.
-   * - 640px and up: name with Antes right after it and the supplier below, the controls at the
-   *   right of the same row; the bar full width; the flag under it.
+   * Conteo card v3 (design "Conteo v3"), a stack with 12px gaps (no empty rows when a piece is
+   * missing): the top (photo, name with Antes, supplier; then the controls), the bar, the flag.
+   * - phone: Antes at the right of the name row; the controls on their own row under it.
+   * - 640px and up: Antes right after the name; the controls at the right of the same row.
    */
   .count-card {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'id'
-      'controls'
-      'bar'
-      'flag';
-    column-gap: var(--space-3);
-    row-gap: var(--space-3);
-    align-items: center;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .count-card__top {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
   }
 
   .count-card__id {
-    grid-area: id;
     min-width: 0;
   }
 
-  .count-card__controls {
-    grid-area: controls;
-  }
-
-  .count-card__bar {
-    grid-area: bar;
-  }
-
   .count-card__flag {
-    grid-area: flag;
-    justify-self: start;
+    align-self: flex-start;
   }
 
   /* Antes on the name row: pushed to the right on a phone, right after the name from 640px. */
@@ -336,12 +324,14 @@
   }
 
   @media (min-width: 640px) {
-    .count-card {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas:
-        'id controls'
-        'bar bar'
-        'flag flag';
+    .count-card__top {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .count-card__id {
+      flex: 1 1 auto;
     }
 
     .count-card__antes {

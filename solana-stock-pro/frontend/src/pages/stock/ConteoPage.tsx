@@ -684,13 +684,16 @@ export default function ConteoPage() {
           className={cardClass}
           data-testid="conteo-guardado"
         >
-          <div className="flex items-center gap-3">
-            <Thumb product={product} size="w-10 h-10" onOpen={() => setPhotoProduct(product)} />
-            <div className="min-w-0 flex-1">
-              <h3 className="min-w-0 break-words text-base font-bold text-text">{product.name}</h3>
-              <SupplierLine product={product} />
+          {/* A long name keeps its width: the value and Cambiar move under it instead. */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="flex min-w-[12rem] flex-1 items-center gap-3">
+              <Thumb product={product} size="w-10 h-10" onOpen={() => setPhotoProduct(product)} />
+              <div className="min-w-0 flex-1">
+                <h3 className="min-w-0 break-words text-base font-bold text-text">{product.name}</h3>
+                <SupplierLine product={product} />
+              </div>
             </div>
-            <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-3">
+            <div className="ml-auto flex shrink-0 items-center gap-x-3">
               <p className="whitespace-nowrap text-base">
                 {state === 'pending' ? (
                   <span className="inline-flex items-center gap-1 font-semibold text-pending-text">
@@ -720,14 +723,15 @@ export default function ConteoPage() {
     const shown = drafts[product.id] ?? prefillOf(product);
     const typed = drafts[product.id] != null && drafts[product.id].trim() !== '' ? parseQty(drafts[product.id]) : null;
     const antes = product.lastCountedQty != null ? Number(product.lastCountedQty) : null;
-    // With nothing typed, the bar and the flag follow the value shown: Antes.
-    const value: number | null = typed != null ? typed : antes;
+    // With nothing typed, the bar and the flag follow the value shown: Antes. An emptied field has none.
+    const value: number | null = drafts[product.id] != null ? typed : antes;
     const max = product.maxStock ?? null;
     const hasBar = value != null && barGeometry(value, product.minStock, max) != null;
     const flag = value != null && cardValorInusual(value, antes, product.minStock, max);
     return (
       <article key={product.id} data-product-id={product.id} data-name={product.name} className={cardClass}>
         <div className="count-card" data-testid="conteo-tarjeta">
+          <div className="count-card__top">
           <div className="count-card__id flex items-start gap-3">
             <Thumb product={product} size="w-12 h-12" onOpen={() => setPhotoProduct(product)} />
             <div className="min-w-0 flex-1">
@@ -738,7 +742,7 @@ export default function ConteoPage() {
               <SupplierLine product={product} />
             </div>
           </div>
-          <div className="count-card__controls count-controls" data-testid="conteo-controles">
+          <div className="count-controls" data-testid="conteo-controles">
             <NumberStepper
               id={`conteo-${product.id}`}
               label="Ahora"
@@ -780,6 +784,7 @@ export default function ConteoPage() {
             >
               Guardar
             </Button>
+          </div>
           </div>
           {hasBar && value != null ? (
             <div className="count-card__bar">
