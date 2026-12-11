@@ -1089,6 +1089,11 @@ test('design review screenshot set', async ({ page, context }) => {
 
     const firstPending = page.getByTestId('pedido-proveedor').first();
     if (await firstPending.isVisible().catch(() => false)) {
+      await firstPending.scrollIntoViewIfNeeded();
+      await shot(page, '20-control-de-stock', 'pedidos-por-proveedor', {
+        clip: firstPending,
+        note: 'Pedidos por proveedor with an open order: on a phone one row per product (Stock in its colour, mínimo, uso al día; Sugerido in bold on the right), the table from 640px',
+      });
       await context.grantPermissions(['clipboard-read', 'clipboard-write']);
       await firstPending.getByRole('button', { name: 'Copiar tabla' }).click();
       copiarListaSample = await page.evaluate(async () => navigator.clipboard.readText()).catch(() => '');

@@ -136,7 +136,8 @@ test.describe('Proveedor por producto', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día', level: 1 })).toBeVisible({ timeout: 20_000 });
     const card = page.locator(`article[data-product-id="${shortId}"]`);
-    await expect(card.getByTestId('conteo-supplier')).toHaveText(shortSupplier);
+    // Shown with a non-breaking hyphen (U+2011), so "B-Grup" never splits; the stored name keeps "-".
+    await expect(card.getByTestId('conteo-supplier')).toHaveText(shortSupplier.replace('-', '\u2011'));
     await expect(page.locator('body')).not.toContainText('Sin proveedor');
     // "Sin foto" is an Ajustes cue only, for every role.
     await expect(page.locator('body')).not.toContainText('Sin foto');

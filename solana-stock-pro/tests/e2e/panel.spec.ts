@@ -138,7 +138,16 @@ test.describe('Control de stock and Tendencias', () => {
     // On a 375px phone the header (Conteo, Historial, Admin) and the page fit without sideways scroll.
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(block).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), 'Control de stock at 375px').toBeLessThanOrEqual(375);
+    // Pedidos por proveedor on a phone: one row per product, no table to scroll sideways.
+    const row = block.getByTestId('pedido-movil-row').filter({ hasText: productName });
+    await expect(row).toContainText('Stock 3 kg, mínimo 8 kg');
+    await expect(row.getByTestId('pedido-movil-sugerido')).toHaveText('5 kg');
+    await row.scrollIntoViewIfNeeded();
+    const sugerido = await row.getByTestId('pedido-movil-sugerido').boundingBox();
+    expect(sugerido!.x + sugerido!.width, 'Sugerido inside the 375px screen').toBeLessThanOrEqual(375);
+    expect(await block.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(block.locator('.panel-table-wrap')).toBeHidden();
   });
 
   test('the figure cards stay one row of about 64px with 0, 3 and 60 products, at 375px and 1280px', async ({ page }) => {

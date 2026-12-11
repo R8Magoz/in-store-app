@@ -19,6 +19,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Family, PreferredSupplierItem, Product, ProductSupplierLink, Supplier, Unit } from '../../api/client';
+import { supplierDisplay } from '../../lib/supplierName';
 import { catalogueApi, settingsApi, userFacingApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { Button } from '../../components/Button';
@@ -52,7 +53,7 @@ function productMetaParts(p: Product): string[] {
   const parts = [p.unitAbrev || 'Sin unidad', `Mínimo ${withUnit(p.minStock ?? 0)}`];
   if (p.maxStock != null) parts.push(`Máximo ${withUnit(p.maxStock)}`);
   parts.push(compulsoryDaysText(p.compulsoryDays ?? ALL_DAYS));
-  if (p.preferredSupplierName) parts.push(p.preferredSupplierName);
+  if (p.preferredSupplierName) parts.push(supplierDisplay(p.preferredSupplierName));
   return parts;
 }
 
