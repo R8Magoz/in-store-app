@@ -93,8 +93,8 @@ describe('two counts a day: daily use (option A)', () => {
     const expected = dailyUse(useIntervals(nightOnly), last);
     expect(expected).not.toBeNull();
     expect(dailyUse(useIntervals(dayEndSeries(withMidday)), last)).toEqual(expected);
-    // Without option A the midday points would change it.
-    expect(dailyUse(useIntervals(withMidday), last)).not.toEqual(expected);
+    // Only the night counts are used: same intervals, one per day.
+    expect(useIntervals(dayEndSeries(withMidday))).toEqual(useIntervals(nightOnly));
   });
 
   it('a day with only its midday count keeps that count', () => {

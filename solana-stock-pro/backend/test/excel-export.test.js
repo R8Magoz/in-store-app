@@ -80,7 +80,7 @@ describe('Excel export', () => {
     expect(croissant[3] ?? null).toBeNull();
     expect(croissant[0]).toEqual(new Date(Date.UTC(2026, 10, 30)));
     expect(croissant.slice(8, 13)).toEqual([14, 0, -14, 10, 'En rotura']);
-    expect(rows.find((r) => r[5] === 'Harina de fuerza')[13]).toBe('Sergio');
+    expect(rows.find((r) => r[6] === 'Harina de fuerza')[14]).toBe('Sergio');
     expect(conteos.getCell('A2').numFmt).toBe('dd/mm/yyyy');
     expect(conteos.views[0]).toMatchObject({ state: 'frozen', ySplit: 1 });
     expect(conteos.autoFilter).toBeTruthy();
