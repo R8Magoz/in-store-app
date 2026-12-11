@@ -165,7 +165,8 @@ export function AdminLayout() {
                       </NavLink>
                     </li>
                   ))}
-                  <li role="option" className="mt-1 border-t border-border-light pt-1">
+                  {/* Inset 8px left, right and below (pb-1 plus the list's py-1), divider above. */}
+                  <li role="option" className="mt-1 border-t border-border-light px-2 pt-2 pb-1">
                     <button
                       type="button"
                       className="btn-primary flex min-h-[var(--target-min)] w-full items-center justify-center px-3 text-sm font-semibold"
