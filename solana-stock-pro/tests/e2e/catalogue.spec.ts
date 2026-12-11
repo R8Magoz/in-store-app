@@ -41,7 +41,7 @@ test.describe('catalogue via Productos', () => {
   test('admin manages product under Productos; units under Unidades', { tag: '@smoke' }, async ({ page }) => {
     test.setTimeout(90_000);
     await login(page, adminEmail, adminPassword);
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/panel$/);
 
     await page.goto('/ajustes/productos');
     await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible();

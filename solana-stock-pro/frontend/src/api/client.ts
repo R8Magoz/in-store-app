@@ -23,8 +23,6 @@ export type User = {
 
 export type UserRow = User & {
   isActive?: boolean;
-  /** Admin-only: receive low-stock / count emails. Default true. */
-  receivesAlerts?: boolean;
   hasChangedInitialPassword?: boolean;
   createdAt?: string;
 };
@@ -126,7 +124,6 @@ export const usersApi = {
       email?: string;
       role?: string;
       isActive?: boolean;
-      receivesAlerts?: boolean;
     },
   ) => api<{ user: UserRow }>(`/api/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   resetPassword: (id: string, newPassword: string) =>
@@ -259,6 +256,25 @@ export type Supplier = {
   orderNotes?: string | null;
   isActive: boolean;
   productCount?: number;
+  /** ISO weekdays 1 (lunes) to 7 (domingo). */
+  deliveryDays?: number[];
+  /** Antelación: days of notice, 0 to 7. */
+  leadDays?: number;
+  /** Hora límite, "HH:MM". */
+  cutoffTime?: string;
+  orderMethod?: 'portal' | 'email' | 'telefono' | 'whatsapp' | null;
+  orderContact?: string | null;
+  minOrder?: string | null;
+};
+
+/** Per-supplier ordering settings (Ajustes, Proveedores), all optional. */
+export type SupplierOrderSettings = {
+  deliveryDays?: number[];
+  leadDays?: number;
+  cutoffTime?: string;
+  orderMethod?: 'portal' | 'email' | 'telefono' | 'whatsapp' | null;
+  orderContact?: string | null;
+  minOrder?: string | null;
 };
 
 export type ProductSupplierLink = {
@@ -409,7 +425,7 @@ export const catalogueApi = {
     email?: string | null;
     website?: string | null;
     orderNotes?: string | null;
-  }) => api<{ supplier: Supplier }>('/api/suppliers', { method: 'POST', body: JSON.stringify(body) }),
+  } & SupplierOrderSettings) => api<{ supplier: Supplier }>('/api/suppliers', { method: 'POST', body: JSON.stringify(body) }),
   patchSupplier: (
     id: string,
     body: Partial<{
@@ -421,7 +437,7 @@ export const catalogueApi = {
       website: string | null;
       orderNotes: string | null;
       isActive: boolean;
-    }>,
+    } & SupplierOrderSettings>,
   ) => api<{ supplier: Supplier }>(`/api/suppliers/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteSupplier: (id: string) =>
     api<{ supplier: Supplier }>(`/api/suppliers/${id}`, { method: 'DELETE' }),
@@ -539,6 +555,112 @@ export type DailyEmailSnapshot = {
     kind: string;
     reason: string | null;
   };
+};
+
+export type PanelStatus = 'en_rotura' | 'casi_minimo' | 'encima_maximo' | 'ok';
+
+export type PanelFigure = {
+  status: Exclude<PanelStatus, 'ok'>;
+  title: string;
+  count: number;
+  names: string[];
+  more: number;
+  explanation: string;
+};
+
+export type PanelEstadoRow = {
+  productId: string;
+  name: string;
+  status: PanelStatus;
+  statusText: string;
+  stockText: string;
+  minText: string;
+  maxText: string;
+  sinceText: string;
+  supplierName: string;
+  inusual: string | null;
+};
+
+export type PanelHecho = { id: string; doneByName: string; doneAt: string; deliveryDate: string; text?: string };
+
+export type PanelOrderRow = {
+  productId: string;
+  name: string;
+  status: PanelStatus;
+  stockText: string;
+  minText: string;
+  usePerDayText: string | null;
+  countedOn: string | null;
+  sugeridoText: string;
+};
+
+export type PanelSupplierBase = {
+  supplierId: string;
+  name: string;
+  lastHechoText: string | null;
+  deadline: string | null;
+  deadlineText: string | null;
+  howText: string | null;
+};
+
+export type PanelPendingSupplier = PanelSupplierBase & { rows: PanelOrderRow[]; copyText: string };
+export type PanelDoneSupplier = PanelSupplierBase & { hecho: PanelHecho; canUndo: boolean };
+export type PanelIdleSupplier = PanelSupplierBase & { whenText: string };
+
+export type PanelRecepcionRow = {
+  day: string;
+  dayText: string;
+  supplierName: string;
+  kind: 'subida' | 'sin_subida';
+  rises: string[];
+  hechoText: string;
+  warning: boolean;
+};
+
+export type PanelTrendRow = {
+  productId: string;
+  name: string;
+  last7Text: string;
+  prev7Text: string;
+  avg4wText: string;
+  changeText: string;
+  highlight: boolean;
+};
+
+export type PanelRegistroRow = { day: string; dayText: string; sent: boolean; timeText: string; byText: string };
+export type PanelRegistro = { rows: PanelRegistroRow[]; nextBefore: string | null };
+
+export type Panel = {
+  generatedAt: string;
+  warning: { reason: string; text: string } | null;
+  summary: { countText: string; emailText: string | null };
+  figures: PanelFigure[];
+  estado: { rows: PanelEstadoRow[]; correctCount: number };
+  pedidos: {
+    headline: string;
+    pending: PanelPendingSupplier[];
+    done: PanelDoneSupplier[];
+    /** Suppliers with products, Días de reparto and nothing to order. */
+    idle: PanelIdleSupplier[];
+    /** Suppliers with products but no Días de reparto (folded into one line). */
+    sinDias: number;
+    sinProveedor: { enRotura: number };
+  };
+  recepcion: PanelRecepcionRow[];
+  tendencias: PanelTrendRow[];
+  registro: PanelRegistro;
+};
+
+export const panelApi = {
+  get: () => api<{ panel: Panel }>('/api/panel'),
+  registro: (before: string) =>
+    api<{ registro: PanelRegistro }>(`/api/panel/registro?before=${encodeURIComponent(before)}`),
+  hecho: (supplierId: string) =>
+    api<{ hecho: { id: string; deliveryDate: string } }>(`/api/panel/suppliers/${supplierId}/hecho`, {
+      method: 'POST',
+      body: '{}',
+    }),
+  deshacer: (hechoId: string) => api<{ ok: true }>(`/api/panel/hecho/${hechoId}`, { method: 'DELETE' }),
 };
 
 export const dailyEmailApi = {

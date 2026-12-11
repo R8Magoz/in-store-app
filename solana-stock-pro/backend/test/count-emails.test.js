@@ -87,7 +87,7 @@ describe('daily email processing', () => {
 
     const mail = getMockMailbox()[0];
     expect(mail.to).toEqual(['marc@solana.example', 'sergio@solana.example']);
-    expect(mail.subject).toBe('Conteo del jueves 10 de diciembre: 1 en rotura, 1 pedido pendiente');
+    expect(mail.subject).toBe('Conteo del jueves 10 de diciembre: 1 en rotura, 0 pedidos pendientes');
     expect(mail.text).toMatch(/Enviado a las 21:48 por Ana\. 2 productos contados: 1 en rotura y 1 por encima del máximo\./);
     expect(mail.text).toMatch(/En rotura: Harina de fuerza/);
     expect(mail.text).toMatch(/Por encima del máximo: Fresa deshidratada/);
@@ -166,11 +166,19 @@ describe('daily email processing', () => {
     await product('Croissant', 0);
     // A supplier you order from (preferred for an active product) with nothing to order.
     const croissant = (await pool.query(`SELECT id FROM products WHERE name = 'Croissant'`)).rows[0].id;
-    const nomad = await pool.query(`INSERT INTO suppliers (name) VALUES ('Nomad Coffee') RETURNING id`);
+    const nomad = await pool.query(`INSERT INTO suppliers (name, delivery_days) VALUES ('Nomad Coffee', '{1}') RETURNING id`);
     await pool.query(`INSERT INTO suppliers (name) VALUES ('Sin productos')`);
     await pool.query(
       `INSERT INTO product_suppliers (product_id, supplier_id, conversion_to_base, is_preferred) VALUES ($1, $2, 1, TRUE)`,
       [croissant, nomad.rows[0].id],
+    );
+    const asentador = await pool.query(
+      `INSERT INTO suppliers (name, delivery_days, lead_days, cutoff_time, order_method, min_order)
+       VALUES ('Asentador', '{1,2,3,4,5,6,7}', 1, '12:00', 'portal', '60 kg') RETURNING id`,
+    );
+    await pool.query(
+      `INSERT INTO product_suppliers (product_id, supplier_id, conversion_to_base, is_preferred) VALUES ($1, $2, 1, TRUE)`,
+      [harina, asentador.rows[0].id],
     );
     await closedCount([[harina, 4]]);
 
@@ -187,9 +195,19 @@ describe('daily email processing', () => {
     expect(snap.recipients).toEqual(['marc@solana.example']);
     expect(snap.builtAt).toBe(AT_TIME.toISOString());
     expect(snap.html).toMatch(/<table/);
-    expect(snap.text).toMatch(/Próximos: Nomad Coffee, nada que pedir\./);
-    expect(snap.content.suppliers[0].name).toBe('Sin proveedor');
-    expect(snap.content.suppliers[0].lines[0]).toEqual({ product: 'Harina', stock: '4 kg', pedir: '6 kg' });
+    expect(snap.text).toMatch(/Próximos: Nomad Coffee \(domingo 13 antes de las 12:00\), nada que pedir\./);
+    // The Panel's suggestion: no use data yet, so top up to the minimum.
+    expect(snap.content.suppliers).toEqual([
+      {
+        name: 'Asentador',
+        lastHecho: null,
+        deadline: 'Pedir antes del viernes 11 a las 12:00. Entrega el sábado 12.',
+        how: 'Pedido por su portal. Pedido mínimo: 60 kg.',
+        lines: [{ product: 'Harina', stock: '4 kg', pedir: '6 kg' }],
+      },
+    ]);
+    expect(snap.subject).toBe('Conteo del jueves 10 de diciembre: 1 en rotura, 1 pedido pendiente');
+    expect(snap.html).toMatch(/\/panel"/);
 
     const admin = await agentFor('admin', 'snap-admin@example.com');
     const list = await admin.get('/api/settings/daily-email/envios');

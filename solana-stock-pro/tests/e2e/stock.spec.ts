@@ -59,7 +59,7 @@ test.describe('stock ledger e2e', () => {
     test.setTimeout(90_000);
     // Ensure some inicial stock via admin API session
     await login(page, adminEmail, adminPassword);
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/panel$/);
 
     const openRes = await page.request.get('/api/stock/counts/sessions/open');
     const openBody = await openRes.json();

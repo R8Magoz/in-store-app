@@ -1,0 +1,17 @@
+{
+  "description": "One set of cases for the shared stock status rule. backend/test/stock-status-parity.test.js and frontend/src/lib/stockLevel.parity.test.ts both run it, so the two copies of the rule cannot drift apart.",
+  "cases": [
+    { "quantity": 0, "min": 10, "max": 20, "expected": "en_rotura" },
+    { "quantity": 9.9, "min": 10, "max": 20, "expected": "en_rotura" },
+    { "quantity": 10, "min": 10, "max": 20, "expected": "casi_minimo" },
+    { "quantity": 12, "min": 10, "max": 20, "expected": "casi_minimo" },
+    { "quantity": 12.1, "min": 10, "max": 20, "expected": "ok" },
+    { "quantity": 20, "min": 10, "max": 20, "expected": "ok" },
+    { "quantity": 20.1, "min": 10, "max": 20, "expected": "encima_maximo" },
+    { "quantity": 25, "min": 10, "max": null, "expected": "ok" },
+    { "quantity": 0, "min": 0, "max": null, "expected": "ok" },
+    { "quantity": 5, "min": 0, "max": 3, "expected": "encima_maximo" },
+    { "quantity": 1.2, "min": 1, "max": null, "expected": "casi_minimo" },
+    { "quantity": 0.5, "min": 1, "max": 3, "expected": "en_rotura" }
+  ]
+}

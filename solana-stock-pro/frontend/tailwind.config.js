@@ -47,6 +47,11 @@ export default {
           maximo: 'var(--color-status-maximo)',
         },
         flag: 'var(--color-flag)',
+        aviso: {
+          bg: 'var(--color-aviso-bg)',
+          border: 'var(--color-aviso-border)',
+          text: 'var(--color-aviso-text)',
+        },
         'alpha-teja': {
           4: 'var(--alpha-teja-04)',
           7: 'var(--alpha-teja-07)',

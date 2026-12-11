@@ -17,6 +17,7 @@ import notificationRoutes from './routes/notifications.js';
 import ordersRoutes from './routes/orders.js';
 import exportsRoutes from './routes/exports.js';
 import internalRoutes from './routes/internal.js';
+import panelRoutes from './routes/panel.js';
 
 /**
  * Build the Express app (no listen). Used by index.js and tests.
@@ -92,6 +93,7 @@ export function createApp() {
   app.use('/api/employees', employeesRoutes);
   app.use('/api/exports', exportsRoutes);
   app.use('/api/internal', internalRoutes);
+  app.use('/api/panel', panelRoutes);
   app.use('/api', catalogueRoutes);
 
   app.use((err, _req, res, _next) => {

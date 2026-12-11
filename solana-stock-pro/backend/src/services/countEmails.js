@@ -157,7 +157,7 @@ export async function processDueCountEmails(opts = {}) {
       results.push({ sessionId: d.row.id, ok: true, superseded: true });
       continue;
     }
-    const content = await buildCountEmailContent(d.row.id, { correction: d.correction });
+    const content = await buildCountEmailContent(d.row.id, { correction: d.correction, now });
     const rendered = renderCountEmail(content);
     const out = await deliverAndLog({
       to,

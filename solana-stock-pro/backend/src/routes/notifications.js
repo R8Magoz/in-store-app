@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { pool } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireAdmin } from '../middleware/roles.js';
-import { deliverPendingEmails } from '../services/notifications.js';
 
 const router = Router();
 
@@ -21,9 +20,6 @@ function mapRow(row) {
 
 router.get('/', requireAuth, requireAdmin, async (_req, res, next) => {
   try {
-    await deliverPendingEmails().catch((err) => {
-      console.error('No se pudieron enviar las alertas', err);
-    });
     const { rows } = await pool.query(
       `SELECT id, kind, product_id, session_id, title, body, read_at, created_at
        FROM notifications

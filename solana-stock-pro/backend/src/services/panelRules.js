@@ -1,0 +1,320 @@
+/**
+ * Panel rules, as pure functions (no database): next delivery per supplier, daily use from
+ * the counts, the suggested quantity, Recepción, Tendencias de uso, "Así desde" and the
+ * "Conteo sin enviar" warning. All days are Europe/Madrid calendar days "YYYY-MM-DD".
+ */
+import { stockStatus } from './stockLevel.js';
+import {
+  isoWeekdayOfDayKey,
+  madridDayKey,
+  madridWallTimeToUtc,
+  scheduledAtForDay,
+} from './dailyEmailSchedule.js';
+
+export const RESERVE = 0.15;
+export const USE_WINDOW_DAYS = 28;
+export const MIN_USABLE_INTERVALS = 5;
+export const MIN_SAME_WEEKDAY = 3;
+export const STUCK_AFTER_MINUTES = 120;
+export const TREND_MIN_DAYS = 14;
+export const TREND_STABLE = 0.05;
+export const TREND_HIGHLIGHT = 0.15;
+
+/* ------------------------------------------------------------------ days */
+
+export function addDays(dayKey, n) {
+  const [y, m, d] = dayKey.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n, 12)).toISOString().slice(0, 10);
+}
+
+export function dayDiff(fromDay, toDay) {
+  const a = Date.parse(`${fromDay}T12:00:00Z`);
+  const b = Date.parse(`${toDay}T12:00:00Z`);
+  return Math.round((b - a) / 86400000);
+}
+
+export function median(values) {
+  if (!values.length) return null;
+  const s = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
+/* ------------------------------------------------------------------ suppliers */
+
+/**
+ * The next delivery that can still be ordered at `now`.
+ * @param {{ deliveryDays: number[], leadDays: number, cutoffTime: string }} supplier
+ * @returns {{ deliveryDate: string, orderDay: string, deadline: Date } | null} null without delivery days
+ */
+export function nextDelivery(supplier, now) {
+  const days = (supplier.deliveryDays || []).map(Number);
+  if (!days.length) return null;
+  const lead = Number(supplier.leadDays ?? 1);
+  const cutoff = String(supplier.cutoffTime || '12:00').slice(0, 5);
+  const today = madridDayKey(now);
+  for (let i = 0; i <= 21; i += 1) {
+    const deliveryDate = addDays(today, i);
+    if (!days.includes(isoWeekdayOfDayKey(deliveryDate))) continue;
+    const orderDay = addDays(deliveryDate, -lead);
+    const deadline = madridWallTimeToUtc(orderDay, cutoff);
+    if (new Date(now).getTime() <= deadline.getTime()) return { deliveryDate, orderDay, deadline };
+  }
+  return null;
+}
+
+/** The delivery day after `deliveryDate` (no deadline check). */
+export function deliveryAfter(supplier, deliveryDate) {
+  const days = (supplier.deliveryDays || []).map(Number);
+  if (!days.length) return null;
+  for (let i = 1; i <= 7; i += 1) {
+    const d = addDays(deliveryDate, i);
+    if (days.includes(isoWeekdayOfDayKey(d))) return d;
+  }
+  return null;
+}
+
+/** Delivery date stored with "Hecho": the next delivery, or today plus Antelación without days. */
+export function hechoDeliveryDate(supplier, now) {
+  const next = nextDelivery(supplier, now);
+  if (next) return next.deliveryDate;
+  return addDays(madridDayKey(now), Number(supplier.leadDays ?? 1));
+}
+
+/* ------------------------------------------------------------------ daily use */
+
+/**
+ * Consecutive count pairs of one product.
+ * @param {{ day: string, qty: number }[]} series one entry per sent count that saved the product, oldest first
+ * @param {string[]} hechoDates expected delivery dates of "Hecho" orders for the product's supplier
+ * @returns {{ fromDay, toDay, days, use, perDay, skipped: null|'subida'|'hecho'|'mismo_dia' }[]}
+ */
+export function useIntervals(series, hechoDates = []) {
+  const out = [];
+  for (let i = 1; i < series.length; i += 1) {
+    const a = series[i - 1];
+    const b = series[i];
+    const days = dayDiff(a.day, b.day);
+    const use = Number(a.qty) - Number(b.qty);
+    let skipped = null;
+    if (days <= 0) skipped = 'mismo_dia';
+    else if (use < 0) skipped = 'subida';
+    else if (hechoDates.some((h) => h > a.day && h <= b.day)) skipped = 'hecho';
+    out.push({ fromDay: a.day, toDay: b.day, days, use, perDay: days > 0 ? use / days : null, skipped });
+  }
+  return out;
+}
+
+/**
+ * Uso al día over the last 28 days: the median per day of the usable intervals, and the
+ * median per weekday where at least 3 one-day intervals of that weekday are usable.
+ * @returns {{ overall: number, byWeekday: Record<number, number>, intervals: number } | null}
+ *   null with fewer than 5 usable intervals
+ */
+export function dailyUse(intervals, lastDay) {
+  const since = addDays(lastDay, -USE_WINDOW_DAYS);
+  const usable = intervals.filter((iv) => !iv.skipped && iv.toDay > since && iv.toDay <= lastDay);
+  if (usable.length < MIN_USABLE_INTERVALS) return null;
+  const byWd = {};
+  for (const iv of usable) {
+    if (iv.days !== 1) continue;
+    const wd = isoWeekdayOfDayKey(iv.toDay);
+    (byWd[wd] ||= []).push(iv.perDay);
+  }
+  const byWeekday = {};
+  for (const [wd, list] of Object.entries(byWd)) {
+    if (list.length >= MIN_SAME_WEEKDAY) byWeekday[wd] = median(list);
+  }
+  return { overall: median(usable.map((iv) => iv.perDay)), byWeekday, intervals: usable.length };
+}
+
+/** Expected use over the days after `fromDay` up to and including `toDay`. */
+export function useOverDays(daily, fromDay, toDay) {
+  let total = 0;
+  const n = Math.max(1, dayDiff(fromDay, toDay));
+  for (let i = 1; i <= n; i += 1) {
+    const wd = isoWeekdayOfDayKey(addDays(fromDay, i));
+    total += daily.byWeekday[wd] ?? daily.overall;
+  }
+  return { total, days: n };
+}
+
+/* ------------------------------------------------------------------ suggestion */
+
+/**
+ * Suggested order in purchase packs.
+ * need = use until the delivery after next + 15 % reserve, minus stock; never below what
+ * reaches the minimum, never above what would pass the maximum; rounded up to the purchase
+ * multiple, or down when rounding up would pass the maximum. Null when nothing to order.
+ * @param {{ stock: number, min: number, max: number|null, useNeeded: number|null,
+ *           conversion?: number, multiple?: number }} p
+ * @returns {{ packs: number, baseQty: number } | null}
+ */
+export function suggestQuantity({ stock, min, max = null, useNeeded = null, conversion = 1, multiple = 1 }) {
+  const s = Number(stock) || 0;
+  const minimum = Number(min) || 0;
+  const floorNeed = minimum > 0 ? minimum - s : 0;
+  let need = useNeeded != null ? useNeeded * (1 + RESERVE) - s : floorNeed;
+  need = Math.max(need, floorNeed);
+  const cap = max != null && Number.isFinite(Number(max)) ? Number(max) - s : Infinity;
+  need = Math.min(need, cap);
+  if (!(need > 1e-9)) return null;
+  const conv = Math.max(Number.EPSILON, Number(conversion) || 1);
+  const mult = Math.max(Number.EPSILON, Number(multiple) || 1);
+  let packs = Math.ceil(need / conv / mult - 1e-9) * mult;
+  if (packs * conv > cap + 1e-9) {
+    packs = Math.floor(cap / conv / mult + 1e-9) * mult;
+  }
+  packs = Math.round(packs * 1000) / 1000;
+  if (!(packs > 0)) return null;
+  return { packs, baseQty: packs * conv };
+}
+
+/* ------------------------------------------------------------------ statuses */
+
+/** Severity order inside a status: furthest below, closest to the minimum, furthest above. */
+export function severityKey(status, stock, min, max) {
+  const q = Number(stock) || 0;
+  if (status === 'en_rotura') return min > 0 ? q / min : 0;
+  if (status === 'casi_minimo') return min > 0 ? (q - min) / min : 0;
+  if (status === 'encima_maximo') return max > 0 ? -(q - max) / max : 0;
+  return 0;
+}
+
+const STATUS_RANK = { en_rotura: 0, casi_minimo: 1, encima_maximo: 2, ok: 3 };
+
+export function compareBySeverity(a, b) {
+  const r = STATUS_RANK[a.status] - STATUS_RANK[b.status];
+  if (r) return r;
+  const k = severityKey(a.status, a.stock, a.min, a.max) - severityKey(b.status, b.stock, b.min, b.max);
+  if (Math.abs(k) > 1e-12) return k;
+  return String(a.name).localeCompare(String(b.name), 'es');
+}
+
+/**
+ * How long a product has been in its current status.
+ * @param {{ day: string, qty: number }[]} series oldest first
+ * @returns {{ count: number, sinceDay: string } | null}
+ */
+export function statusStreak(series, min, max) {
+  if (!series.length) return null;
+  const current = stockStatus(series[series.length - 1].qty, min, max);
+  let count = 0;
+  let sinceDay = series[series.length - 1].day;
+  for (let i = series.length - 1; i >= 0; i -= 1) {
+    if (stockStatus(series[i].qty, min, max) !== current) break;
+    count += 1;
+    sinceDay = series[i].day;
+  }
+  return { count, sinceDay };
+}
+
+/* ------------------------------------------------------------------ Recepción */
+
+/**
+ * Rows of Recepción for the last `days` days.
+ * @param {{ productId, name, unit, supplierId: string|null, series: { day, qty }[] }[]} products
+ * @param {{ id, supplierId, doneByName, doneAt, deliveryDate }[]} hechos
+ * @param {string[]} countDays days with a sent count, oldest first
+ * @returns {{ day, supplierId, kind: 'subida'|'sin_subida', rises: { productId, name, unit, delta }[], hecho }[]}
+ */
+export function receptionRows(products, hechos, countDays, todayKey, days = 7) {
+  const since = addDays(todayKey, -days);
+  const groups = new Map();
+  for (const p of products) {
+    for (let i = 1; i < p.series.length; i += 1) {
+      const a = p.series[i - 1];
+      const b = p.series[i];
+      if (b.day <= since || b.day > todayKey) continue;
+      const delta = Number(b.qty) - Number(a.qty);
+      if (!(delta > 1e-9)) continue;
+      const key = `${b.day}|${p.supplierId || ''}`;
+      if (!groups.has(key)) {
+        groups.set(key, { day: b.day, fromDay: a.day, supplierId: p.supplierId || null, kind: 'subida', rises: [], hecho: null });
+      }
+      const g = groups.get(key);
+      if (a.day < g.fromDay) g.fromDay = a.day;
+      g.rises.push({ productId: p.productId, name: p.name, unit: p.unit, delta });
+    }
+  }
+  const matched = new Set();
+  for (const g of groups.values()) {
+    g.rises.sort((x, y) => y.delta - x.delta || x.name.localeCompare(y.name, 'es'));
+    if (!g.supplierId) continue;
+    const h = hechos
+      .filter((x) => x.supplierId === g.supplierId && x.deliveryDate > g.fromDay && x.deliveryDate <= g.day)
+      .sort((x, y) => String(y.doneAt).localeCompare(String(x.doneAt)))[0];
+    if (h) {
+      g.hecho = h;
+      matched.add(h.id);
+    }
+  }
+  const rows = [...groups.values()];
+  // "Hecho" with nothing from that supplier risen by the first count on or after its delivery date.
+  for (const h of hechos) {
+    if (matched.has(h.id) || h.deliveryDate > todayKey) continue;
+    const firstCount = countDays.find((d) => d >= h.deliveryDate);
+    if (!firstCount || firstCount <= since) continue;
+    rows.push({ day: firstCount, fromDay: firstCount, supplierId: h.supplierId, kind: 'sin_subida', rises: [], hecho: h });
+  }
+  rows.sort((x, y) => y.day.localeCompare(x.day) || (x.kind === 'sin_subida') - (y.kind === 'sin_subida'));
+  return rows;
+}
+
+/* ------------------------------------------------------------------ Tendencias */
+
+/**
+ * Use per 7 days in rolling, complete 7-day periods ending on `lastDay`.
+ * @returns {{ last7, prev7, avg4w, change, usableDays } | null} null with under 14 usable days
+ */
+export function usageTrend(intervals, lastDay) {
+  const usable = intervals.filter((iv) => !iv.skipped);
+  const period = (from, to) => {
+    let use = 0;
+    let days = 0;
+    for (const iv of usable) {
+      if (iv.toDay > from && iv.toDay <= to) {
+        use += iv.use;
+        days += iv.days;
+      }
+    }
+    return days > 0 ? { perWeek: (use / days) * 7, days } : { perWeek: null, days: 0 };
+  };
+  const p4 = period(addDays(lastDay, -28), lastDay);
+  if (p4.days < TREND_MIN_DAYS) return null;
+  const p1 = period(addDays(lastDay, -7), lastDay);
+  const p2 = period(addDays(lastDay, -14), addDays(lastDay, -7));
+  const change = p1.perWeek != null && p4.perWeek > 0 ? (p1.perWeek - p4.perWeek) / p4.perWeek : null;
+  return { last7: p1.perWeek, prev7: p2.perWeek, avg4w: p4.perWeek, change, usableDays: p4.days };
+}
+
+export function trendLabel(change) {
+  if (change == null) return { text: 'Sin dato', highlight: false };
+  if (Math.abs(change) <= TREND_STABLE) return { text: 'Estable', highlight: false };
+  const pct = Math.round(Math.abs(change) * 100);
+  return { text: `${change > 0 ? 'Sube' : 'Baja'} ${pct} %`, highlight: Math.abs(change) > TREND_HIGHLIGHT };
+}
+
+/* ------------------------------------------------------------------ warning */
+
+/**
+ * "Conteo sin enviar": an open count started on an earlier day, open for more than 2 hours,
+ * or still open at that day's email time.
+ * @param {{ startedAt } | null} open
+ * @param {{ enabled: boolean, times: Record<string, string|null> }} emailSettings
+ * @returns {{ reason: 'otro_dia'|'dos_horas'|'hora_email', minutesOpen: number } | null}
+ */
+export function stuckCountWarning(open, now, emailSettings) {
+  if (!open) return null;
+  const nowMs = new Date(now).getTime();
+  const started = new Date(open.startedAt);
+  const minutesOpen = Math.max(0, Math.floor((nowMs - started.getTime()) / 60000));
+  const today = madridDayKey(now);
+  if (madridDayKey(started) < today) return { reason: 'otro_dia', minutesOpen };
+  if (minutesOpen > STUCK_AFTER_MINUTES) return { reason: 'dos_horas', minutesOpen };
+  if (emailSettings?.enabled) {
+    const at = scheduledAtForDay(emailSettings.times, today);
+    if (at && nowMs >= at.getTime()) return { reason: 'hora_email', minutesOpen };
+  }
+  return null;
+}

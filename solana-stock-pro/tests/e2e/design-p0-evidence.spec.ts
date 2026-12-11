@@ -64,7 +64,7 @@ test.describe('design P0 missing evidence', () => {
     await context.setOffline(false);
   });
 
-  test('Productos edit, proveedor detail, resumen Copiar lista, network error', async ({ page }) => {
+  test('Productos edit, proveedor detail, network error', async ({ page }) => {
     test.setTimeout(120_000);
     await login(page, adminEmail, adminPassword);
 
@@ -168,21 +168,6 @@ test.describe('design P0 missing evidence', () => {
     await expect(page.getByLabel(/^Nombre$/i)).toBeVisible({ timeout: 10_000 });
     await shot(page, '10-proveedor-detail', { width: 375, height: 812 });
     await shot(page, '10-proveedor-detail', { width: 1024, height: 768 });
-
-    // Resumen supplier group + Copiar lista
-    await page.goto('/ajustes/resumen');
-    await expect(page.getByRole('heading', { name: 'Resumen de pedido' })).toBeVisible();
-    const copyBtn = page.getByRole('button', { name: 'Copiar lista' }).first();
-    await expect(copyBtn).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/Saco 25 kg|Registrado|Faltan/i).first()).toBeVisible();
-    await shot(page, '12-resumen-supplier-group', { width: 375, height: 812 });
-    await shot(page, '12-resumen-supplier-group', { width: 1024, height: 768 });
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    await copyBtn.click();
-    await expect(page.getByText('Lista copiada')).toBeVisible();
-    const clip = await page.evaluate(() => navigator.clipboard.readText());
-    fs.mkdirSync(shotsDir, { recursive: true });
-    fs.writeFileSync(path.join(shotsDir, '12-resumen-copiar-lista.txt'), clip || '(empty)');
 
     // Network error Spanish
     await page.route('**/api/exports/**', (route) => route.abort('failed'));

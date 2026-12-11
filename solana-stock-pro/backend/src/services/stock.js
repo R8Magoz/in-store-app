@@ -306,6 +306,7 @@ export async function closeCountSession(sessionId, actorUserId, options = {}) {
          SET counted_by_employee_id = $1,
              counted_by_name = $2,
              submitted_at = now(),
+             first_submitted_at = COALESCE(first_submitted_at, now()),
              email_due_at = now() + interval '15 minutes',
              email_sent_at = NULL,
              revision = revision + 1
@@ -699,6 +700,7 @@ export async function submitCountSession(sessionId, actorUserId, { employeeId })
            counted_by_employee_id = $2,
            counted_by_name = $3,
            submitted_at = now(),
+           first_submitted_at = COALESCE(first_submitted_at, now()),
            email_due_at = now() + interval '15 minutes',
            email_sent_at = NULL,
            revision = revision + 1

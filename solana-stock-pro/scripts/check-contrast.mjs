@@ -89,6 +89,8 @@ const pairDefs = [
   { name: 'Por encima del máximo on harina', fg: 'color-status-maximo', bg: 'color-harina', min: 4.5, role: 'text' },
   { name: 'Valor inusual flag on white', fg: 'color-flag', bg: 'color-sal', min: 4.5, role: 'text' },
   { name: 'Valor inusual flag on harina', fg: 'color-flag', bg: 'color-harina', min: 4.5, role: 'text' },
+  { name: 'Conteo sin enviar warning text on its box', fg: 'color-aviso-text', bg: 'color-aviso-bg', min: 4.5, role: 'text' },
+  { name: 'ink on the warning box', fg: 'color-text', bg: 'color-aviso-bg', min: 4.5, role: 'text' },
   { name: 'sal on azulejo-strong (segment selected)', fg: 'color-sal', bg: 'color-azulejo-strong', min: 4.5, role: 'text' },
   { name: 'teja on harina (forbid text)', fg: 'color-teja', bg: 'color-harina', min: 4.5, role: 'forbid-text' },
   { name: 'oliva on white (forbid text)', fg: 'color-oliva', bg: 'color-sal', min: 4.5, role: 'forbid-text' },

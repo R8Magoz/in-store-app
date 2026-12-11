@@ -89,10 +89,9 @@ test.describe('design review P0', () => {
     await shot(page, '10-proveedores', { width: 375, height: 812 });
     await shot(page, '10-proveedores', { width: 1024, height: 768 });
 
-    await page.goto('/ajustes/resumen');
-    await expect(page.getByRole('heading', { name: 'Resumen de pedido' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Pedido lanzado' })).toHaveCount(0);
-    await shot(page, '12-resumen', { width: 375, height: 812 });
-    await shot(page, '12-resumen', { width: 1024, height: 768 });
+    await page.goto('/panel');
+    await expect(page.getByRole('heading', { name: 'Pedidos por proveedor' })).toBeVisible({ timeout: 15_000 });
+    await shot(page, '12-panel', { width: 375, height: 812 });
+    await shot(page, '12-panel', { width: 1024, height: 768 });
   });
 });
