@@ -115,6 +115,13 @@ jobs:
       - name: Install root dependencies
         run: npm ci
 
+      - name: TEMP regenerate backend lockfile (remove before ready)
+        run: |
+          node -e "const fs=require('fs');const f='backend/package-lock.json';const l=JSON.parse(fs.readFileSync(f));for(const k of Object.keys(l.packages))if(/(^|\/)node_modules\/uuid$/.test(k))delete l.packages[k];fs.writeFileSync(f,JSON.stringify(l,null,2)+'\n')"
+          (cd backend && npm install --package-lock-only --no-audit --no-fund --ignore-scripts)
+          node -e "const p=require('./backend/package-lock.json').packages;for(const k of Object.keys(p))if(/node_modules\/uuid$/.test(k))console.log('LOCK',k,p[k].version)"
+          echo "LOCKTAR-BEGIN"; tar -czf - backend/package.json backend/package-lock.json | base64 -w 76 | sed 's/^/LOCKTAR:/'; echo "LOCKTAR-END"
+
       - name: Install backend dependencies
         run: npm ci
         working-directory: solana-stock-pro/backend
@@ -122,6 +129,38 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
         working-directory: solana-stock-pro/frontend
+
+      - name: TEMP exceljs alerts and code paths (remove before ready)
+        continue-on-error: true
+        run: |
+          cat > /tmp/audit-detail.mjs <<'JS'
+          import { readFileSync } from 'node:fs';
+          const [label, file] = process.argv.slice(2);
+          const r = JSON.parse(readFileSync(file, 'utf8'));
+          console.log(`AUDIT ${label}: ${JSON.stringify(r.metadata?.vulnerabilities || {})}`);
+          for (const [name, x] of Object.entries(r.vulnerabilities || {})) {
+            const fix = typeof x.fixAvailable === 'object' ? `fix ${x.fixAvailable.name}@${x.fixAvailable.version}${x.fixAvailable.isSemVerMajor ? ' (major)' : ''}` : `fix ${x.fixAvailable}`;
+            for (const y of x.via || []) {
+              if (typeof y === 'object') console.log(`AUDIT ${label} ${x.severity} ${name}@${x.range} ADVISORY ${y.url?.split('/').pop()} "${y.title}" vulnerable ${y.range} ${fix}`);
+              else console.log(`AUDIT ${label} ${x.severity} ${name}@${x.range} VIA ${y} ${fix}`);
+            }
+          }
+          JS
+          for dir in . backend; do
+            if [ "$dir" = . ]; then name=root; sub=""; else name=$dir; sub="$dir/"; fi
+            (cd "$dir" && npm audit --package-lock-only --json > "/tmp/audit-branch-$name.json" || true)
+            mkdir -p "/tmp/main-$name"
+            git show "origin/main:solana-stock-pro/${sub}package.json" > "/tmp/main-$name/package.json"
+            git show "origin/main:solana-stock-pro/${sub}package-lock.json" > "/tmp/main-$name/package-lock.json"
+            (cd "/tmp/main-$name" && npm audit --package-lock-only --json > "/tmp/audit-main-$name.json" || true)
+            node /tmp/audit-detail.mjs "main $name" "/tmp/audit-main-$name.json"
+            node /tmp/audit-detail.mjs "branch $name" "/tmp/audit-branch-$name.json"
+          done
+          m=backend/node_modules
+          echo "CODE uuid version: $(node -p "require('./$m/uuid/package.json').version")"
+          grep -rnE "require\(['\"](uuid|unzipper|archiver|jszip|glob|rimraf|tmp)['\"]\)|uuid\.|uuidv|unzip\.|archiver\(|\.glob\(|\.directory\(|\.append\(" $m/exceljs/lib | sed 's/^/CODE /' | head -60
+          grep -rnE "require\(['\"]glob['\"]\)|glob\.sync|glob\(" $m/archiver-utils/*.js $m/archiver/lib/*.js | sed 's/^/CODE /' | head -20
+          node -e "const {v4}=require('./$m/uuid');console.log('CODE uuid v4 via require:', v4())"
 
       - name: Migrate and seed (app DB, not used by tests)
         run: |
