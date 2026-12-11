@@ -404,9 +404,12 @@
     text-overflow: ellipsis;
   }
 
+  /* Guardar grows into the free space; 12px sides so it fits beside the stepper at 375px. */
   .count-controls > .count-controls__save {
     flex: 1 0 auto;
     min-height: 48px;
+    padding-left: var(--space-3);
+    padding-right: var(--space-3);
   }
 
   /* − and + on the Conteo card: 52 by 48, soft azulejo fill, azulejo-strong glyph and border. */
