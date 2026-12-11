@@ -105,14 +105,16 @@ export function EstadoSection({
               <thead>
                 <tr>
                   <th scope="col">Producto</th>
-                  <th scope="col">Proveedor</th>
+                  <th scope="col" className="hidden sm:table-cell">
+                    Proveedor
+                  </th>
                   <th scope="col" className="num">
                     Stock
                   </th>
                   <th scope="col" className="num">
                     Mínimo
                   </th>
-                  <th scope="col" className="num">
+                  <th scope="col" className="num hidden sm:table-cell">
                     Máximo
                   </th>
                 </tr>
@@ -128,18 +130,22 @@ export function EstadoSection({
                     </tr>
                     {g.rows.map((r) => (
                       <tr key={r.productId} className={`panel-edge ${STOCK_LEVEL_EDGE_CLASS[r.status]}`} data-testid="estado-row" data-status={r.status}>
-                        <th scope="row" className="min-w-[9rem] font-semibold text-text">
+                        <th scope="row" className="font-semibold text-text sm:min-w-[9rem]">
                           {r.name}
                           {r.inusual ? (
                             <span className={`ml-2 text-sm font-semibold ${VALOR_INUSUAL_CLASS}`} title={r.inusual}>
                               Valor inusual
                             </span>
                           ) : null}
+                          {/* Below 640px the supplier is a muted line under the name, not a column. */}
+                          <span className="block text-sm font-normal text-text-muted sm:hidden" data-testid="estado-proveedor">
+                            {r.supplierName}
+                          </span>
                         </th>
-                        <td className="whitespace-nowrap text-text">{r.supplierName}</td>
+                        <td className="hidden whitespace-nowrap text-text sm:table-cell">{r.supplierName}</td>
                         <td className={`num font-bold ${STOCK_LEVEL_TEXT_CLASS[r.status]}`}>{r.stockText}</td>
                         <td className="num text-text">{r.minText}</td>
-                        <td className="num text-text">{r.maxText}</td>
+                        <td className="num hidden text-text sm:table-cell">{r.maxText}</td>
                       </tr>
                     ))}
                   </Fragment>
@@ -174,7 +180,8 @@ function PendingBlock({
           <h3 className="text-lg font-semibold text-text">
             {s.name}
             {s.lastHechoText ? (
-              <span className="ml-2 text-sm font-semibold text-flag whitespace-nowrap">{s.lastHechoText}</span>
+              // Its own line, free to wrap, so a long one never widens the page on a phone.
+              <span className="block text-sm font-semibold text-flag">{s.lastHechoText}</span>
             ) : null}
           </h3>
           {s.deadlineText ? <p className="text-base font-semibold text-text">{s.deadlineText}</p> : null}
@@ -318,7 +325,20 @@ export function RecepcionSection({ rows }: { rows: Panel['recepcion'] }) {
         <p className="panel-card__foot">No ha subido nada en los últimos 7 días.</p>
       ) : (
         <>
-          <div className="panel-table-wrap">
+          {/* Phone: one stacked row each, the day and supplier in bold, the sentence under it. */}
+          <ul className="divide-y divide-border-light border-t border-border-light sm:hidden" data-testid="recepcion-lista">
+            {shown.map((r) => (
+              <li key={`${r.day}-${r.supplierName}-${r.kind}`} className="space-y-1 px-4 py-3" data-kind={r.kind}>
+                <p className="text-base font-semibold text-text">
+                  {r.dayText}, {r.supplierName}
+                </p>
+                <p className="text-base text-text">
+                  <span className={`font-semibold ${RECEPCION_WORD_CLASS[r.kind]}`}>{r.word}</span> {r.text}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <div className="panel-table-wrap hidden sm:block">
             <table className="panel-table">
               <thead>
                 <tr>
@@ -385,7 +405,23 @@ export function UsoSection({ rows }: { rows: PanelTrendRow[] }) {
       ) : (
         <>
           {shown.length ? (
-            <div className="panel-table-wrap">
+            <ul className="divide-y divide-border-light border-t border-border-light sm:hidden" data-testid="uso-lista">
+              {shown.map((r) => (
+                <li key={r.productId} className="space-y-1 px-4 py-3">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 font-semibold text-text">{r.name}</span>
+                    <span className="shrink-0 font-bold text-text">{r.changeText}</span>
+                  </div>
+                  <p className="text-sm text-text-muted">
+                    {r.nowText} al día, antes {r.beforeText}
+                  </p>
+                  <UsoBars now={r.nowPerDay} before={r.beforePerDay} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {shown.length ? (
+            <div className="panel-table-wrap hidden sm:block">
               <table className="panel-table">
                 <thead>
                   <tr>
@@ -527,10 +563,7 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                   .filter((r) => r.cells[d.i].entrega || r.cells[d.i].pedir)
                   .map((r) => {
                     const c = r.cells[d.i];
-                    const what = [c.entrega ? 'entrega' : '', c.pedir ? `pedir antes de las ${c.pedir}` : '']
-                      .filter(Boolean)
-                      .join(' y ');
-                    return { name: r.name, what };
+                    return { name: r.name, entrega: c.entrega, pedir: c.pedir };
                   }),
               }))
               .filter((d) => d.items.length)
@@ -540,7 +573,12 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                   <ul className="space-y-1">
                     {d.items.map((it) => (
                       <li key={it.name} className="text-base text-text">
-                        <span className="font-semibold">{it.name}</span>, {it.what}
+                        <span className="font-semibold">{it.name}</span>,{' '}
+                        {it.entrega ? <span className="font-semibold text-status-ok">entrega</span> : null}
+                        {it.entrega && it.pedir ? ' y ' : null}
+                        {it.pedir ? (
+                          <span className="font-semibold text-azulejo-strong">pedir antes de las {it.pedir}</span>
+                        ) : null}
                       </li>
                     ))}
                   </ul>

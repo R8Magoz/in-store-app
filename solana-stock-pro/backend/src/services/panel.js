@@ -381,9 +381,9 @@ function tendencias(data) {
     const trend = usageTrend(useIntervals(series), lastDay);
     if (!trend || trend.change == null) continue;
     const label = trendLabel(trend.change);
-    // Uso al día: the last 7 days against the 4-week average (the same usage rule as the order).
+    // Uso al día: the last 7 days against Antes, the average of the 4 weeks before them.
     const now = trend.last7 != null ? trend.last7 / 7 : null;
-    const before = trend.avg4w / 7;
+    const before = trend.before4w / 7;
     out.push({
       productId: p.id,
       name: p.name,

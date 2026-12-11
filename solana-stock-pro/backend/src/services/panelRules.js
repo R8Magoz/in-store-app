@@ -266,8 +266,10 @@ export function receptionRows(products, hechos, countDays, todayKey, days = 7) {
 /* ------------------------------------------------------------------ Tendencias */
 
 /**
- * Use per 7 days in rolling, complete 7-day periods ending on `lastDay`.
- * @returns {{ last7, prev7, avg4w, change, usableDays } | null} null with under 14 usable days
+ * Use per 7 days in rolling, complete 7-day periods ending on `lastDay`. Antes (`before4w`) is
+ * the average of the 4 weeks before the last 7 days (days 8 to 35 back), so the last 7 days are
+ * never part of what they are compared with; Cambio is the last 7 days against it.
+ * @returns {{ last7, prev7, before4w, change, usableDays } | null} null with under 14 usable days before the last 7
  */
 export function usageTrend(intervals, lastDay) {
   const usable = intervals.filter((iv) => !iv.skipped);
@@ -282,12 +284,12 @@ export function usageTrend(intervals, lastDay) {
     }
     return days > 0 ? { perWeek: (use / days) * 7, days } : { perWeek: null, days: 0 };
   };
-  const p4 = period(addDays(lastDay, -28), lastDay);
-  if (p4.days < TREND_MIN_DAYS) return null;
+  const before = period(addDays(lastDay, -35), addDays(lastDay, -7));
+  if (before.days < TREND_MIN_DAYS) return null;
   const p1 = period(addDays(lastDay, -7), lastDay);
   const p2 = period(addDays(lastDay, -14), addDays(lastDay, -7));
-  const change = p1.perWeek != null && p4.perWeek > 0 ? (p1.perWeek - p4.perWeek) / p4.perWeek : null;
-  return { last7: p1.perWeek, prev7: p2.perWeek, avg4w: p4.perWeek, change, usableDays: p4.days };
+  const change = p1.perWeek != null && before.perWeek > 0 ? (p1.perWeek - before.perWeek) / before.perWeek : null;
+  return { last7: p1.perWeek, prev7: p2.perWeek, before4w: before.perWeek, change, usableDays: before.days };
 }
 
 export function trendLabel(change) {

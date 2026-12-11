@@ -89,6 +89,18 @@ test.describe('Control de stock and Tendencias', () => {
       await page.goto(old);
       await expect(page).toHaveURL(/\/admin\/control$/);
     }
+
+    // On a 375px phone neither page scrolls sideways.
+    await page.setViewportSize({ width: 375, height: 812 });
+    for (const [path, heading] of [
+      ['/admin/control', 'Control de stock'],
+      ['/admin/tendencias', 'Tendencias'],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole('heading', { name: path.endsWith('control') ? 'Recepción' : 'Registro de conteos' })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} at 375px`).toBeLessThanOrEqual(375);
+    }
   });
 
 

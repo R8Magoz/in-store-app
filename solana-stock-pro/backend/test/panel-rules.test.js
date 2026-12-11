@@ -200,18 +200,30 @@ describe('Recepción', () => {
 });
 
 describe('Tendencias de uso', () => {
-  it('compares the last 7 days with the 4-week average; within 5 % is Estable', () => {
-    // 21 days at 2 a day, then 7 days at 3 a day.
+  it('compares the last 7 days with the average of the 4 weeks before them; within 5 % is Estable', () => {
+    // 28 days at 2 a day, then 7 days at 3 a day: Antes covers only the 28 days at 2.
     const qty = [1000];
-    for (let i = 0; i < 28; i += 1) qty.push(qty[qty.length - 1] - (i < 21 ? 2 : 3));
-    const s = series('2026-11-12', qty);
+    for (let i = 0; i < 35; i += 1) qty.push(qty[qty.length - 1] - (i < 28 ? 2 : 3));
+    const s = series('2026-11-05', qty);
     const t = usageTrend(useIntervals(s), s[s.length - 1].day);
     expect(t.last7).toBe(21);
     expect(t.prev7).toBe(14);
-    expect(t.avg4w).toBeCloseTo(15.75);
-    expect(trendLabel(t.change)).toEqual({ text: 'Sube 33 %', highlight: true });
+    expect(t.before4w).toBe(14);
+    expect(t.usableDays).toBe(28);
+    expect(trendLabel(t.change)).toEqual({ text: 'Sube 50 %', highlight: true });
     expect(trendLabel(0.04)).toEqual({ text: 'Estable', highlight: false });
     expect(trendLabel(-0.09)).toEqual({ text: 'Baja 9 %', highlight: false });
+  });
+
+  it('the last 7 days never count in Antes', () => {
+    // 28 days at 2 a day, then 7 days at 10 a day: Antes stays at 14 a week.
+    const qty = [2000];
+    for (let i = 0; i < 35; i += 1) qty.push(qty[qty.length - 1] - (i < 28 ? 2 : 10));
+    const s = series('2026-11-05', qty);
+    const t = usageTrend(useIntervals(s), s[s.length - 1].day);
+    expect(t.before4w).toBe(14);
+    expect(t.last7).toBe(70);
+    expect(trendLabel(t.change).text).toBe('Sube 400 %');
   });
 
   it('needs at least 14 usable days', () => {
