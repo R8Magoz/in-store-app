@@ -72,8 +72,8 @@ test.describe('nav shell', () => {
     await page.locator('#encargado-email').fill(adminEmail);
     await page.locator('#encargado-clave').fill(adminPassword);
     await page.getByRole('button', { name: 'Entrar como encargado' }).click();
-    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
-    await expect(page.getByRole('heading', { name: 'Panel', level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/control\/?$/);
+    await expect(page.getByRole('heading', { name: 'Control de stock', level: 1 })).toBeVisible();
     await expect(tabs.getByRole('link', { name: 'Admin' })).toHaveClass(/bg-sol/);
     await expect(page.getByText(/^Modo encargado: .+, (\d+ min|expira ya)$/)).toBeVisible();
   });
@@ -85,7 +85,7 @@ test.describe('nav shell', () => {
     await page.locator('#encargado-email').fill(adminEmail);
     await page.locator('#encargado-clave').fill(adminPassword);
     await page.getByRole('button', { name: 'Entrar como encargado' }).click();
-    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
+    await expect(page).toHaveURL(/\/admin\/control\/?$/);
     await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Usuarios' }).click();
     await expect(page).toHaveURL(/\/admin\/usuarios\/?$/);
     await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();
@@ -102,21 +102,21 @@ test.describe('nav shell', () => {
   test('admins land on Conteo and the Admin tab opens the Panel; old routes redirect', async ({ page }) => {
     await login(page, adminEmail, adminPassword);
     await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Admin' }).click();
-    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
-    await expect(page.getByRole('heading', { name: 'Panel', level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/control\/?$/);
+    await expect(page.getByRole('heading', { name: 'Control de stock', level: 1 })).toBeVisible();
     const menu = page.getByRole('navigation', { name: 'Admin' });
     const labels = await menu.getByRole('link').allTextContents();
     expect(labels).toEqual([
-      'Panel', 'Productos', 'Unidades y familias', 'Empleados', 'Proveedores',
+      'Control de stock', 'Tendencias', 'Productos', 'Unidades y familias', 'Empleados', 'Proveedores',
       'Usuarios', 'Email diario', 'Exportar a Excel', 'Contraseña',
     ]);
     await expect(menu.getByRole('button', { name: 'Cerrar sesión', exact: true })).toBeVisible();
     await page.goto('/admin/usuarios');
     await expect(page).toHaveURL(/\/admin\/usuarios\/?$/);
     await page.goto('/panel');
-    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
+    await expect(page).toHaveURL(/\/admin\/control\/?$/);
     await page.goto('/ajustes');
-    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
+    await expect(page).toHaveURL(/\/admin\/control\/?$/);
   });
 
   test('/recetas redirects to conteo', async ({ page }) => {

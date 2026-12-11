@@ -576,7 +576,6 @@ export type PanelEstadoRow = {
   stockText: string;
   minText: string;
   maxText: string;
-  sinceText: string;
   supplierName: string;
   inusual: string | null;
 };
@@ -608,23 +607,36 @@ export type PanelDoneSupplier = PanelSupplierBase & { hecho: PanelHecho; canUndo
 export type PanelIdleSupplier = PanelSupplierBase & { whenText: string };
 
 export type PanelRecepcionRow = {
+  /** Entrega: the expected delivery day of the Hecho, or the count that saw the rise. */
   day: string;
   dayText: string;
   supplierName: string;
-  kind: 'subida' | 'sin_subida';
-  rises: string[];
-  hechoText: string;
-  warning: boolean;
+  kind: 'recibido' | 'no_ha_llegado' | 'sin_pedido';
+  /** The coloured word that starts the sentence: "Recibido.", "No ha llegado.", "Sin pedido marcado." */
+  word: string;
+  text: string;
 };
 
 export type PanelTrendRow = {
   productId: string;
   name: string;
-  last7Text: string;
-  prev7Text: string;
-  avg4wText: string;
+  nowPerDay: number | null;
+  beforePerDay: number;
+  nowText: string;
+  beforeText: string;
+  change: number;
   changeText: string;
-  highlight: boolean;
+  /** Change of 10 % or more: shown before "Ver todos". */
+  shown: boolean;
+};
+
+export type PanelCalendarCell = { day: string; entrega: boolean; pedir: string | null };
+
+export type PanelCalendario = {
+  weekText: string;
+  days: { day: string; short: string; long: string }[];
+  rows: { supplierId: string; name: string; howText: string; cells: PanelCalendarCell[] }[];
+  sinDias: number;
 };
 
 export type PanelRegistroRow = { day: string; dayText: string; sent: boolean; timeText: string; byText: string };
@@ -635,7 +647,7 @@ export type Panel = {
   warning: { reason: string; text: string } | null;
   summary: { countText: string; emailText: string | null };
   figures: PanelFigure[];
-  estado: { rows: PanelEstadoRow[]; correctCount: number };
+  estado: { rows: PanelEstadoRow[]; correctCount: number; footText: string | null };
   pedidos: {
     headline: string;
     pending: PanelPendingSupplier[];
@@ -648,6 +660,7 @@ export type Panel = {
   };
   recepcion: PanelRecepcionRow[];
   tendencias: PanelTrendRow[];
+  calendario: PanelCalendario;
   registro: PanelRegistro;
 };
 

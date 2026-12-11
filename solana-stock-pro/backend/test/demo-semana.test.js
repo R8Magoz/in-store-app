@@ -108,8 +108,10 @@ describe('demo data (scripts/demo-semana.mjs)', () => {
     const rows = panel.pedidos.pending.flatMap((s) => s.rows);
     expect(rows.some((r) => r.usePerDayText && r.stock >= r.min)).toBe(true);
     expect(panel.tendencias.length).toBeGreaterThan(0);
-    expect(panel.recepcion.some((r) => r.kind === 'sin_subida')).toBe(true);
-    expect(panel.recepcion.some((r) => r.kind === 'subida' && r.hechoText.startsWith('Marcado por'))).toBe(true);
+    expect(panel.recepcion.some((r) => r.kind === 'no_ha_llegado' && r.word === 'No ha llegado.')).toBe(true);
+    expect(panel.recepcion.some((r) => r.kind === 'recibido' && r.text.startsWith('Pedido marcado por'))).toBe(true);
+    expect(panel.calendario.sinDias).toBeGreaterThanOrEqual(2);
+    expect(panel.calendario.rows.length).toBeGreaterThan(0);
     expect(panel.registro.rows.length).toBeGreaterThan(0);
     // The real count is ignored while the demo is applied.
     expect(panel.summary.countText).not.toContain('Prueba Real');

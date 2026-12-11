@@ -118,7 +118,7 @@ export default function EmailDiarioPage() {
           <section className="card flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-lg font-semibold text-text">Enviar el email diario</h2>
-              <p className="text-sm text-text-muted">Si lo desactivas, no se envía nada, pero el panel sigue igual.</p>
+              <p className="text-sm text-text-muted">Si lo desactivas, no se envía nada, pero Control de stock sigue igual.</p>
             </div>
             <label className="flex items-center gap-3 min-h-[var(--target-min)] cursor-pointer">
               <span className="text-base font-semibold text-text">{settings.enabled ? 'Activado' : 'Desactivado'}</span>

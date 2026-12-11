@@ -8,13 +8,15 @@ import { STOCK_STATUS_LABELS, isValorInusual, stockStatus } from './stockLevel.j
 import { madridDayKey } from './dailyEmailSchedule.js';
 import { loadDailyEmailSettings } from './countEmails.js';
 import {
+  TREND_SHOWN,
   addDays,
+  calendarWeekStart,
   compareBySeverity,
   dailyUse,
   deliveryAfter,
   nextDelivery,
+  orderCalendar,
   receptionRows,
-  statusStreak,
   stuckCountWarning,
   suggestQuantity,
   trendLabel,
@@ -33,12 +35,16 @@ import {
   formatPurchase,
   hechoCollapsedLine,
   howToOrderLine,
+  howToOrderShort,
   lastHechoLine,
   madridDay,
   madridTime,
   plural,
   purchaseUnit,
+  recepcionLine,
   shortDayLabel,
+  weekRangeText,
+  weekdayShort,
   withUnit,
 } from './panelText.js';
 
@@ -299,11 +305,6 @@ function productStates(data, today) {
     const last = series[series.length - 1];
     if (!last) continue;
     const status = stockStatus(last.qty, p.min, p.max);
-    const streak = statusStreak(series, p.min, p.max);
-    let since;
-    if (streak.count >= 2 && streak.count <= 3) since = `${streak.count} conteos seguidos`;
-    else if (streak.sinceDay === today) since = 'Hoy';
-    else since = `Desde el ${dayLabel(streak.sinceDay)}`;
     let inusual = null;
     if (lastSession && last.sessionId === lastSession.id && series.length >= 2) {
       const prev = series[series.length - 2];
@@ -323,7 +324,6 @@ function productStates(data, today) {
       // Estado shows an empty cell when there is no minimum or maximum.
       minText: p.min > 0 ? withUnit(p.min, p.unit) : '',
       maxText: p.max != null ? withUnit(p.max, p.unit) : '',
-      sinceText: since,
       supplierName: p.supplierId ? supplierName.get(p.supplierId) || 'Sin proveedor' : 'Sin proveedor',
       inusual,
     });
@@ -354,22 +354,21 @@ function recepcion(data, today) {
     series: data.seriesByProduct.get(p.id) || [],
   }));
   const countDays = [...new Set(data.sessions.map((s) => s.day))];
-  return receptionRows(products, data.hechos, countDays, today).map((r) => {
-    const hechoText = r.hecho
-      ? r.kind === 'sin_subida'
-        ? `Marcado por ${r.hecho.doneByName} el ${dayLabel(madridDay(r.hecho.doneAt))}, entrega esperada el ${dayLabel(r.hecho.deliveryDate)}`
-        : `Marcado por ${r.hecho.doneByName} el ${dayLabel(madridDay(r.hecho.doneAt))}`
-      : 'Nadie marcó Hecho';
-    return {
-      day: r.day,
-      dayText: dayLabelCap(r.day),
-      supplierName: r.supplierId ? supplierName.get(r.supplierId) || 'Sin proveedor' : 'Sin proveedor',
-      kind: r.kind,
-      rises: r.rises.map((x) => `${x.name} +${withUnit(x.delta, x.unit)}`),
-      hechoText,
-      warning: r.kind === 'sin_subida',
-    };
-  });
+  // Entrega: the expected delivery day of the Hecho, or the count that saw the rise. Newest first.
+  return receptionRows(products, data.hechos, countDays, today)
+    .map((r) => {
+      const line = recepcionLine(r);
+      const day = r.hecho ? r.hecho.deliveryDate : r.day;
+      return {
+        day,
+        dayText: dayLabelCap(day),
+        supplierName: r.supplierId ? supplierName.get(r.supplierId) || 'Sin proveedor' : 'Sin proveedor',
+        kind: line.kind,
+        word: line.word,
+        text: line.text,
+      };
+    })
+    .sort((a, b) => b.day.localeCompare(a.day) || a.supplierName.localeCompare(b.supplierName, 'es'));
 }
 
 function tendencias(data) {
@@ -382,19 +381,43 @@ function tendencias(data) {
     const trend = usageTrend(useIntervals(series), lastDay);
     if (!trend || trend.change == null) continue;
     const label = trendLabel(trend.change);
+    // Uso al día: the last 7 days against the 4-week average (the same usage rule as the order).
+    const now = trend.last7 != null ? trend.last7 / 7 : null;
+    const before = trend.avg4w / 7;
     out.push({
       productId: p.id,
       name: p.name,
-      last7Text: trend.last7 != null ? withUnit(Math.round(trend.last7 * 10) / 10, p.unit) : 'Sin dato',
-      prev7Text: trend.prev7 != null ? withUnit(Math.round(trend.prev7 * 10) / 10, p.unit) : 'Sin dato',
-      avg4wText: withUnit(Math.round(trend.avg4w * 10) / 10, p.unit),
+      nowPerDay: now,
+      beforePerDay: before,
+      nowText: now != null ? withUnit(Math.round(now * 10) / 10, p.unit) : 'Sin dato',
+      beforeText: withUnit(Math.round(before * 10) / 10, p.unit),
       change: trend.change,
       changeText: label.text,
-      highlight: label.highlight,
+      shown: Math.abs(trend.change) >= TREND_SHOWN - 1e-9,
     });
   }
   out.sort((a, b) => Math.abs(b.change) - Math.abs(a.change) || a.name.localeCompare(b.name, 'es'));
   return out;
+}
+
+function calendario(data, today) {
+  const withProducts = new Set(data.products.map((p) => p.supplierId).filter(Boolean));
+  const weekStart = calendarWeekStart(today);
+  const cal = orderCalendar(
+    data.suppliers.filter((s) => withProducts.has(s.id)),
+    weekStart,
+  );
+  return {
+    weekText: weekRangeText(cal.days[0], cal.days[6]),
+    days: cal.days.map((d) => ({ day: d, short: weekdayShort(d), long: dayLabelCap(d) })),
+    rows: cal.rows.map((r) => ({
+      supplierId: r.supplierId,
+      name: r.name,
+      howText: howToOrderShort(r.supplier),
+      cells: r.cells,
+    })),
+    sinDias: cal.sinDias,
+  };
 }
 
 /** Registro: one row per day, newest first, from `beforeDay` (exclusive) backwards. */
@@ -519,7 +542,11 @@ export async function buildPanel({ now = new Date() } = {}) {
     warning,
     summary,
     figures: figures(states),
-    estado: { rows: states, correctCount: states.filter((s) => s.status === 'ok').length },
+    estado: {
+      rows: states,
+      correctCount: states.filter((s) => s.status === 'ok').length,
+      footText: last ? `Según el último conteo, ${dayLabel(last.day)} a las ${madridTime(last.sentAt)}.` : null,
+    },
     pedidos: {
       headline: pendingCount
         ? `${plural(pendingCount, 'pendiente', 'pendientes')}${first ? `, el primero antes del ${first.deadlineShort.replace(' antes de las ', ' a las ')}` : ''}`
@@ -528,6 +555,7 @@ export async function buildPanel({ now = new Date() } = {}) {
     },
     recepcion: recepcion(data, today),
     tendencias: tendencias(data),
+    calendario: calendario(data, today),
     registro,
   };
 }

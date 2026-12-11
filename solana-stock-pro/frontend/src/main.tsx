@@ -4,7 +4,8 @@ import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } fr
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import ChangePasswordPage from './pages/ChangePasswordPage';
 import LoginPage from './pages/LoginPage';
-import PanelPage from './pages/panel/PanelPage';
+import ControlPage from './pages/panel/ControlPage';
+import TendenciasPage from './pages/panel/TendenciasPage';
 import UsuariosPage from './pages/admin/UsuariosPage';
 import DirectorioPage from './pages/admin/DirectorioPage';
 import BrandKitPage from './pages/dev/BrandKitPage';
@@ -132,7 +133,7 @@ const router = createBrowserRouter([
                 element: <StoreLayout />,
                 children: [
                   { index: true, element: <ConteoPage /> },
-                  { path: 'panel', element: <Navigate to="/admin/panel" replace /> },
+                  { path: 'panel', element: <Navigate to="/admin/control" replace /> },
                   { path: 'conteo/revisar', element: <ConteoRevisarPage /> },
                   { path: 'historial', element: <CountHistoryPage /> },
                   { path: 'recetas', element: <Navigate to="/" replace /> },
@@ -147,14 +148,17 @@ const router = createBrowserRouter([
                   {
                     element: <RequireAdmin />,
                     children: [
-                      { path: 'panel', element: <PanelPage /> },
+                      { path: 'control', element: <ControlPage /> },
+                      { path: 'tendencias', element: <TendenciasPage /> },
+                      // The old Panel is now Control de stock (and Tendencias).
+                      { path: 'panel', element: <Navigate to="/admin/control" replace /> },
                       { path: 'productos', element: <ProductosAjustesPage /> },
                       { path: 'unidades', element: <UnidadesPage /> },
                       { path: 'empleados', element: <EmpleadosPage /> },
                       { path: 'usuarios', element: <UsuariosPage /> },
                       { path: 'proveedores', element: <DirectorioPage /> },
-                      // Resumen de pedido is the Panel's Pedidos por proveedor.
-                      { path: 'resumen', element: <Navigate to="/admin/panel" replace /> },
+                      // Resumen de pedido is Control de stock's Pedidos por proveedor.
+                      { path: 'resumen', element: <Navigate to="/admin/control" replace /> },
                       { path: 'email-diario', element: <EmailDiarioPage /> },
                       { path: 'exportar', element: <ExportarPage /> },
                       { path: 'clave', element: <ClaveTabletPage /> },
@@ -167,10 +171,10 @@ const router = createBrowserRouter([
                       { path: 'catalogo', element: <Navigate to="/admin/productos" replace /> },
                       { path: 'tienda', element: <Navigate to="/admin" replace /> },
                       // Legacy Oficina routes.
-                      { path: 'planificar', element: <Navigate to="/admin/panel" replace /> },
+                      { path: 'planificar', element: <Navigate to="/admin/control" replace /> },
                       { path: 'directorio', element: <Navigate to="/admin/proveedores" replace /> },
                       { path: 'ajustes', element: <Navigate to="/admin" replace /> },
-                      { path: 'log-pedidos', element: <Navigate to="/admin/panel" replace /> },
+                      { path: 'log-pedidos', element: <Navigate to="/admin/control" replace /> },
                     ],
                   },
                   { path: 'log-conteos', element: <Navigate to="/historial" replace /> },

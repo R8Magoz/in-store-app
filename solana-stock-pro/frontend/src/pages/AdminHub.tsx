@@ -8,7 +8,7 @@ import { Field } from '../components/Field';
 
 /**
  * Admin tab: the Tienda account gets the Modo encargado form (admin email and password);
- * once elevated, and for admin accounts straight away, it opens the Panel.
+ * once elevated, and for admin accounts straight away, it opens Control de stock.
  */
 export default function AdminHub() {
   const { user, setUser } = useAuth();
@@ -19,7 +19,7 @@ export default function AdminHub() {
   const [elevateBusy, setElevateBusy] = useState(false);
 
   if (officeAccess) {
-    return <Navigate to="/admin/panel" replace />;
+    return <Navigate to="/admin/control" replace />;
   }
 
   async function onElevate(e: FormEvent) {

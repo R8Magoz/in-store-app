@@ -45,7 +45,7 @@ test.describe('No prices on Productos, Proveedores and the Panel', () => {
     await expectNoPrices(page);
 
     // Resumen de pedido is now the Panel's Pedidos por proveedor.
-    await page.goto('/admin/panel');
+    await page.goto('/admin/control');
     await expect(page.getByRole('heading', { name: 'Pedidos por proveedor' })).toBeVisible({ timeout: 20_000 });
     await expectNoPrices(page);
   });

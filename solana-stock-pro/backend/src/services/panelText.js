@@ -150,3 +150,46 @@ export function firstThree(names) {
 export function plural(n, one, many) {
   return `${n} ${n === 1 ? one : many}`;
 }
+
+/** "Lun 14" for the Calendario's columns. */
+export function weekdayShort(dayKey) {
+  const s = dayLabelCap(dayKey);
+  const [name, d] = s.split(' ');
+  return `${name.slice(0, 3)} ${d}`;
+}
+
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/** "Semana del 14 al 20 de diciembre", or "Semana del 28 de diciembre al 3 de enero". */
+export function weekRangeText(fromDay, toDay) {
+  const [, m1, d1] = fromDay.split('-').map(Number);
+  const [, m2, d2] = toDay.split('-').map(Number);
+  return m1 === m2
+    ? `Semana del ${d1} al ${d2} de ${MONTHS[m2 - 1]}`
+    : `Semana del ${d1} de ${MONTHS[m1 - 1]} al ${d2} de ${MONTHS[m2 - 1]}`;
+}
+
+/** Cómo se pide, in one or two words: "WhatsApp", "Portal", "Email", "Teléfono", or "Sin dato". */
+export function howToOrderShort(supplier) {
+  const words = { portal: 'Portal', email: 'Email', telefono: 'Teléfono', whatsapp: 'WhatsApp' };
+  return words[supplier?.orderMethod] || 'Sin dato';
+}
+
+/**
+ * Recepción: one sentence per row, starting with a coloured word.
+ * - Recibido: Hecho was marked and stock rose.
+ * - No ha llegado: Hecho was marked but nothing rose by the delivery count.
+ * - Sin pedido marcado: stock rose with no Hecho.
+ * @param {{ kind: 'subida'|'sin_subida', rises: { name, unit, delta }[], hecho: { doneByName, doneAt } | null }} row
+ */
+export function recepcionLine(row) {
+  const list = row.rises.map((x) => `${x.name} ${withUnit(x.delta, x.unit)}`).join(', ');
+  const marked = row.hecho
+    ? `Pedido marcado por ${row.hecho.doneByName || 'Sin nombre'} el ${dayLabel(madridDay(row.hecho.doneAt))}`
+    : '';
+  if (row.kind === 'sin_subida') {
+    return { kind: 'no_ha_llegado', word: 'No ha llegado.', text: `${marked}, pero en el conteo no ha subido nada.` };
+  }
+  if (row.hecho) return { kind: 'recibido', word: 'Recibido.', text: `${marked}. Ha subido: ${list}.` };
+  return { kind: 'sin_pedido', word: 'Sin pedido marcado.', text: `Ha subido: ${list}. Nadie pulsó Hecho para este proveedor.` };
+}

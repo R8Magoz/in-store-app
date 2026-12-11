@@ -91,7 +91,8 @@ describe('daily email processing', () => {
     expect(mail.text).toMatch(/Enviado a las 21:48 por Ana\. 2 productos contados: 1 en rotura y 1 por encima del máximo\./);
     expect(mail.text).toMatch(/En rotura: Harina de fuerza/);
     expect(mail.text).toMatch(/Por encima del máximo: Fresa deshidratada/);
-    expect(mail.html).toMatch(/Abrir el panel/);
+    expect(mail.html).toMatch(/Abrir Control de stock/);
+    expect(mail.html).toContain('/admin/control');
 
     expect((await processDueCountEmails({ now: AT_TIME })).processed).toBe(0);
     expect(getMockMailbox()).toHaveLength(1);

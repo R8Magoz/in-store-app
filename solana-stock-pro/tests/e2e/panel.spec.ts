@@ -17,9 +17,9 @@ async function login(page: Page) {
   await page.locator('input[type="email"]').fill(adminEmail);
   await page.locator('input[type="password"]').fill(adminPassword);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  // Everyone lands on Conteo; the Panel is Admin's first page.
+  // Everyone lands on Conteo; Control de stock is Admin's first page.
   await expect(page).toHaveURL(/\/$/);
-  await page.goto('/admin/panel');
+  await page.goto('/admin/control');
 }
 
 /** A supplier delivering every day with one product below its minimum in a sent count. */
@@ -57,7 +57,41 @@ async function plantSupplierWithShortage(stamp: number) {
   return { productName: `Tomate panel ${stamp}`, supplierName: `Asentador panel ${stamp}` };
 }
 
-test.describe('Panel', () => {
+test.describe('Control de stock and Tendencias', () => {
+  test('the Admin landing is Control de stock, Tendencias opens from the menu, old Panel routes redirect', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await login(page);
+    await page.goto('/');
+    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Admin' }).click();
+    await expect(page).toHaveURL(/\/admin\/control$/);
+    await expect(page.getByRole('heading', { name: 'Control de stock', level: 1 })).toBeVisible({ timeout: 20_000 });
+    const nav = page.getByRole('navigation', { name: 'Admin' });
+    await expect(nav.getByRole('link')).toHaveText([
+      'Control de stock', 'Tendencias', 'Productos', 'Unidades y familias', 'Empleados', 'Proveedores',
+      'Usuarios', 'Email diario', 'Exportar a Excel', 'Contraseña',
+    ]);
+    // Estado de los productos sits right under the figures: its table starts inside 1280 by 800.
+    const estado = page.getByRole('heading', { name: 'Estado de los productos' });
+    await expect(estado).toBeVisible();
+    expect((await estado.boundingBox())!.y).toBeLessThan(800);
+    await expect(page.getByRole('heading', { name: 'Recepción' })).toBeAttached();
+
+    await nav.getByRole('link', { name: 'Tendencias' }).click();
+    await expect(page).toHaveURL(/\/admin\/tendencias$/);
+    await expect(page.getByRole('heading', { name: 'Tendencias', level: 1 })).toBeVisible();
+    await expect(page.getByText('Para planificar: cómo cambia el uso y cuándo se pide a cada proveedor.')).toBeVisible();
+    for (const name of ['Uso en los últimos 7 días', 'Calendario de pedidos', 'Registro de conteos']) {
+      await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
+    }
+
+    for (const old of ['/admin/panel', '/panel']) {
+      await page.goto(old);
+      await expect(page).toHaveURL(/\/admin\/control$/);
+    }
+  });
+
+
   test('Hecho collapses the supplier and its products are not suggested again; Deshacer restores it', async ({ page }) => {
     test.setTimeout(90_000);
     const { productName, supplierName } = await plantSupplierWithShortage(Date.now());
@@ -95,7 +129,7 @@ test.describe('Panel', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   });
 
-  test('the figure cards keep one size with 0, 3 and 60 products, at 375px and 1280px', async ({ page }) => {
+  test('the figure cards stay one row of about 64px with 0, 3 and 60 products, at 375px and 1280px', async ({ page }) => {
     for (const width of [375, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       const heights: number[] = [];
@@ -103,15 +137,14 @@ test.describe('Panel', () => {
         await page.goto(`/dev/panel-cifras?n=${n}`);
         const cards = page.locator('[data-testid^="figure-"][aria-pressed]');
         await expect(cards).toHaveCount(3);
-        for (const box of await cards.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) {
-          heights.push(Math.round(box));
-        }
-        const names = page.getByTestId('figure-en_rotura').getByTestId('figure-names');
-        if (n === 0) await expect(names).toHaveText('Ninguno');
-        if (n === 3) await expect(names).not.toContainText('más');
-        if (n === 60) await expect(names).toContainText('y 57 más');
+        const boxes = await cards.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+        // One row: the three cards share their top edge.
+        expect(new Set(boxes.map((b) => Math.round(b.top))).size).toBe(1);
+        for (const box of boxes) heights.push(Math.round(box.height));
+        await expect(page.getByTestId('figure-en_rotura').getByTestId('figure-count')).toHaveText(String(n));
       }
       expect(new Set(heights).size, `${width}px heights ${heights.join(', ')}`).toBe(1);
+      if (width === 1280) expect(heights[0]).toBeLessThanOrEqual(72);
     }
   });
 });
