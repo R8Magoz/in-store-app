@@ -194,13 +194,13 @@ export default function ConteoRevisarPage() {
   }
 
   return (
-    <div className="space-y-4 max-w-2xl pb-28">
+    <div className="space-y-6 max-w-2xl pb-28">
       <div>
         <Link to="/" className="inline-flex items-center gap-1.5 min-h-[var(--target-min)] text-base font-semibold text-link">
           <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
           Volver al conteo
         </Link>
-        <h1 className="text-2xl text-text mt-2">Revisar y enviar</h1>
+        <h1 className="text-2xl text-text">Revisar y enviar</h1>
         <p className="text-base text-text-muted mt-1">
           {summary.counted === 1 ? '1 obligatorio registrado' : `${summary.counted} obligatorios registrados`}
           {', '}
@@ -217,7 +217,7 @@ export default function ConteoRevisarPage() {
       ) : null}
 
       <fieldset className="space-y-2 border-0 p-0 m-0">
-        <legend className="text-lg font-semibold text-text mb-1">¿Quién ha hecho el conteo?</legend>
+        <legend className="text-lg font-semibold text-text">¿Quién ha hecho el conteo?</legend>
         {employees.length === 0 ? (
           <p className="text-base text-text-muted">No hay empleados activos. Añádelos en Admin, Empleados.</p>
         ) : (

@@ -14,6 +14,7 @@ import ExcelJS from 'exceljs';
 import { pool } from '../db.js';
 import {
   STOCK_STATUS_COLOURS,
+  STOCK_STATUS_LABELS,
   VALOR_INUSUAL_COLOUR,
   isValorInusual,
   stockStatus,
@@ -31,11 +32,12 @@ const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 's
 
 export const SHEET_NAMES = ['Resumen', 'Conteos', 'Por producto', 'Incidencias'];
 
+/** The status words, from the one shared rule (services/stockLevel.js). */
 export const STATUS_TEXT = {
-  ok: 'Correcto',
-  casi_minimo: 'Casi en el mínimo',
-  en_rotura: 'En rotura',
-  encima_maximo: 'Por encima del máximo',
+  ok: STOCK_STATUS_LABELS.ok,
+  casi_minimo: STOCK_STATUS_LABELS.casi_minimo,
+  en_rotura: STOCK_STATUS_LABELS.en_rotura,
+  encima_maximo: STOCK_STATUS_LABELS.encima_maximo,
   inusual: 'Valor inusual',
 };
 

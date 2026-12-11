@@ -101,7 +101,7 @@ export default function EmailDiarioPage() {
   }
 
   return (
-    <div className="space-y-4 max-w-3xl">
+    <div className="space-y-6 max-w-3xl">
       <div>
         <h1 className="text-2xl text-text">Email diario</h1>
         <p className="text-base text-text-muted mt-1">

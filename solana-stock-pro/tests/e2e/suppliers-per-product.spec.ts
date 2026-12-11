@@ -153,13 +153,18 @@ test.describe('Proveedor por producto', () => {
         nameEllipsis: getComputedStyle(name).textOverflow === 'ellipsis',
         supplierHeight: sup.getBoundingClientRect().height,
         supplierLine: lh,
+        supplierClipped: sup.scrollWidth > sup.clientWidth + 1,
+        supplierEllipsis: getComputedStyle(sup).textOverflow === 'ellipsis',
         supplierBelowName: sup.getBoundingClientRect().top >= name.getBoundingClientRect().bottom - 1,
       };
     });
     expect(m.nameClipped).toBe(false);
     expect(m.nameEllipsis).toBe(false);
     expect(m.supplierBelowName).toBe(true);
-    expect(m.supplierHeight).toBeLessThanOrEqual(m.supplierLine + 1);
+    // A long supplier wraps to a second line, like the name: never cut with an ellipsis.
+    expect(m.supplierClipped).toBe(false);
+    expect(m.supplierEllipsis).toBe(false);
+    expect(m.supplierHeight).toBeGreaterThan(m.supplierLine * 1.5);
   });
 
   test('Tienda sees no admin cues on Conteo', async ({ page }) => {

@@ -93,6 +93,23 @@ describe('Excel export', () => {
     expect(incRows).toContainEqual(['Croissant', 'Valor inusual', 'De 14 a 0 ud entre dos conteos seguidos']);
   });
 
+  it('"Correcto" in its colour (#2F6B3F) in Conteos; no "OK" anywhere', async () => {
+    const d = data('2026-11-30', '2026-11-30', '2026-11-23');
+    d.products.find((p) => p.id === 't').max = 50; // Tomate 40 is then between the band and the maximum.
+    const wb = await roundTrip(d);
+    const conteos = wb.getWorksheet('Conteos');
+    const estadoCol = headers(conteos).indexOf('Estado') + 1;
+    const row = conteos.getRows(2, conteos.rowCount - 1).find((r) => r.getCell(6).value === 'Tomate');
+    expect(row.getCell(estadoCol).value).toBe('Correcto');
+    expect(row.getCell(estadoCol).font?.color?.argb).toBe('FF2F6B3F');
+    // Por producto holds values only; Incidencias lists only what needs attention. No sheet says "OK".
+    const inc = wb.getWorksheet('Incidencias').getSheetValues().slice(2).map((r) => r[3]);
+    expect(inc).not.toContain('Correcto');
+    for (const ws of wb.worksheets) {
+      ws.eachRow((r) => r.eachCell((c) => expect(c.value, `${ws.name} ${c.address}`).not.toBe('OK')));
+    }
+  });
+
   it('7 days: one column per day', async () => {
     const wb = await roundTrip(data('2026-11-24', '2026-11-30'));
     expect(headers(wb.getWorksheet('Por producto'))).toEqual([

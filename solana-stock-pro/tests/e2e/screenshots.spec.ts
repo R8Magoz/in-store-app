@@ -225,14 +225,36 @@ test('design review screenshot set', async ({ page, context }) => {
     gaps.push('02-conteo opcionales-abiertos: no optional row found');
   }
 
-  // Card with Antes, Mínimo and the bar (Harina has a prior closed count)
+  // Card v2 with Antes, the bar (Mín. and Máx. ticks) and the status (Harina has a prior closed count)
   const harina = page.locator('article[data-name="Harina de fuerza"]');
   if (await harina.count()) {
     await harina.scrollIntoViewIfNeeded();
     await shot(page, '02-conteo', 'pending-ultimo-bar', {
-      note: 'Card: Antes and Mínimo pairs, bar in the status colour with "En rotura" as plain text, field labelled Ahora',
+      note: 'Card v2, nothing entered: the bar follows Antes, the status under it ("En rotura, faltan ...")',
       fullPage: false,
     });
+    // Typing moves the bar: card v2 with a value in Ahora, phone, tablet and laptop.
+    await harina.locator('input[inputmode="decimal"]').fill('12,5');
+    await expect(harina.getByTestId('conteo-estado')).toBeVisible();
+    await shot(page, '02-conteo', 'tarjeta-v2', {
+      clip: harina,
+      note: 'Card v2 with a value in Ahora: name and controls on one row (own row on phones), bar with Mín. and Máx., Antes and the status under it',
+    });
+    if (!onlyPrefixes.length || onlyPrefixes.some((pre) => '02-conteo'.startsWith(pre))) {
+      // The task asks for the tablet as well for Conteo only.
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await harina.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(150);
+      const file = '02-conteo--tarjeta-v2--tablet-p.png';
+      await harina.screenshot({ path: path.join(outDir, file) });
+      indexLines.push(`| \`${file}\` | Card v2 at 768px (tablet portrait) |`);
+      const fileTop = '02-conteo--top--tablet-p.png';
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: path.join(outDir, fileTop), fullPage: false });
+      indexLines.push(`| \`${fileTop}\` | Conteo at 768px (tablet portrait), first screen |`);
+      await page.setViewportSize({ width: 1280, height: 800 });
+    }
+    await harina.locator('input[inputmode="decimal"]').fill('');
   } else {
     gaps.push('02-conteo pending-ultimo-bar: Harina de fuerza card not found');
   }

@@ -10,14 +10,9 @@ import { Dialog } from '../../components/Dialog';
 import { NumberStepper } from '../../components/NumberStepper';
 import { ProductThumb } from '../../components/ProductThumb';
 import { StockBar } from '../../components/StockBar';
-import {
-  STOCK_LEVEL_LABEL,
-  STOCK_LEVEL_TEXT_CLASS,
-  VALOR_INUSUAL_CLASS,
-  isValorInusual,
-  stockLevel,
-} from '../../lib/stockLevel';
-import { CountFigures } from './CountFigures';
+import { STOCK_LEVEL_TEXT_CLASS, VALOR_INUSUAL_CLASS, isValorInusual } from '../../lib/stockLevel';
+import { barGeometry, statusText } from '../../lib/stockBar';
+import { CountFigures, qtyWithUnit } from './CountFigures';
 import {
   dequeueSave,
   enqueueSave,
@@ -75,18 +70,34 @@ function sameLocalDay(iso?: string | null) {
   return madridDayKey(iso) === madridDayKey();
 }
 
-/** Preferred supplier on its own faint line; it may truncate, the name above never does. */
+/** Preferred supplier under the name, 13px muted; a long one wraps to more lines, like the name. */
 function SupplierLine({ product }: { product: StockProduct }) {
   if (!product.preferredSupplierName) return null;
   return (
-    <p className="truncate text-sm text-text-faint" data-testid="conteo-supplier">
+    <p className="break-words text-[13px] text-text-muted" data-testid="conteo-supplier">
       {product.preferredSupplierName}
     </p>
   );
 }
 
-/** Stock bar plus the status of the value as plain coloured text (shared rule, lib/stockLevel.ts). */
-function BarWithState({
+/** "Antes 3 kg": the last counted value, or "Sin dato". */
+function AntesInline({ product, unit }: { product: StockProduct; unit: string }) {
+  return (
+    <p className="whitespace-nowrap text-base text-text-muted">
+      Antes{' '}
+      <span className="font-semibold text-text tabular-nums" data-testid="conteo-antes">
+        {product.lastCountedQty != null ? qtyWithUnit(Number(product.lastCountedQty), unit) : 'Sin dato'}
+      </span>
+    </p>
+  );
+}
+
+/**
+ * The live bar (full width) and, under it, the status in its colour: "En rotura, faltan 2,5 kg",
+ * "Casi en el mínimo", "Correcto", "Por encima del máximo, sobran 3 kg" (lib/stockBar.ts), plus
+ * the "Valor inusual" flag for a value entered now.
+ */
+function BarStatus({
   product,
   unit,
   value,
@@ -100,28 +111,30 @@ function BarWithState({
 }) {
   const max = product.maxStock ?? null;
   const flag = entered && value != null && isValorInusual(value, product.lastCountedQty);
-  const hasBar = value != null && (product.minStock > 0 || max != null);
-  if (!hasBar && !flag) return null;
-  const level = value != null ? stockLevel(value, product.minStock, max) : 'ok';
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      {hasBar ? (
-        <div className="w-full max-w-xs">
-          <StockBar actual={value} minimo={product.minStock} maximo={max} unidad={unit} />
+  const hasBar = value != null && barGeometry(value, product.minStock, max) != null;
+  const st = hasBar && value != null ? statusText(value, product.minStock, max, (n) => qtyWithUnit(n, unit)) : null;
+  return {
+    bar: hasBar ? <StockBar actual={value} minimo={product.minStock} maximo={max} fmt={fmtQty} /> : null,
+    status:
+      st || flag ? (
+        <div className="flex flex-wrap items-baseline justify-end gap-x-3 gap-y-1">
+          {flag ? (
+            <p className={`text-base font-semibold ${VALOR_INUSUAL_CLASS}`} data-testid="conteo-inusual">
+              Valor inusual
+            </p>
+          ) : null}
+          {st ? (
+            <p
+              className={`whitespace-nowrap text-base font-semibold ${STOCK_LEVEL_TEXT_CLASS[st.level]}`}
+              data-testid="conteo-estado"
+              data-level={st.level}
+            >
+              {st.text}
+            </p>
+          ) : null}
         </div>
-      ) : null}
-      {level !== 'ok' ? (
-        <p className={`text-sm font-semibold ${STOCK_LEVEL_TEXT_CLASS[level]}`} data-testid="conteo-estado">
-          {STOCK_LEVEL_LABEL[level]}
-        </p>
-      ) : null}
-      {flag ? (
-        <p className={`text-sm font-semibold ${VALOR_INUSUAL_CLASS}`} data-testid="conteo-inusual">
-          Valor inusual
-        </p>
-      ) : null}
-    </div>
-  );
+      ) : null,
+  };
 }
 
 export default function ConteoPage() {
@@ -754,7 +767,15 @@ export default function ConteoPage() {
                             Editar
                           </button>
                         </div>
-                        <BarWithState product={product} unit={unit} value={registered} entered />
+                        {(() => {
+                          const bs = BarStatus({ product, unit, value: registered, entered: true });
+                          return (
+                            <>
+                              {bs.bar}
+                              {bs.status}
+                            </>
+                          );
+                        })()}
                       </div>
                     ) : (
                       (() => {
@@ -768,87 +789,97 @@ export default function ConteoPage() {
                               : null;
                         return (
                       <div className="space-y-3">
-                        <div className="flex items-start gap-3">
-                          {product.imgUrl ? (
-                            <button
-                              type="button"
-                              className="shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-teja relative self-start"
-                              onClick={() => setPhotoProduct(product)}
-                              aria-label={`Ver foto de ${product.name}`}
-                            >
-                              <ProductThumb
-                                name={product.name}
-                                imgUrl={product.imgUrl}
-                                colorToken={product.familyColorToken}
-                                sizeClass="w-12 h-12"
-                                textClass="text-lg"
-                              />
-                            </button>
-                          ) : (
-                            // No photo: a plain letter tile, nothing to open and no "Sin foto" cue on Conteo.
-                            <span className="shrink-0 self-start" aria-hidden="true">
-                              <ProductThumb
-                                name={product.name}
-                                colorToken={product.familyColorToken}
-                                sizeClass="w-12 h-12"
-                                textClass="text-lg"
-                              />
-                            </span>
-                          )}
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex items-start justify-between gap-3">
-                              <h2 className={`min-w-0 break-words text-base font-semibold leading-tight ${nameClass}`}>
-                                {product.name}
-                              </h2>
-                              {optional ? <span className="shrink-0 text-sm text-text-muted">Opcional</span> : null}
+                        {(() => {
+                          const bs = BarStatus({ product, unit, value: barActual, entered: typed != null });
+                          return (
+                        <div className="count-card" data-testid="conteo-tarjeta">
+                          <div className="count-card__id flex items-center gap-3">
+                            {product.imgUrl ? (
+                              <button
+                                type="button"
+                                className="shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-teja relative"
+                                onClick={() => setPhotoProduct(product)}
+                                aria-label={`Ver foto de ${product.name}`}
+                              >
+                                <ProductThumb
+                                  name={product.name}
+                                  imgUrl={product.imgUrl}
+                                  colorToken={product.familyColorToken}
+                                  sizeClass="w-12 h-12"
+                                  textClass="text-lg"
+                                />
+                              </button>
+                            ) : (
+                              // No photo: a plain letter tile, nothing to open and no "Sin foto" cue on Conteo.
+                              <span className="shrink-0" aria-hidden="true">
+                                <ProductThumb
+                                  name={product.name}
+                                  colorToken={product.familyColorToken}
+                                  sizeClass="w-12 h-12"
+                                  textClass="text-lg"
+                                />
+                              </span>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-baseline gap-x-3">
+                                <h2 className={`min-w-0 break-words text-[17px] font-bold leading-tight ${nameClass}`}>
+                                  {product.name}
+                                </h2>
+                                {optional ? <span className="text-sm text-text-muted">Opcional</span> : null}
+                              </div>
+                              <SupplierLine product={product} />
                             </div>
-                            <SupplierLine product={product} />
-                            <CountFigures product={product} unit={unit} />
                           </div>
+                          <div className="count-card__antes">
+                            <AntesInline product={product} unit={unit} />
+                          </div>
+                          <div className="count-card__controls count-controls" data-testid="conteo-controles">
+                            <NumberStepper
+                              id={`conteo-${product.id}`}
+                              label="Ahora"
+                              labelClassName="count-controls__label"
+                              stepLabelMinus="Restar"
+                              stepLabelPlus="Sumar"
+                              value={draft}
+                              unit={unit}
+                              disabled={!session || savingId === product.id}
+                              error={errors[product.id]}
+                              onChange={(v) => {
+                                setDrafts((prev) => ({ ...prev, [product.id]: v }));
+                                // Don't flag a lone "-" while typing; validate on blur/Guardar.
+                                if (v.trim() === '-' || v.trim() === '') {
+                                  setFieldError(product.id, null);
+                                }
+                                setSaveErrors((prev) => {
+                                  const next = { ...prev };
+                                  delete next[product.id];
+                                  return next;
+                                });
+                              }}
+                              onBlur={() => {
+                                const raw = drafts[product.id] ?? '';
+                                if (raw.trim() === '' || raw.trim() === '-') {
+                                  setFieldError(product.id, null);
+                                  return;
+                                }
+                                setFieldError(product.id, validateDraft(raw));
+                              }}
+                              onStep={(d) => onStep(product, d)}
+                            />
+                            <Button
+                              className="count-controls__save"
+                              onClick={() => void guardar(product)}
+                              disabled={!session || savingId === product.id}
+                              loading={savingId === product.id}
+                            >
+                              Guardar
+                            </Button>
+                          </div>
+                          {bs.bar ? <div className="count-card__bar">{bs.bar}</div> : null}
+                          {bs.status ? <div className="count-card__status">{bs.status}</div> : null}
                         </div>
-                        <BarWithState product={product} unit={unit} value={barActual} entered={typed != null} />
-                        <div className="count-controls" data-testid="conteo-controles">
-                          <NumberStepper
-                            id={`conteo-${product.id}`}
-                            label="Ahora"
-                            labelClassName="block text-[13px] text-text-muted"
-                            stepLabelMinus="Restar"
-                            stepLabelPlus="Sumar"
-                            value={draft}
-                            unit={unit}
-                            disabled={!session || savingId === product.id}
-                            error={errors[product.id]}
-                            onChange={(v) => {
-                              setDrafts((prev) => ({ ...prev, [product.id]: v }));
-                              // Don't flag a lone "-" while typing; validate on blur/Guardar.
-                              if (v.trim() === '-' || v.trim() === '') {
-                                setFieldError(product.id, null);
-                              }
-                              setSaveErrors((prev) => {
-                                const next = { ...prev };
-                                delete next[product.id];
-                                return next;
-                              });
-                            }}
-                            onBlur={() => {
-                              const raw = drafts[product.id] ?? '';
-                              if (raw.trim() === '' || raw.trim() === '-') {
-                                setFieldError(product.id, null);
-                                return;
-                              }
-                              setFieldError(product.id, validateDraft(raw));
-                            }}
-                            onStep={(d) => onStep(product, d)}
-                          />
-                          <Button
-                            className="count-controls__save !px-2.5 !text-sm"
-                            onClick={() => void guardar(product)}
-                            disabled={!session || savingId === product.id}
-                            loading={savingId === product.id}
-                          >
-                            Guardar
-                          </Button>
-                        </div>
+                          );
+                        })()}
                         {state === 'error' && saveErrors[product.id] ? (
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="text-sm text-rejected-text" role="alert">
@@ -868,7 +899,7 @@ export default function ConteoPage() {
   };
 
   return (
-    <div className={`space-y-4 ${session ? 'conteo-bar-pad' : 'pb-6'}`}>
+    <div className={`space-y-6 ${session ? 'conteo-bar-pad' : 'pb-6'}`}>
       <div>
         <h1 className="text-2xl text-text">
           {isOldSession && session ? `Conteo del ${fechaCorta(session.startedAt)}` : 'Conteo del día'}
@@ -935,6 +966,8 @@ export default function ConteoPage() {
 
       {groups.length === 0 && <p className="card text-base text-text-muted">No hay productos para contar hoy.</p>}
 
+      {groups.length > 0 ? (
+      <div className="space-y-3" data-testid="conteo-familias">
       {groups.map((group) => {
         const closedGroup = collapsed[group.id] === true;
         const compulsoryTotal = group.compulsory.length;
@@ -1013,6 +1046,8 @@ export default function ConteoPage() {
           </section>
         );
       })}
+      </div>
+      ) : null}
 
       {session ? (
         <div className="conteo-bar fixed inset-x-0 bottom-0 z-20 border-t border-border bg-sal" data-conteo-bar>

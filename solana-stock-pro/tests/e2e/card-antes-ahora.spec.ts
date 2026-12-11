@@ -73,7 +73,7 @@ async function expectNoPills(scope: Locator) {
 }
 
 test.describe('Tarjeta de Conteo: Antes y Ahora', () => {
-  test('Antes, Ahora and Mínimo as pairs; Sin dato; no Mínimo without one; no hoy or ayer; no pills', async ({ page }) => {
+  test('Antes and Ahora; the minimum on the bar; Sin dato; no bar without a minimum; no hoy or ayer; no pills', async ({ page }) => {
     test.setTimeout(120_000);
     await login(page);
     const stamp = Date.now();
@@ -103,21 +103,23 @@ test.describe('Tarjeta de Conteo: Antes y Ahora', () => {
 
       const a = page.locator(`article[data-product-id="${conMinimo}"]`);
       await a.scrollIntoViewIfNeeded();
-      await expect(a.getByText('Antes', { exact: true })).toBeVisible();
-      await expect(a.getByTestId('conteo-antes')).toHaveText('8 kg');
-      await expect(a.getByTestId('conteo-minimo')).toHaveText('10 kg');
+      // Card v2: "Antes 8 kg" (name row on phones, under the bar from 640px); the minimum is a bar tick.
+      await expect(a.getByTestId('conteo-antes').locator('xpath=..')).toHaveText('Antes 8 kg');
+      await expect(a.getByTestId('stock-bar-min')).toHaveText('Mín. 10');
       await expect(a.getByRole('textbox', { name: 'Ahora' })).toBeVisible();
-      await expect(a.locator('label', { hasText: 'Ahora' })).toBeVisible();
+      // "Ahora" is shown over the field from 640px; on a phone it stays for screen readers only.
+      if (width >= 640) await expect(a.locator('label', { hasText: 'Ahora' })).toBeVisible();
       // Nothing entered yet: the state follows Antes (8 below 10).
-      await expect(a.getByTestId('conteo-estado')).toHaveText('En rotura');
+      await expect(a.getByTestId('conteo-estado')).toHaveText('En rotura, faltan 2 kg');
       await expect(a).not.toContainText(/\b(hoy|ayer)\b/i);
       await expect(a).not.toContainText('·');
       await expectNoPills(a);
 
       const b = page.locator(`article[data-product-id="${sinMinimo}"]`);
       await expect(b.getByTestId('conteo-antes')).toHaveText('Sin dato');
-      await expect(b.getByTestId('conteo-minimo')).toHaveCount(0);
-      await expect(b.getByText('Mínimo', { exact: true })).toHaveCount(0);
+      // No minimum and no maximum: no bar and no status.
+      await expect(b.getByTestId('stock-bar')).toHaveCount(0);
+      await expect(b.getByTestId('conteo-estado')).toHaveCount(0);
       await expect(b).not.toContainText(/\b(hoy|ayer)\b/i);
     }
 

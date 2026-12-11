@@ -272,7 +272,7 @@ export default function StockPage({ basePath }: Props) {
                     </span>
                   </span>
                 </span>
-                <StockBar actual={p.quantity} minimo={p.minStock} maximo={p.maxStock} unidad={p.unitAbrev || ''} />
+                <StockBar actual={p.quantity} minimo={p.minStock} maximo={p.maxStock} />
               </button>
             </li>
           );

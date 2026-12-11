@@ -114,6 +114,9 @@ describe('demo data (scripts/demo-semana.mjs)', () => {
     // The real count is ignored while the demo is applied.
     expect(panel.summary.countText).not.toContain('Prueba Real');
     expect(panel.estado.rows.find((r) => r.name === 'Tomate')?.stock).not.toBe(999);
+    // Correct products read "Correcto", the same word as the Conteo card.
+    expect(panel.estado.rows.filter((r) => r.status === 'ok').every((r) => r.statusText === 'Correcto')).toBe(true);
+    expect(panel.estado.rows.some((r) => r.status === 'ok')).toBe(true);
 
     // A second --apply is refused.
     const again = await runDemoSemana(pool, { apply: true, now, log });
