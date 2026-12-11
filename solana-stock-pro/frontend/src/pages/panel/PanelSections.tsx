@@ -541,7 +541,7 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
       </p>
     ) : null;
   return (
-    <PanelCard id="calendario-title" title="Calendario de pedidos" aside={calendario.weekText} testId="calendario">
+    <PanelCard id="calendario-title" title="Calendario de pedidos" testId="calendario">
       {rows.length === 0 ? (
         <p className="panel-card__foot">Ningún proveedor con productos tiene días de reparto.</p>
       ) : (
@@ -557,7 +557,7 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                       {d.short}
                     </th>
                   ))}
-                  <th scope="col">Cómo se pide</th>
+                  <th scope="col">Reglas</th>
                 </tr>
               </thead>
               <tbody>
@@ -571,7 +571,9 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                         <CalendarCell entrega={r.cells[d.i].entrega} pedir={r.cells[d.i].pedir} />
                       </td>
                     ))}
-                    <td className="whitespace-nowrap align-middle text-text">{r.howText}</td>
+                    <td className="whitespace-nowrap align-middle text-text" data-testid="calendario-reglas">
+                      {r.reglas}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -586,7 +588,7 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                   .filter((r) => r.cells[d.i].entrega || r.cells[d.i].pedir)
                   .map((r) => {
                     const c = r.cells[d.i];
-                    return { name: r.name, entrega: c.entrega, pedir: c.pedir };
+                    return { name: r.name, reglas: r.reglas, entrega: c.entrega, pedir: c.pedir };
                   }),
               }))
               .filter((d) => d.items.length)
@@ -596,12 +598,18 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                   <ul className="space-y-1">
                     {d.items.map((it) => (
                       <li key={it.name} className="text-base text-text">
-                        <span className="font-semibold">{supplierDisplay(it.name)}</span>,{' '}
-                        {it.entrega ? <span className="font-semibold text-status-ok">entrega</span> : null}
-                        {it.entrega && it.pedir ? ' y ' : null}
-                        {it.pedir ? (
-                          <span className="font-semibold text-azulejo-strong">pedir antes de las {it.pedir}</span>
-                        ) : null}
+                        <p>
+                          <span className="font-semibold">{supplierDisplay(it.name)}</span>,{' '}
+                          {it.entrega ? <span className="font-semibold text-status-ok">entrega</span> : null}
+                          {it.entrega && it.pedir ? ' y ' : null}
+                          {it.pedir ? (
+                            <span className="font-semibold text-azulejo-strong">pedir antes de las {it.pedir}</span>
+                          ) : null}
+                        </p>
+                        {/* Reglas under the supplier's name. */}
+                        <p className="text-sm text-text-muted" data-testid="calendario-reglas-movil">
+                          {it.reglas}
+                        </p>
                       </li>
                     ))}
                   </ul>

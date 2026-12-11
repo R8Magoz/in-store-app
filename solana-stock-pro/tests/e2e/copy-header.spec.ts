@@ -199,6 +199,22 @@ test.describe('Reglas de texto y cabecera', () => {
       const tabs = await box(page.getByRole('navigation', { name: 'Principal' }));
       expect(tabs.x + tabs.width, `tabs.right vs card.right at ${size.width}px`).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1);
       expect(Math.round(logo.height)).toBe(size.width < 640 ? 32 : 36);
+      // Date and time next to the logo, on the same row as the tabs; no date line under the title.
+      const clock = page.getByTestId('header-clock');
+      await expect(clock).toBeVisible();
+      const clockBox = await box(clock);
+      expect(clockBox.x, `clock after the logo at ${size.width}px`).toBeGreaterThanOrEqual(logo.x + logo.width);
+      expect(clockBox.x + clockBox.width, `clock before the tabs at ${size.width}px`).toBeLessThanOrEqual(tabs.x);
+      expect(Math.abs(clockBox.y + clockBox.height / 2 - (tabs.y + tabs.height / 2)), `clock and tabs on one row at ${size.width}px`).toBeLessThanOrEqual(4);
+      expect(tabs.x + tabs.width, `tabs on screen at ${size.width}px`).toBeLessThanOrEqual(size.width);
+      await expectOneLine(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Historial' }), 'Historial tab');
+      const shown = (await clock.innerText()).trim();
+      if (size.width < 640) {
+        expect(shown, 'short date on phone').toMatch(/^(Lun|Mar|Mié|Jue|Vie|Sáb|Dom) \d{1,2} [a-z]{3}$/);
+      } else {
+        expect(shown, 'long date on laptop').toMatch(/^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo) \d{1,2} [a-z]{3}, \d{2}:\d{2}$/);
+      }
+      await expect(page.locator('main')).not.toContainText(/\d{1,2} de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre) de \d{4}/);
       if (size.width === 375) {
         const counter = page.getByTestId('conteo-progreso');
         await expect(counter).toHaveText(/^\d+ de \d+ guardados$/);

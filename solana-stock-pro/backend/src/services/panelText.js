@@ -2,6 +2,8 @@
  * Spanish wording shared by the Panel and the daily email (pure). Copy rules: no dashes,
  * no arrows, no middle dot; weekday and date, never "hoy" or "mañana" in order headings.
  */
+import { eurText } from './euros.js';
+
 const MADRID = 'Europe/Madrid';
 
 export function fmtNum(n) {
@@ -89,7 +91,7 @@ export function hechoCollapsedLine(h) {
 
 export const ORDER_METHODS = ['portal', 'email', 'telefono', 'whatsapp'];
 
-/** "Pedido por su portal. Pedido mínimo: 60 kg." */
+/** "Pedido por su portal. Pedido mínimo: 150 €. Otras condiciones: 60 kg." */
 export function howToOrderLine(supplier) {
   const parts = [];
   const contact = supplier.orderContact ? ` ${supplier.orderContact}` : '';
@@ -97,8 +99,30 @@ export function howToOrderLine(supplier) {
   if (supplier.orderMethod === 'email') parts.push(`Pedido por email${contact ? ` a${contact}` : ''}.`);
   if (supplier.orderMethod === 'telefono') parts.push(`Pedido por teléfono${contact ? ` al${contact}` : ''}.`);
   if (supplier.orderMethod === 'whatsapp') parts.push(`Pedido por WhatsApp${contact ? ` al${contact}` : ''}.`);
-  if (supplier.minOrder) parts.push(`Pedido mínimo: ${supplier.minOrder}.`);
+  // The euro minimum first, then the free-text conditions ("Otras condiciones" in Admin, Proveedores).
+  if (supplier.minOrderEur != null) parts.push(`Pedido mínimo: ${eurText(supplier.minOrderEur)}.`);
+  if (supplier.minOrder) parts.push(`Otras condiciones: ${supplier.minOrder}.`);
   return parts.length ? parts.join(' ') : null;
+}
+
+/** Antelación in words: "el mismo día", "1 día antes", "2 días antes". */
+export function leadText(days) {
+  const n = Number(days);
+  if (n === 0) return 'el mismo día';
+  return n === 1 ? '1 día antes' : `${n} días antes`;
+}
+
+/**
+ * Calendario de pedidos, "Reglas": the parts that are set, joined by commas, e.g.
+ * "WhatsApp, 1 día antes, mínimo 150 €"; "Sin reglas" with none.
+ */
+export function reglasLine(supplier) {
+  const parts = [];
+  const how = howToOrderShort(supplier);
+  if (how !== 'Sin dato') parts.push(how);
+  if (supplier?.leadDays != null && supplier.leadDays !== '') parts.push(leadText(supplier.leadDays));
+  if (supplier?.minOrderEur != null) parts.push(`mínimo ${eurText(supplier.minOrderEur)}`);
+  return parts.length ? parts.join(', ') : 'Sin reglas';
 }
 
 /** Spanish plural of one word: caja, cajas; saco, sacos; bolsa, bolsas; pack, packs; lata, latas. */
@@ -151,22 +175,14 @@ export function plural(n, one, many) {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-/** "Lun 14" for the Calendario's columns. */
-export function weekdayShort(dayKey) {
-  const s = dayLabelCap(dayKey);
-  const [name, d] = s.split(' ');
-  return `${name.slice(0, 3)} ${d}`;
+/** "Lunes" for the Calendario's phone list (suppliers work by weekday, not by date). */
+export function weekdayLong(dayKey) {
+  return dayLabelCap(dayKey).split(' ')[0];
 }
 
-const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-
-/** "Semana del 14 al 20 de diciembre", or "Semana del 28 de diciembre al 3 de enero". */
-export function weekRangeText(fromDay, toDay) {
-  const [, m1, d1] = fromDay.split('-').map(Number);
-  const [, m2, d2] = toDay.split('-').map(Number);
-  return m1 === m2
-    ? `Semana del ${d1} al ${d2} de ${MONTHS[m2 - 1]}`
-    : `Semana del ${d1} de ${MONTHS[m1 - 1]} al ${d2} de ${MONTHS[m2 - 1]}`;
+/** "Lun", "Mié", "Sáb" for the Calendario's columns. */
+export function weekdayShort(dayKey) {
+  return weekdayLong(dayKey).slice(0, 3);
 }
 
 /** Cómo se pide, in one or two words: "WhatsApp", "Portal", "Email", "Teléfono", or "Sin dato". */

@@ -104,6 +104,45 @@ test.describe('Control de stock and Tendencias', () => {
   });
 
 
+  test('Calendario de pedidos: weekday columns, no week line, one Reglas line per supplier', async ({ page }) => {
+    test.setTimeout(60_000);
+    const stamp = Date.now();
+    const name = `Reglas panel ${stamp}`;
+    const pg = await import('pg');
+    const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
+    try {
+      await pool.query(
+        `INSERT INTO suppliers (name, delivery_days, lead_days, cutoff_time, order_method, min_order_eur)
+         VALUES ($1, '{1,2,3,4,5,6,7}', 1, '12:00', 'whatsapp', 150)`,
+        [name],
+      );
+    } finally {
+      await pool.end();
+    }
+    await login(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/admin/tendencias');
+    const cal = page.getByTestId('calendario');
+    await expect(cal).toBeVisible({ timeout: 20_000 });
+    await expect(cal).not.toContainText('Semana del');
+    const heads = cal.getByTestId('calendario-tabla').locator('thead th');
+    await expect(heads).toHaveText(['Proveedor', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom', 'Reglas']);
+    const row = cal.locator(`[data-testid="calendario-row"][data-supplier="${name}"]`);
+    const reglas = row.getByTestId('calendario-reglas');
+    await expect(reglas).toHaveText('WhatsApp, 1 día antes, mínimo 150 €');
+    // Never wraps on laptop.
+    const lines = await reglas.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+    expect(lines).toBeLessThanOrEqual(1);
+
+    // Phone: day headings are full weekday names and Reglas sits under the supplier's name.
+    await page.setViewportSize({ width: 375, height: 812 });
+    const lista = cal.getByTestId('calendario-lista');
+    await expect(lista).toBeVisible();
+    await expect(lista.getByText('Lunes', { exact: true })).toBeVisible();
+    const item = lista.locator('li', { hasText: name }).first();
+    await expect(item.getByTestId('calendario-reglas-movil')).toHaveText('WhatsApp, 1 día antes, mínimo 150 €');
+  });
+
   test('Hecho collapses the supplier and its products are not suggested again; Deshacer restores it', async ({ page }) => {
     test.setTimeout(90_000);
     const { productName, supplierName } = await plantSupplierWithShortage(Date.now());
