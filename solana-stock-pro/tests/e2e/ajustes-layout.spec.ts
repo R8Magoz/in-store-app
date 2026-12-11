@@ -17,7 +17,8 @@ const shotsDir = fs.existsSync('/opt/cursor/artifacts')
   : path.join(process.cwd(), 'artifacts/screenshots');
 
 const AJUSTES_LINKS = [
-  { label: 'Panel', path: /\/admin\/panel\/?$/ },
+  { label: 'Control de stock', path: /\/admin\/control\/?$/ },
+  { label: 'Tendencias', path: /\/admin\/tendencias\/?$/ },
   { label: 'Productos', path: /\/admin\/productos\/?$/ },
   { label: 'Unidades y familias', path: /\/admin\/unidades\/?$/ },
   { label: 'Empleados', path: /\/admin\/empleados\/?$/ },
@@ -84,7 +85,7 @@ test.describe('Admin layout', () => {
     test.setTimeout(120_000);
     await login(page, adminEmail, adminPassword);
     await page.goto('/admin');
-    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
+    await expect(page).toHaveURL(/\/admin\/control\/?$/);
     await assertAjustesChrome(page);
 
     for (const item of AJUSTES_LINKS) {

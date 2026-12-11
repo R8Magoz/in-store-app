@@ -702,16 +702,109 @@
     background: var(--color-harina);
   }
 
+  /* Calendario de pedidos: tighter cells so a week fits a laptop. */
+  .panel-table--compact th,
+  .panel-table--compact td {
+    padding: var(--space-2);
+  }
+
   .panel-table .num {
     text-align: right;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
 
-  /* Panel figure cards: one fixed size whatever the data (0, 6 or 60 products). */
-  .panel-figure {
-    height: 8.5rem;
+  /* Status colour for the 6px edge of a figure card and the 4px edge of an Estado row. */
+  .panel-edge--en_rotura {
+    --edge: var(--color-status-rotura);
+  }
+
+  .panel-edge--casi_minimo {
+    --edge: var(--color-status-casi);
+  }
+
+  .panel-edge--encima_maximo {
+    --edge: var(--color-status-maximo);
+  }
+
+  .panel-edge--ok {
+    --edge: var(--color-status-ok);
+  }
+
+  /* Control de stock figures: about 64px high, a 6px left edge, the label and the number. */
+  .card.panel-figure {
+    min-height: 4rem;
+    padding-top: var(--space-2);
+    padding-bottom: var(--space-2);
+    box-shadow:
+      inset 6px 0 0 var(--edge),
+      0 1px 4px var(--alpha-black-06);
+  }
+
+  .card.panel-figure:hover {
+    box-shadow:
+      inset 6px 0 0 var(--edge),
+      0 3px 10px var(--alpha-black-09);
+  }
+
+  .card.panel-figure[aria-pressed='true'] {
+    outline: 2px solid var(--color-azulejo-strong);
+    outline-offset: -2px;
+  }
+
+  /* A white section card: the title row, a flush table, a footer line. */
+  .panel-card {
     overflow: hidden;
+    border: 1px solid var(--color-border-light);
+    border-radius: var(--radius-card);
+    background: var(--color-sal);
+  }
+
+  .panel-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .panel-card__foot {
+    padding: var(--space-3) var(--space-4);
+    color: var(--color-text-muted);
+  }
+
+  .panel-card .panel-table-wrap {
+    border: 0;
+    border-top: 1px solid var(--color-border-light);
+    border-radius: 0;
+  }
+
+  /* Estado: a 4px colour edge on every row; group label rows on harina. */
+  .panel-table tr.panel-edge > :first-child {
+    box-shadow:
+      inset 4px 0 0 var(--edge),
+      1px 0 0 var(--color-border-light);
+  }
+
+  .panel-table tr.estado-group > :first-child {
+    background: var(--color-harina);
+    padding-top: var(--space-1);
+    padding-bottom: var(--space-1);
+  }
+
+  /* Tendencias: two thin bars (last 7 days, average before) and their legend swatches. */
+  .uso-bars {
+    display: block;
+    width: 100%;
+    height: 18px;
+  }
+
+  .uso-swatch {
+    display: inline-block;
+    width: 16px;
+    height: 6px;
+    border-radius: 3px;
   }
 
   /* Stored copy of an email in its dialog: tall enough to read, scrolls inside. */

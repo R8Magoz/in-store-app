@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '../api/client';
 import { canAccessAdmin } from '../auth/access';
@@ -7,10 +7,14 @@ import { useAuth } from '../auth/AuthContext';
 import { AppHeader } from './AppHeader';
 import { Dialog } from './Dialog';
 
-/** The Admin menu: Panel first (the Admin landing page), Cerrar sesión last (below). */
-export const ADMIN_NAV = [
-  { to: '/admin/panel', label: 'Panel' },
-  { to: '/admin/productos', label: 'Productos' },
+/**
+ * The Admin menu: Control de stock (the Admin landing page) and Tendencias, a thin divider,
+ * then the office pages; Cerrar sesión last (below). `divider` draws the line above an item.
+ */
+export const ADMIN_NAV: readonly { to: string; label: string; divider?: boolean }[] = [
+  { to: '/admin/control', label: 'Control de stock' },
+  { to: '/admin/tendencias', label: 'Tendencias' },
+  { to: '/admin/productos', label: 'Productos', divider: true },
   { to: '/admin/unidades', label: 'Unidades y familias' },
   { to: '/admin/empleados', label: 'Empleados' },
   { to: '/admin/proveedores', label: 'Proveedores' },
@@ -18,7 +22,7 @@ export const ADMIN_NAV = [
   { to: '/admin/email-diario', label: 'Email diario' },
   { to: '/admin/exportar', label: 'Exportar a Excel' },
   { to: '/admin/clave', label: 'Contraseña' },
-] as const;
+];
 
 function remainingFromElevation(elevatedAt?: number, idleMs?: number) {
   if (!elevatedAt || !idleMs) return null;
@@ -152,7 +156,12 @@ export function AdminLayout() {
                   className="absolute left-0 right-0 top-[calc(100%+0.375rem)] z-30 max-h-[70vh] overflow-y-auto rounded-xl border border-border bg-sal py-1 shadow-card"
                 >
                   {ADMIN_NAV.map((item) => (
-                    <li key={item.to} role="option" aria-selected={currentLabel(pathname) === item.label}>
+                    <li
+                      key={item.to}
+                      role="option"
+                      aria-selected={currentLabel(pathname) === item.label}
+                      className={item.divider ? 'mt-1 border-t border-border-light pt-1' : undefined}
+                    >
                       <NavLink
                         to={item.to}
                         className="flex min-h-[var(--target-min)] items-center px-3 text-sm font-semibold text-text"
@@ -181,9 +190,12 @@ export function AdminLayout() {
 
             <nav className="hidden flex-1 flex-col gap-1 md:flex" aria-label="Admin">
               {ADMIN_NAV.map((item) => (
-                <NavLink key={item.to} to={item.to} className={({ isActive }) => navClass(isActive)}>
-                  {item.label}
-                </NavLink>
+                <Fragment key={item.to}>
+                  {item.divider ? <hr className="my-2 border-border-light" aria-hidden="true" /> : null}
+                  <NavLink to={item.to} className={({ isActive }) => navClass(isActive)}>
+                    {item.label}
+                  </NavLink>
+                </Fragment>
               ))}
               <div className="mt-auto pt-4 border-t border-border-light">
                 <button

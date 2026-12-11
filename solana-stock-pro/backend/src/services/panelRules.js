@@ -1,6 +1,6 @@
 /**
  * Panel rules, as pure functions (no database): next delivery per supplier, daily use from
- * the counts, the suggested quantity, Recepción, Tendencias de uso, "Así desde" and the
+ * the counts, the suggested quantity, Recepción, Tendencias, the Calendario de pedidos and the
  * "Conteo sin enviar" warning. All days are Europe/Madrid calendar days "YYYY-MM-DD".
  */
 import { stockStatus } from './stockLevel.js';
@@ -19,6 +19,8 @@ export const STUCK_AFTER_MINUTES = 120;
 export const TREND_MIN_DAYS = 14;
 export const TREND_STABLE = 0.05;
 export const TREND_HIGHLIGHT = 0.15;
+/** Tendencias shows a product when its use changed by this much or more ("Ver todos" shows the rest). */
+export const TREND_SHOWN = 0.1;
 
 /* ------------------------------------------------------------------ days */
 
@@ -264,8 +266,10 @@ export function receptionRows(products, hechos, countDays, todayKey, days = 7) {
 /* ------------------------------------------------------------------ Tendencias */
 
 /**
- * Use per 7 days in rolling, complete 7-day periods ending on `lastDay`.
- * @returns {{ last7, prev7, avg4w, change, usableDays } | null} null with under 14 usable days
+ * Use per 7 days in rolling, complete 7-day periods ending on `lastDay`. Antes (`before4w`) is
+ * the average of the 4 weeks before the last 7 days (days 8 to 35 back), so the last 7 days are
+ * never part of what they are compared with; Cambio is the last 7 days against it.
+ * @returns {{ last7, prev7, before4w, change, usableDays } | null} null with under 14 usable days before the last 7
  */
 export function usageTrend(intervals, lastDay) {
   const usable = intervals.filter((iv) => !iv.skipped);
@@ -280,12 +284,12 @@ export function usageTrend(intervals, lastDay) {
     }
     return days > 0 ? { perWeek: (use / days) * 7, days } : { perWeek: null, days: 0 };
   };
-  const p4 = period(addDays(lastDay, -28), lastDay);
-  if (p4.days < TREND_MIN_DAYS) return null;
+  const before = period(addDays(lastDay, -35), addDays(lastDay, -7));
+  if (before.days < TREND_MIN_DAYS) return null;
   const p1 = period(addDays(lastDay, -7), lastDay);
   const p2 = period(addDays(lastDay, -14), addDays(lastDay, -7));
-  const change = p1.perWeek != null && p4.perWeek > 0 ? (p1.perWeek - p4.perWeek) / p4.perWeek : null;
-  return { last7: p1.perWeek, prev7: p2.perWeek, avg4w: p4.perWeek, change, usableDays: p4.days };
+  const change = p1.perWeek != null && before.perWeek > 0 ? (p1.perWeek - before.perWeek) / before.perWeek : null;
+  return { last7: p1.perWeek, prev7: p2.perWeek, before4w: before.perWeek, change, usableDays: before.days };
 }
 
 export function trendLabel(change) {
@@ -293,6 +297,48 @@ export function trendLabel(change) {
   if (Math.abs(change) <= TREND_STABLE) return { text: 'Estable', highlight: false };
   const pct = Math.round(Math.abs(change) * 100);
   return { text: `${change > 0 ? 'Sube' : 'Baja'} ${pct} %`, highlight: Math.abs(change) > TREND_HIGHLIGHT };
+}
+
+/* ------------------------------------------------------------------ Calendario */
+
+/** First day of the Calendario de pedidos: today when it is Monday, otherwise next Monday. */
+export function calendarWeekStart(todayKey) {
+  const wd = isoWeekdayOfDayKey(todayKey);
+  return wd === 1 ? todayKey : addDays(todayKey, 8 - wd);
+}
+
+/**
+ * Calendario de pedidos for one week (Monday to Sunday): per supplier with Días de reparto,
+ * each day has "Entrega" on a delivery day and "Pedir HH:MM" on the order day of a delivery
+ * (delivery day minus Antelación, before the Hora límite). Suppliers without Días de reparto
+ * are only counted.
+ * @param {{ id, name, deliveryDays: number[], leadDays: number, cutoffTime: string }[]} suppliers
+ * @returns {{ days: string[], rows: { supplierId, name, supplier, cells: { day, entrega: boolean, pedir: string|null }[] }[], sinDias: number }}
+ */
+export function orderCalendar(suppliers, weekStart) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const rows = [];
+  let sinDias = 0;
+  for (const s of suppliers) {
+    const delivery = (s.deliveryDays || []).map(Number);
+    if (!delivery.length) {
+      sinDias += 1;
+      continue;
+    }
+    const lead = Math.max(0, Number(s.leadDays ?? 1));
+    const cutoff = String(s.cutoffTime || '12:00').slice(0, 5);
+    const cells = days.map((day) => ({ day, entrega: delivery.includes(isoWeekdayOfDayKey(day)), pedir: null }));
+    // Deliveries up to Antelación days after the week can still be ordered inside it.
+    for (let i = 0; i < 7 + lead; i += 1) {
+      const deliveryDay = addDays(weekStart, i);
+      if (!delivery.includes(isoWeekdayOfDayKey(deliveryDay))) continue;
+      const idx = dayDiff(weekStart, addDays(deliveryDay, -lead));
+      if (idx >= 0 && idx < 7) cells[idx].pedir = cutoff;
+    }
+    rows.push({ supplierId: s.id, name: s.name, supplier: s, cells });
+  }
+  rows.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  return { days, rows, sinDias };
 }
 
 /* ------------------------------------------------------------------ warning */

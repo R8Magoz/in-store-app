@@ -635,7 +635,7 @@ test('design review screenshot set', async ({ page, context }) => {
   // Elevate for admin ajustes screens
   await page.locator('#encargado-clave').fill(adminPassword);
   await page.getByRole('button', { name: 'Entrar como encargado' }).click();
-  await expect(page).toHaveURL(/\/admin\/panel/, { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/admin\/control/, { timeout: 15_000 });
   await page.goto('/admin/productos');
   await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible({ timeout: 15_000 });
 
@@ -952,9 +952,10 @@ test('design review screenshot set', async ({ page, context }) => {
     }
   }
 
-  // ── 20 Panel ────────────────────────────────────────────────────────────
-  // Plant three weeks of daily counts for a dozen products with suppliers, a weekly restock
-  // (Recepción), delivery days and two "Hecho" records, so every section has sample data.
+  // ── 20 Control de stock, 21 Tendencias ──────────────────────────────────
+  // Plant five weeks of daily counts for a dozen products with suppliers, a restock every six
+  // days (the last one 3 days ago, for Recepción), delivery days and two "Hecho" records (one
+  // received, one that never came), so every section of both pages has sample data.
   {
     const pg = await import('pg');
     const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
@@ -978,15 +979,15 @@ test('design review screenshot set', async ({ page, context }) => {
       );
     }
     await pool.query(`UPDATE products SET compulsory_days = '{1,2,3,4,5,6,7}' WHERE id = ANY($1::uuid[])`, [prods.map((p) => p.id)]);
-    // Delivery days for every other supplier but the last two by name, so Próximos pedidos shows
-    // its 6 rows, "Ver más" and the line for suppliers without Días de reparto.
+    // Delivery days for every other supplier but the last two by name, so the Calendario de pedidos
+    // has rows and the line for suppliers without Días de reparto.
     await pool.query(
       `UPDATE suppliers SET delivery_days = '{2,5}', lead_days = 1, cutoff_time = '10:00'
        WHERE is_active AND NOT (id = ANY($1::uuid[]))
          AND id NOT IN (SELECT id FROM suppliers WHERE is_active ORDER BY name DESC LIMIT 2)`,
       [supplierIds],
     );
-    for (let d = 21; d >= 1; d -= 1) {
+    for (let d = 35; d >= 1; d -= 1) {
       const { rows: s } = await pool.query(
         `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, first_submitted_at, counted_by_name, revision)
          VALUES ('cerrado', now() - make_interval(days => $1) - interval '40 minutes', now() - make_interval(days => $1),
@@ -996,7 +997,8 @@ test('design review screenshot set', async ({ page, context }) => {
       );
       for (const [i, p] of prods.entries()) {
         const use = Math.max(1, Math.round(p.min / 4)) * (i % 3 === 0 && d <= 7 ? 1.3 : 1);
-        const cycle = (21 - d) % 7;
+        // Days since the last restock: every 6 days, the last one 3 days ago.
+        const cycle = (((3 - d) % 6) + 6) % 6;
         const qty = Math.max(0, Math.round((p.min * 2.6 - cycle * use) * 10) / 10);
         await pool.query(
           `INSERT INTO count_lines (session_id, product_id, counted_qty, reviewed) VALUES ($1, $2, $3, TRUE)
@@ -1007,12 +1009,33 @@ test('design review screenshot set', async ({ page, context }) => {
     }
     const { rows: admins } = await pool.query(`SELECT id, full_name FROM users WHERE role = 'admin' ORDER BY created_at LIMIT 1`);
     if (supplierIds[1]) {
+      // No ha llegado: Hecho with a delivery 4 days ago, and nothing rose by the next count.
       await pool.query(
         `INSERT INTO supplier_orders_done (supplier_id, done_by, done_by_name, done_at, delivery_date)
          VALUES ($1, $2, 'Sergio', now() - interval '6 days', (now() - interval '4 days')::date)`,
         [supplierIds[1], admins[0]?.id ?? null],
       );
     }
+    if (!supplierIds[1]) {
+      // No ha llegado on another supplier when all planted products share one.
+      const { rows: other } = await pool.query(
+        `SELECT id FROM suppliers WHERE is_active AND NOT (id = ANY($1::uuid[])) ORDER BY name LIMIT 1`,
+        [supplierIds],
+      );
+      if (other[0]) {
+        await pool.query(
+          `INSERT INTO supplier_orders_done (supplier_id, done_by, done_by_name, done_at, delivery_date)
+           VALUES ($1, $2, 'Sergio', now() - interval '6 days', (now() - interval '4 days')::date)`,
+          [other[0].id, admins[0]?.id ?? null],
+        );
+      }
+    }
+    // Recibido: Hecho with a delivery 3 days ago, the day the stock rose.
+    await pool.query(
+      `INSERT INTO supplier_orders_done (supplier_id, done_by, done_by_name, done_at, delivery_date)
+       VALUES ($1, $2, 'Marc', now() - interval '4 days', (now() - interval '3 days')::date)`,
+      [supplierIds[0], admins[0]?.id ?? null],
+    );
     await pool.query(`UPDATE count_sessions SET status = 'cancelado' WHERE status = 'abierto'`);
     // An open count started 2 h 10 min ago, for the "Conteo sin enviar" warning.
     const { rows: open } = await pool.query(
@@ -1025,23 +1048,17 @@ test('design review screenshot set', async ({ page, context }) => {
       [open[0].id],
     );
     await pool.end();
-    seedInfo.push(`Panel: 21 daily counts for ${prods.length} products, delivery days for ${Math.min(2, supplierIds.length)} suppliers, one Hecho with nothing risen, an open count from 2 h 10 min ago`);
+    seedInfo.push(`Control de stock and Tendencias: 35 daily counts for ${prods.length} products, delivery days for every supplier but two, one Hecho received and one with nothing risen, an open count from 2 h 10 min ago`);
 
-    await page.goto('/admin/panel');
-    await expect(page.getByRole('heading', { name: 'Panel', level: 1 })).toBeVisible({ timeout: 15_000 });
+    await page.goto('/admin/control');
+    await expect(page.getByRole('heading', { name: 'Control de stock', level: 1 })).toBeVisible({ timeout: 15_000 });
     const aviso = page.getByTestId('aviso-conteo');
     await expect(aviso).toBeVisible({ timeout: 15_000 });
     await expect(aviso).not.toContainText('Lleva');
     await expect(aviso.getByRole('button')).toHaveCount(0);
-    await shot(page, '20-panel', 'aviso-conteo-sin-enviar', {
+    await shot(page, '20-control-de-stock', 'arriba', {
       fullPage: false,
-      note: 'Panel top: no subtitle lines; "Conteo sin enviar" is a warning only (who, when, how many saved, last sent count), no button',
-    });
-
-    const proximos = page.getByTestId('proximos-pedidos');
-    await shot(page, '20-panel', 'proximos-pedidos', {
-      clip: proximos,
-      note: 'Próximos pedidos: suppliers with Días de reparto (6 rows, then Ver más) and one line for the rest',
+      note: 'Control de stock top: the compact Conteo sin enviar warning, three figure cards in one row, Estado de los productos right under them',
     });
 
     const pool2 = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
@@ -1050,14 +1067,23 @@ test('design review screenshot set', async ({ page, context }) => {
     await page.reload();
     await expect(page.getByTestId('panel-figures')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('aviso-conteo')).toHaveCount(0);
-    await shot(page, '20-panel', 'completo', {
-      note: 'Panel: summary, three figures, Estado de los productos, Pedidos por proveedor, Recepción, Tendencias de uso, Registro',
+    await shot(page, '20-control-de-stock', 'completo', {
+      note: 'Control de stock: figures, Estado (grouped, colour edge, no status column), Pedidos por proveedor, Recepción',
     });
+    const recepcion = page.getByTestId('recepcion');
+    await recepcion.scrollIntoViewIfNeeded();
+    await shot(page, '20-control-de-stock', 'recepcion', {
+      clip: recepcion,
+      note: 'Recepción: Entrega, Proveedor, Qué ha pasado; Recibido (green), No ha llegado (red), Sin pedido marcado (accent)',
+    });
+    for (const kind of ['recibido', 'no_ha_llegado', 'sin_pedido']) {
+      if (!(await recepcion.locator(`[data-kind="${kind}"]`).count())) gaps.push(`20-control-de-stock recepcion: no ${kind} row`);
+    }
 
     await page.getByTestId('figure-en_rotura').click();
-    await shot(page, '20-panel', 'filtro-en-rotura', {
+    await shot(page, '20-control-de-stock', 'filtro-en-rotura', {
       fullPage: false,
-      note: 'Panel: the En rotura card pressed filters Estado de los productos',
+      note: 'Control de stock: the En rotura card pressed filters Estado de los productos',
     });
     await page.getByTestId('figure-en_rotura').click();
 
@@ -1068,13 +1094,27 @@ test('design review screenshot set', async ({ page, context }) => {
       copiarListaSample = await page.evaluate(async () => navigator.clipboard.readText()).catch(() => '');
       await firstPending.getByRole('button', { name: 'Hecho' }).click();
       await expect(page.getByTestId('pedido-hecho').first()).toBeVisible({ timeout: 10_000 });
-      await shot(page, '20-panel', 'pedidos-tras-hecho', {
+      await shot(page, '20-control-de-stock', 'pedidos-tras-hecho', {
         clip: page.locator('section[aria-labelledby="pedidos-title"]'),
         note: 'Pedidos por proveedor after Hecho: the supplier collapses to its Hecho line with Deshacer',
       });
     } else {
-      gaps.push('20-panel pedidos-tras-hecho: no pending supplier');
+      gaps.push('20-control-de-stock pedidos-tras-hecho: no pending supplier');
     }
+
+    await page.goto('/admin/tendencias');
+    await expect(page.getByRole('heading', { name: 'Tendencias', level: 1 })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('calendario')).toBeVisible();
+    await shot(page, '21-tendencias', 'completo', {
+      note: 'Tendencias: Uso en los últimos 7 días (two bars, Sube or Baja), Calendario de pedidos (grid on laptop, list by day on phone), Registro de conteos',
+    });
+    await shot(page, '21-tendencias', 'arriba', { fullPage: false, note: 'Tendencias top: title, line, Uso en los últimos 7 días' });
+    const calendario = page.getByTestId('calendario');
+    await calendario.scrollIntoViewIfNeeded();
+    await shot(page, '21-tendencias', 'calendario', {
+      clip: calendario,
+      note: 'Calendario de pedidos: Pedir HH:MM in azulejo-strong, Entrega in green, Cómo se pide, the sin días line',
+    });
   }
 
   // ── 13 Exportar ─────────────────────────────────────────────────────────
@@ -1203,7 +1243,7 @@ test('design review screenshot set', async ({ page, context }) => {
     await page.locator('#encargado-email').fill(adminEmail);
     await page.locator('#encargado-clave').fill(adminPassword);
     await page.getByRole('button', { name: 'Entrar como encargado' }).click();
-    await expect(page).toHaveURL(/\/admin\/panel/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/admin\/control/, { timeout: 15_000 });
     await expect(page.getByText(/^Modo encargado: .+, (\d+ min|expira ya)$/)).toBeVisible({ timeout: 15_000 });
     await shot(page, '16-cabecera-textos', 'admin-modo-encargado', {
       fullPage: false,

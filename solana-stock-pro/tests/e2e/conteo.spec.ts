@@ -239,7 +239,7 @@ test.describe('WP3 Conteo', () => {
   test('Admin, Usuarios stays in the Admin layout', async ({ page }) => {
     await login(page, adminEmail, adminPassword);
     await page.goto('/admin');
-    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
+    await expect(page).toHaveURL(/\/admin\/control\/?$/);
     await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Admin' })).toHaveClass(/bg-sol/);
     await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Usuarios' }).click();
     await expect(page).toHaveURL(/\/admin\/usuarios\/?$/);

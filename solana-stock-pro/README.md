@@ -175,7 +175,7 @@ Si algo falla:
 | `MAIL_FROM` | backend | Remitente verificado en Resend (dominio en hold → dejar envío desactivado) |
 | `MAIL_PROVIDER` | backend | `mock` (tests) o `resend` |
 | `EMAIL_SENDING_ENABLED` | backend | **`true` para enviar de verdad.** Default / ausente = `false`: el cron construye el email, lo guarda y **no llama al proveedor**; log `Email no enviado (envío desactivado)` |
-| `APP_URL` | backend | Opcional. Dirección de la app para el botón "Abrir el panel" del email; por defecto, el primer valor de `CORS_ORIGIN` |
+| `APP_URL` | backend | Opcional. Dirección de la app para el botón "Abrir Control de stock" del email; por defecto, el primer valor de `CORS_ORIGIN` |
 
 `INITIAL_SUPER_ADMIN_EMAIL` / `INITIAL_SUPER_ADMIN_PASSWORD` siguen admitidos como alias deprecados (aviso en consola).
 
@@ -191,7 +191,7 @@ Se configura en **Ajustes, Email diario** (solo admins): interruptor "Enviar el 
 
 Cada email construido (enviado, solo registrado con el envío apagado, o fallido) guarda una copia completa en `email_log.snapshot`. Se ve en **Ajustes, Email diario, Últimos envíos** con "Ver".
 
-El cron llama a `POST /api/internal/process-emails` (header `X-Cron-Secret` = `CRON_SHARED_SECRET`) cada 5 minutos, todo el día; el backend decide qué toca según los ajustes. El proxy de Pages **no** reenvía `/api/internal/*` (404). El botón "Abrir el panel" y el logo usan `APP_URL` (si no está, el primer valor de `CORS_ORIGIN`).
+El cron llama a `POST /api/internal/process-emails` (header `X-Cron-Secret` = `CRON_SHARED_SECRET`) cada 5 minutos, todo el día; el backend decide qué toca según los ajustes. El proxy de Pages **no** reenvía `/api/internal/*` (404). El botón "Abrir Control de stock" y el logo usan `APP_URL` (si no está, el primer valor de `CORS_ORIGIN`).
 
 Con `EMAIL_SENDING_ENABLED` sin definir o en `false`, el backend construye y guarda cada email (`email_log.status = skipped`) y **no llama a Resend**; en el log aparece `Email no enviado (envío desactivado)`.
 

@@ -31,7 +31,7 @@ test.describe('WP2 Admin data', () => {
     await page.locator('#encargado-clave').fill(adminPassword);
     await page.getByRole('button', { name: 'Entrar como encargado' }).click();
     await expect(page.getByText(/^Modo encargado: .+, (\d+ min|expira ya)$/)).toBeVisible();
-    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
+    await expect(page).toHaveURL(/\/admin\/control\/?$/);
     await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Productos' }).click();
     await expect(page).toHaveURL(/\/admin\/productos\/?$/);
     await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible();

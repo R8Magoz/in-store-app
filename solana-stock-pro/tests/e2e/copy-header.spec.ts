@@ -233,7 +233,7 @@ test.describe('Reglas de texto y cabecera', () => {
     await page.locator('#encargado-email').fill(adminEmail);
     await page.locator('#encargado-clave').fill(adminPassword);
     await page.getByRole('button', { name: 'Entrar como encargado' }).click();
-    await expect(page).toHaveURL(/\/admin\/panel/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/admin\/control/, { timeout: 15_000 });
     const remaining = page.getByTestId('encargado-remaining');
     await expect(remaining).toHaveText(/^(\d+ min|expira ya)$/);
     await expectOneLine(remaining, 'N min');

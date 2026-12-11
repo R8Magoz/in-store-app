@@ -49,8 +49,8 @@ test.describe('smoke', () => {
     expect(await nav.getByRole('link').allTextContents()).toEqual(['Conteo', 'Historial', 'Admin']);
     await expect(page.getByTestId('store-gear')).toHaveCount(0);
     await nav.getByRole('link', { name: 'Admin' }).click();
-    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
-    await expect(page.getByRole('heading', { name: 'Panel', level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/control\/?$/);
+    await expect(page.getByRole('heading', { name: 'Control de stock', level: 1 })).toBeVisible();
     await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Usuarios' }).click();
     await expect(page).toHaveURL(/\/admin\/usuarios\/?$/);
     await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();

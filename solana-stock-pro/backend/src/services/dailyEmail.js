@@ -155,7 +155,7 @@ export async function buildCountEmailContent(sessionId, { correction = false, no
     suppliers,
     idleSuppliers,
     idleMore,
-    panelUrl: `${appUrl()}/admin/panel`,
+    panelUrl: `${appUrl()}/admin/control`,
   };
 }
 
@@ -187,7 +187,7 @@ export async function buildNoCountContent(now, client = pool) {
     day,
     dayLabel: madridLongDay(now),
     open,
-    panelUrl: `${appUrl()}/admin/panel`,
+    panelUrl: `${appUrl()}/admin/control`,
   };
 }
 
@@ -280,7 +280,7 @@ function shell(inner, panelUrl) {
     inner +
     `<p style="margin:28px 0 0"><a href="${escapeHtml(panelUrl)}" ` +
     `style="display:inline-block;background:${TEJA};color:#FFFFFF;text-decoration:none;font-weight:700;` +
-    `padding:13px 22px;border-radius:7px;font-size:16px">Abrir el panel</a></p>` +
+    `padding:13px 22px;border-radius:7px;font-size:16px">Abrir Control de stock</a></p>` +
     `</div>` +
     `<p style="max-width:620px;margin:16px auto 0;font-size:13px;color:${MUTED}">${escapeHtml(FOOTER_TEXT)}</p>` +
     `</div>`
@@ -309,7 +309,7 @@ export function renderCountEmail(c) {
     t.push('');
   }
   if (idle) t.push(idle, '');
-  t.push(`Abrir el panel: ${c.panelUrl}`, '', FOOTER_TEXT);
+  t.push(`Abrir Control de stock: ${c.panelUrl}`, '', FOOTER_TEXT);
   const text = `${t.join('\n')}\n`;
 
   const h = [];
@@ -356,7 +356,7 @@ export function renderNoCountEmail(c) {
   const open = openLine(c.open);
   const t = [subject, c.dayLabel];
   if (open) t.push('', open);
-  t.push('', `Abrir el panel: ${c.panelUrl}`, '', FOOTER_TEXT);
+  t.push('', `Abrir Control de stock: ${c.panelUrl}`, '', FOOTER_TEXT);
   const inner =
     `<h1 style="margin:0 0 8px;font-size:26px;line-height:1.25;font-weight:700">${escapeHtml(subject)}</h1>` +
     `<p style="margin:0;font-size:16px;color:${MUTED}">${escapeHtml(c.dayLabel)}</p>` +
