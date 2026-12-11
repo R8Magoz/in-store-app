@@ -26,7 +26,7 @@ export const STOCK_LEVEL_LABEL: Record<StockLevel, string> = {
   en_rotura: 'En rotura',
   casi_minimo: 'Casi en el mínimo',
   encima_maximo: 'Por encima del máximo',
-  ok: 'OK',
+  ok: 'Correcto',
 };
 
 /** Plain coloured text for each status (never a pill). */
@@ -34,7 +34,7 @@ export const STOCK_LEVEL_TEXT_CLASS: Record<StockLevel, string> = {
   en_rotura: 'text-status-rotura',
   casi_minimo: 'text-status-casi',
   encima_maximo: 'text-status-maximo',
-  ok: 'text-approved-text',
+  ok: 'text-status-ok',
 };
 
 /** Stock bar fill for each status. */
@@ -42,7 +42,7 @@ export const STOCK_LEVEL_FILL_CLASS: Record<StockLevel, string> = {
   en_rotura: 'bg-status-rotura',
   casi_minimo: 'bg-status-casi',
   encima_maximo: 'bg-status-maximo',
-  ok: 'bg-oliva',
+  ok: 'bg-status-ok',
 };
 
 /** "Valor inusual" flag colour (accent), so it never looks like a status. */

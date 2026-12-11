@@ -35,7 +35,7 @@ test.describe('Estados de stock', () => {
     expect(created.ok()).toBeTruthy();
     const productId = (await created.json()).product.id as string;
 
-    // The maximum is shown in Ajustes, Productos.
+    // The maximum is shown in Admin, Productos.
     await page.goto('/admin/productos');
     const row = page.locator(`li[data-product-name="${name}"]`);
     await expect(row.getByTestId('producto-detalles')).toContainText('Mínimo 10 kg');
@@ -54,15 +54,19 @@ test.describe('Estados de stock', () => {
     const estado = card.getByTestId('conteo-estado');
 
     await input.fill('8');
-    await expect(estado).toHaveText('En rotura');
+    await expect(estado).toHaveText('En rotura, faltan 2 kg');
     await expect(estado).toHaveCSS('color', 'rgb(180, 35, 24)');
 
     await input.fill('11');
     await expect(estado).toHaveText('Casi en el mínimo');
 
     await input.fill('25');
-    await expect(estado).toHaveText('Por encima del máximo');
-    await expect(card.getByText('Máx.', { exact: true })).toBeVisible();
+    await expect(estado).toHaveText('Por encima del máximo, sobran 5 kg');
+    await expect(card.getByTestId('stock-bar-max')).toHaveText('Máx. 20');
+
+    await input.fill('15');
+    await expect(estado).toHaveText('Correcto');
+    await expect(estado).toHaveCSS('color', 'rgb(47, 107, 63)');
     await input.fill('');
   });
 });

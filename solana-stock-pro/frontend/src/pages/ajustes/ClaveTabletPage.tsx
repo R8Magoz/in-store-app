@@ -43,7 +43,7 @@ export default function ClaveTabletPage() {
   }
 
   return (
-    <div className="space-y-4 max-w-lg">
+    <div className="space-y-6 max-w-lg">
       <div>
         <h1 className="text-2xl text-text">Contraseña</h1>
         <p className="text-base text-text-muted mt-1">

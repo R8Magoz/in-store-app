@@ -45,6 +45,7 @@ export default {
           rotura: 'var(--color-status-rotura)',
           casi: 'var(--color-status-casi)',
           maximo: 'var(--color-status-maximo)',
+          ok: 'var(--color-status-ok)',
         },
         flag: 'var(--color-flag)',
         aviso: {

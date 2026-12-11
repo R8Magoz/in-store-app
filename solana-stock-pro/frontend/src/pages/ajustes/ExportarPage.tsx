@@ -89,7 +89,7 @@ export default function ExportarPage() {
   }
 
   return (
-    <div className="space-y-4 max-w-4xl">
+    <div className="space-y-6 max-w-4xl">
       <div>
         <h1 className="text-2xl text-text">Exportar a Excel</h1>
         <p className="text-base text-text-muted mt-1">

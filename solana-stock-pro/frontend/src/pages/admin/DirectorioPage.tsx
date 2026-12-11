@@ -453,7 +453,7 @@ export default function DirectorioPage() {
     ) : null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl md:text-3xl text-text">Proveedores</h1>

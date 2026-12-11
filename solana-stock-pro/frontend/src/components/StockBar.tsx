@@ -1,4 +1,5 @@
-import { STOCK_LEVEL_FILL_CLASS, stockLevel } from '../lib/stockLevel';
+import { barGeometry } from '../lib/stockBar';
+import { STOCK_LEVEL_FILL_CLASS } from '../lib/stockLevel';
 import { stockBarStatusLabel } from './stockBarStatus';
 
 export { stockBarStatusLabel };
@@ -7,64 +8,49 @@ type Props = {
   /** Null / undefined → no value (no bar). */
   actual: number | null | undefined;
   minimo: number;
-  /** Optional maximum: adds a "Máx." marker, and the scale goes up to it. */
+  /** Optional maximum: a "Máx." tick, and the scale goes up to it. */
   maximo?: number | null;
-  preview?: number | null;
-  unidad?: string;
+  /** Formats a tick value ("8", "2,5"). */
+  fmt?: (n: number) => string;
 };
 
 /**
- * Stock against the minimum and, when set, the maximum (target_stock is unused).
- * Scale: 0 to the maximum when there is one, otherwise 0 to 2 × minimum.
- * The fill takes the status colour (lib/stockLevel.ts). The status text lives next to the bar.
- * No value, or neither a minimum nor a maximum → render nothing.
+ * Conteo card v2 bar: full width, the fill is the value (Ahora, or Antes when nothing is entered)
+ * in its status colour, and it moves as the value changes. Ticks mark Mín. and Máx.; without a
+ * maximum the scale goes to 1,5 × the minimum and there is no Máx. tick. Neither: no bar.
+ * The tick labels never wrap.
  */
-export function StockBar({ actual, minimo, maximo = null, preview = null }: Props) {
-  const fillValue = preview != null ? preview : actual;
-  if (fillValue == null || Number.isNaN(Number(fillValue))) {
-    return null;
-  }
-  const hasMin = minimo > 0;
-  const hasMax = maximo != null && maximo > 0;
-  if (!hasMin && !hasMax) {
-    return null;
-  }
-
-  const value = Number(fillValue);
-  const scaleMax = hasMax ? Number(maximo) : minimo * 2;
-  const pct = (v: number) => Math.min(100, Math.max(0, (v / scaleMax) * 100));
-  const fillPct = pct(value);
-  const barClass = STOCK_LEVEL_FILL_CLASS[stockLevel(value, minimo, maximo)];
-  const markers = [
-    ...(hasMin ? [{ label: 'Mín.', at: pct(minimo) }] : []),
-    ...(hasMax ? [{ label: 'Máx.', at: pct(Number(maximo)) }] : []),
+export function StockBar({ actual, minimo, maximo = null, fmt = (n) => String(n).replace('.', ',') }: Props) {
+  if (actual == null || Number.isNaN(Number(actual))) return null;
+  const g = barGeometry(Number(actual), minimo, maximo);
+  if (!g) return null;
+  const ticks = [
+    ...(g.minPct != null ? [{ key: 'min', label: `Mín. ${fmt(minimo)}`, at: g.minPct }] : []),
+    ...(g.maxPct != null ? [{ key: 'max', label: `Máx. ${fmt(Number(maximo))}`, at: g.maxPct }] : []),
   ];
+  const align = (at: number) => (at >= 92 ? '-translate-x-full' : at <= 8 ? '' : '-translate-x-1/2');
 
   return (
-    <div className="space-y-1 min-w-[7rem]" data-testid="stock-bar">
-      <div className="relative h-3 bg-harina rounded-full border border-border">
+    <div className="stock-bar" data-testid="stock-bar" data-level={g.level}>
+      <div className="stock-bar__track" data-testid="stock-bar-track">
         <div
-          className={`absolute inset-y-0 left-0 rounded-full ${barClass}`}
-          style={{ width: `${fillPct}%` }}
+          className={`stock-bar__fill ${STOCK_LEVEL_FILL_CLASS[g.level]}`}
+          style={{ width: `${g.fillPct}%` }}
           data-testid="stock-bar-fill"
         />
-        {markers.map((m) => (
-          <div
-            key={m.label}
-            className="absolute top-0 bottom-0 w-0.5 bg-text -translate-x-1/2"
-            style={{ left: `${m.at}%` }}
-            aria-hidden="true"
-          />
+        {ticks.map((t) => (
+          <div key={t.key} className="stock-bar__tick" style={{ left: `${t.at}%` }} aria-hidden="true" />
         ))}
       </div>
-      <div className="relative h-4 text-[10px] font-bold text-text">
-        {markers.map((m) => (
+      <div className="stock-bar__labels">
+        {ticks.map((t) => (
           <span
-            key={m.label}
-            className={`absolute ${m.at >= 95 ? '-translate-x-full' : '-translate-x-1/2'}`}
-            style={{ left: `${m.at}%` }}
+            key={t.key}
+            className={`stock-bar__label ${align(t.at)}`}
+            style={{ left: `${t.at}%` }}
+            data-testid={`stock-bar-${t.key}`}
           >
-            {m.label}
+            {t.label}
           </span>
         ))}
       </div>

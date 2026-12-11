@@ -43,8 +43,11 @@ Three statuses, the same words and colours on every screen (`frontend/src/lib/st
 | En rotura | below the minimum (0 included) | `status-rotura` #B42318 |
 | Casi en el mínimo | at the minimum or up to 20 % above it (`CASI_MINIMO_MARGIN`) | `status-casi` #876A00 (asked #8A6D00, darkened 2 % for 4.5:1 on harina) |
 | Por encima del máximo | above the maximum, only when one is set | `status-maximo` #C2410C |
+| Correcto | none of the above, with a minimum or a maximum set | `status-ok` #2F6B3F (6.37:1 on white, 5.68:1 on harina) |
 
 No minimum: the first two never apply. No maximum: the third never applies. "Valor inusual" is a flag, not a status, in the accent colour `flag` #4E5596.
+
+On the Conteo card the status names what is missing or left over: "En rotura, faltan 2,5 kg", "Casi en el mínimo", "Correcto", "Por encima del máximo, sobran 3 kg" (`frontend/src/lib/stockBar.ts`). The bar under the controls is full width; its fill is the value in Ahora (or Antes when nothing is entered) in the status colour and moves as the value changes. Ticks mark "Mín. 8" and "Máx. 25"; without a maximum the scale goes to 1,5 × the minimum and there is no Máx. tick; with neither, there is no bar. Tick labels never wrap.
 
 ## Logo
 
@@ -85,7 +88,8 @@ These apply to every UI string, API error message, email, export file content an
 
 ## Component metrics (solana-auth)
 
-- Card: radius 11px, pad 14px, shadow `0 1px 4px rgba(0,0,0,.06)`
+- Card: radius 11px, pad 12px on phones and 16px from 640px, shadow `0 1px 4px rgba(0,0,0,.06)`
+- Spacing: a 4px scale (4, 8, 12, 16, 24, 32; tokens `--space-*`). Inside a block 8 to 12; between sections of a page 24; no gap larger than the content needs.
 - Input: radius 7px, border 1.5px, bg harina; min height `--target-min` (44px)
 - Buttons: radius 7px; primary = teja; secondary = teja outline; ghost; danger
 - Modal: radius 12px, max-width 420px

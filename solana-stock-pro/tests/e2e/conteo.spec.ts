@@ -49,9 +49,9 @@ const viewports = [
 ] as const;
 
 test.describe('WP3 Conteo', () => {
-  test('StockBar: último 10, mín 6 → OK', async () => {
+  test('StockBar: último 10, mín 6 → Correcto', async () => {
     const { stockBarStatusLabel } = await import('../../frontend/src/components/stockBarStatus.ts');
-    expect(stockBarStatusLabel(10, 6)).toBe('OK');
+    expect(stockBarStatusLabel(10, 6)).toBe('Correcto');
     expect(stockBarStatusLabel(7, 6)).toBe('Casi en el mínimo');
     expect(stockBarStatusLabel(5, 6)).toBe('En rotura');
   });
@@ -137,7 +137,7 @@ test.describe('WP3 Conteo', () => {
     await page.waitForTimeout(150);
     const pendingBox = await card.boundingBox();
     expect(pendingBox, 'pending card should have a box at 1280').toBeTruthy();
-    // The card is stacked at every width (name, Antes and Mínimo, bar, then Ahora and the controls).
+    // Card v2: name and controls on one row from 640px, then the bar, then Antes and the status.
     const pendingCard = page.locator(`article[data-name="${productName}"]`);
     await expect(pendingCard.getByTestId('conteo-antes')).toBeVisible();
     await expect(pendingCard.getByRole('textbox', { name: 'Ahora' })).toBeVisible();
@@ -160,9 +160,9 @@ test.describe('WP3 Conteo', () => {
 
     await expect(card.getByText(/Guardado/)).toBeVisible();
     await expect(card.getByTestId('conteo-ahora')).toHaveText(/^4\s/);
-    // Bar marker (exact).
-    await expect(card.getByText('Mín.', { exact: true })).toBeVisible();
-    await expect(card.getByTestId('conteo-estado')).toHaveText('En rotura');
+    // Bar tick with its value.
+    await expect(card.getByTestId('stock-bar-min')).toHaveText('Mín. 6');
+    await expect(card.getByTestId('conteo-estado')).toHaveText(/^En rotura, faltan 2(\u00a0| )?\S*$/);
 
     for (const vp of viewports) {
       await shot(page, 'saved-card', vp);

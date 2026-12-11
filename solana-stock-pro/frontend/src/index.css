@@ -68,6 +68,7 @@
   --color-status-rotura: #b42318;
   --color-status-casi: #876a00; /* #8A6D00 asked; 4.39:1 on harina, so 2 % darker for 4.5:1 */
   --color-status-maximo: #c2410c;
+  --color-status-ok: #2f6b3f; /* "Correcto" on the Conteo card: 6.37:1 on white, 5.68:1 on harina */
   --color-flag: #4e5596;
   /* "Conteo sin enviar" warning box on the Panel (orange, role="status"). */
   --color-aviso-bg: #fff4ec;
@@ -177,9 +178,16 @@
   .card {
     background: var(--color-sal);
     border-radius: var(--radius-card);
-    padding: 14px;
+    /* 4px scale: 12 on phones, 16 from 640px. */
+    padding: var(--space-3);
     box-shadow: var(--elevation-card);
     transition: box-shadow var(--motion-duration-micro) var(--motion-ease-standard);
+  }
+
+  @media (min-width: 640px) {
+    .card {
+      padding: var(--space-4);
+    }
   }
 
   .card:hover {
@@ -279,18 +287,80 @@
   }
 
   /*
-   * Conteo card control row: the stepper takes the free space, Guardar keeps its size.
-   * The stepper's minimum is its content (two 44px buttons, a field of at least 6.5rem holding
-   * four digits plus the unit). When the row is narrower than that plus Guardar, Guardar wraps
-   * to its own full-width row; the tiny grow factor only matters once it is alone there.
+   * Conteo card v2 (design "Tarjeta de conteo v2"). One element per piece, placed by grid areas:
+   * - phone: name and photo with Antes at the right; the controls on their own full-width row
+   *   (the field grows); the bar; the status at the right.
+   * - 640px and up: name and photo at the left, the controls at the right of the same row; the bar
+   *   full width; Antes at the left and the status at the right under it.
+   */
+  .count-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'id antes'
+      'controls controls'
+      'bar bar'
+      'status status';
+    column-gap: var(--space-3);
+    row-gap: var(--space-3);
+    align-items: center;
+  }
+
+  .count-card__id {
+    grid-area: id;
+    min-width: 0;
+  }
+
+  .count-card__antes {
+    grid-area: antes;
+    align-self: start;
+    justify-self: end;
+  }
+
+  .count-card__controls {
+    grid-area: controls;
+  }
+
+  .count-card__bar {
+    grid-area: bar;
+  }
+
+  .count-card__status {
+    grid-area: status;
+    justify-self: end;
+  }
+
+  @media (min-width: 640px) {
+    .count-card {
+      grid-template-areas:
+        'id controls'
+        'bar bar'
+        'antes status';
+    }
+
+    .count-card__antes {
+      align-self: baseline;
+      justify-self: start;
+    }
+
+    .count-card__status {
+      align-self: baseline;
+    }
+  }
+
+  /*
+   * Conteo card control row: −, the field, +, Guardar. On a phone the stepper takes the free space
+   * and Guardar keeps its size; from 640px the stepper keeps a fixed width beside the product.
    */
   .count-controls {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: 0.375rem;
+    gap: var(--space-2);
   }
 
+  /* The stepper's minimum is its content (two 44px buttons and a field of at least 6.5rem): on a
+     very narrow phone (320px) Guardar wraps to its own full-width row instead of overflowing. */
   .count-controls > .number-stepper {
     flex: 1000 1 0;
   }
@@ -299,8 +369,17 @@
     flex: 1 0 auto;
   }
 
-  /* Wide cards: controls sit beside the product; the stepper keeps a fixed width. */
-  @media (min-width: 900px) {
+  /* "Ahora" sits over the field, not over the minus button; hidden on phones (kept for readers). */
+  .count-controls__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  @media (min-width: 640px) {
     .count-controls {
       flex-wrap: nowrap;
     }
@@ -312,6 +391,69 @@
 
     .count-controls > .count-controls__save {
       flex: none;
+    }
+
+    .count-controls__label {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip: auto;
+      display: block;
+      padding-left: calc(var(--target-min) + var(--space-2));
+      font-size: 13px;
+      color: var(--color-text-muted);
+    }
+  }
+
+  /* Live stock bar: full width, fill in the status colour, Mín. and Máx. ticks with their values. */
+  .stock-bar {
+    display: grid;
+    row-gap: var(--space-1);
+  }
+
+  .stock-bar__track {
+    position: relative;
+    height: 10px;
+    border-radius: 9999px;
+    background: var(--color-surface-warm);
+  }
+
+  .stock-bar__fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 9999px;
+    transition: width var(--motion-duration-micro) var(--motion-ease-standard);
+  }
+
+  .stock-bar__tick {
+    position: absolute;
+    top: -6px;
+    bottom: -6px;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--color-text);
+  }
+
+  .stock-bar__labels {
+    position: relative;
+    height: 1.25rem;
+    margin-top: var(--space-1);
+  }
+
+  .stock-bar__label {
+    position: absolute;
+    top: 0;
+    font-size: var(--text-secondary);
+    line-height: 1.25rem;
+    color: var(--color-text);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .stock-bar__fill {
+      transition: none;
     }
   }
 

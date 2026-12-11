@@ -227,7 +227,7 @@ export default function CountHistoryPage() {
   }
 
   return (
-    <div className="space-y-4 max-w-4xl">
+    <div className="space-y-6 max-w-4xl">
       <div>
         <h1 className="text-2xl text-text">Historial</h1>
         <p className="text-base text-text-muted mt-1">Conteos terminados. Pulsa uno para ver el detalle.</p>
@@ -294,7 +294,7 @@ export default function CountHistoryPage() {
               </button>
 
               {openRow && detail ? (
-                <div className="border-t border-border-light px-4 py-3 space-y-5">
+                <div className="border-t border-border-light px-4 py-3 space-y-6">
                   {abandoned ? (
                     <section className="space-y-2" aria-label="Conteo abandonado">
                       <p className="text-base text-text">
