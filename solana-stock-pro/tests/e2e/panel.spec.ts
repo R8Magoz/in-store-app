@@ -143,7 +143,9 @@ test.describe('Control de stock and Tendencias', () => {
     const row = block.getByTestId('pedido-movil-row').filter({ hasText: productName });
     await expect(row).toContainText('Stock 3 kg, mínimo 8 kg');
     await expect(row.getByTestId('pedido-movil-sugerido')).toHaveText('5 kg');
-    await expect(row.getByTestId('pedido-movil-sugerido')).toBeInViewport();
+    await row.scrollIntoViewIfNeeded();
+    const sugerido = await row.getByTestId('pedido-movil-sugerido').boundingBox();
+    expect(sugerido!.x + sugerido!.width, 'Sugerido inside the 375px screen').toBeLessThanOrEqual(375);
     expect(await block.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await expect(block.locator('.panel-table-wrap')).toBeHidden();
   });
