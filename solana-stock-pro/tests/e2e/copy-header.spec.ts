@@ -207,7 +207,15 @@ test.describe('Reglas de texto y cabecera', () => {
       expect(clockBox.x + clockBox.width, `clock before the tabs at ${size.width}px`).toBeLessThanOrEqual(tabs.x);
       expect(Math.abs(clockBox.y + clockBox.height / 2 - (tabs.y + tabs.height / 2)), `clock and tabs on one row at ${size.width}px`).toBeLessThanOrEqual(4);
       expect(tabs.x + tabs.width, `tabs on screen at ${size.width}px`).toBeLessThanOrEqual(size.width);
-      await expectOneLine(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Historial' }), 'Historial tab');
+      // Every tab label stays on one line (the tab itself is a 44px target).
+      for (const tab of await page.getByRole('navigation', { name: 'Principal' }).getByRole('link').all()) {
+        const lines = await tab.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return new Set(Array.from(range.getClientRects(), (r) => Math.round(r.top))).size;
+        });
+        expect(lines, `${await tab.innerText()} tab lines at ${size.width}px`).toBe(1);
+      }
       const shown = (await clock.innerText()).trim();
       if (size.width < 640) {
         expect(shown, 'short date on phone').toMatch(/^(Lun|Mar|Mié|Jue|Vie|Sáb|Dom) \d{1,2} [a-z]{3}$/);

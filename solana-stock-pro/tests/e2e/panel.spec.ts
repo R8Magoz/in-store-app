@@ -111,10 +111,20 @@ test.describe('Control de stock and Tendencias', () => {
     const pg = await import('pg');
     const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
     try {
-      await pool.query(
+      // The Calendario lists suppliers with at least one product.
+      const unit = await pool.query(`INSERT INTO units (name, abrev) VALUES ($1, 'kg') RETURNING id`, [`Kilos reglas ${stamp}`]);
+      const product = await pool.query(
+        `INSERT INTO products (name, unit_base_id, min_stock, compulsory_days) VALUES ($1, $2, 8, '{}') RETURNING id`,
+        [`Harina reglas ${stamp}`, unit.rows[0].id],
+      );
+      const supplier = await pool.query(
         `INSERT INTO suppliers (name, delivery_days, lead_days, cutoff_time, order_method, min_order_eur)
-         VALUES ($1, '{1,2,3,4,5,6,7}', 1, '12:00', 'whatsapp', 150)`,
+         VALUES ($1, '{1,2,3,4,5,6,7}', 1, '12:00', 'whatsapp', 150) RETURNING id`,
         [name],
+      );
+      await pool.query(
+        `INSERT INTO product_suppliers (product_id, supplier_id, conversion_to_base, is_preferred) VALUES ($1, $2, 1, TRUE)`,
+        [product.rows[0].id, supplier.rows[0].id],
       );
     } finally {
       await pool.end();
