@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronRight, Clock } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useSearchParams } from 'react-router-dom';
 import type { CountSession, StockProduct } from '../../api/client';
@@ -10,9 +10,10 @@ import { Dialog } from '../../components/Dialog';
 import { NumberStepper } from '../../components/NumberStepper';
 import { ProductThumb } from '../../components/ProductThumb';
 import { StockBar } from '../../components/StockBar';
-import { STOCK_LEVEL_TEXT_CLASS, VALOR_INUSUAL_CLASS, isValorInusual } from '../../lib/stockLevel';
-import { barGeometry, statusText } from '../../lib/stockBar';
-import { CountFigures, qtyWithUnit } from './CountFigures';
+import { Toast } from '../../components/Toast';
+import { VALOR_INUSUAL_CLASS } from '../../lib/stockLevel';
+import { barGeometry, cardValorInusual } from '../../lib/stockBar';
+import { qtyWithUnit } from './CountFigures';
 import {
   dequeueSave,
   enqueueSave,
@@ -34,17 +35,6 @@ import {
   productsInCount,
 } from './conteoScope';
 
-/** Families whose optional products are expanded, remembered for the browser session. */
-const OPTIONAL_OPEN_KEY = 'solana.conteo.optionalOpen';
-
-function readOptionalOpen(): Record<string, boolean> {
-  try {
-    return JSON.parse(sessionStorage.getItem(OPTIONAL_OPEN_KEY) || '{}') as Record<string, boolean>;
-  } catch {
-    return {};
-  }
-}
-
 /** Session id the staff chose to finish and send ("Enviar el del …"), so the notice stays away. */
 const OLD_SESSION_ACCEPTED_KEY = 'solana.conteo.oldSessionAccepted';
 
@@ -58,6 +48,9 @@ function readAcceptedOldSession() {
 
 export { fechaOperativa } from '../../lib/fechaOperativa';
 
+/** Toast after "Guardar y seguir luego". */
+export const SEGUIR_LUEGO_TOAST = 'Guardado. El conteo sigue abierto.';
+
 type LineMeta = {
   countedQty: number;
   reviewed: boolean;
@@ -65,9 +58,35 @@ type LineMeta = {
 
 type RowState = 'empty' | 'dirty' | 'pending' | 'saved' | 'error';
 
+type FamilyGroup = { id: string; name: string; products: StockProduct[] };
+
 function sameLocalDay(iso?: string | null) {
   if (!iso) return false;
   return madridDayKey(iso) === madridDayKey();
+}
+
+function horaMadrid(iso: string) {
+  return new Date(iso).toLocaleTimeString('es-ES', {
+    timeZone: 'Europe/Madrid',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+/** Families in walking order (products arrive in count order). */
+function byFamily(list: StockProduct[]): FamilyGroup[] {
+  const map = new Map<string, FamilyGroup>();
+  for (const product of list) {
+    const id = product.familyId || 'sin-familia';
+    if (!map.has(id)) map.set(id, { id, name: product.familyName || 'Sin familia', products: [] });
+    map.get(id)!.products.push(product);
+  }
+  return [...map.values()];
+}
+
+/** The value the field starts with: Antes (the last registered value), or empty (muted 0). */
+function prefillOf(product: StockProduct) {
+  return product.lastCountedQty != null ? draftFromQty(Number(product.lastCountedQty)) : '';
 }
 
 /** Preferred supplier under the name, 13px muted; a long one wraps to more lines, like the name. */
@@ -80,61 +99,40 @@ function SupplierLine({ product }: { product: StockProduct }) {
   );
 }
 
-/** "Antes 3 kg": the last counted value, or "Sin dato". */
+/** "Antes 3 kg" on the name row: the last counted value, or "Sin dato". */
 function AntesInline({ product, unit }: { product: StockProduct; unit: string }) {
   return (
-    <p className="whitespace-nowrap text-base text-text-muted">
+    <p className="count-card__antes flex-none whitespace-nowrap pt-0.5 text-[13px] text-text-muted">
       Antes{' '}
-      <span className="font-semibold text-text tabular-nums" data-testid="conteo-antes">
+      <span className="text-[15px] font-semibold text-text tabular-nums" data-testid="conteo-antes">
         {product.lastCountedQty != null ? qtyWithUnit(Number(product.lastCountedQty), unit) : 'Sin dato'}
       </span>
     </p>
   );
 }
 
-/**
- * The live bar (full width) and, under it, the status in its colour: "En rotura, faltan 2,5 kg",
- * "Casi en el mínimo", "Correcto", "Por encima del máximo, sobran 3 kg" (lib/stockBar.ts), plus
- * the "Valor inusual" flag for a value entered now.
- */
-function BarStatus({
-  product,
-  unit,
-  value,
-  entered = false,
-}: {
-  product: StockProduct;
-  unit: string;
-  value: number | null;
-  /** True when value is the one entered now (typed or saved), not "Antes". */
-  entered?: boolean;
-}) {
-  const max = product.maxStock ?? null;
-  const flag = entered && value != null && isValorInusual(value, product.lastCountedQty);
-  const hasBar = value != null && barGeometry(value, product.minStock, max) != null;
-  const st = hasBar && value != null ? statusText(value, product.minStock, max, (n) => qtyWithUnit(n, unit)) : null;
-  return {
-    bar: hasBar ? <StockBar actual={value} minimo={product.minStock} maximo={max} fmt={fmtQty} /> : null,
-    status:
-      st || flag ? (
-        <div className="flex flex-wrap items-baseline justify-end gap-x-3 gap-y-1">
-          {flag ? (
-            <p className={`text-base font-semibold ${VALOR_INUSUAL_CLASS}`} data-testid="conteo-inusual">
-              Valor inusual
-            </p>
-          ) : null}
-          {st ? (
-            <p
-              className={`whitespace-nowrap text-base font-semibold ${STOCK_LEVEL_TEXT_CLASS[st.level]}`}
-              data-testid="conteo-estado"
-              data-level={st.level}
-            >
-              {st.text}
-            </p>
-          ) : null}
-        </div>
-      ) : null,
-  };
+function Thumb({ product, size, onOpen }: { product: StockProduct; size: string; onOpen: () => void }) {
+  return product.imgUrl ? (
+    <button
+      type="button"
+      className="shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-teja relative"
+      onClick={onOpen}
+      aria-label={`Ver foto de ${product.name}`}
+    >
+      <ProductThumb
+        name={product.name}
+        imgUrl={product.imgUrl}
+        colorToken={product.familyColorToken}
+        sizeClass={size}
+        textClass="text-lg"
+      />
+    </button>
+  ) : (
+    // No photo: a plain letter tile, nothing to open and no "Sin foto" cue on Conteo.
+    <span className="shrink-0" aria-hidden="true">
+      <ProductThumb name={product.name} colorToken={product.familyColorToken} sizeClass={size} textClass="text-lg" />
+    </span>
+  );
 }
 
 export default function ConteoPage() {
@@ -147,6 +145,7 @@ export default function ConteoPage() {
   const [closed, setClosed] = useState<CountSession | null>(null);
   const [products, setProducts] = useState<StockProduct[]>([]);
   const [lines, setLines] = useState<Record<string, LineMeta>>({});
+  /** Only what the person typed or stepped; the Antes prefill is not a draft (prefilling is not saving). */
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   /** Inline field validation (no Reintentar). */
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -154,30 +153,17 @@ export default function ConteoPage() {
   const [saveErrors, setSaveErrors] = useState<Record<string, string>>({});
   const [pendingIds, setPendingIds] = useState<Record<string, true>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [batchSaving, setBatchSaving] = useState(false);
+  const [toast, setToast] = useState('');
   const [photoProduct, setPhotoProduct] = useState<StockProduct | null>(null);
   const [err, setErr] = useState('');
   const [offlineCount, setOfflineCount] = useState(0);
   const [leaveOpen, setLeaveOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const [userExpanded, setUserExpanded] = useState<Record<string, boolean>>({});
   const loadGen = useRef(0);
   const syncing = useRef(false);
   const corregirApplied = useRef(false);
   const [acceptedOldId, setAcceptedOldId] = useState<string | null>(readAcceptedOldSession);
   const [startingToday, setStartingToday] = useState(false);
-  const [optionalOpen, setOptionalOpen] = useState<Record<string, boolean>>(readOptionalOpen);
-
-  function toggleOptional(familyId: string) {
-    setOptionalOpen((prev) => {
-      const next = { ...prev, [familyId]: !prev[familyId] };
-      try {
-        sessionStorage.setItem(OPTIONAL_OPEN_KEY, JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
-  }
   const [discardOpen, setDiscardOpen] = useState(false);
 
   // Every active product is in the count. Compulsory = compulsory on the session's own
@@ -189,6 +175,18 @@ export default function ConteoPage() {
     () => inCount.filter((p) => isCompulsoryOn(p, countIsoDay)),
     [inCount, countIsoDay],
   );
+  const optionalProducts = useMemo(
+    () => inCount.filter((p) => !isCompulsoryOn(p, countIsoDay)),
+    [inCount, countIsoDay],
+  );
+  const compulsoryFamilies = useMemo(() => byFamily(compulsory), [compulsory]);
+  const optionalFamilies = useMemo(() => byFamily(optionalProducts), [optionalProducts]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(''), 3000);
+    return () => window.clearTimeout(t);
+  }, [toast]);
 
   const refreshQueueBadge = useCallback((sessionId?: string | null) => {
     setOfflineCount(listQueued(sessionId || undefined).length);
@@ -285,7 +283,7 @@ export default function ConteoPage() {
     load();
   }, [load]);
 
-  // Open a product for edit when arriving from Revisar → Corregir.
+  // Open a product for edit when arriving from Revisar (a tapped row).
   useEffect(() => {
     if (loading || products.length === 0 || corregirApplied.current) return;
     let productId = searchParams.get('corregir');
@@ -315,12 +313,6 @@ export default function ConteoPage() {
         ...prev,
         [productId]: { countedQty: meta.countedQty, reviewed: false },
       }));
-    }
-    const product = products.find((p) => p.id === productId);
-    if (product) {
-      const groupId = product.familyId || 'sin-familia';
-      setCollapsed((prev) => ({ ...prev, [groupId]: false }));
-      setUserExpanded((prev) => ({ ...prev, [groupId]: true }));
     }
     requestAnimationFrame(() => {
       const el = document.querySelector(`[data-product-id="${productId}"]`);
@@ -384,12 +376,12 @@ export default function ConteoPage() {
   const remaining = Math.max(0, total - savedCount);
   // With no compulsory products that day, sending needs at least one saved product.
   const allSaved = total > 0 ? savedCount === total : inCount.some((p) => lines[p.id]?.reviewed);
-  const pct = total > 0 ? Math.round((savedCount / total) * 100) : 0;
   const todayIso = new Date().toISOString();
   const isOldSession = !!session && (session.isPreviousDay ?? isPreviousMadridDay(session.startedAt));
   const showOldNotice = isOldSession && acceptedOldId !== session?.id;
 
-  const unsavedTyped = useMemo(() => {
+  /** Typed but unsaved values (Guardar y seguir luego, the leave dialog). */
+  const unsavedProducts = useMemo(() => {
     return inCount.filter((p) => {
       // Offline-queued cards are already "Guardar"'d into localStorage — not abandonable draft.
       if (pendingIds[p.id]) return false;
@@ -397,8 +389,9 @@ export default function ConteoPage() {
       if (draft == null || draft.trim() === '') return false;
       if (lines[p.id]?.reviewed && parseQty(draft) === Number(lines[p.id].countedQty)) return false;
       return true;
-    }).length;
+    });
   }, [inCount, drafts, lines, pendingIds]);
+  const unsavedTyped = unsavedProducts.length;
 
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {
     if (unsavedTyped === 0) return false;
@@ -408,58 +401,6 @@ export default function ConteoPage() {
   useEffect(() => {
     if (blocker.state === 'blocked') setLeaveOpen(true);
   }, [blocker.state]);
-
-  // Families in walking order; within each, compulsory products first, optional ones last.
-  const groups = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        id: string;
-        name: string;
-        color: string | null;
-        products: StockProduct[];
-        compulsory: StockProduct[];
-        optional: StockProduct[];
-      }
-    >();
-    for (const product of inCount) {
-      const id = product.familyId || 'sin-familia';
-      if (!map.has(id)) {
-        map.set(id, {
-          id,
-          name: product.familyName || 'Sin familia',
-          color: product.familyColorToken || null,
-          products: [],
-          compulsory: [],
-          optional: [],
-        });
-      }
-      const g = map.get(id)!;
-      g.products.push(product);
-      if (isCompulsoryOn(product, countIsoDay)) g.compulsory.push(product);
-      else g.optional.push(product);
-    }
-    return [...map.values()];
-  }, [inCount, countIsoDay]);
-
-  // Auto-collapse groups that are fully saved; keep user expansions.
-  useEffect(() => {
-    setCollapsed((prev) => {
-      const next = { ...prev };
-      for (const group of groups) {
-        // Only compulsory products are pending; optional ones never keep a family open.
-        // A family with no compulsory products today is left as the user has it.
-        if (group.compulsory.length === 0) continue;
-        const pending = group.compulsory.filter((p) => !lines[p.id]?.reviewed).length;
-        if (pending === 0 && !userExpanded[group.id]) {
-          next[group.id] = true;
-        } else if (pending > 0 && !userExpanded[group.id]) {
-          next[group.id] = false;
-        }
-      }
-      return next;
-    });
-  }, [groups, lines, userExpanded]);
 
   function rowState(productId: string): RowState {
     if (pendingIds[productId]) return 'pending';
@@ -485,13 +426,14 @@ export default function ConteoPage() {
     return 'error' in parsed ? parsed.error : null;
   }
 
-  async function guardar(product: StockProduct) {
-    if (!session) return;
-    const raw = drafts[product.id] ?? '';
+  /** Saves the value in the field (typed, or the Antes prefill). True when it is saved or queued. */
+  async function guardar(product: StockProduct): Promise<boolean> {
+    if (!session) return false;
+    const raw = drafts[product.id] ?? prefillOf(product);
     const fieldErr = validateDraft(raw);
     if (fieldErr) {
       setFieldError(product.id, fieldErr);
-      return;
+      return false;
     }
     const parsed = (parseCountInput(raw) as { value: number }).value;
     setFieldError(product.id, null);
@@ -529,7 +471,7 @@ export default function ConteoPage() {
       markLocalSaved(parsed);
       refreshQueueBadge(session.id);
       setSavingId(null);
-      return;
+      return true;
     }
 
     try {
@@ -541,26 +483,46 @@ export default function ConteoPage() {
       dequeueSave(session.id, product.id);
       markLocalSaved(line.countedQty);
       refreshQueueBadge(session.id);
+      return true;
     } catch (e) {
       if (!navigator.onLine) {
         enqueueSave({ sessionId: session.id, productId: product.id, countedQty: parsed });
         markLocalSaved(parsed);
         refreshQueueBadge(session.id);
-      } else {
-        setSaveErrors((prev) => ({
-          ...prev,
-          [product.id]: userFacingApiError(e, 'No se pudo guardar. Vuelve a intentarlo.'),
-        }));
+        return true;
       }
+      setSaveErrors((prev) => ({
+        ...prev,
+        [product.id]: userFacingApiError(e, 'No se pudo guardar. Vuelve a intentarlo.'),
+      }));
+      return false;
     } finally {
       setSavingId(null);
     }
   }
 
+  /** Saves every typed but unsaved value, one after another. True when all of them are saved. */
+  async function saveUnsaved(): Promise<boolean> {
+    let ok = true;
+    for (const product of unsavedProducts) {
+      if (!(await guardar(product))) ok = false;
+    }
+    return ok;
+  }
+
+  async function guardarYSeguirLuego() {
+    setBatchSaving(true);
+    try {
+      if (await saveUnsaved()) setToast(SEGUIR_LUEGO_TOAST);
+    } finally {
+      setBatchSaving(false);
+    }
+  }
+
   function onStep(product: StockProduct, direction: 1 | -1) {
-    const raw = drafts[product.id];
-    // Never seed from last registered value — empty field starts at 0 for stepping.
-    const base = raw != null && raw.trim() !== '' ? parseQty(raw) ?? 0 : 0;
+    const raw = drafts[product.id] ?? prefillOf(product);
+    // An empty field steps from 0; otherwise from the value shown (Antes when nothing is typed).
+    const base = raw.trim() !== '' ? parseQty(raw) ?? 0 : 0;
     // + and − snap to the unit's step (1 or 0,5); typing stays free to one decimal.
     const next = stepQty(base, countStepOf(product), direction);
     setDrafts((prev) => ({ ...prev, [product.id]: draftFromQty(next) }));
@@ -568,6 +530,21 @@ export default function ConteoPage() {
       const n = { ...prev };
       delete n[product.id];
       return n;
+    });
+  }
+
+  function reopenCard(product: StockProduct, registered: number) {
+    setDrafts((prev) => ({ ...prev, [product.id]: draftFromQty(registered) }));
+    setLines((prev) => ({
+      ...prev,
+      [product.id]: { countedQty: registered, reviewed: false },
+    }));
+    if (session) dequeueSave(session.id, product.id);
+    refreshQueueBadge(session?.id);
+    setSaveErrors((prev) => {
+      const next = { ...prev };
+      delete next[product.id];
+      return next;
     });
   }
 
@@ -579,8 +556,6 @@ export default function ConteoPage() {
       </div>
     );
   }
-
-  const showClosedBanner = !session && closed?.status === 'cerrado' && closed.closedAt;
 
   if (showOldNotice && session) {
     const oldDay = fechaCorta(session.startedAt);
@@ -688,218 +663,172 @@ export default function ConteoPage() {
   }
 
   const renderCard = (product: StockProduct) => {
-                // Optional: muted name and a plain "Opcional" at the right of the name row.
-                const optional = !isCompulsoryOn(product, countIsoDay);
-                const nameClass = optional ? 'text-text-muted' : 'text-text';
-                const state = rowState(product.id);
-                const meta = lines[product.id];
-                const draft = drafts[product.id] ?? '';
-                const unit = product.unitAbrev || 'ud';
-                const queuedQty =
-                  state === 'pending'
-                    ? listQueued(session?.id || undefined).find((q) => q.productId === product.id)
-                        ?.countedQty
-                    : undefined;
-                const registered =
-                  meta?.reviewed
-                    ? meta.countedQty
-                    : queuedQty != null
-                      ? Number(queuedQty)
-                      : null;
-                return (
-                  <article
-                    key={product.id}
-                    data-product-id={product.id}
-                    data-name={product.name}
-                    className="card"
-                  >
-                    {(state === 'saved' || state === 'pending') && registered != null ? (
-                      <div className="space-y-2">
-                        <div className="flex items-start gap-3">
-                          {state === 'pending' ? (
-                            <Clock
-                              className="shrink-0 mt-0.5 text-pending-text"
-                              size={20}
-                              strokeWidth={2.25}
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Check
-                              className="shrink-0 mt-0.5 text-approved-text"
-                              size={20}
-                              strokeWidth={2.25}
-                              aria-hidden="true"
-                            />
-                          )}
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                              <h2 className={`min-w-0 break-words text-base font-semibold ${nameClass}`}>
-                                {product.name}
-                              </h2>
-                              {state === 'pending' ? (
-                                <span className="text-sm font-semibold text-pending-text">Pendiente de enviar</span>
-                              ) : (
-                                <span className="text-sm font-semibold text-approved-text">Guardado</span>
-                              )}
-                              {optional ? <span className="text-sm text-text-muted">Opcional</span> : null}
-                            </div>
-                            <SupplierLine product={product} />
-                            <CountFigures product={product} unit={unit} now={registered} />
-                          </div>
-                          <button
-                            type="button"
-                            className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link underline-offset-2 hover:underline shrink-0 self-start"
-                            onClick={() => {
-                              setDrafts((prev) => ({ ...prev, [product.id]: draftFromQty(registered) }));
-                              setLines((prev) => ({
-                                ...prev,
-                                [product.id]: { countedQty: registered, reviewed: false },
-                              }));
-                              if (session) dequeueSave(session.id, product.id);
-                              refreshQueueBadge(session?.id);
-                              setSaveErrors((prev) => {
-                                const next = { ...prev };
-                                delete next[product.id];
-                                return next;
-                              });
-                            }}
-                          >
-                            Editar
-                          </button>
-                        </div>
-                        {(() => {
-                          const bs = BarStatus({ product, unit, value: registered, entered: true });
-                          return (
-                            <>
-                              {bs.bar}
-                              {bs.status}
-                            </>
-                          );
-                        })()}
-                      </div>
-                    ) : (
-                      (() => {
-                        const typed = draft.trim() !== '' ? parseQty(draft) : null;
-                        // With nothing entered yet, the bar and its state follow "Antes".
-                        const barActual: number | null =
-                          typed != null
-                            ? typed
-                            : product.lastCountedQty != null
-                              ? Number(product.lastCountedQty)
-                              : null;
-                        return (
-                      <div className="space-y-3">
-                        {(() => {
-                          const bs = BarStatus({ product, unit, value: barActual, entered: typed != null });
-                          return (
-                        <div className="count-card" data-testid="conteo-tarjeta">
-                          <div className="count-card__id flex items-center gap-3">
-                            {product.imgUrl ? (
-                              <button
-                                type="button"
-                                className="shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-teja relative"
-                                onClick={() => setPhotoProduct(product)}
-                                aria-label={`Ver foto de ${product.name}`}
-                              >
-                                <ProductThumb
-                                  name={product.name}
-                                  imgUrl={product.imgUrl}
-                                  colorToken={product.familyColorToken}
-                                  sizeClass="w-12 h-12"
-                                  textClass="text-lg"
-                                />
-                              </button>
-                            ) : (
-                              // No photo: a plain letter tile, nothing to open and no "Sin foto" cue on Conteo.
-                              <span className="shrink-0" aria-hidden="true">
-                                <ProductThumb
-                                  name={product.name}
-                                  colorToken={product.familyColorToken}
-                                  sizeClass="w-12 h-12"
-                                  textClass="text-lg"
-                                />
-                              </span>
-                            )}
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-baseline gap-x-3">
-                                <h2 className={`min-w-0 break-words text-[17px] font-bold leading-tight ${nameClass}`}>
-                                  {product.name}
-                                </h2>
-                                {optional ? <span className="text-sm text-text-muted">Opcional</span> : null}
-                              </div>
-                              <SupplierLine product={product} />
-                            </div>
-                          </div>
-                          <div className="count-card__antes">
-                            <AntesInline product={product} unit={unit} />
-                          </div>
-                          <div className="count-card__controls count-controls" data-testid="conteo-controles">
-                            <NumberStepper
-                              id={`conteo-${product.id}`}
-                              label="Ahora"
-                              labelClassName="count-controls__label"
-                              stepLabelMinus="Restar"
-                              stepLabelPlus="Sumar"
-                              value={draft}
-                              unit={unit}
-                              disabled={!session || savingId === product.id}
-                              error={errors[product.id]}
-                              onChange={(v) => {
-                                setDrafts((prev) => ({ ...prev, [product.id]: v }));
-                                // Don't flag a lone "-" while typing; validate on blur/Guardar.
-                                if (v.trim() === '-' || v.trim() === '') {
-                                  setFieldError(product.id, null);
-                                }
-                                setSaveErrors((prev) => {
-                                  const next = { ...prev };
-                                  delete next[product.id];
-                                  return next;
-                                });
-                              }}
-                              onBlur={() => {
-                                const raw = drafts[product.id] ?? '';
-                                if (raw.trim() === '' || raw.trim() === '-') {
-                                  setFieldError(product.id, null);
-                                  return;
-                                }
-                                setFieldError(product.id, validateDraft(raw));
-                              }}
-                              onStep={(d) => onStep(product, d)}
-                            />
-                            <Button
-                              className="count-controls__save"
-                              onClick={() => void guardar(product)}
-                              disabled={!session || savingId === product.id}
-                              loading={savingId === product.id}
-                            >
-                              Guardar
-                            </Button>
-                          </div>
-                          {bs.bar ? <div className="count-card__bar">{bs.bar}</div> : null}
-                          {bs.status ? <div className="count-card__status">{bs.status}</div> : null}
-                        </div>
-                          );
-                        })()}
-                        {state === 'error' && saveErrors[product.id] ? (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm text-rejected-text" role="alert">
-                              {saveErrors[product.id]}
-                            </p>
-                            <Button variant="secondary" onClick={() => void guardar(product)}>
-                              Reintentar
-                            </Button>
-                          </div>
-                        ) : null}
-                      </div>
-                        );
-                      })()
-                    )}
-                  </article>
-                );
+    const optional = !isCompulsoryOn(product, countIsoDay);
+    const state = rowState(product.id);
+    const meta = lines[product.id];
+    const unit = product.unitAbrev || 'ud';
+    const queuedQty =
+      state === 'pending'
+        ? listQueued(session?.id || undefined).find((q) => q.productId === product.id)?.countedQty
+        : undefined;
+    const registered = meta?.reviewed ? meta.countedQty : queuedQty != null ? Number(queuedQty) : null;
+    const cardClass = `card ${optional ? '' : 'card--obligatorio'}`.trim();
+
+    // Saved (or queued offline): one line with photo, name, supplier, the value and Cambiar.
+    if ((state === 'saved' || state === 'pending') && registered != null) {
+      return (
+        <article
+          key={product.id}
+          data-product-id={product.id}
+          data-name={product.name}
+          className={cardClass}
+          data-testid="conteo-guardado"
+        >
+          {/* One compact row: photo, name and supplier; at the right the value with Cambiar under it
+              (beside it from 640px). */}
+          <div className="flex items-center gap-3">
+            <Thumb product={product} size="w-10 h-10" onOpen={() => setPhotoProduct(product)} />
+            <div className="min-w-0 flex-1">
+              <h3 className="min-w-0 break-words text-base font-bold text-text">{product.name}</h3>
+              <SupplierLine product={product} />
+            </div>
+            <div className="flex shrink-0 flex-col items-end sm:flex-row sm:items-center sm:gap-x-3">
+              <p className="whitespace-nowrap text-base">
+                {state === 'pending' ? (
+                  <span className="inline-flex items-center gap-1 font-semibold text-pending-text">
+                    <Clock size={16} strokeWidth={2.25} aria-hidden="true" />
+                    Pendiente de enviar
+                  </span>
+                ) : (
+                  <span className="font-semibold text-status-ok">Guardado</span>
+                )}{' '}
+                <span className="font-bold text-text tabular-nums" data-testid="conteo-ahora">
+                  {qtyWithUnit(registered, unit)}
+                </span>
+              </p>
+              <button
+                type="button"
+                className="-mb-2 min-h-[var(--target-min)] text-base font-semibold text-link underline underline-offset-2 sm:mb-0"
+                onClick={() => reopenCard(product, registered)}
+              >
+                Cambiar
+              </button>
+            </div>
+          </div>
+        </article>
+      );
+    }
+
+    const shown = drafts[product.id] ?? prefillOf(product);
+    const typed = drafts[product.id] != null && drafts[product.id].trim() !== '' ? parseQty(drafts[product.id]) : null;
+    const antes = product.lastCountedQty != null ? Number(product.lastCountedQty) : null;
+    // With nothing typed, the bar and the flag follow the value shown: Antes. An emptied field has none.
+    const value: number | null = drafts[product.id] != null ? typed : antes;
+    const max = product.maxStock ?? null;
+    const hasBar = value != null && barGeometry(value, product.minStock, max) != null;
+    const flag = value != null && cardValorInusual(value, antes, product.minStock, max);
+    return (
+      <article key={product.id} data-product-id={product.id} data-name={product.name} className={cardClass}>
+        <div className="count-card" data-testid="conteo-tarjeta">
+          <div className="count-card__top">
+          <div className="count-card__id flex items-start gap-3">
+            <Thumb product={product} size="w-12 h-12" onOpen={() => setPhotoProduct(product)} />
+            <div className="min-w-0 flex-1">
+              {/* Antes stays top right on a phone; a long name wraps in its own column. */}
+              <div className="flex items-start gap-x-3">
+                <h3 className="min-w-0 flex-1 break-words text-[17px] font-bold leading-tight text-text sm:flex-initial">
+                  {product.name}
+                </h3>
+                <AntesInline product={product} unit={unit} />
+              </div>
+              <SupplierLine product={product} />
+            </div>
+          </div>
+          <div className="count-controls" data-testid="conteo-controles">
+            <NumberStepper
+              id={`conteo-${product.id}`}
+              label="Ahora"
+              labelClassName="sr-only"
+              stepClassName="btn-step"
+              fitContent
+              stepLabelMinus="Restar"
+              stepLabelPlus="Sumar"
+              value={shown}
+              unit={unit}
+              disabled={!session || savingId === product.id}
+              error={errors[product.id]}
+              onChange={(v) => {
+                setDrafts((prev) => ({ ...prev, [product.id]: v }));
+                // Don't flag a lone "-" while typing; validate on blur/Guardar.
+                if (v.trim() === '-' || v.trim() === '') {
+                  setFieldError(product.id, null);
+                }
+                setSaveErrors((prev) => {
+                  const next = { ...prev };
+                  delete next[product.id];
+                  return next;
+                });
+              }}
+              onBlur={() => {
+                const raw = drafts[product.id] ?? '';
+                if (raw.trim() === '' || raw.trim() === '-') {
+                  setFieldError(product.id, null);
+                  return;
+                }
+                setFieldError(product.id, validateDraft(raw));
+              }}
+              onStep={(d) => onStep(product, d)}
+            />
+            <Button
+              className="count-controls__save"
+              onClick={() => void guardar(product)}
+              disabled={!session || savingId === product.id}
+              loading={savingId === product.id}
+            >
+              Guardar
+            </Button>
+          </div>
+          </div>
+          {hasBar && value != null ? (
+            <div className="count-card__bar">
+              <StockBar actual={value} minimo={product.minStock} maximo={max} fmt={fmtQty} />
+            </div>
+          ) : null}
+          {flag ? (
+            <p className={`count-card__flag text-base font-semibold ${VALOR_INUSUAL_CLASS}`} data-testid="conteo-inusual">
+              Valor inusual
+            </p>
+          ) : null}
+        </div>
+        {state === 'error' && saveErrors[product.id] ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <p className="text-sm text-rejected-text" role="alert">
+              {saveErrors[product.id]}
+            </p>
+            <Button variant="secondary" onClick={() => void guardar(product)}>
+              Reintentar
+            </Button>
+          </div>
+        ) : null}
+      </article>
+    );
   };
 
+  const renderFamilies = (families: FamilyGroup[]) =>
+    families.map((family) => (
+      <div key={family.id} className="space-y-2" data-family-id={family.id}>
+        <p className="text-[13px] text-text-muted">{family.name}</p>
+        {family.products.map((product) => renderCard(product))}
+      </div>
+    ));
+
+  const showClosedBanner = !session && closed?.status === 'cerrado' && closed.closedAt;
+  const sentToday = Boolean(closed?.closedAt && sameLocalDay(closed.closedAt));
+  // The section right under the date sits 8px below it (gap-4 minus 2).
+  const firstSectionPull = '-mt-2';
+
   return (
-    <div className={`space-y-6 ${session ? 'conteo-bar-pad' : 'pb-6'}`}>
+    <div className={`flex flex-col gap-4 ${session ? 'conteo-bar-pad' : 'pb-6'}`}>
       <div>
         <h1 className="text-2xl text-text">
           {isOldSession && session ? `Conteo del ${fechaCorta(session.startedAt)}` : 'Conteo del día'}
@@ -910,18 +839,27 @@ export default function ConteoPage() {
       </div>
 
       {showClosedBanner && (
-        <div className="rounded-lg border border-border bg-approved-bg px-3 py-2 text-approved-text space-y-2">
-          <p className="font-bold">Sesión enviada</p>
-          <p className="text-sm">
-            {closed.countedByName ? `Por ${closed.countedByName}. ` : null}
-            Finalizada el{' '}
-            {new Date(closed.closedAt as string).toLocaleString('es-ES', {
-              timeZone: 'Europe/Madrid',
-              dateStyle: 'medium',
-              timeStyle: 'short',
-            })}
+        <section
+          className={`card bg-approved-bg space-y-3 ${firstSectionPull}`}
+          aria-labelledby="conteo-enviado"
+          data-testid="conteo-enviado"
+        >
+          <h2 id="conteo-enviado" className="text-lg font-semibold text-approved-text">
+            Conteo enviado
+          </h2>
+          <p className="text-base text-text">
+            {closed.countedByName ? `Por ${closed.countedByName}, ` : ''}
+            {(() => {
+              const when = sameLocalDay(closed.closedAt)
+                ? `hoy a las ${horaMadrid(closed.closedAt as string)}`
+                : `el ${fechaCorta(closed.closedAt as string)} a las ${horaMadrid(closed.closedAt as string)}`;
+              return closed.countedByName ? `${when}.` : `${when.charAt(0).toUpperCase()}${when.slice(1)}.`;
+            })()}
           </p>
-          {(isAdmin || sameLocalDay(closed.closedAt)) && (
+          {sentToday ? (
+            <p className="text-base text-text-muted">Puedes corregirlo hoy hasta las 23:59.</p>
+          ) : null}
+          {(isAdmin || sentToday) && (
             <Button
               variant="secondary"
               onClick={async () => {
@@ -938,7 +876,7 @@ export default function ConteoPage() {
               Corregir conteo
             </Button>
           )}
-        </div>
+        </section>
       )}
 
       {err && (
@@ -947,8 +885,10 @@ export default function ConteoPage() {
         </p>
       )}
 
-      {!session && (
+      {/* No "Empezar conteo" while today's count is sent; tomorrow it comes back. */}
+      {!session && !sentToday && (
         <Button
+          className="self-start"
           onClick={async () => {
             setErr('');
             try {
@@ -964,103 +904,50 @@ export default function ConteoPage() {
         </Button>
       )}
 
-      {groups.length === 0 && <p className="card text-base text-text-muted">No hay productos para contar hoy.</p>}
+      {session && inCount.length === 0 ? (
+        <p className="card text-base text-text-muted">No hay productos para contar hoy.</p>
+      ) : null}
 
-      {groups.length > 0 ? (
-      <div className="space-y-3" data-testid="conteo-familias">
-      {groups.map((group) => {
-        const closedGroup = collapsed[group.id] === true;
-        const compulsoryTotal = group.compulsory.length;
-        const compulsorySaved = group.compulsory.filter((p) => lines[p.id]?.reviewed).length;
-        const familyDone = compulsoryTotal > 0 && compulsorySaved === compulsoryTotal;
-        const optionalCount = group.optional.length;
-        const optionalExpanded = optionalOpen[group.id] === true;
-        const optionalRow =
-          optionalCount > 0 ? (
-            <div className="space-y-2">
-              <button
-                type="button"
-                className="w-full min-h-[var(--target-min)] px-1 flex items-center justify-between gap-3 text-left text-base text-text-muted"
-                aria-expanded={optionalExpanded}
-                data-optional-row={group.id}
-                onClick={() => toggleOptional(group.id)}
-              >
-                <span>{optionalCount === 1 ? '1 opcional' : `${optionalCount} opcionales`}</span>
-                <ChevronDown
-                  className={`shrink-0 transition-transform ${optionalExpanded ? 'rotate-180' : ''}`}
-                  size={20}
-                  aria-hidden="true"
-                />
-              </button>
-              {optionalExpanded ? group.optional.map((product) => renderCard(product)) : null}
-            </div>
-          ) : null;
-        // A family with only optional products today: just its name and the optional row.
-        if (compulsoryTotal === 0) {
-          return (
-            <section key={group.id} className="space-y-2" data-family-id={group.id}>
-              <h2 className="min-h-[var(--target-min)] flex items-center text-lg font-semibold text-text">
-                {group.name}
+      {session && compulsory.length > 0 ? (
+        <section
+          className={`space-y-3 ${showClosedBanner || err ? '' : firstSectionPull}`}
+          aria-labelledby="conteo-obligatorios"
+          data-testid="conteo-obligatorios"
+        >
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="conteo-obligatorios" className="text-lg font-semibold text-azulejo-strong">
+              Obligatorios hoy
+            </h2>
+            <p className="whitespace-nowrap text-base text-text-muted tabular-nums" data-testid="conteo-progreso">
+              {savedCount} de {total} guardados
+            </p>
+          </div>
+          {renderFamilies(compulsoryFamilies)}
+        </section>
+      ) : null}
+
+      {session && optionalProducts.length > 0 ? (
+        <section
+          className={`space-y-3 ${compulsory.length === 0 && !err ? firstSectionPull : ''}`}
+          aria-labelledby="conteo-opcionales"
+          data-testid="conteo-opcionales"
+        >
+          <div className="space-y-1 text-center">
+            <div className="flex items-center gap-3">
+              <span className="h-px flex-1 bg-border" aria-hidden="true" />
+              <h2 id="conteo-opcionales" className="text-base font-semibold text-text-muted">
+                Opcionales
               </h2>
-              {optionalRow}
-            </section>
-          );
-        }
-        return (
-          <section key={group.id} className="space-y-2" data-family-id={group.id}>
-            <button
-              type="button"
-              className="w-full min-h-[var(--target-min)] flex items-center justify-between gap-3 text-left"
-              aria-expanded={!closedGroup}
-              onClick={() => {
-                const willExpand = closedGroup;
-                setUserExpanded((prev) => ({ ...prev, [group.id]: willExpand }));
-                setCollapsed((prev) => ({ ...prev, [group.id]: !closedGroup }));
-              }}
-            >
-              <span className="min-w-0 text-lg font-semibold text-text">{group.name}</span>
-              <span className="shrink-0 whitespace-nowrap text-base text-text-muted inline-flex items-center gap-1.5">
-                {familyDone ? (
-                  <>
-                    <Check className="text-approved-text" size={18} strokeWidth={2.25} aria-hidden="true" />
-                    Listo
-                  </>
-                ) : (
-                  <span className="tabular-nums whitespace-nowrap" data-testid="family-counter">
-                    {compulsorySaved} de {compulsoryTotal}
-                  </span>
-                )}
-                {closedGroup ? (
-                  <ChevronRight size={18} aria-hidden="true" />
-                ) : (
-                  <ChevronDown size={18} aria-hidden="true" />
-                )}
-              </span>
-            </button>
-            {!closedGroup ? (
-              <>
-                {group.compulsory.map((product) => renderCard(product))}
-                {optionalRow}
-              </>
-            ) : null}
-          </section>
-        );
-      })}
-      </div>
+              <span className="h-px flex-1 bg-border" aria-hidden="true" />
+            </div>
+            <p className="text-sm text-text-muted">Cuéntalos si te da tiempo. No hace falta para enviar.</p>
+          </div>
+          {renderFamilies(optionalFamilies)}
+        </section>
       ) : null}
 
       {session ? (
         <div className="conteo-bar fixed inset-x-0 bottom-0 z-20 border-t border-border bg-sal" data-conteo-bar>
-          <div
-            className="h-1 w-full bg-surface-warm"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={total}
-            aria-valuenow={savedCount}
-            aria-label="Progreso del conteo"
-          >
-            <div className="h-full bg-azulejo" style={{ width: `${pct}%` }} />
-          </div>
           <div className="conteo-bar__row mx-auto max-w-6xl px-4 flex flex-col justify-center gap-0.5">
             {offlineCount > 0 ? (
               <p className="text-sm font-semibold text-pending-text" role="status">
@@ -1069,30 +956,39 @@ export default function ConteoPage() {
               </p>
             ) : null}
             <div className="flex items-center justify-between gap-2">
-              <p className="text-base text-text inline-flex items-center gap-1.5 min-w-0" aria-live="polite">
+              <p className="min-w-0 text-base font-semibold" aria-live="polite" data-testid="conteo-faltan">
                 {allSaved ? (
-                  <>
-                    <Check className="shrink-0 text-approved-text" size={20} strokeWidth={2.25} aria-hidden="true" />
-                    Todo listo
-                  </>
+                  <span className="text-status-ok">Obligatorios completos</span>
                 ) : total === 0 ? (
-                  'Sin obligatorios hoy'
-                ) : remaining === 1 ? (
-                  'Falta 1 obligatorio'
+                  <span className="text-text">Sin obligatorios hoy</span>
                 ) : (
-                  `Faltan ${remaining} obligatorios`
+                  <span className="text-text">
+                    {remaining === 1 ? 'Falta 1 obligatorio' : `Faltan ${remaining} obligatorios`}
+                  </span>
                 )}
               </p>
-              <Button
-                className="btn-conteo-faltan shrink-0 px-3"
-                disabled={!allSaved}
-                onClick={() => nav('/conteo/revisar')}
-              >
-                Revisar y enviar
-              </Button>
+              {allSaved ? (
+                <Button className="shrink-0 px-3" onClick={() => nav('/conteo/revisar')}>
+                  Revisar y enviar
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  className="shrink-0 px-3"
+                  loading={batchSaving}
+                  disabled={batchSaving}
+                  onClick={() => void guardarYSeguirLuego()}
+                >
+                  Guardar y seguir luego
+                </Button>
+              )}
             </div>
           </div>
         </div>
+      ) : null}
+
+      {toast ? (
+        <Toast tone="success" message={toast} className="fixed bottom-24 left-1/2 z-30 -translate-x-1/2" />
       ) : null}
 
       <Dialog
@@ -1117,23 +1013,59 @@ export default function ConteoPage() {
           setLeaveOpen(false);
           if (blocker.state === 'blocked') blocker.reset();
         }}
-        secondaryAction={{
-          label: 'Seguir contando',
-          onClick: () => {
-            setLeaveOpen(false);
-            if (blocker.state === 'blocked') blocker.reset();
+        stackedActions={[
+          {
+            label: 'Guardar y salir',
+            variant: 'primary',
+            loading: batchSaving,
+            disabled: batchSaving,
+            onClick: () => {
+              void (async () => {
+                setBatchSaving(true);
+                let ok = false;
+                try {
+                  ok = await saveUnsaved();
+                } finally {
+                  setBatchSaving(false);
+                }
+                setLeaveOpen(false);
+                if (blocker.state !== 'blocked') return;
+                // Saved: go where the person was going. A failed save stays on Conteo, with its error.
+                if (ok) blocker.proceed();
+                else blocker.reset();
+              })();
+            },
           },
-        }}
-        primaryAction={{
-          label: 'Salir sin guardar',
-          onClick: () => {
-            setLeaveOpen(false);
-            if (blocker.state === 'blocked') blocker.proceed();
+          {
+            label: 'Seguir contando',
+            variant: 'secondary',
+            disabled: batchSaving,
+            onClick: () => {
+              setLeaveOpen(false);
+              if (blocker.state === 'blocked') blocker.reset();
+            },
           },
-        }}
-        destructive
+          {
+            label: 'Salir sin guardar',
+            variant: 'ghost',
+            disabled: batchSaving,
+            onClick: () => {
+              setLeaveOpen(false);
+              if (blocker.state === 'blocked') blocker.proceed();
+            },
+          },
+        ]}
       >
-        <p className="text-base text-text-muted">Los valores tecleados que no hayas guardado se perderán.</p>
+        <ul className="space-y-1" data-testid="conteo-sin-guardar">
+          {unsavedProducts.map((p) => {
+            const q = parseQty(drafts[p.id] ?? '');
+            return (
+              <li key={p.id}>
+                {p.name}: {q != null ? qtyWithUnit(q, p.unitAbrev || 'ud') : drafts[p.id]}.
+              </li>
+            );
+          })}
+        </ul>
       </Dialog>
     </div>
   );

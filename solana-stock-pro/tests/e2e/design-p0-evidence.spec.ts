@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { ensureOpenCount } from './open-count';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -42,6 +43,7 @@ test.describe('design P0 missing evidence', () => {
     await login(page, userEmail, userPassword);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 30_000 });
+    await ensureOpenCount(page);
     const start = page.getByRole('button', { name: /Empezar conteo|Reabrir conteo|Continuar/i });
     if (await start.isVisible().catch(() => false)) await start.click();
 

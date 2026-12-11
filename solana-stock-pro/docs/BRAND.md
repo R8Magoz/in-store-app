@@ -47,7 +47,9 @@ Three statuses, the same words and colours on every screen (`frontend/src/lib/st
 
 No minimum: the first two never apply. No maximum: the third never applies. "Valor inusual" is a flag, not a status, in the accent colour `flag` #4E5596.
 
-On the Conteo card the status names what is missing or left over: "En rotura, faltan 2,5 kg", "Casi en el mínimo", "Correcto", "Por encima del máximo, sobran 3 kg" (`frontend/src/lib/stockBar.ts`). The bar under the controls is full width; its fill is the value in Ahora (or Antes when nothing is entered) in the status colour and moves as the value changes. Ticks mark "Mín. 8" and "Máx. 25"; without a maximum the scale goes to 1,5 × the minimum and there is no Máx. tick; with neither, there is no bar. Tick labels never wrap.
+On the Conteo card there is no status text: the bar under the controls is full width, its fill is the value in the field (which starts at Antes) in the status colour and moves as the value changes. Ticks mark "Mín. 8" and "Máx. 25"; without a maximum the scale goes to 1,5 × the minimum and there is no Máx. tick; with neither, there is no bar. Tick labels never wrap. The only text under the bar is the "Valor inusual" flag: below the minimum, above the maximum, or more than 3 times up or down from Antes (`cardValorInusual` in `frontend/src/lib/stockBar.ts`).
+
+Compulsory cards use `obligatorio-bg` and `obligatorio-border` (azulejo at about 10 % and 30 %); optional cards stay white. The − and + buttons (`btn-step`, 52 by 48) are filled with `azulejo-soft` with an azulejo-strong glyph and border; Guardar is the only teja button on the card.
 
 ## Logo
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { ensureOpenCount } from './open-count';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -111,6 +112,7 @@ test.describe('WP3 Conteo', () => {
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
     await expect(page.getByText(/Escopinyes/i)).toHaveCount(0);
 
+    await ensureOpenCount(page);
     const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
     // Issue #56: wait until Conteo has loaded (an enabled count field, or "Empezar conteo")
     // before deciding; reading the button on the first frame raced the data and left the
@@ -148,9 +150,15 @@ test.describe('WP3 Conteo', () => {
 
     const plus = card.getByRole('button', { name: /Sumar/i });
     const minus = card.getByRole('button', { name: /Restar/i });
+    // The field starts at Antes; an emptied field steps from 0.
+    await card.locator('input[inputmode="decimal"]').fill('');
     for (let i = 0; i < 5; i++) await plus.click();
     await minus.click();
     await expect(card.locator('input[inputmode="decimal"]')).toHaveValue('4');
+    // Bar tick with its value; the only text under the bar is the Valor inusual flag (4 is below 6).
+    await expect(card.getByTestId('stock-bar-min')).toHaveText('Mín. 6');
+    await expect(card.getByTestId('conteo-inusual')).toHaveText('Valor inusual');
+    await expect(card.getByTestId('conteo-estado')).toHaveCount(0);
 
     const saved = page.waitForResponse(
       (res) => res.url().includes('/lines') && res.request().method() === 'PUT' && res.ok(),
@@ -158,11 +166,10 @@ test.describe('WP3 Conteo', () => {
     await card.getByRole('button', { name: 'Guardar', exact: true }).click();
     await saved;
 
+    // Saved: one line with the value and Cambiar.
     await expect(card.getByText(/Guardado/)).toBeVisible();
     await expect(card.getByTestId('conteo-ahora')).toHaveText(/^4\s/);
-    // Bar tick with its value.
-    await expect(card.getByTestId('stock-bar-min')).toHaveText('Mín. 6');
-    await expect(card.getByTestId('conteo-estado')).toHaveText(/^En rotura, faltan 2(\u00a0| )?\S*$/);
+    await expect(card.getByRole('button', { name: 'Cambiar', exact: true })).toBeVisible();
 
     for (const vp of viewports) {
       await shot(page, 'saved-card', vp);
@@ -174,8 +181,8 @@ test.describe('WP3 Conteo', () => {
     if (count > 0) {
       await articles.nth(count - 1).scrollIntoViewIfNeeded();
     }
-    await expect(page.getByRole('progressbar', { name: 'Progreso del conteo' })).toBeVisible();
-    await expect(page.getByText(/Faltan \d+ obligatorios|Falta 1 obligatorio|Todo listo/)).toBeVisible();
+    await expect(page.getByTestId('conteo-progreso')).toHaveText(/^\d+ de \d+ guardados$/);
+    await expect(page.getByText(/Faltan \d+ obligatorios|Falta 1 obligatorio|Obligatorios completos/)).toBeVisible();
     // "Siguiente pendiente" is gone: every compulsory product has to be registered anyway.
     await expect(page.getByRole('button', { name: 'Siguiente pendiente' })).toHaveCount(0);
 
@@ -183,8 +190,8 @@ test.describe('WP3 Conteo', () => {
       await shot(page, 'mid-scroll', vp);
     }
 
-    // Unsaved leave dialog — Editar clears the field; + starts from 0
-    await card.getByRole('button', { name: 'Editar', exact: true }).click();
+    // Unsaved leave dialog: Cambiar reopens the card with its value; + makes it unsaved.
+    await card.getByRole('button', { name: 'Cambiar', exact: true }).click();
     await plus.click();
     await page.getByRole('link', { name: 'Historial' }).click();
     await expect(page.getByRole('heading', { name: /productos? sin guardar/i })).toBeVisible();
@@ -222,10 +229,11 @@ test.describe('WP3 Conteo', () => {
     await expect(page.getByRole('heading', { name: 'Revisar y enviar' })).toBeVisible();
     await expect(page.getByText('¿Quién ha hecho el conteo?')).toBeVisible();
     await page.getByRole('radio').first().click();
-    await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+    await page.getByRole('button', { name: 'Enviar conteo', exact: true }).click();
+    // Back on Conteo: the sent card, and no Empezar conteo while today's count is sent.
     await expect(page.getByRole('heading', { name: 'Conteo enviado' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Ver en el historial' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Corregir conteo' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Empezar conteo' })).toHaveCount(0);
   });
 
   test('Admin, Usuarios stays in the Admin layout', async ({ page }) => {

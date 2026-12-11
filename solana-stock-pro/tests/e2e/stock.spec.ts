@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { ensureOpenCount } from './open-count';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -92,6 +93,7 @@ test.describe('stock ledger e2e', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
 
+    await ensureOpenCount(page);
     const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
     // Issue #56: wait until Conteo has loaded (an enabled count field, or "Empezar conteo")
     // before deciding; reading the button on the first frame raced the data and left the
@@ -104,7 +106,8 @@ test.describe('stock ledger e2e', () => {
     }
     // The bottom bar exists once a count is open.
     await expect(page.getByText(/Faltan \d+ obligatorios|Falta 1 obligatorio/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Revisar y enviar' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Guardar y seguir luego' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Revisar y enviar' })).toHaveCount(0);
     const cards = page.locator('article');
     await expect(cards.first().locator('input[inputmode="decimal"]')).toBeEnabled({ timeout: 8000 });
 
@@ -113,16 +116,8 @@ test.describe('stock ledger e2e', () => {
       names.push(((await cards.nth(i).getAttribute('data-name')) || '').trim());
     }
     const cardByName = (name: string) => page.locator(`article[data-name="${name}"]`);
-    async function expandDoneGroups() {
-      const closed = page.getByRole('button', { name: /Listo$/, expanded: false });
-      const n = await closed.count();
-      for (let j = 0; j < n; j++) {
-        await closed.nth(0).click();
-      }
-    }
     for (let i = 0; i < names.length; i++) {
       const card = cardByName(names[i]);
-      if (!(await card.isVisible())) await expandDoneGroups();
       const input = card.locator('input[inputmode="decimal"]');
       await card.scrollIntoViewIfNeeded();
       await input.fill(String(3 + i));
@@ -131,16 +126,12 @@ test.describe('stock ledger e2e', () => {
       );
       await card.getByRole('button', { name: 'Guardar' }).click();
       await saved;
-      // The family may fold into "Listo" just after the save: retry expanding until the card shows.
-      await expect(async () => {
-        await expandDoneGroups();
-        await expect(card.getByTestId('conteo-ahora')).toBeVisible({ timeout: 1_000 });
-      }).toPass({ timeout: 15_000 });
+      // Saved: the card collapses to one line with the value.
+      await expect(card.getByTestId('conteo-ahora')).toBeVisible({ timeout: 15_000 });
     }
 
     const first = cardByName(names[0]);
-    await expandDoneGroups();
-    await first.getByRole('button', { name: 'Editar' }).click();
+    await first.getByRole('button', { name: 'Cambiar' }).click();
     await expect(first.locator('input[inputmode="decimal"]')).toBeEnabled();
     await first.locator('input[inputmode="decimal"]').fill('3');
     const savedAgain = page.waitForResponse(
@@ -148,10 +139,7 @@ test.describe('stock ledger e2e', () => {
     );
     await first.getByRole('button', { name: 'Guardar' }).click();
     await savedAgain;
-    await expect(async () => {
-      await expandDoneGroups();
-      await expect(first.getByTestId('conteo-ahora')).toHaveText(/^3\s/, { timeout: 1_000 });
-    }).toPass({ timeout: 15_000 });
+    await expect(first.getByTestId('conteo-ahora')).toHaveText(/^3\s/, { timeout: 15_000 });
 
     await shot(page, 'conteo', 375);
     await shot(page, 'conteo', 1280);
@@ -198,7 +186,7 @@ test.describe('stock ledger e2e', () => {
     await shot(page, 'close-review', 1280);
     await shot(page, 'close-review', 375);
     await page.getByRole('radio').first().click();
-    await page.getByRole('button', { name: 'Enviar' }).click();
+    await page.getByRole('button', { name: 'Enviar conteo', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Conteo enviado' })).toBeVisible();
 
     await logout(page);

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { ensureOpenCount } from './open-count';
 
 const adminEmail = (
   process.env.INITIAL_ADMIN_EMAIL ||
@@ -64,6 +65,7 @@ test.describe('WP3 Conteo offline queue', () => {
     await login(page, userEmail, userPassword);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible();
+    await ensureOpenCount(page);
     const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
     // Issue #56: wait until Conteo has loaded (an enabled count field, or "Empezar conteo")
     // before deciding; reading the button on the first frame raced the data and left the

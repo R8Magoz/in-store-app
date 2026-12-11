@@ -17,6 +17,8 @@ type Action = {
   disabled?: boolean;
 };
 
+type StackedAction = Action & { variant: 'primary' | 'secondary' | 'ghost' };
+
 type Props = {
   open: boolean;
   title: string;
@@ -25,6 +27,11 @@ type Props = {
   primaryAction?: Action;
   secondaryAction?: Action;
   destructive?: boolean;
+  /**
+   * Full-width buttons stacked in the given order, on every size (e.g. Conteo's leave dialog:
+   * Guardar y salir, Seguir contando, Salir sin guardar). Replaces primary and secondary actions.
+   */
+  stackedActions?: StackedAction[];
 };
 
 const FOCUSABLE =
@@ -38,6 +45,7 @@ export function Dialog({
   primaryAction,
   secondaryAction,
   destructive,
+  stackedActions,
 }: Props) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -162,7 +170,25 @@ export function Dialog({
           {title}
         </h2>
         <div className="text-base text-text space-y-3 mb-4">{children}</div>
-        <div className="flex flex-col sm:flex-row sm:justify-end gap-2">{footer}</div>
+        {stackedActions ? (
+          <div className="flex flex-col gap-2">
+            {stackedActions.map((a) => (
+              <Button
+                key={a.label}
+                type="button"
+                variant={a.variant}
+                className="w-full justify-center"
+                loading={a.loading}
+                disabled={a.disabled}
+                onClick={a.onClick}
+              >
+                {a.label}
+              </Button>
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row sm:justify-end gap-2">{footer}</div>
+        )}
       </div>
     </div>,
     document.body,

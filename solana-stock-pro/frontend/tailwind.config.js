@@ -9,6 +9,7 @@ export default {
           DEFAULT: 'var(--color-azulejo)',
           hover: 'var(--color-azulejo-hover)',
           strong: 'var(--color-azulejo-strong)',
+          soft: 'var(--color-azulejo-soft)',
         },
         teja: {
           DEFAULT: 'var(--color-teja)',
@@ -17,6 +18,8 @@ export default {
         link: 'var(--color-link)',
         sol: 'var(--color-sol)',
         'sol-border': 'var(--color-sol-border)',
+        'obligatorio-bg': 'var(--color-obligatorio-bg)',
+        'obligatorio-border': 'var(--color-obligatorio-border)',
         harina: 'var(--color-harina)',
         sal: 'var(--color-sal)',
         text: {
