@@ -81,8 +81,9 @@ test.describe('stock ledger e2e', () => {
       expect(move.ok()).toBeTruthy();
     }
 
+    // Hidden Stock page: back to the Admin landing page, the Panel.
     await page.goto('/admin/stock');
-    await expect(page).toHaveURL(/\/admin\/productos\/?$/);
+    await expect(page).toHaveURL(/\/admin\/panel\/?$/);
 
     // Logout admin → user counts
     await logout(page);
