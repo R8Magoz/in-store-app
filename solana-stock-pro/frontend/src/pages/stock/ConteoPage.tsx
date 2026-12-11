@@ -70,11 +70,11 @@ function sameLocalDay(iso?: string | null) {
   return madridDayKey(iso) === madridDayKey();
 }
 
-/** Preferred supplier on its own faint line; it may truncate, the name above never does. */
+/** Preferred supplier under the name, 13px muted; a long one wraps to more lines, like the name. */
 function SupplierLine({ product }: { product: StockProduct }) {
   if (!product.preferredSupplierName) return null;
   return (
-    <p className="truncate text-[13px] text-text-muted" data-testid="conteo-supplier">
+    <p className="break-words text-[13px] text-text-muted" data-testid="conteo-supplier">
       {product.preferredSupplierName}
     </p>
   );
