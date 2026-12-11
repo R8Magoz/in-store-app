@@ -628,7 +628,7 @@ test('design review screenshot set', async ({ page, context }) => {
   const fileInput = page.locator('input[type="file"]');
   await fileInput.setInputFiles(path.join(root, 'frontend/public/logo.png'));
   await expect(page.getByText('Foto subida')).toBeVisible({ timeout: 8_000 });
-  await expect(page.locator('img[src="/logo.png"]')).toBeVisible();
+  await expect(page.getByRole('main').locator('img[src="/logo.png"]')).toBeVisible();
   await shot(page, '07-ajustes-productos', 'new-with-photo', { note: 'New product form with photo preview' });
   await page.unroute('**/api/products/photo');
 
