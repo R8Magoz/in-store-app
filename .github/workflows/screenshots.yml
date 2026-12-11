@@ -172,7 +172,7 @@ jobs:
             echo "::group::$f"; cat "$f"; echo "::endgroup::"
           done
 
-      - name: Collect PNGs and INDEX.md
+      - name: Collect PNGs, sample files and INDEX.md
         working-directory: solana-stock-pro
         run: |
           set -euo pipefail
@@ -180,6 +180,8 @@ jobs:
           [ -n "$src" ] || { echo "::error::No screenshots/review-* folder produced"; exit 1; }
           mkdir -p "$RUNNER_TEMP/shots"
           cp "$src"/*.png "$src/INDEX.md" "$RUNNER_TEMP/shots/"
+          # Sample files saved next to the PNGs (for example the Excel export), when any.
+          find "$src" -maxdepth 1 -name '*.xlsx' -exec cp {} "$RUNNER_TEMP/shots/" \;
           echo "$(find "$RUNNER_TEMP/shots" -name '*.png' | wc -l) PNGs from $src"
 
       - uses: actions/upload-artifact@v4

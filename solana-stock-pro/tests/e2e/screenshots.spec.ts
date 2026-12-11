@@ -1027,11 +1027,30 @@ test('design review screenshot set', async ({ page, context }) => {
   // ── 13 Exportar ─────────────────────────────────────────────────────────
   await page.goto('/ajustes/exportar');
   await expect(page.getByRole('heading', { name: 'Exportar a Excel', exact: true })).toBeVisible();
-  await shot(page, '13-ajustes-exportar', 'default', { note: 'Exportar default date range' });
-  await Promise.all([
-    page.waitForEvent('download').catch(() => null),
-    page.getByRole('button', { name: 'Descargar Excel' }).click(),
-  ]);
+  await expect(page.getByTestId('export-archivo')).toContainText('Conteos:', { timeout: 15_000 });
+  await shot(page, '13-ajustes-exportar', 'default', { note: 'Exportar: Un mes (the last complete month) with "El archivo tendrá"' });
+  // Sample files for review, from the counts planted for the Panel: the last 31 days (one
+  // column per day) and the last 60 days (one column per ISO week). Saved next to the PNGs.
+  for (const [days, name] of [
+    [30, 'muestra-31-dias'],
+    [59, 'muestra-60-dias'],
+  ] as const) {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date());
+    const from = new Date(Date.parse(`${today}T12:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+    await page.getByRole('button', { name: 'Elegir fechas', exact: true }).click();
+    await page.locator('#export-desde').fill(from);
+    await page.locator('#export-hasta').fill(today);
+    await expect(page.getByTestId('export-archivo')).toContainText(days > 31 ? 'semana' : 'día', { timeout: 15_000 });
+    if (days === 59) {
+      await shot(page, '13-ajustes-exportar', 'elegir-fechas', { note: 'Exportar: Elegir fechas, 60 days, so one column per week' });
+    }
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Descargar Excel' }).click(),
+    ]);
+    await download.saveAs(path.join(outDir, `13-ajustes-exportar--${name}.xlsx`));
+    seedInfo.push(`Sample Excel: 13-ajustes-exportar--${name}.xlsx ("${download.suggestedFilename()}")`);
+  }
   await expect(page.getByText('Excel descargado')).toBeVisible({ timeout: 15_000 }).catch(() => null);
   await shot(page, '13-ajustes-exportar', 'after-download', { note: 'Exportar after successful download toast' });
   await page.locator('#export-desde').fill('2026-12-10');
