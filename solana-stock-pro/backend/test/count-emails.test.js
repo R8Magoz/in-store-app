@@ -208,7 +208,7 @@ describe('daily email processing', () => {
       },
     ]);
     expect(snap.subject).toBe('Conteo del jueves 10 de diciembre: 1 en rotura, 1 pedido pendiente');
-    expect(snap.html).toMatch(/\/panel"/);
+    expect(snap.html).toMatch(/\/admin\/control"/);
 
     const admin = await agentFor('admin', 'snap-admin@example.com');
     const list = await admin.get('/api/settings/daily-email/envios');
