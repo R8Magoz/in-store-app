@@ -604,7 +604,8 @@ export function buildPlan(state, now = new Date()) {
       sentAt,
       lines,
       compulsory,
-      focus: day > focusFrom,
+      // The 7 days before today get a daily email log row.
+      focus: day >= addDays(today, -FOCUS_DAYS),
     };
   });
 
