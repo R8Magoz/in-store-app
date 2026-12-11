@@ -250,7 +250,7 @@ function ProximosTable({ pedidos }: { pedidos: Panel['pedidos'] }) {
                 <td colSpan={3} className="text-text">
                   {pedidos.sinDias === 1 ? '1 proveedor sin días de reparto.' : `${pedidos.sinDias} proveedores sin días de reparto.`}{' '}
                   <Link className="text-link underline-offset-2 hover:underline" to="/ajustes/proveedores">
-                    Configúralos en Ajustes, Proveedores.
+                    {pedidos.sinDias === 1 ? 'Configúralo en Ajustes, Proveedores.' : 'Configúralos en Ajustes, Proveedores.'}
                   </Link>
                 </td>
               </tr>
