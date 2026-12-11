@@ -17,6 +17,7 @@ import type {
   PanelTrendRow,
 } from '../../api/client';
 import { Button } from '../../components/Button';
+import { keepQtyTogether } from '../../lib/qtyText';
 import { supplierDisplay } from '../../lib/supplierName';
 import { STOCK_LEVEL_EDGE_CLASS, STOCK_LEVEL_LABEL, STOCK_LEVEL_TEXT_CLASS, VALOR_INUSUAL_CLASS } from '../../lib/stockLevel';
 
@@ -213,7 +214,7 @@ function PendingBlock({
             </div>
             {/* A long Sugerido ("25 Tarrinas de 500 g") wraps in its own column instead of squeezing the name. */}
             <span className="max-w-[45%] text-right text-base font-bold text-text" data-testid="pedido-movil-sugerido">
-              {r.sugeridoText}
+              {keepQtyTogether(r.sugeridoText)}
             </span>
           </li>
         ))}
