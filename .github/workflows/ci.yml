@@ -115,23 +115,6 @@ jobs:
       - name: Install root dependencies
         run: npm ci
 
-      - name: TEMP regenerate lockfiles (remove before ready)
-        run: |
-          for d in backend frontend; do node -e "const f=process.argv[1]; const fs=require('fs'); const l=JSON.parse(fs.readFileSync(f)); const re=/(^|\/)node_modules\/(vite|vitest|vite-node|@vitest\/[^/]+|@vitejs\/plugin-react)(\/|$)/; let n=0; for (const k of Object.keys(l.packages)) if (re.test(k)) { delete l.packages[k]; n++; } fs.writeFileSync(f, JSON.stringify(l, null, 2)+'\n'); console.log('PRUNED', f, n);" "$d/package-lock.json"; done
-          (cd backend && npm install --package-lock-only --no-audit --no-fund --ignore-scripts vitest@^5.1.2)
-          (cd frontend && npm install --package-lock-only --no-audit --no-fund --ignore-scripts vite@^8.4.2 vitest@^5.1.2 @vitejs/plugin-react@^6.0.0)
-          mkdir -p "$RUNNER_TEMP/locks/backend" "$RUNNER_TEMP/locks/frontend"
-          cp backend/package.json backend/package-lock.json "$RUNNER_TEMP/locks/backend/"
-          cp frontend/package.json frontend/package-lock.json "$RUNNER_TEMP/locks/frontend/"
-          echo "LOCKTAR-BEGIN"; tar -czf - -C "$RUNNER_TEMP/locks" . | base64 -w 76 | sed 's/^/LOCKTAR:/'; echo "LOCKTAR-END"
-          node -e "for (const d of ['backend','frontend']) { const p=require('./'+d+'/package-lock.json').packages; for (const k of ['vite','vitest','@vitejs/plugin-react']) { const v=p['node_modules/'+k]; if (v) console.log('LOCK', d, k, v.version); } }"
-
-      - name: TEMP upload regenerated lockfiles
-        uses: actions/upload-artifact@v4
-        with:
-          name: regenerated-lockfiles
-          path: ${{ runner.temp }}/locks
-
       - name: Install backend dependencies
         run: npm ci
         working-directory: solana-stock-pro/backend
