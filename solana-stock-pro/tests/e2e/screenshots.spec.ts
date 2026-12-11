@@ -635,7 +635,7 @@ test('design review screenshot set', async ({ page, context }) => {
   // Elevate for admin ajustes screens
   await page.locator('#encargado-clave').fill(adminPassword);
   await page.getByRole('button', { name: 'Entrar como encargado' }).click();
-  await expect(page).toHaveURL(/\/admin\/panel/, { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/admin\/control/, { timeout: 15_000 });
   await page.goto('/admin/productos');
   await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible({ timeout: 15_000 });
 
@@ -1228,7 +1228,7 @@ test('design review screenshot set', async ({ page, context }) => {
     await page.locator('#encargado-email').fill(adminEmail);
     await page.locator('#encargado-clave').fill(adminPassword);
     await page.getByRole('button', { name: 'Entrar como encargado' }).click();
-    await expect(page).toHaveURL(/\/admin\/panel/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/admin\/control/, { timeout: 15_000 });
     await expect(page.getByText(/^Modo encargado: .+, (\d+ min|expira ya)$/)).toBeVisible({ timeout: 15_000 });
     await shot(page, '16-cabecera-textos', 'admin-modo-encargado', {
       fullPage: false,
