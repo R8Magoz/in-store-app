@@ -953,7 +953,7 @@ test('design review screenshot set', async ({ page, context }) => {
   }
 
   // ── 20 Control de stock, 21 Tendencias ──────────────────────────────────
-  // Plant three weeks of daily counts for a dozen products with suppliers, a restock every six
+  // Plant five weeks of daily counts for a dozen products with suppliers, a restock every six
   // days (the last one 3 days ago, for Recepción), delivery days and two "Hecho" records (one
   // received, one that never came), so every section of both pages has sample data.
   {
@@ -987,7 +987,7 @@ test('design review screenshot set', async ({ page, context }) => {
          AND id NOT IN (SELECT id FROM suppliers WHERE is_active ORDER BY name DESC LIMIT 2)`,
       [supplierIds],
     );
-    for (let d = 21; d >= 1; d -= 1) {
+    for (let d = 35; d >= 1; d -= 1) {
       const { rows: s } = await pool.query(
         `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, first_submitted_at, counted_by_name, revision)
          VALUES ('cerrado', now() - make_interval(days => $1) - interval '40 minutes', now() - make_interval(days => $1),
@@ -997,7 +997,8 @@ test('design review screenshot set', async ({ page, context }) => {
       );
       for (const [i, p] of prods.entries()) {
         const use = Math.max(1, Math.round(p.min / 4)) * (i % 3 === 0 && d <= 7 ? 1.3 : 1);
-        const cycle = (21 - d) % 6;
+        // Days since the last restock: every 6 days, the last one 3 days ago.
+        const cycle = (((3 - d) % 6) + 6) % 6;
         const qty = Math.max(0, Math.round((p.min * 2.6 - cycle * use) * 10) / 10);
         await pool.query(
           `INSERT INTO count_lines (session_id, product_id, counted_qty, reviewed) VALUES ($1, $2, $3, TRUE)
@@ -1047,7 +1048,7 @@ test('design review screenshot set', async ({ page, context }) => {
       [open[0].id],
     );
     await pool.end();
-    seedInfo.push(`Control de stock and Tendencias: 21 daily counts for ${prods.length} products, delivery days for every supplier but two, one Hecho received and one with nothing risen, an open count from 2 h 10 min ago`);
+    seedInfo.push(`Control de stock and Tendencias: 35 daily counts for ${prods.length} products, delivery days for every supplier but two, one Hecho received and one with nothing risen, an open count from 2 h 10 min ago`);
 
     await page.goto('/admin/control');
     await expect(page.getByRole('heading', { name: 'Control de stock', level: 1 })).toBeVisible({ timeout: 15_000 });

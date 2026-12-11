@@ -401,7 +401,7 @@ export function UsoSection({ rows }: { rows: PanelTrendRow[] }) {
       testId="uso"
     >
       {rows.length === 0 ? (
-        <p className="panel-card__foot">Aún no hay datos suficientes: hacen falta al menos 14 días de conteos diarios.</p>
+        <p className="panel-card__foot">Aún no hay datos suficientes: hacen falta al menos 3 semanas de conteos diarios.</p>
       ) : (
         <>
           {shown.length ? (
