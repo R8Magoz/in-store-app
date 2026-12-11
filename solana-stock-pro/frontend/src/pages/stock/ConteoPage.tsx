@@ -14,6 +14,7 @@ import { Toast } from '../../components/Toast';
 import { VALOR_INUSUAL_CLASS } from '../../lib/stockLevel';
 import { barGeometry, cardValorInusual } from '../../lib/stockBar';
 import { TURNO_NAME, turnCards } from '../../lib/turnos';
+import { supplierDisplay } from '../../lib/supplierName';
 import { qtyWithUnit } from './CountFigures';
 import {
   dequeueSave,
@@ -95,7 +96,7 @@ function SupplierLine({ product }: { product: StockProduct }) {
   if (!product.preferredSupplierName) return null;
   return (
     <p className="break-words text-[13px] text-text-muted" data-testid="conteo-supplier">
-      {product.preferredSupplierName}
+      {supplierDisplay(product.preferredSupplierName)}
     </p>
   );
 }

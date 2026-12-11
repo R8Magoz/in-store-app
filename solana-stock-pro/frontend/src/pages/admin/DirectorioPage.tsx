@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import type { Supplier } from '../../api/client';
+import { supplierDisplay } from '../../lib/supplierName';
 import { catalogueApi, userFacingApiError} from '../../api/client';
 import { Button } from '../../components/Button';
 import { CompulsoryDaysPicker } from '../../components/CompulsoryDaysPicker';
@@ -487,7 +488,7 @@ export default function DirectorioPage() {
                       }`}
                       onClick={() => openEdit(s)}
                     >
-                      <span className="block font-semibold text-text">{s.name}</span>
+                      <span className="block font-semibold text-text">{supplierDisplay(s.name)}</span>
                       <span className="block text-sm text-text-muted mt-0.5">
                         {[s.contactName, s.phone].filter(Boolean).join(', ') || 'Sin contacto'}
                         {', '}

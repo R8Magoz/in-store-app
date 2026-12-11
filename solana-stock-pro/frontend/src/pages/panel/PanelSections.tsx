@@ -17,6 +17,7 @@ import type {
   PanelTrendRow,
 } from '../../api/client';
 import { Button } from '../../components/Button';
+import { supplierDisplay } from '../../lib/supplierName';
 import { STOCK_LEVEL_EDGE_CLASS, STOCK_LEVEL_LABEL, STOCK_LEVEL_TEXT_CLASS, VALOR_INUSUAL_CLASS } from '../../lib/stockLevel';
 
 export function SectionHeading({ title, aside, id }: { title: string; aside?: string; id: string }) {
@@ -139,10 +140,10 @@ export function EstadoSection({
                           ) : null}
                           {/* Below 640px the supplier is a muted line under the name, not a column. */}
                           <span className="block text-sm font-normal text-text-muted sm:hidden" data-testid="estado-proveedor">
-                            {r.supplierName}
+                            {supplierDisplay(r.supplierName)}
                           </span>
                         </th>
-                        <td className="hidden whitespace-nowrap text-text sm:table-cell">{r.supplierName}</td>
+                        <td className="hidden whitespace-nowrap text-text sm:table-cell">{supplierDisplay(r.supplierName)}</td>
                         <td className={`num font-bold ${STOCK_LEVEL_TEXT_CLASS[r.status]}`}>{r.stockText}</td>
                         <td className="num text-text">{r.minText}</td>
                         <td className="num hidden text-text sm:table-cell">{r.maxText}</td>
@@ -178,7 +179,7 @@ function PendingBlock({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
           <h3 className="text-lg font-semibold text-text">
-            {s.name}
+            {supplierDisplay(s.name)}
             {s.lastHechoText ? (
               // Its own line, free to wrap, so a long one never widens the page on a phone.
               <span className="block text-sm font-semibold text-flag">{s.lastHechoText}</span>
@@ -196,7 +197,27 @@ function PendingBlock({
           </Button>
         </div>
       </div>
-      <div className="panel-table-wrap">
+      {/* Phone: one row each, no sideways scroll. The name, then "Stock 5 ud, mínimo 10 ud, uso 3 ud
+          al día" (Stock in its status colour), and Sugerido in bold on the right. */}
+      <ul className="divide-y divide-border-light rounded-[var(--radius-card)] border border-border-light sm:hidden" data-testid="pedido-movil">
+        {s.rows.map((r) => (
+          <li key={r.productId} className="flex items-start justify-between gap-3 px-3 py-2" data-testid="pedido-movil-row">
+            <div className="min-w-0">
+              <p className="break-words text-base text-text">{r.name}</p>
+              <p className="text-sm text-text-muted">
+                Stock <span className={`font-semibold ${STOCK_LEVEL_TEXT_CLASS[r.status]}`}>{r.stockText}</span>
+                {r.min > 0 ? `, mínimo ${r.minText}` : ''}
+                {r.usePerDayText ? `, uso ${r.usePerDayText} al día` : ''}
+              </p>
+              {r.countedOn ? <p className="text-sm text-text-muted">{r.countedOn}</p> : null}
+            </div>
+            <span className="shrink-0 text-right text-base font-bold text-text" data-testid="pedido-movil-sugerido">
+              {r.sugeridoText}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="panel-table-wrap hidden sm:block">
         <table className="panel-table">
           <thead>
             <tr>
@@ -239,7 +260,7 @@ function DoneBlock({ s, busy, onUndo }: { s: PanelDoneSupplier; busy: boolean; o
   return (
     <article className="card flex flex-wrap items-center justify-between gap-3" data-testid="pedido-hecho" data-supplier={s.name}>
       <div className="min-w-0">
-        <h3 className="text-lg font-semibold text-text">{s.name}</h3>
+        <h3 className="text-lg font-semibold text-text">{supplierDisplay(s.name)}</h3>
         <p className="text-base font-semibold text-approved-text">{s.hecho.text}</p>
       </div>
       {s.canUndo ? (
@@ -330,7 +351,7 @@ export function RecepcionSection({ rows }: { rows: Panel['recepcion'] }) {
             {shown.map((r) => (
               <li key={`${r.day}-${r.supplierName}-${r.kind}`} className="space-y-1 px-4 py-3" data-kind={r.kind}>
                 <p className="text-base font-semibold text-text">
-                  {r.dayText}, {r.supplierName}
+                  {r.dayText}, {supplierDisplay(r.supplierName)}
                 </p>
                 <p className="text-base text-text">
                   <span className={`font-semibold ${RECEPCION_WORD_CLASS[r.kind]}`}>{r.word}</span> {r.text}
@@ -353,7 +374,7 @@ export function RecepcionSection({ rows }: { rows: Panel['recepcion'] }) {
                     <th scope="row" className="whitespace-nowrap font-normal text-text">
                       {r.dayText}
                     </th>
-                    <td className="min-w-[9rem] font-semibold text-text">{r.supplierName}</td>
+                    <td className="min-w-[9rem] font-semibold text-text">{supplierDisplay(r.supplierName)}</td>
                     <td className="min-w-[16rem] text-text">
                       <span className={`font-semibold ${RECEPCION_WORD_CLASS[r.kind]}`}>{r.word}</span> {r.text}
                     </td>
@@ -541,7 +562,7 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                 {rows.map((r) => (
                   <tr key={r.supplierId} data-testid="calendario-row" data-supplier={r.name}>
                     <th scope="row" className="min-w-[9rem] align-middle font-semibold text-text">
-                      {r.name}
+                      {supplierDisplay(r.name)}
                     </th>
                     {visible.map((d) => (
                       <td key={d.day} className="whitespace-nowrap text-center align-middle text-sm">
@@ -573,7 +594,7 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                   <ul className="space-y-1">
                     {d.items.map((it) => (
                       <li key={it.name} className="text-base text-text">
-                        <span className="font-semibold">{it.name}</span>,{' '}
+                        <span className="font-semibold">{supplierDisplay(it.name)}</span>,{' '}
                         {it.entrega ? <span className="font-semibold text-status-ok">entrega</span> : null}
                         {it.entrega && it.pedir ? ' y ' : null}
                         {it.pedir ? (

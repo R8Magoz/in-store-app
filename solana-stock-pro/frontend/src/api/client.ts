@@ -586,6 +586,8 @@ export type PanelOrderRow = {
   productId: string;
   name: string;
   status: PanelStatus;
+  /** The minimum (0 without one). */
+  min: number;
   stockText: string;
   minText: string;
   usePerDayText: string | null;
