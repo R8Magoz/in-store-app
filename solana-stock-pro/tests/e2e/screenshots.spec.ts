@@ -1027,7 +1027,7 @@ test('design review screenshot set', async ({ page, context }) => {
   // ── 13 Exportar ─────────────────────────────────────────────────────────
   await page.goto('/ajustes/exportar');
   await expect(page.getByRole('heading', { name: 'Exportar a Excel', exact: true })).toBeVisible();
-  await expect(page.getByTestId('export-archivo')).toContainText('Conteos:', { timeout: 15_000 });
+  await expect(page.getByTestId('export-archivo')).toHaveAttribute('data-mode', 'day', { timeout: 15_000 });
   await shot(page, '13-ajustes-exportar', 'default', { note: 'Exportar: Un mes (the last complete month) with "El archivo tendrá"' });
   // Sample files for review, from the counts planted for the Panel: the last 31 days (one
   // column per day) and the last 60 days (one column per ISO week). Saved next to the PNGs.
@@ -1040,7 +1040,8 @@ test('design review screenshot set', async ({ page, context }) => {
     await page.getByRole('button', { name: 'Elegir fechas', exact: true }).click();
     await page.locator('#export-desde').fill(from);
     await page.locator('#export-hasta').fill(today);
-    await expect(page.getByTestId('export-archivo')).toContainText(days > 31 ? 'semana' : 'día', { timeout: 15_000 });
+    // data-mode is set once the preview matches the chosen dates.
+    await expect(page.getByTestId('export-archivo')).toHaveAttribute('data-mode', days > 31 ? 'week' : 'day', { timeout: 15_000 });
     if (days === 59) {
       await shot(page, '13-ajustes-exportar', 'elegir-fechas', { note: 'Exportar: Elegir fechas, 60 days, so one column per week' });
     }

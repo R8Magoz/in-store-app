@@ -149,7 +149,12 @@ export default function ExportarPage() {
         </div>
       </section>
 
-      <section className="card space-y-2" aria-labelledby="archivo-title" data-testid="export-archivo">
+      <section
+        className="card space-y-2"
+        aria-labelledby="archivo-title"
+        data-testid="export-archivo"
+        data-mode={preview && preview.desde === desde && preview.hasta === hasta ? preview.mode : ''}
+      >
         <h2 id="archivo-title" className="text-lg font-semibold text-text">
           El archivo tendrá
         </h2>
