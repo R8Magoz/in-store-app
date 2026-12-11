@@ -74,7 +74,7 @@ test.describe('catalogue via Productos', () => {
   test('admin Admin tienda redirected; Unidades keeps default min', async ({ page }) => {
     await login(page, adminEmail, adminPassword);
     await page.goto('/admin/tienda');
-    await expect(page).toHaveURL(/\/admin(\/panel)?\/?$/);
+    await expect(page).toHaveURL(/\/admin(\/control)?\/?$/);
     await page.goto('/admin/unidades');
     await expect(page.getByRole('heading', { name: 'Mínimo por defecto' })).toBeVisible();
   });
