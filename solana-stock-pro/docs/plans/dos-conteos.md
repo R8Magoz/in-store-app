@@ -1,6 +1,6 @@
 # Plan: two counts a day (PR 4, second test round)
 
-Status: plan for review. No product code until Marc approves it.
+Status: approved by Marc and implemented in PR 4, with these decisions on the questions below: usage option A (unit test: a two-count day gives the same daily use as that day with only its night count); the night button is off while the midday count is open, and Corregir is off while the other turn is open; only the night count stops the "no se ha enviado" email, which then says "No se ha enviado el conteo de noche. El de mediodía sí, a las 15:47."; the Excel Turno cell stays empty on one-count days.
 
 ## 1. Settings and migration (033)
 
@@ -44,7 +44,7 @@ New page **Admin, Conteos** (`/admin/conteos`, after Email diario), admins only,
 ## 5. Historial, Excel and the Admin pages
 
 - **Historial:** each sent count shows its turn after the date ("Jueves 10, Mediodía"); one-count days show no turn.
-- **Excel, Conteos sheet:** a new "Turno" column: "Mediodía", "Noche", or "Único" on one-count days.
+- **Excel, Conteos sheet:** a new "Turno" column: "Mediodía" or "Noche"; empty on one-count days.
 - **Excel, Por producto:** a day's column uses that day's night count, or the only count of the day. Week and month columns use the last count in the period, as now.
 - **Control de stock and Tendencias:** statuses use the latest sent count, midday included (the footer says which: "Según el último conteo, jueves 10 a las 15:47, mediodía"). Recepción also sees rises between midday and night.
 
