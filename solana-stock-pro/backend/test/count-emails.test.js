@@ -203,7 +203,7 @@ describe('daily email processing', () => {
         name: 'Asentador',
         lastHecho: null,
         deadline: 'Pedir antes del viernes 11 a las 12:00. Entrega el sábado 12.',
-        how: 'Pedido por su portal. Pedido mínimo: 60 kg.',
+        how: 'Pedido por su portal. Otras condiciones: 60 kg.',
         lines: [{ product: 'Harina', stock: '4 kg', pedir: '6 kg' }],
       },
     ]);
