@@ -141,8 +141,12 @@ test.describe('Control de stock and Tendencias', () => {
     const reglas = row.getByTestId('calendario-reglas');
     await expect(reglas).toHaveText('WhatsApp, 1 día antes, mínimo 150 €');
     // Never wraps on laptop.
-    const lines = await reglas.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
-    expect(lines).toBeLessThanOrEqual(1);
+    const lines = await reglas.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return new Set(Array.from(range.getClientRects(), (r) => Math.round(r.top))).size;
+    });
+    expect(lines).toBe(1);
 
     // Phone: day headings are full weekday names and Reglas sits under the supplier's name.
     await page.setViewportSize({ width: 375, height: 812 });

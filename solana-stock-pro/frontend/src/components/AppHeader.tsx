@@ -12,8 +12,8 @@ function segmentClass(isActive: boolean, admin = false) {
       ? 'bg-sol border-sol-border text-text shadow-card'
       : 'bg-azulejo-strong border-azulejo-strong text-sal shadow-card'
     : 'border-transparent text-text hover:bg-alpha-teja-7';
-  // Three segments must fit a 375px phone next to the logo and the short date (10px sides there).
-  return `inline-flex items-center justify-center min-h-[var(--target-min)] min-w-[4rem] px-2.5 sm:min-w-[4.5rem] sm:px-4 text-sm font-semibold rounded-xl border ${tone}`;
+  // Three segments must fit a 375px phone next to the logo and the short date (8px sides, 2px gaps and padding there).
+  return `inline-flex items-center justify-center min-h-[var(--target-min)] min-w-[3.5rem] px-2 sm:min-w-[4.5rem] sm:px-4 text-sm font-semibold rounded-xl border ${tone}`;
 }
 
 /**
@@ -42,7 +42,7 @@ export function AppHeader({ width = 'max-w-6xl' }: { width?: 'max-w-6xl' | 'max-
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-sal">
-      <div className={`mx-auto flex w-full ${width} items-center gap-2 px-4 py-2`}>
+      <div className={`mx-auto flex w-full ${width} items-center gap-1.5 px-4 py-2 sm:gap-2`}>
         <NavLink
           to="/"
           className="shrink-0 inline-flex items-center rounded-md focus-visible:ring-2 focus-visible:ring-teja"
@@ -54,7 +54,7 @@ export function AppHeader({ width = 'max-w-6xl' }: { width?: 'max-w-6xl' | 'max-
         </NavLink>
         <HeaderClock />
         <nav
-          className="mx-auto flex items-center gap-1 rounded-2xl border border-border bg-harina p-1"
+          className="mx-auto flex items-center gap-0.5 rounded-2xl border border-border bg-harina p-0.5 sm:gap-1 sm:p-1"
           aria-label="Principal"
         >
           <NavLink to="/" end className={() => segmentClass(inConteo)} onClick={(e) => void leaveAdmin(e, '/')}>
