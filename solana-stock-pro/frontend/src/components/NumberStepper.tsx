@@ -21,6 +21,8 @@ type Props = {
   compact?: boolean;
   /** Classes for a visible label (e.g. the small "Ahora" above the Conteo field). */
   labelClassName?: string;
+  /** Classes for the − and + buttons (Conteo uses the larger tinted `btn-step`). */
+  stepClassName?: string;
   className?: string;
 };
 
@@ -38,6 +40,7 @@ export function NumberStepper({
   stepLabelPlus,
   compact = false,
   labelClassName,
+  stepClassName = 'btn-secondary min-w-[var(--target-min)] px-0 shrink-0',
   className = '',
 }: Props) {
   function handleInput(e: ChangeEvent<HTMLInputElement>) {
@@ -52,7 +55,7 @@ export function NumberStepper({
       <div className="number-stepper__row">
         <button
           type="button"
-          className="btn-secondary min-w-[var(--target-min)] px-0 shrink-0"
+          className={stepClassName}
           aria-label={stepLabelMinus || `Restar ${label}`}
           disabled={disabled}
           onClick={() => onStep?.(-1)}
@@ -86,7 +89,7 @@ export function NumberStepper({
         </div>
         <button
           type="button"
-          className="btn-secondary min-w-[var(--target-min)] px-0 shrink-0"
+          className={stepClassName}
           aria-label={stepLabelPlus || `Sumar ${label}`}
           disabled={disabled}
           onClick={() => onStep?.(1)}

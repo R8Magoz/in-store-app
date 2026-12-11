@@ -132,10 +132,9 @@ test.describe('Reglas de texto y cabecera', () => {
 
     await page.goto('/conteo/revisar');
     await expect(page.getByRole('heading', { name: 'Revisar y enviar' })).toBeVisible({ timeout: 15_000 });
-    const antesRow = page.locator('li').filter({ hasText: `Copia antes ${stamp}` }).first();
-    await expect(antesRow.getByTestId('conteo-antes')).toHaveText('8 kg');
-    await expect(antesRow.getByTestId('conteo-ahora')).toHaveText('2 kg');
-    await expect(antesRow.getByText('Valor inusual', { exact: true })).toBeVisible();
+    const antesRow = page.getByTestId('revisar-fila').filter({ hasText: `Copia antes ${stamp}` }).first();
+    await expect(antesRow.getByTestId('revisar-valor')).toHaveText('2 kg');
+    await expect(antesRow.getByTestId('revisar-motivo')).toHaveText('Valor inusual, antes 8 kg');
 
     expect(
       (await page.request.post(`/api/stock/counts/sessions/${second}/submit`, { data: { employeeId } })).ok(),
@@ -201,9 +200,9 @@ test.describe('Reglas de texto y cabecera', () => {
       expect(tabs.x + tabs.width, `tabs.right vs card.right at ${size.width}px`).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1);
       expect(Math.round(logo.height)).toBe(size.width < 640 ? 32 : 36);
       if (size.width === 375) {
-        const counter = page.getByTestId('family-counter').first();
-        await expect(counter).toHaveText(/^\d+ de \d+$/);
-        await expectOneLine(counter, 'family counter');
+        const counter = page.getByTestId('conteo-progreso');
+        await expect(counter).toHaveText(/^\d+ de \d+ guardados$/);
+        await expectOneLine(counter, 'Obligatorios hoy counter');
       }
     }
   });

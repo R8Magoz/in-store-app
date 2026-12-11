@@ -145,7 +145,7 @@ test.describe('Proveedor por producto', () => {
     const longCard = page.locator(`article[data-product-id="${longId}"]`);
     await longCard.scrollIntoViewIfNeeded();
     const m = await longCard.evaluate((el) => {
-      const name = el.querySelector('h2') as HTMLElement;
+      const name = el.querySelector('h3') as HTMLElement;
       const sup = el.querySelector('[data-testid="conteo-supplier"]') as HTMLElement;
       const lh = parseFloat(getComputedStyle(sup).lineHeight);
       return {

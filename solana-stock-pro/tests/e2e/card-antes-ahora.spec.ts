@@ -58,7 +58,7 @@ async function fillDueLines(page: Page, sessionId: string, overrides: Record<str
 /** Every status text (and any .badge) has no background: plain coloured text, never a pill. */
 async function expectNoPills(scope: Locator) {
   const backgrounds = await scope
-    .locator('[data-testid="conteo-estado"], [data-testid="revisar-estado"], .badge')
+    .locator('[data-testid="conteo-inusual"], [data-testid="revisar-motivo"], .badge')
     .evaluateAll((els) =>
       els.map((el) => {
         const cs = getComputedStyle(el);
@@ -103,35 +103,35 @@ test.describe('Tarjeta de Conteo: Antes y Ahora', () => {
 
       const a = page.locator(`article[data-product-id="${conMinimo}"]`);
       await a.scrollIntoViewIfNeeded();
-      // Card v2: "Antes 8 kg" (name row on phones, under the bar from 640px); the minimum is a bar tick.
+      // Card v3: "Antes 8 kg" on the name row; the minimum is a bar tick.
       await expect(a.getByTestId('conteo-antes').locator('xpath=..')).toHaveText('Antes 8 kg');
       await expect(a.getByTestId('stock-bar-min')).toHaveText('Mín. 10');
-      await expect(a.getByRole('textbox', { name: 'Ahora' })).toBeVisible();
-      // "Ahora" is shown over the field from 640px; on a phone it stays for screen readers only.
-      if (width >= 640) await expect(a.locator('label', { hasText: 'Ahora' })).toBeVisible();
-      // Nothing entered yet: the state follows Antes (8 below 10).
-      await expect(a.getByTestId('conteo-estado')).toHaveText('En rotura, faltan 2 kg');
+      // The field starts at Antes ("Ahora" stays for screen readers only).
+      await expect(a.getByRole('textbox', { name: 'Ahora' })).toHaveValue('8');
+      // No status text: only the Valor inusual flag (8 is below 10).
+      await expect(a.getByTestId('conteo-estado')).toHaveCount(0);
+      await expect(a.getByTestId('conteo-inusual')).toHaveText('Valor inusual');
       await expect(a).not.toContainText(/\b(hoy|ayer)\b/i);
       await expect(a).not.toContainText('·');
       await expectNoPills(a);
 
       const b = page.locator(`article[data-product-id="${sinMinimo}"]`);
       await expect(b.getByTestId('conteo-antes')).toHaveText('Sin dato');
-      // No minimum and no maximum: no bar and no status.
+      // No Antes: the field starts empty with a muted 0. No minimum and no maximum: no bar, no flag.
+      await expect(b.getByRole('textbox', { name: 'Ahora' })).toHaveValue('');
+      await expect(b.getByRole('textbox', { name: 'Ahora' })).toHaveAttribute('placeholder', '0');
       await expect(b.getByTestId('stock-bar')).toHaveCount(0);
-      await expect(b.getByTestId('conteo-estado')).toHaveCount(0);
+      await expect(b.getByTestId('conteo-inusual')).toHaveCount(0);
       await expect(b).not.toContainText(/\b(hoy|ayer)\b/i);
     }
 
-    // Revisar y enviar: the same pairs, and plain status text.
+    // Revisar y enviar: the value and one reason line in plain coloured text.
     await fillDueLines(page, second, { [conMinimo]: 2, [sinMinimo]: 1 });
     await page.goto('/conteo/revisar');
     await expect(page.getByRole('heading', { name: 'Revisar y enviar' })).toBeVisible({ timeout: 15_000 });
-    const row = page.locator('li').filter({ hasText: `Tarjeta con mínimo ${stamp}` }).first();
-    await expect(row.getByTestId('conteo-antes')).toHaveText('8 kg');
-    await expect(row.getByTestId('conteo-ahora')).toHaveText('2 kg');
-    await expect(row.getByText('En rotura', { exact: true })).toBeVisible();
-    await expect(row.getByText('Valor inusual', { exact: true })).toBeVisible();
+    const row = page.getByTestId('revisar-estos').locator(`[data-name="Tarjeta con mínimo ${stamp}"]`);
+    await expect(row.getByTestId('revisar-valor')).toHaveText('2 kg');
+    await expect(row.getByTestId('revisar-motivo')).toHaveText('Valor inusual, antes 8 kg');
     await expectNoPills(row);
   });
 });

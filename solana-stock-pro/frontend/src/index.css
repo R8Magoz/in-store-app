@@ -41,6 +41,11 @@
   --color-azulejo-hover: #5662a3;
   /* Selected segmented control fill; white text must clear WCAG AA 4.5:1 */
   --color-azulejo-strong: #4f5a96;
+  /* Conteo v3: compulsory cards (azulejo at about 10 % and 30 % over sal) and the − and + fill
+     (about 20 %). Solid colours so the contrast check can read them. */
+  --color-obligatorio-bg: #f0f1f8;
+  --color-obligatorio-border: #d2d5e9;
+  --color-azulejo-soft: #e1e3f1;
   --color-teja: #bc575d;
   --color-teja-hover: #a34a50;
   --color-link: #9a474c; /* darker teja for text links; fills stay --color-teja */
@@ -288,20 +293,20 @@
   }
 
   /*
-   * Conteo card v2 (design "Tarjeta de conteo v2"). One element per piece, placed by grid areas:
-   * - phone: name and photo with Antes at the right; the controls on their own full-width row
-   *   (the field grows); the bar; the status at the right.
-   * - 640px and up: name and photo at the left, the controls at the right of the same row; the bar
-   *   full width; Antes at the left and the status at the right under it.
+   * Conteo card v3 (design "Conteo v3"). One element per piece, placed by grid areas:
+   * - phone: photo, name and Antes on one row (Antes at the right), supplier under the name; the
+   *   controls on their own row; the bar; the "Valor inusual" flag.
+   * - 640px and up: name with Antes right after it and the supplier below, the controls at the
+   *   right of the same row; the bar full width; the flag under it.
    */
   .count-card {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      'id antes'
-      'controls controls'
-      'bar bar'
-      'status status';
+      'id'
+      'controls'
+      'bar'
+      'flag';
     column-gap: var(--space-3);
     row-gap: var(--space-3);
     align-items: center;
@@ -312,12 +317,6 @@
     min-width: 0;
   }
 
-  .count-card__antes {
-    grid-area: antes;
-    align-self: start;
-    justify-self: end;
-  }
-
   .count-card__controls {
     grid-area: controls;
   }
@@ -326,58 +325,119 @@
     grid-area: bar;
   }
 
-  .count-card__status {
-    grid-area: status;
-    justify-self: end;
+  .count-card__flag {
+    grid-area: flag;
+    justify-self: start;
+  }
+
+  /* Antes on the name row: pushed to the right on a phone, right after the name from 640px. */
+  .count-card__antes {
+    margin-left: auto;
   }
 
   @media (min-width: 640px) {
     .count-card {
+      grid-template-columns: minmax(0, 1fr) auto;
       grid-template-areas:
         'id controls'
         'bar bar'
-        'antes status';
+        'flag flag';
     }
 
     .count-card__antes {
-      align-self: baseline;
-      justify-self: start;
-    }
-
-    .count-card__status {
-      align-self: baseline;
+      margin-left: 0;
     }
   }
 
+  /* Compulsory products today: a soft azulejo tint and border. Optional cards stay white. */
+  .card--obligatorio {
+    background: var(--color-obligatorio-bg);
+    box-shadow: inset 0 0 0 1px var(--color-obligatorio-border);
+  }
+
+  .card--obligatorio:hover {
+    box-shadow:
+      inset 0 0 0 1px var(--color-obligatorio-border),
+      0 3px 10px var(--alpha-black-09);
+  }
+
   /*
-   * Conteo card control row: −, the field, +, Guardar. On a phone the stepper takes the free space
-   * and Guardar keeps its size; from 640px the stepper keeps a fixed width beside the product.
+   * Conteo card control row: −, the field (96px on every size), +, Guardar. On a phone Guardar
+   * takes the free space; on a very narrow phone (320px) it wraps to its own full-width row.
    */
   .count-controls {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
     gap: var(--space-2);
   }
 
-  /* The stepper's minimum is its content (two 44px buttons and a field of at least 6.5rem): on a
-     very narrow phone (320px) Guardar wraps to its own full-width row instead of overflowing. */
   .count-controls > .number-stepper {
-    flex: 1000 1 0;
+    flex: none;
+  }
+
+  .count-controls .number-stepper__row {
+    gap: var(--space-2);
+  }
+
+  .count-controls .number-stepper__field {
+    flex: none;
+    width: 96px;
+    min-width: 0;
+    min-height: 48px;
+  }
+
+  .count-controls .number-stepper__field {
+    padding-left: var(--space-2);
+    padding-right: var(--space-2);
+  }
+
+  /* The number keeps its room ("12,5"); a long unit ("botella") is cut with an ellipsis. */
+  .count-controls .number-stepper__input {
+    min-width: 4ch;
+  }
+
+  .count-controls .number-stepper__unit {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .count-controls > .count-controls__save {
     flex: 1 0 auto;
+    min-height: 48px;
   }
 
-  /* "Ahora" sits over the field, not over the minus button; hidden on phones (kept for readers). */
-  .count-controls__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
+  /* − and + on the Conteo card: 52 by 48, soft azulejo fill, azulejo-strong glyph and border. */
+  .btn-step {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 48px;
+    border: 1.5px solid var(--color-azulejo-strong);
+    border-radius: var(--radius-control);
+    background: var(--color-azulejo-soft);
+    color: var(--color-azulejo-strong);
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1;
+    transition: background var(--motion-duration-micro) var(--motion-ease-standard);
+  }
+
+  .btn-step:hover:not(:disabled) {
+    background: var(--color-obligatorio-border);
+  }
+
+  .btn-step:focus-visible {
+    outline: 2px solid var(--color-azulejo-strong);
+    outline-offset: 2px;
+  }
+
+  .btn-step:disabled {
+    opacity: 0.6;
   }
 
   @media (min-width: 640px) {
@@ -385,25 +445,8 @@
       flex-wrap: nowrap;
     }
 
-    .count-controls > .number-stepper {
-      flex: none;
-      width: 15rem;
-    }
-
     .count-controls > .count-controls__save {
       flex: none;
-    }
-
-    .count-controls__label {
-      position: static;
-      width: auto;
-      height: auto;
-      overflow: visible;
-      clip: auto;
-      display: block;
-      padding-left: calc(var(--target-min) + var(--space-2));
-      font-size: 13px;
-      color: var(--color-text-muted);
     }
   }
 
@@ -726,7 +769,7 @@
     padding: var(--space-4);
   }
 
-  /* Conteo bottom bar: 4px progress line + 60px row = 64px; phone 4 + 68 = 72px, plus safe area.
+  /* Conteo bottom bar: a 64px row (72px on a phone), plus safe area.
      The only sticky element besides the app header. */
   .conteo-bar {
     padding-bottom: env(safe-area-inset-bottom);

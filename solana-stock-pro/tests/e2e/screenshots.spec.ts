@@ -199,7 +199,7 @@ test('design review screenshot set', async ({ page, context }) => {
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.getByRole('button', { name: 'Siguiente pendiente' })).toHaveCount(0);
   await shot(page, '02-conteo', 'top-empty', {
-    note: 'Conteo top: compulsory products first, optional collapsed per family, bottom bar',
+    note: 'Conteo v3 top: Obligatorios hoy with the counter, family labels, tinted compulsory cards, bottom bar',
   });
 
   await page.evaluate(() => window.scrollBy(0, 520));
@@ -208,21 +208,17 @@ test('design review screenshot set', async ({ page, context }) => {
     fullPage: false,
   });
 
-  // Optional products of one family expanded in place, then collapsed again.
-  const optionalRow = page.locator('[data-optional-row]').first();
-  if (await optionalRow.count()) {
-    await optionalRow.scrollIntoViewIfNeeded();
-    await optionalRow.click();
-    await expect(optionalRow).toHaveAttribute('aria-expanded', 'true');
-    await optionalRow.scrollIntoViewIfNeeded();
-    await shot(page, '02-conteo', 'opcionales-abiertos', {
-      note: 'Optional products expanded under their family (muted name, Opcional on the info line)',
+  // Conteo v3: the Opcionales divider and the optional products under it (no dropdowns).
+  const opcionales = page.getByTestId('conteo-opcionales');
+  if (await opcionales.count()) {
+    await opcionales.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, -80));
+    await shot(page, '02-conteo', 'opcionales', {
+      note: 'Opcionales divider with its line, then the optional products on white cards',
       fullPage: false,
     });
-    await optionalRow.click();
-    await expect(optionalRow).toHaveAttribute('aria-expanded', 'false');
   } else {
-    gaps.push('02-conteo opcionales-abiertos: no optional row found');
+    gaps.push('02-conteo opcionales: no optional products');
   }
 
   // Card v2 with Antes, the bar (Mín. and Máx. ticks) and the status (Harina has a prior closed count)
@@ -230,15 +226,15 @@ test('design review screenshot set', async ({ page, context }) => {
   if (await harina.count()) {
     await harina.scrollIntoViewIfNeeded();
     await shot(page, '02-conteo', 'pending-ultimo-bar', {
-      note: 'Card v2, nothing entered: the bar follows Antes, the status under it ("En rotura, faltan ...")',
+      note: 'Card v3, nothing typed: the field starts at Antes, the bar follows it, Valor inusual only when it applies',
       fullPage: false,
     });
     // Typing moves the bar: card v2 with a value in Ahora, phone, tablet and laptop.
     await harina.locator('input[inputmode="decimal"]').fill('12,5');
-    await expect(harina.getByTestId('conteo-estado')).toBeVisible();
+    await expect(harina.getByTestId('stock-bar')).toBeVisible();
     await shot(page, '02-conteo', 'tarjeta-v2', {
       clip: harina,
-      note: 'Card v2 with a value in Ahora: name and controls on one row (own row on phones), bar with Mín. and Máx., Antes and the status under it',
+      note: 'Card v3 with a typed value: Antes beside the name, 96px field, 52 by 48 tinted − and +, bar with Mín. and Máx., no status text',
     });
     if (!onlyPrefixes.length || onlyPrefixes.some((pre) => '02-conteo'.startsWith(pre))) {
       // The task asks for the tablet as well for Conteo only.
@@ -288,14 +284,10 @@ test('design review screenshot set', async ({ page, context }) => {
     .catch(() => null);
   await targetCard.getByRole('button', { name: 'Guardar', exact: true }).click();
   const putRes = await savedPut;
-  // A family whose compulsory products are all saved folds into "Listo": reopen it to see the card.
+  // Saved: the card collapses to one line.
   let savedShown = false;
   try {
-    await expect(async () => {
-      const folded = page.getByRole('button', { name: /Listo$/, expanded: false });
-      for (let k = await folded.count(); k > 0; k--) await folded.first().click();
-      await expect(targetCard.getByText('Guardado', { exact: true })).toBeVisible({ timeout: 1_000 });
-    }).toPass({ timeout: 10_000 });
+    await expect(targetCard.getByText('Guardado', { exact: true })).toBeVisible({ timeout: 10_000 });
     savedShown = true;
   } catch {
     const text = ((await targetCard.textContent().catch(() => '')) || '').replace(/\s+/g, ' ').slice(0, 200);
@@ -304,11 +296,16 @@ test('design review screenshot set', async ({ page, context }) => {
     );
   }
   if (savedShown) {
-    await expect(targetCard.getByRole('button', { name: 'Editar', exact: true })).toBeVisible();
+    await expect(targetCard.getByRole('button', { name: 'Cambiar', exact: true })).toBeVisible();
     await targetCard.scrollIntoViewIfNeeded();
     await shot(page, '02-conteo', 'saved-card', {
-      note: 'Saved card: Antes, Ahora and Mínimo pairs, Guardado as plain text, Editar',
+      note: 'Saved line: photo, name, supplier, Guardado 4 kg and Cambiar',
       clip: targetCard,
+      fullPage: false,
+    });
+    await page.evaluate(() => window.scrollBy(0, -120));
+    await shot(page, '02-conteo', 'saved-line-in-list', {
+      note: 'A saved line among the open cards',
       fullPage: false,
     });
   }
@@ -348,7 +345,7 @@ test('design review screenshot set', async ({ page, context }) => {
     await page.getByRole('link', { name: 'Historial' }).click();
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 8_000 });
     await shot(page, '02-conteo', 'unsaved-changes-dialog', {
-      note: 'Unsaved-changes leave dialog',
+      note: 'Leave dialog: Tienes 1 producto sin guardar, the list, Guardar y salir, Seguir contando, Salir sin guardar',
       fullPage: false,
     });
     await page.getByRole('dialog').getByRole('button', { name: 'Seguir contando' }).click();
@@ -364,12 +361,12 @@ test('design review screenshot set', async ({ page, context }) => {
   });
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Revisar y enviar' })).toBeEnabled({ timeout: 15_000 });
-  await expect(page.getByText('Todo listo')).toBeVisible();
+  await expect(page.getByText('Obligatorios completos')).toBeVisible();
   await shot(page, '02-conteo', 'all-saved', {
-    note: 'All compulsory saved, optional still collapsed: Todo listo, Revisar y enviar enabled',
+    note: 'All compulsory saved: Obligatorios completos in green, Revisar y enviar',
   });
   await shot(page, '02-conteo', 'all-saved-barra', {
-    note: 'Bottom bar at Todo listo (viewport)',
+    note: 'Bottom bar at Obligatorios completos (viewport)',
     fullPage: false,
   });
 
@@ -386,7 +383,7 @@ test('design review screenshot set', async ({ page, context }) => {
   await expect(page.getByRole('heading', { name: 'Revisar y enviar' })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('radio')).toHaveCount(3, { timeout: 10_000 });
   await shot(page, '03-revisar-enviar', 'name-empty-disabled', {
-    note: 'Revisar: employee radio-cards, Enviar disabled (Elige tu nombre…)',
+    note: 'Revisar: Revisa estos productos, El resto, then the names; Enviar conteo disabled until a name is chosen',
   });
   await page.getByRole('radio', { name: 'Ana García' }).click();
   await expect(page.getByRole('radio', { name: 'Ana García' })).toHaveAttribute('aria-checked', 'true');
@@ -394,12 +391,16 @@ test('design review screenshot set', async ({ page, context }) => {
     note: 'Revisar: Ana García selected (check + teja border)',
   });
   if (await page.getByText(/Valor inusual|En rotura|Revisa estos productos/i).first().isVisible().catch(() => false)) {
-    await shot(page, '03-revisar-enviar', 'unusual-value', { note: 'Revisar flagged list: statuses in their colours, Valor inusual in the accent colour' });
-    const antesRow = page.locator('li').filter({ hasText: 'Valor inusual' }).first();
+    await page.getByTestId('revisar-estos').scrollIntoViewIfNeeded();
+    await shot(page, '03-revisar-enviar', 'unusual-value', {
+      note: 'Revisa estos productos: one reason line per row in its colour, ChevronRight to correct',
+      fullPage: false,
+    });
+    const antesRow = page.getByTestId('revisar-fila').filter({ hasText: 'Valor inusual' }).first();
     if (await antesRow.isVisible().catch(() => false)) {
       await shot(page, '16-cabecera-textos', 'revisar-antes', {
         clip: antesRow,
-        note: 'Revisar: Antes and Ahora pairs, "Valor inusual" as plain text',
+        note: 'Revisar row: "Valor inusual, antes ..." as plain text',
       });
     } else {
       gaps.push('16-cabecera-textos revisar-antes: no "Valor inusual" row');
@@ -410,9 +411,12 @@ test('design review screenshot set', async ({ page, context }) => {
   }
 
   // ── 04 Enviado ──────────────────────────────────────────────────────────
-  await page.getByRole('button', { name: 'Enviar' }).click();
+  await page.getByRole('button', { name: 'Enviar conteo', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Conteo enviado' })).toBeVisible({ timeout: 20_000 });
-  await shot(page, '04-conteo-enviado', 'confirmation', { note: 'Conteo enviado confirmation' });
+  await expect(page.getByRole('button', { name: 'Empezar conteo' })).toHaveCount(0);
+  await shot(page, '04-conteo-enviado', 'confirmation', {
+    note: 'Conteo after sending: Conteo enviado, Por Ana García, hoy a las HH:MM, Corregir conteo; no Empezar conteo',
+  });
 
   // ── 04b Conteo sin enviar de otro día (notice) ─────────────────────────
   // Plant an open session from yesterday with 3 confirmed products.
@@ -1274,6 +1278,8 @@ test('design review screenshot set', async ({ page, context }) => {
       if (await card.isVisible().catch(() => false)) {
         await card.scrollIntoViewIfNeeded();
         const plus = card.getByRole('button', { name: 'Sumar', exact: true });
+        // The field starts at Antes; empty it so + steps from 0.
+        await card.getByRole('textbox', { name: 'Ahora' }).fill('');
         await plus.click();
         await plus.click();
         await plus.click();

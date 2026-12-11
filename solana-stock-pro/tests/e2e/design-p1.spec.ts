@@ -49,13 +49,9 @@ async function ensureEditableConteo(page: Page) {
   }
   const editable = page.locator('article input[inputmode="decimal"]:not([disabled])').first();
   if (!(await editable.isVisible().catch(() => false))) {
-    const listo = page.getByRole('button', { name: /Listo/ }).first();
-    if (await listo.isVisible().catch(() => false)) {
-      await listo.click();
-      const edit = page.getByRole('button', { name: 'Editar', exact: true }).first();
-      await expect(edit).toBeVisible({ timeout: 10_000 });
-      await edit.click();
-    }
+    // Every product saved: Cambiar reopens one.
+    const cambiar = page.getByRole('button', { name: 'Cambiar', exact: true }).first();
+    if (await cambiar.isVisible().catch(() => false)) await cambiar.click();
   }
   await expect(page.locator('article input[inputmode="decimal"]:not([disabled])').first()).toBeVisible({
     timeout: 15_000,
@@ -63,7 +59,7 @@ async function ensureEditableConteo(page: Page) {
 }
 
 test.describe('design review P1', () => {
-  test('Conteo stays active on Revisar; Dialog safe action is primary', async ({ page }) => {
+  test('Conteo stays active on Revisar; leave dialog: Guardar y salir, Seguir contando, Salir sin guardar', async ({ page }) => {
     test.setTimeout(60_000);
     await login(page, userEmail, userPassword);
     await page.goto('/conteo/revisar');
@@ -78,10 +74,14 @@ test.describe('design review P1', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     const buttons = dialog.getByRole('button');
-    await expect(buttons.nth(0)).toHaveText('Salir sin guardar');
+    await expect(buttons).toHaveCount(3);
+    await expect(buttons.nth(0)).toHaveText('Guardar y salir');
+    await expect(buttons.nth(0)).toHaveClass(/btn-primary/);
     await expect(buttons.nth(1)).toHaveText('Seguir contando');
-    await expect(buttons.nth(1)).toHaveClass(/btn-primary/);
-    await expect(buttons.nth(0)).toHaveClass(/btn-danger/);
+    await expect(buttons.nth(1)).toHaveClass(/btn-secondary/);
+    await expect(buttons.nth(2)).toHaveText('Salir sin guardar');
+    await expect(buttons.nth(2)).toHaveClass(/btn-ghost/);
+    await expect(dialog.getByTestId('conteo-sin-guardar')).toContainText(': 999');
     await shot(page, '12-dialog-hierarchy', { width: 375, height: 812 });
     await dialog.getByRole('button', { name: 'Seguir contando' }).click();
   });
@@ -124,8 +124,9 @@ test.describe('design review P1', () => {
 
     await page.goto('/conteo/revisar');
     await expect(page.getByRole('heading', { name: 'Revisar y enviar' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Elige tu nombre para enviar' })).toBeDisabled();
-    const flagged = page.getByRole('button', { name: 'Corregir' }).first();
+    await expect(page.getByRole('button', { name: 'Enviar conteo' })).toBeDisabled();
+    // Every row can be tapped to correct its value on Conteo.
+    const flagged = page.getByTestId('revisar-fila').first();
     if (await flagged.isVisible().catch(() => false)) {
       await flagged.click();
       await expect(page).toHaveURL(/\/($|\?)/);

@@ -51,22 +51,28 @@ test.describe('Estados de stock', () => {
     const card = page.locator(`article[data-product-id="${productId}"]`);
     await card.scrollIntoViewIfNeeded();
     const input = card.getByRole('textbox', { name: 'Ahora' });
-    const estado = card.getByTestId('conteo-estado');
+    const bar = card.getByTestId('stock-bar');
+    const flag = card.getByTestId('conteo-inusual');
+    // Card v3: the status is the bar's colour; the only text is the Valor inusual flag.
+    await expect(card.getByTestId('conteo-estado')).toHaveCount(0);
 
     await input.fill('8');
-    await expect(estado).toHaveText('En rotura, faltan 2 kg');
-    await expect(estado).toHaveCSS('color', 'rgb(180, 35, 24)');
+    await expect(bar).toHaveAttribute('data-level', 'en_rotura');
+    await expect(flag).toHaveText('Valor inusual');
+    await expect(flag).toHaveCSS('color', 'rgb(78, 85, 150)');
 
     await input.fill('11');
-    await expect(estado).toHaveText('Casi en el mínimo');
+    await expect(bar).toHaveAttribute('data-level', 'casi_minimo');
+    await expect(flag).toHaveCount(0);
 
     await input.fill('25');
-    await expect(estado).toHaveText('Por encima del máximo, sobran 5 kg');
+    await expect(bar).toHaveAttribute('data-level', 'encima_maximo');
+    await expect(flag).toBeVisible();
     await expect(card.getByTestId('stock-bar-max')).toHaveText('Máx. 20');
 
     await input.fill('15');
-    await expect(estado).toHaveText('Correcto');
-    await expect(estado).toHaveCSS('color', 'rgb(47, 107, 63)');
+    await expect(bar).toHaveAttribute('data-level', 'ok');
+    await expect(flag).toHaveCount(0);
     await input.fill('');
   });
 });

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { ensureOpenCount } from './open-count';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -65,6 +66,7 @@ test.describe('design review P0', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 30_000 });
     // Cancel any leftover closed session via reopen / start.
+    await ensureOpenCount(page);
     const start = page.getByRole('button', { name: /Empezar conteo|Reabrir conteo|Continuar/i });
     if (await start.isVisible().catch(() => false)) {
       await start.click();

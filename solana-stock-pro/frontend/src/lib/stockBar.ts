@@ -1,10 +1,10 @@
 /**
- * Conteo card v2: the live stock bar and the status line under it (pure, unit-tested).
+ * Conteo card: the live stock bar and the "Valor inusual" flag under it (pure, unit-tested).
  *
  * Scale: 0 to the maximum when there is one; otherwise 0 to 1,5 × the minimum (no Máx. tick).
  * With neither a minimum nor a maximum there is no bar.
  */
-import { STOCK_LEVEL_LABEL, stockLevel, type StockLevel } from './stockLevel';
+import { isValorInusual, stockLevel, type StockLevel } from './stockLevel';
 
 export const NO_MAX_SCALE = 1.5;
 
@@ -33,21 +33,19 @@ export function barGeometry(value: number, minimo: number, maximo: number | null
 }
 
 /**
- * The status under the bar: "En rotura, faltan 2,5 kg", "Casi en el mínimo", "Correcto",
- * "Por encima del máximo, sobran 3 kg". `withUnit` formats a quantity with its unit.
+ * "Valor inusual" on the Conteo card (the only text under the bar): the value is below the
+ * minimum, above the maximum, or more than 3 times up or down from Antes. Without Antes only
+ * the minimum and the maximum apply. A flag, never a status.
  */
-export function statusText(
+export function cardValorInusual(
   value: number,
+  antes: number | null | undefined,
   minimo: number,
   maximo: number | null | undefined,
-  withUnit: (n: number) => string,
-): { level: StockLevel; text: string } {
-  const max = maximo != null && Number(maximo) > 0 ? Number(maximo) : null;
-  const level = stockLevel(value, minimo, max);
-  const diff = (n: number) => withUnit(Math.round(n * 1000) / 1000);
-  if (level === 'en_rotura') return { level, text: `${STOCK_LEVEL_LABEL.en_rotura}, faltan ${diff(minimo - value)}` };
-  if (level === 'encima_maximo' && max != null) {
-    return { level, text: `${STOCK_LEVEL_LABEL.encima_maximo}, sobran ${diff(value - max)}` };
-  }
-  return { level, text: STOCK_LEVEL_LABEL[level] };
+): boolean {
+  const v = Number(value) || 0;
+  if (minimo > 0 && v < minimo) return true;
+  const max = maximo == null ? null : Number(maximo);
+  if (max != null && Number.isFinite(max) && max > 0 && v > max) return true;
+  return isValorInusual(v, antes == null ? null : Number(antes));
 }

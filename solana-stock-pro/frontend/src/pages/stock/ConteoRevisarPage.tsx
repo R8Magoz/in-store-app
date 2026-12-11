@@ -1,21 +1,19 @@
-import { STOCK_LEVEL_LABEL, STOCK_LEVEL_TEXT_CLASS, VALOR_INUSUAL_CLASS, isValorInusual, stockLevel, type StockLevel } from '../../lib/stockLevel';
-import { CountFigures } from './CountFigures';
-import { ArrowLeft, Check } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import type { CountLine, Employee, StockProduct } from '../../api/client';
 import { employeesApi, stockApi, userFacingApiError } from '../../api/client';
 import { Button } from '../../components/Button';
-import { fmtQty, isCompulsoryOn, madridIsoWeekday, productsInCount } from './conteoScope';
+import { ProductThumb } from '../../components/ProductThumb';
+import { revisarReason } from '../../lib/revisarReason';
+import { qtyWithUnit } from './CountFigures';
+import { isCompulsoryOn, madridIsoWeekday, productsInCount } from './conteoScope';
 
-const unusual = isValorInusual;
-
-type Flagged = {
+type Row = {
   product: StockProduct;
   line: CountLine;
-  belowMin: boolean;
-  level: StockLevel;
-  unusual: boolean;
+  /** Why it needs a second look, in its colour; null for "El resto". */
+  reason: { text: string; className: string } | null;
 };
 
 export default function ConteoRevisarPage() {
@@ -29,14 +27,6 @@ export default function ConteoRevisarPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [employeeId, setEmployeeId] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [done, setDone] = useState<{
-    countedByName: string;
-    emailDueAt?: string | null;
-    revision: number;
-    submittedAt?: string | null;
-    productCount: number;
-    belowMinCount: number;
-  } | null>(null);
 
   const load = useCallback(async () => {
     setErr('');
@@ -82,26 +72,16 @@ export default function ConteoRevisarPage() {
 
   const summary = useMemo(() => {
     const counted = due.filter((p) => lineByProduct.get(p.id)?.reviewed).length;
-    const flagged: Flagged[] = [];
-    // Flag every saved product, compulsory or optional.
+    const flagged: Row[] = [];
+    const rest: Row[] = [];
+    // Every saved product, compulsory or optional, in count order.
     for (const p of inCount) {
       const line = lineByProduct.get(p.id);
       if (!line?.reviewed) continue;
-      const level = stockLevel(line.countedQty, p.minStock, p.maxStock);
-      const belowMin = level === 'en_rotura';
-      const isUnusual = unusual(line.countedQty, p.lastCountedQty);
-      if (level !== 'ok' || isUnusual) {
-        flagged.push({ product: p, line, belowMin, level, unusual: isUnusual });
-      }
+      const reason = revisarReason(p, Number(line.countedQty), (n) => qtyWithUnit(n, p.unitAbrev || 'ud'));
+      (reason ? flagged : rest).push({ product: p, line, reason });
     }
-    return {
-      counted,
-      flagged,
-      belowMinCount: flagged.filter((f) => f.belowMin).length,
-      total: due.length,
-      // Products in this count: compulsory plus the optional ones that were saved.
-      savedTotal: inCount.filter((p) => lineByProduct.get(p.id)?.reviewed).length,
-    };
+    return { counted, flagged, rest, total: due.length, savedTotal: flagged.length + rest.length };
   }, [due, inCount, lineByProduct]);
 
   // All compulsory saved; on a day with no compulsory products, at least one saved product.
@@ -113,18 +93,11 @@ export default function ConteoRevisarPage() {
     setSubmitting(true);
     setErr('');
     try {
-      const result = await stockApi.submitSession(sessionId, { employeeId });
-      setDone({
-        countedByName: result.session.countedByName || '',
-        emailDueAt: result.session.emailDueAt,
-        revision: result.session.revision || 1,
-        submittedAt: result.session.submittedAt || null,
-        productCount: summary.savedTotal,
-        belowMinCount: summary.belowMinCount,
-      });
+      await stockApi.submitSession(sessionId, { employeeId });
+      // Conteo shows the sent card ("Conteo enviado", who and when, Corregir conteo).
+      nav('/', { replace: true });
     } catch (e) {
       setErr(userFacingApiError(e, 'No se pudo enviar el conteo'));
-    } finally {
       setSubmitting(false);
     }
   }
@@ -142,78 +115,73 @@ export default function ConteoRevisarPage() {
     return <p className="text-base text-text-muted">Preparando revisión…</p>;
   }
 
-  if (done) {
-    const submittedLabel = done.submittedAt
-      ? new Date(done.submittedAt).toLocaleTimeString('es-ES', {
-          timeZone: 'Europe/Madrid',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : null;
-    return (
-      <div className="space-y-4 max-w-xl">
-        <h1 className="text-2xl text-text">Conteo enviado</h1>
-        <p className="text-base text-text">
-          {done.productCount === 1 ? '1 producto' : `${done.productCount} productos`}
-          {done.belowMinCount > 0
-            ? done.belowMinCount === 1
-              ? ', 1 en rotura'
-              : `, ${done.belowMinCount} en rotura`
-            : ''}
-        </p>
-        <p className="text-base text-text">
-          Registrado por <span className="font-semibold">{done.countedByName}</span>
-          {submittedLabel ? ` a las ${submittedLabel}` : null}
-          {done.revision > 1 ? ` (corrección nº ${done.revision})` : null}.
-        </p>
-        <p className="text-base text-text-muted">Puedes corregirlo hoy hasta las 23:59.</p>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <Button onClick={() => nav('/historial')}>Ver en el historial</Button>
-          <Button
-            variant="secondary"
-            onClick={async () => {
-              if (!sessionId) return;
-              try {
-                await stockApi.reopenSession(sessionId);
-                nav('/');
-              } catch (e) {
-                setErr(userFacingApiError(e, 'No se pudo reabrir'));
-              }
-            }}
-          >
-            Corregir conteo
-          </Button>
-        </div>
-        {err ? (
-          <p className="text-base text-rejected-text" role="alert">
-            {err}
-          </p>
-        ) : null}
-      </div>
-    );
-  }
+  const renderRow = ({ product: p, line, reason }: Row) => (
+    <li key={p.id}>
+      <button
+        type="button"
+        className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left hover:bg-alpha-teja-4"
+        onClick={() => corregirProducto(p.id)}
+        data-testid="revisar-fila"
+        data-name={p.name}
+      >
+        <ProductThumb
+          name={p.name}
+          imgUrl={p.imgUrl}
+          colorToken={p.familyColorToken}
+          sizeClass="w-10 h-10"
+          textClass="text-base"
+        />
+        <span className="min-w-0 flex-1">
+          <span className={`block break-words text-base text-text ${reason ? 'font-semibold' : ''}`}>{p.name}</span>
+          {reason ? (
+            <span className={`block text-sm font-semibold ${reason.className}`} data-testid="revisar-motivo">
+              {reason.text}
+            </span>
+          ) : null}
+        </span>
+        <span className="shrink-0 whitespace-nowrap text-base font-bold text-text tabular-nums" data-testid="revisar-valor">
+          {qtyWithUnit(Number(line.countedQty), p.unitAbrev || 'ud')}
+        </span>
+        <ChevronRight className="shrink-0 text-text-muted" size={20} strokeWidth={1.75} aria-hidden="true" />
+      </button>
+    </li>
+  );
 
   return (
     <div className="space-y-6 max-w-2xl pb-28">
-      <div>
-        <Link to="/" className="inline-flex items-center gap-1.5 min-h-[var(--target-min)] text-base font-semibold text-link">
-          <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
-          Volver al conteo
-        </Link>
-        <h1 className="text-2xl text-text">Revisar y enviar</h1>
-        <p className="text-base text-text-muted mt-1">
-          {summary.counted === 1 ? '1 obligatorio registrado' : `${summary.counted} obligatorios registrados`}
-          {', '}
-          {summary.savedTotal - summary.counted === 1
-            ? '1 opcional registrado'
-            : `${summary.savedTotal - summary.counted} opcionales registrados`}
-        </p>
-      </div>
+      <h1 className="text-2xl text-text">Revisar y enviar</h1>
 
       {err ? (
         <p className="text-base text-rejected-text" role="alert">
           {err}
         </p>
+      ) : null}
+
+      {!ready ? (
+        <p className="card text-base text-pending-text">
+          Todavía faltan productos por guardar. Vuelve al conteo y pulsa Guardar en cada uno.
+        </p>
+      ) : null}
+
+      {summary.flagged.length > 0 ? (
+        <section className="space-y-2" aria-labelledby="revisar-estos" data-testid="revisar-estos">
+          <h2 id="revisar-estos" className="text-lg font-semibold text-azulejo-strong">
+            Revisa estos productos, {summary.flagged.length}
+          </h2>
+          <ul className="card card--obligatorio divide-y divide-obligatorio-border overflow-hidden p-0 sm:p-0">
+            {summary.flagged.map(renderRow)}
+          </ul>
+          <p className="text-sm text-text-muted">Si algún valor está mal, toca el producto para corregirlo.</p>
+        </section>
+      ) : null}
+
+      {summary.rest.length > 0 ? (
+        <section className="space-y-2" aria-labelledby="revisar-resto" data-testid="revisar-resto">
+          <h2 id="revisar-resto" className="text-lg font-semibold text-text">
+            El resto, {summary.rest.length}
+          </h2>
+          <ul className="card divide-y divide-border-light overflow-hidden p-0 sm:p-0">{summary.rest.map(renderRow)}</ul>
+        </section>
       ) : null}
 
       <fieldset className="space-y-2 border-0 p-0 m-0">
@@ -253,65 +221,15 @@ export default function ConteoRevisarPage() {
         )}
       </fieldset>
 
-      {!ready ? (
-        <p className="card text-base text-pending-text">
-          Todavía faltan productos por guardar. Vuelve al conteo y pulsa Guardar en cada uno.
-        </p>
-      ) : null}
-
-      {summary.flagged.length > 0 ? (
-        <section className="space-y-2" aria-label="Productos a revisar">
-          <h2 className="text-lg font-semibold text-text">Revisa estos productos</h2>
-          <ul className="space-y-2">
-            {summary.flagged.map(({ product: p, line, level, unusual: isUnusual }) => {
-              const unit = p.unitAbrev || '';
-              return (
-                <li key={p.id} className="card space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="min-w-0 text-base font-semibold text-text">{p.name}</p>
-                    <button
-                      type="button"
-                      className="min-h-[var(--target-min)] px-2 text-sm font-semibold text-link underline-offset-2 hover:underline shrink-0 self-start"
-                      onClick={() => corregirProducto(p.id)}
-                    >
-                      Corregir
-                    </button>
-                  </div>
-                  <CountFigures product={p} unit={unit} now={line.countedQty} />
-                  {level !== 'ok' || isUnusual ? (
-                    <div className="flex flex-wrap gap-x-4 gap-y-1">
-                      {level !== 'ok' ? (
-                        <p className={`text-sm font-semibold ${STOCK_LEVEL_TEXT_CLASS[level]}`} data-testid="revisar-estado">
-                          {STOCK_LEVEL_LABEL[level]}
-                        </p>
-                      ) : null}
-                      {isUnusual ? (
-                        <p className={`text-sm font-semibold ${VALOR_INUSUAL_CLASS}`} data-testid="revisar-inusual">
-                          Valor inusual
-                        </p>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
-
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-sal">
         <div className="mx-auto max-w-6xl px-4 py-3">
           <Button
-            className={`w-full ${
-              !canSend
-                ? '!bg-surface-warm !text-text-muted !border-border border shadow-none hover:!bg-surface-warm'
-                : ''
-            }`}
+            className="btn-conteo-faltan w-full"
             disabled={!canSend}
             loading={submitting}
             onClick={() => void enviar()}
           >
-            {employeeId ? 'Enviar' : 'Elige tu nombre para enviar'}
+            Enviar conteo
           </Button>
         </div>
       </div>

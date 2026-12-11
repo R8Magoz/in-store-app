@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { ensureOpenCount } from './open-count';
 
 const adminEmail = (
   process.env.INITIAL_ADMIN_EMAIL ||
@@ -64,14 +65,11 @@ async function namesInFamilySection(page: Page, familyName: string) {
 }
 
 async function namesInConteoFamily(page: Page, familyName: string) {
-  const section = page.locator('section').filter({
-    has: page.getByRole('button', { name: new RegExp(`^${familyName}`) }),
+  // Conteo v3: each family is a small label over its cards, no dropdown.
+  const families = page.locator('[data-family-id]').filter({
+    has: page.locator('p', { hasText: new RegExp(`^${familyName}$`) }),
   });
-  const toggle = section.getByRole('button').first();
-  if ((await toggle.getAttribute('aria-expanded')) === 'false') {
-    await toggle.click();
-  }
-  return section.locator('article[data-name]').evaluateAll((nodes) =>
+  return families.locator('article[data-name]').evaluateAll((nodes) =>
     nodes.map((n) => n.getAttribute('data-name') || ''),
   );
 }
@@ -94,6 +92,7 @@ async function assertPersistsAndMatchesConteo(
   await page.context().clearCookies();
   await login(page, userEmail, userPassword);
   await page.goto('/');
+  await ensureOpenCount(page);
   const startBtn = page.getByRole('button', { name: 'Empezar conteo' });
   // Issue #56: wait until Conteo has loaded (an enabled count field, or "Empezar conteo")
   // before deciding; reading the button on the first frame raced the data and left the

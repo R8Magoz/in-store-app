@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barGeometry, statusText } from './stockBar';
-
-const kg = (n: number) => `${String(n).replace('.', ',')} kg`;
+import { barGeometry, cardValorInusual } from './stockBar';
 
 describe('Conteo card bar', () => {
   it('scales to the maximum: 5,5 of Mín. 8 and Máx. 25 fills 22 %', () => {
@@ -27,12 +25,31 @@ describe('Conteo card bar', () => {
   });
 });
 
-describe('Conteo card status', () => {
-  it('names the status and what is missing or left over', () => {
-    expect(statusText(5.5, 8, 25, kg)).toEqual({ level: 'en_rotura', text: 'En rotura, faltan 2,5 kg' });
-    expect(statusText(9, 8, 25, kg)).toEqual({ level: 'casi_minimo', text: 'Casi en el mínimo' });
-    expect(statusText(14, 6, 28, kg)).toEqual({ level: 'ok', text: 'Correcto' });
-    expect(statusText(28, 8, 25, kg)).toEqual({ level: 'encima_maximo', text: 'Por encima del máximo, sobran 3 kg' });
-    expect(statusText(7.9, 8, null, kg).text).toBe('En rotura, faltan 0,1 kg');
+describe('Conteo card: Valor inusual', () => {
+  it('flags a value below the minimum', () => {
+    expect(cardValorInusual(6, 6, 8, 25)).toBe(true);
+    expect(cardValorInusual(8, 8, 8, 25)).toBe(false);
+  });
+
+  it('flags a value above the maximum', () => {
+    expect(cardValorInusual(26, 24, 8, 25)).toBe(true);
+    expect(cardValorInusual(25, 24, 8, 25)).toBe(false);
+  });
+
+  it('flags more than 3 times up from Antes', () => {
+    expect(cardValorInusual(31, 10, 0, null)).toBe(true);
+    expect(cardValorInusual(30, 10, 0, null)).toBe(false);
+  });
+
+  it('flags more than 3 times down from Antes', () => {
+    expect(cardValorInusual(3, 10, 0, null)).toBe(true);
+    expect(cardValorInusual(4, 10, 0, null)).toBe(false);
+  });
+
+  it('without Antes only the minimum and the maximum apply', () => {
+    expect(cardValorInusual(500, null, 8, null)).toBe(false);
+    expect(cardValorInusual(12, undefined, 8, 25)).toBe(false);
+    expect(cardValorInusual(2, null, 8, 25)).toBe(true);
+    expect(cardValorInusual(0, null, 0, null)).toBe(false);
   });
 });
