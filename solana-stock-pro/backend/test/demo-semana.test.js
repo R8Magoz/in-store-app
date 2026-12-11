@@ -90,7 +90,7 @@ describe('demo data (scripts/demo-semana.mjs)', () => {
     expect(rows.some((r) => r.usePerDayText && r.stock >= r.min)).toBe(true);
     expect(panel.tendencias.length).toBeGreaterThan(0);
     expect(panel.recepcion.some((r) => r.kind === 'sin_subida')).toBe(true);
-    expect(panel.recepcion.some((r) => r.kind === 'subida' && r.hecho)).toBe(true);
+    expect(panel.recepcion.some((r) => r.kind === 'subida' && r.hechoText.startsWith('Marcado por'))).toBe(true);
     expect(panel.registro.rows.length).toBeGreaterThan(0);
 
     // A second --apply is refused.
