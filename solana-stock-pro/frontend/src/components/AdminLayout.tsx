@@ -120,7 +120,8 @@ export function AdminLayout() {
     <div className="min-h-dvh flex flex-col bg-harina">
       <AppHeader width="max-w-7xl" />
 
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 md:flex-row md:gap-6 md:py-6">
+      {/* The sidebar stretches to the content height, so Cerrar sesión ends where the page content ends. */}
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 pt-4 pb-8 md:flex-row md:gap-6 md:pt-6">
         {officeAccess ? (
           <aside className="w-full shrink-0 md:w-56 md:flex md:flex-col" aria-label="Menú de Admin">
             {headerDetail ? (
@@ -164,10 +165,11 @@ export function AdminLayout() {
                       </NavLink>
                     </li>
                   ))}
-                  <li role="option" className="mt-1 border-t border-border-light pt-1">
+                  {/* Inset 8px left, right and below (pb-1 plus the list's py-1), divider above. */}
+                  <li role="option" className="mt-1 border-t border-border-light px-2 pt-2 pb-1">
                     <button
                       type="button"
-                      className="btn-danger flex min-h-[var(--target-min)] w-full items-center justify-start px-3 text-left text-sm font-semibold"
+                      className="btn-primary flex min-h-[var(--target-min)] w-full items-center justify-center px-3 text-sm font-semibold"
                       onClick={requestLogout}
                     >
                       Cerrar sesión
@@ -186,7 +188,7 @@ export function AdminLayout() {
               <div className="mt-auto pt-4 border-t border-border-light">
                 <button
                   type="button"
-                  className="btn-danger w-full justify-start text-left"
+                  className="btn-primary w-full justify-center"
                   onClick={requestLogout}
                 >
                   Cerrar sesión
@@ -196,7 +198,7 @@ export function AdminLayout() {
           </aside>
         ) : null}
 
-        <main className="min-w-0 flex-1 pb-8">
+        <main className="min-w-0 flex-1">
           <Outlet />
         </main>
       </div>

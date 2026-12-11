@@ -162,7 +162,7 @@ test.describe('Reglas de texto y cabecera', () => {
     await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible();
 
     const header = page.getByRole('banner');
-    await expect(header.getByRole('link', { name: 'Admin' })).toHaveClass(/bg-azulejo-strong/);
+    await expect(header.getByRole('link', { name: 'Admin' })).toHaveClass(/bg-sol/);
     await expect(header).not.toContainText('Ajustes');
     await expect(header).not.toContainText('·');
 

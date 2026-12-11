@@ -74,7 +74,7 @@ test.describe('nav shell', () => {
     await page.getByRole('button', { name: 'Entrar como encargado' }).click();
     await expect(page).toHaveURL(/\/admin\/panel\/?$/);
     await expect(page.getByRole('heading', { name: 'Panel', level: 1 })).toBeVisible();
-    await expect(tabs.getByRole('link', { name: 'Admin' })).toHaveClass(/bg-azulejo-strong/);
+    await expect(tabs.getByRole('link', { name: 'Admin' })).toHaveClass(/bg-sol/);
     await expect(page.getByText(/^Modo encargado: .+, (\d+ min|expira ya)$/)).toBeVisible();
   });
 

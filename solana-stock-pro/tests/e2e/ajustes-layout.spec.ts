@@ -41,7 +41,7 @@ async function login(page: Page, email: string, password: string) {
 async function assertAjustesChrome(page: Page) {
   // The app header with the Admin tab highlighted; no Volver al conteo, no gear.
   const tabs = page.getByRole('navigation', { name: 'Principal' });
-  await expect(tabs.getByRole('link', { name: 'Admin' })).toHaveClass(/bg-azulejo-strong/);
+  await expect(tabs.getByRole('link', { name: 'Admin' })).toHaveClass(/bg-sol/);
   await expect(page.getByRole('button', { name: 'Volver al conteo' })).toHaveCount(0);
   const desktopNav = page.getByRole('navigation', { name: 'Admin' });
   const phoneMenu = page.getByRole('button', { name: 'Elegir sección de Admin' });
@@ -54,7 +54,7 @@ async function assertAjustesChrome(page: Page) {
     }
     const logoutBtn = desktopNav.getByRole('button', { name: 'Cerrar sesión', exact: true });
     await expect(logoutBtn).toBeVisible();
-    await expect(logoutBtn).toHaveClass(/btn-danger/);
+    await expect(logoutBtn).toHaveClass(/btn-primary/);
   }
 }
 

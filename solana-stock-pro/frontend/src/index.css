@@ -45,6 +45,7 @@
   --color-teja-hover: #a34a50;
   --color-link: #9a474c; /* darker teja for text links; fills stay --color-teja */
   --color-sol: #ffe380;
+  --color-sol-border: #e8c34d; /* a slightly darker sol: the border of the active Admin tab */
   --color-harina: #f3f2ec;
   --color-sal: #ffffff;
 
