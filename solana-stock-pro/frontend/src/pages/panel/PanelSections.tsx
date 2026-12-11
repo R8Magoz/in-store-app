@@ -202,7 +202,7 @@ function PendingBlock({
       <ul className="divide-y divide-border-light rounded-[var(--radius-card)] border border-border-light sm:hidden" data-testid="pedido-movil">
         {s.rows.map((r) => (
           <li key={r.productId} className="flex items-start justify-between gap-3 px-3 py-2" data-testid="pedido-movil-row">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="break-words text-base text-text">{r.name}</p>
               <p className="text-sm text-text-muted">
                 Stock <span className={`font-semibold ${STOCK_LEVEL_TEXT_CLASS[r.status]}`}>{r.stockText}</span>
@@ -211,7 +211,8 @@ function PendingBlock({
               </p>
               {r.countedOn ? <p className="text-sm text-text-muted">{r.countedOn}</p> : null}
             </div>
-            <span className="shrink-0 text-right text-base font-bold text-text" data-testid="pedido-movil-sugerido">
+            {/* A long Sugerido ("25 Tarrinas de 500 g") wraps in its own column instead of squeezing the name. */}
+            <span className="max-w-[45%] text-right text-base font-bold text-text" data-testid="pedido-movil-sugerido">
               {r.sugeridoText}
             </span>
           </li>
