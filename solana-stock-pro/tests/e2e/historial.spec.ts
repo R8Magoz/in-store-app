@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import fs from 'node:fs';
 import path from 'node:path';
+import { supplierLinks } from './supplier-link';
 
 const adminEmail = (
   process.env.INITIAL_ADMIN_EMAIL ||
@@ -81,7 +82,7 @@ test.describe('WP4 Historial + Excel', () => {
     const stamp = Date.now();
     const productName = `HistProd ${stamp}`;
     const created = await page.request.post('/api/products', {
-      data: {
+      data: { suppliers: await supplierLinks(page),
         name: productName,
         unitBaseId: unitId,
         minStock: 6,
@@ -96,7 +97,7 @@ test.describe('WP4 Historial + Excel', () => {
     });
     // Its own product below the minimum, so "En rotura" never depends on other tests' data.
     const lowCreated = await page.request.post('/api/products', {
-      data: { name: `HistBajo ${stamp}`, unitBaseId: unitId, minStock: 6, countOrder: 0, isActive: true },
+      data: { suppliers: await supplierLinks(page), name: `HistBajo ${stamp}`, unitBaseId: unitId, minStock: 6, countOrder: 0, isActive: true },
     });
     expect(lowCreated.ok()).toBeTruthy();
     const lowId = (await lowCreated.json()).product.id as string;

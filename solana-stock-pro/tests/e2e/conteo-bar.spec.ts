@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ensureOpenCount } from './open-count';
+import { supplierLinks } from './supplier-link';
 
 const adminEmail = (
   process.env.INITIAL_ADMIN_EMAIL ||
@@ -47,7 +48,7 @@ test.describe('Conteo bottom bar and optional products', () => {
     const units = (await (await page.request.get('/api/units')).json()).units as { id: string }[];
     const optionalName = `E2E Opcional ${Date.now()}`;
     const created = await page.request.post('/api/products', {
-      data: { name: optionalName, unitBaseId: units[0].id, compulsoryDays: [] },
+      data: { suppliers: await supplierLinks(page), name: optionalName, unitBaseId: units[0].id, compulsoryDays: [] },
     });
     expect(created.ok()).toBeTruthy();
     const optionalId = (await created.json()).product.id as string;

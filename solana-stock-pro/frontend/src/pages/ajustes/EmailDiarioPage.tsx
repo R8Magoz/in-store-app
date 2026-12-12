@@ -44,24 +44,12 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
   const [newEmail, setNewEmail] = useState('');
   const [addErr, setAddErr] = useState('');
   const [saveErr, setSaveErr] = useState('');
-  const [envios, setEnvios] = useState<DailyEmailEnvio[] | null>(null);
-  const [enviosErr, setEnviosErr] = useState('');
-  const [viewing, setViewing] = useState<DailyEmailSnapshot | null>(null);
-  const [viewErr, setViewErr] = useState('');
   // "Añadir hora": the time chosen per day, and an error per day.
   const [adding, setAdding] = useState<Record<string, string>>({});
   const [slotErr, setSlotErr] = useState<Record<string, string>>({});
   // "Copiar a otros días": the day copied from and the days ticked.
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
   const [copyTo, setCopyTo] = useState<string[]>([]);
-
-  const loadEnvios = useCallback(() => {
-    setEnviosErr('');
-    dailyEmailApi
-      .envios()
-      .then(({ envios: list }) => setEnvios(list))
-      .catch((e) => setEnviosErr(userFacingApiError(e, 'No se pudieron cargar los envíos')));
-  }, []);
 
   useEffect(() => {
     setLoadErr('');
@@ -72,8 +60,7 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
         setSaved(dailyEmail);
       })
       .catch((e) => setLoadErr(userFacingApiError(e, 'No se pudo cargar el email diario')));
-    loadEnvios();
-  }, [reloadKey, loadEnvios]);
+  }, [reloadKey]);
 
   function update(patch: Partial<DailyEmailSettings>) {
     setSettings((s) => (s ? { ...s, ...patch } : s));
@@ -108,16 +95,6 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
     if (err) return;
     update({ recipients: [...settings.recipients, newEmail.trim().toLowerCase()] });
     setNewEmail('');
-  }
-
-  async function openEnvio(id: string) {
-    setViewErr('');
-    try {
-      const { envio } = await dailyEmailApi.envio(id);
-      setViewing(envio);
-    } catch (e) {
-      setViewErr(userFacingApiError(e, 'No se pudo abrir el envío'));
-    }
   }
 
   return (
@@ -291,10 +268,80 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
         </>
       ) : null}
 
+      <Dialog
+        open={copyFrom != null}
+        title={`Copiar las horas del ${WEEKDAYS.find((d) => d.key === copyFrom)?.label.toLowerCase() ?? ''}`}
+        onClose={() => setCopyFrom(null)}
+        secondaryAction={{ label: 'Cancelar', onClick: () => setCopyFrom(null) }}
+        primaryAction={{
+          label: 'Copiar',
+          disabled: copyTo.length === 0,
+          onClick: () => {
+            if (settings && copyFrom) update({ slots: copySlots(settings.slots, copyFrom, copyTo) });
+            setCopyFrom(null);
+          },
+        }}
+      >
+        <fieldset className="space-y-1">
+          <legend className="lbl">Días</legend>
+          {WEEKDAYS.filter((d) => d.key !== copyFrom).map((d) => (
+            <label key={d.key} className="flex min-h-[var(--target-min)] cursor-pointer items-center gap-3 text-body text-text">
+              <input
+                type="checkbox"
+                className="size-5 accent-teja"
+                checked={copyTo.includes(d.key)}
+                onChange={(e) =>
+                  setCopyTo(e.target.checked ? [...copyTo, d.key] : copyTo.filter((k) => k !== d.key))
+                }
+              />
+              {d.label}
+            </label>
+          ))}
+        </fieldset>
+      </Dialog>
+
+    </section>
+  );
+});
+
+/**
+ * Últimos envíos: the emails built lately, each with Ver (the stored copy). Its own block under
+ * the page's Guardar, so Guardar sits right under the form.
+ */
+export function UltimosEnvios() {
+  const [envios, setEnvios] = useState<DailyEmailEnvio[] | null>(null);
+  const [enviosErr, setEnviosErr] = useState('');
+  const [viewing, setViewing] = useState<DailyEmailSnapshot | null>(null);
+  const [viewErr, setViewErr] = useState('');
+
+  const loadEnvios = useCallback(() => {
+    setEnviosErr('');
+    dailyEmailApi
+      .envios()
+      .then(({ envios: list }) => setEnvios(list))
+      .catch((e) => setEnviosErr(userFacingApiError(e, 'No se pudieron cargar los envíos')));
+  }, []);
+
+  useEffect(() => {
+    loadEnvios();
+  }, [loadEnvios]);
+
+  async function openEnvio(id: string) {
+    setViewErr('');
+    try {
+      const { envio } = await dailyEmailApi.envio(id);
+      setViewing(envio);
+    } catch (e) {
+      setViewErr(userFacingApiError(e, 'No se pudo abrir el envío'));
+    }
+  }
+
+  return (
+    <>
       <section className="card space-y-3" aria-labelledby="envios-title">
-        <h3 id="envios-title" className="text-card text-text">
+        <h2 id="envios-title" className="text-section text-text">
           Últimos envíos
-        </h3>
+        </h2>
         {enviosErr ? <ErrorState message={enviosErr} onRetry={loadEnvios} /> : null}
         {!envios && !enviosErr ? <Skeleton rows={2} label="Cargando los envíos" /> : null}
         {envios && envios.length === 0 ? (
@@ -341,39 +388,6 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
           </p>
         ) : null}
       </section>
-
-      <Dialog
-        open={copyFrom != null}
-        title={`Copiar las horas del ${WEEKDAYS.find((d) => d.key === copyFrom)?.label.toLowerCase() ?? ''}`}
-        onClose={() => setCopyFrom(null)}
-        secondaryAction={{ label: 'Cancelar', onClick: () => setCopyFrom(null) }}
-        primaryAction={{
-          label: 'Copiar',
-          disabled: copyTo.length === 0,
-          onClick: () => {
-            if (settings && copyFrom) update({ slots: copySlots(settings.slots, copyFrom, copyTo) });
-            setCopyFrom(null);
-          },
-        }}
-      >
-        <fieldset className="space-y-1">
-          <legend className="lbl">Días</legend>
-          {WEEKDAYS.filter((d) => d.key !== copyFrom).map((d) => (
-            <label key={d.key} className="flex min-h-[var(--target-min)] cursor-pointer items-center gap-3 text-body text-text">
-              <input
-                type="checkbox"
-                className="size-5 accent-teja"
-                checked={copyTo.includes(d.key)}
-                onChange={(e) =>
-                  setCopyTo(e.target.checked ? [...copyTo, d.key] : copyTo.filter((k) => k !== d.key))
-                }
-              />
-              {d.label}
-            </label>
-          ))}
-        </fieldset>
-      </Dialog>
-
       <Dialog
         open={viewing != null}
         title={viewing?.snapshot.subject || 'Email'}
@@ -396,6 +410,6 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
           </div>
         ) : null}
       </Dialog>
-    </section>
+    </>
   );
-});
+}

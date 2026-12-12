@@ -181,7 +181,7 @@ function isDaily(p) {
 
 /**
  * Suggested order per supplier, shared by the Panel and the daily email.
- * @returns {{ pending: object[], done: object[], idle: object[], sinDias: number, sinProveedor: { enRotura: number } }}
+ * @returns {{ pending: object[], done: object[], idle: object[], sinDias: number }}
  *   `idle`: suppliers with products and Días de reparto and nothing to order; `sinDias`: how many
  *   suppliers with products have no Días de reparto and nothing to order.
  */
@@ -197,14 +197,9 @@ export function buildSupplierOrders(data, now) {
     hechoDates.get(h.supplierId).push(h.deliveryDate);
   }
   const productsBySupplier = new Map();
-  let sinProveedorRotura = 0;
   for (const p of data.products) {
-    const series = data.seriesByProduct.get(p.id) || [];
-    if (!p.supplierId) {
-      const last = series[series.length - 1];
-      if (last && stockStatus(last.qty, p.min, p.max) === 'en_rotura') sinProveedorRotura += 1;
-      continue;
-    }
+    // Every product needs a supplier; one without is flagged in Admin, Productos, not ordered here.
+    if (!p.supplierId) continue;
     if (!productsBySupplier.has(p.supplierId)) productsBySupplier.set(p.supplierId, []);
     productsBySupplier.get(p.supplierId).push(p);
   }
@@ -304,7 +299,7 @@ export function buildSupplierOrders(data, now) {
   pending.sort(byDeadline);
   done.sort(byDeadline);
   idle.sort(byDeadline);
-  return { pending, done, idle, sinDias, sinProveedor: { enRotura: sinProveedorRotura } };
+  return { pending, done, idle, sinDias };
 }
 
 /** Latest registered value per product, with what the Estado table needs. */

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resolveTestDatabaseUrl } from './test-db.mjs';
 
 const adminEmail = (
   process.env.INITIAL_ADMIN_EMAIL ||
@@ -30,12 +31,22 @@ async function unitId(page: Page) {
   return (await created.json()).unit.id as string;
 }
 
-async function createProduct(page: Page, name: string, unit: string) {
-  const res = await page.request.post('/api/products', {
-    data: { name, unitBaseId: unit, minStock: 0, countOrder: 0, isActive: true },
-  });
-  expect(res.ok()).toBeTruthy();
-  return (await res.json()).product.id as string;
+/**
+ * A product still without a supplier: the API no longer creates one (every product needs a
+ * supplier), so these stand for older products and go straight into the test database.
+ */
+async function createProduct(_page: Page, name: string, unit: string) {
+  const pg = await import('pg');
+  const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
+  try {
+    const { rows } = await pool.query(
+      `INSERT INTO products (name, unit_base_id, min_stock, count_order, is_active) VALUES ($1, $2, 0, 0, TRUE) RETURNING id`,
+      [name, unit],
+    );
+    return rows[0].id as string;
+  } finally {
+    await pool.end();
+  }
 }
 
 async function createSupplier(page: Page, name: string) {

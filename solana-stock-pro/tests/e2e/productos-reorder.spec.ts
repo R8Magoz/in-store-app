@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ensureOpenCount } from './open-count';
+import { supplierLinks } from './supplier-link';
 
 const adminEmail = (
   process.env.INITIAL_ADMIN_EMAIL ||
@@ -42,7 +43,7 @@ async function ensureFamilyWithTwoProducts(page: Page) {
     [bName, 1],
   ] as const) {
     const created = await page.request.post('/api/products', {
-      data: {
+      data: { suppliers: await supplierLinks(page),
         name,
         unitBaseId: unitId,
         familyId,

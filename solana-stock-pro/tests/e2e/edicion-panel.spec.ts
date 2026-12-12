@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { supplierLinks } from './supplier-link';
 
 const adminEmail = (
   process.env.INITIAL_ADMIN_EMAIL ||
@@ -64,7 +65,7 @@ test.describe('Productos and Proveedores: the edit panel', () => {
     // At least one product, so there is a first item to open.
     const { units } = await (await page.request.get('/api/units')).json();
     expect(
-      (await page.request.post('/api/products', { data: { name: `Panel producto ${Date.now()}`, unitBaseId: units[0].id, minStock: 0 } })).ok(),
+      (await page.request.post('/api/products', { data: { suppliers: await supplierLinks(page), name: `Panel producto ${Date.now()}`, unitBaseId: units[0].id, minStock: 0 } })).ok(),
     ).toBeTruthy();
     await page.goto('/admin/productos');
     await expect(page.getByRole('heading', { name: 'Editar producto' })).toBeVisible({ timeout: 20_000 });

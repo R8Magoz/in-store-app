@@ -4,6 +4,7 @@ import { createApp } from '../src/app.js';
 import { config } from '../src/config.js';
 import { pool } from '../src/db.js';
 import { insertUser } from './helpers/users.js';
+import { supplierLinks } from './helpers/supplier.js';
 
 const app = createApp();
 
@@ -29,6 +30,7 @@ describe('WP2 catalogue + employees', () => {
     const daily = await agent.post('/api/products').send({
       name: 'Harina diaria',
       unitBaseId: unit.rows[0].id,
+      suppliers: await supplierLinks(pool),
     });
     expect(daily.status).toBe(201);
     expect(daily.body.product.compulsoryDays).toEqual([1, 2, 3, 4, 5, 6, 7]);
@@ -47,6 +49,7 @@ describe('WP2 catalogue + employees', () => {
     const ok = await agent.post('/api/products').send({
       name: 'Harina lunes y jueves',
       unitBaseId: unit.rows[0].id,
+      suppliers: await supplierLinks(pool),
       compulsoryDays: [4, 1, 4],
       minStock: 1,
     });
@@ -66,10 +69,10 @@ describe('WP2 catalogue + employees', () => {
     const unit = await pool.query(
       `INSERT INTO units (name, abrev, sort_order) VALUES ('Ud bulk', 'ud', 0) RETURNING id`,
     );
-    const a = await agent.post('/api/products').send({ name: 'Bulk A', unitBaseId: unit.rows[0].id });
+    const a = await agent.post('/api/products').send({ name: 'Bulk A', unitBaseId: unit.rows[0].id, suppliers: await supplierLinks(pool) });
     const b = await agent
       .post('/api/products')
-      .send({ name: 'Bulk B', unitBaseId: unit.rows[0].id, compulsoryDays: [3] });
+      .send({ name: 'Bulk B', unitBaseId: unit.rows[0].id, compulsoryDays: [3], suppliers: await supplierLinks(pool) });
     const ids = [a.body.product.id, b.body.product.id];
 
     const res = await agent.post('/api/products/compulsory-days').send({ productIds: ids, compulsoryDays: [1, 5] });
@@ -145,10 +148,12 @@ describe('WP2 catalogue + employees', () => {
     const a = await agent.post('/api/products').send({
       name: 'Orden A',
       unitBaseId: unit.rows[0].id,
+      suppliers: await supplierLinks(pool),
     });
     const b = await agent.post('/api/products').send({
       name: 'Orden B',
       unitBaseId: unit.rows[0].id,
+      suppliers: await supplierLinks(pool),
     });
     expect(a.status).toBe(201);
     expect(b.status).toBe(201);

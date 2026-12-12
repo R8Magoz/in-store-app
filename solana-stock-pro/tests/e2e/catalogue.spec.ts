@@ -58,6 +58,12 @@ test.describe('catalogue via Productos', () => {
     const productName = `E2E Producto ${Date.now()}`;
     await form.locator('#producto-nombre').fill(productName);
     await form.locator('#producto-unidad').selectOption({ index: 1 });
+    // Every product needs a supplier: no "Sin proveedor" choice, and saving without one stops.
+    await expect(form.locator('#producto-proveedor option', { hasText: 'Sin proveedor' })).toHaveCount(0);
+    await form.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await expect(form.getByText('Elige el proveedor del producto')).toBeVisible();
+    await form.locator('#producto-proveedor').selectOption({ index: 1 });
+    await expect(form.getByText('Elige el proveedor del producto')).toHaveCount(0);
     await form.getByRole('button', { name: 'Guardar', exact: true }).click();
     await expect(page.getByText(/Producto (creado|guardado)/)).toBeVisible({ timeout: 15_000 });
     await shot(page, 'productos-form', { width: 1280, height: 800 });

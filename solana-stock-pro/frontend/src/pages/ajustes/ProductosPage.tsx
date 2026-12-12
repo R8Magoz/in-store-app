@@ -58,9 +58,14 @@ function productMetaParts(p: Product): string[] {
   return parts;
 }
 
-/** Quiet admin cue on a product row ("Sin foto", "Sin proveedor"): plain muted text, no dot. */
-function RowCue({ label }: { label: string }) {
-  return <span className="shrink-0 text-secondary text-text-muted">{label}</span>;
+/** Admin cue on a product row ("Sin foto"): plain muted text, no dot. "Sin proveedor" is a flag in
+ *  the rotura colour until a supplier is assigned (every product needs one). */
+function RowCue({ label, flag = false }: { label: string; flag?: boolean }) {
+  return (
+    <span className={`shrink-0 text-secondary ${flag ? 'font-semibold text-status-rotura' : 'text-text-muted'}`} data-testid={flag ? 'producto-sin-proveedor' : undefined}>
+      {label}
+    </span>
+  );
 }
 
 function hasSupplier(p: Product) {
@@ -155,7 +160,7 @@ function SortableProductRow({ product: p, mode, selected, checked, onToggleCheck
             </span>
           ))}
           {!p.imgUrl ? <RowCue label="Sin foto" /> : null}
-          {!hasSupplier(p) ? <RowCue label="Sin proveedor" /> : null}
+          {!hasSupplier(p) ? <RowCue label="Sin proveedor" flag /> : null}
         </span>
       </button>
       <Button
@@ -233,6 +238,7 @@ export default function ProductosPage() {
   const [originalUnitId, setOriginalUnitId] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [err, setErr] = useState('');
+  const [supplierErr, setSupplierErr] = useState('');
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState(false);
   const [hasMovements, setHasMovements] = useState(false);
@@ -375,6 +381,7 @@ export default function ProductosPage() {
   async function openEdit(id: string) {
     const token = (editToken.current += 1);
     setErr('');
+    setSupplierErr('');
     setToast('');
     setBusy(true);
     try {
@@ -465,6 +472,7 @@ export default function ProductosPage() {
   async function persistSave() {
     setBusy(true);
     setErr('');
+    setSupplierErr('');
     setToast('');
     const supplierLinks = supplierLinksForSave();
     try {
@@ -501,6 +509,10 @@ export default function ProductosPage() {
 
   async function onSave(e: FormEvent) {
     e.preventDefault();
+    if (!draft.supplierId) {
+      setSupplierErr('Elige el proveedor del producto');
+      return;
+    }
     const maxErr = maxStockError(draft.minStock, draft.maxStock);
     if (maxErr) {
       setErr(maxErr);
@@ -790,9 +802,16 @@ export default function ProductosPage() {
         as="select"
         label="Proveedor"
         value={draft.supplierId}
-        onChange={(e) => setDraft((d) => ({ ...d, supplierId: e.target.value }))}
+        error={supplierErr || undefined}
+        onChange={(e) => {
+          setDraft((d) => ({ ...d, supplierId: e.target.value }));
+          setSupplierErr('');
+        }}
       >
-        <option value="">Sin proveedor</option>
+        {/* Every product needs a supplier: no "Sin proveedor" choice. */}
+        <option value="" disabled>
+          Elige un proveedor
+        </option>
         {suppliers.map((s) => (
           <option key={s.id} value={s.id}>
             {s.name}
@@ -865,6 +884,23 @@ export default function ProductosPage() {
             </span>
           }
         />
+      ) : null}
+
+      {/* Older products may still lack a supplier: flagged here until each one has one. */}
+      {sinProveedorCount > 0 ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[var(--radius-card)] border border-aviso-border bg-aviso-bg px-4 py-2"
+          data-testid="aviso-sin-proveedor"
+        >
+          <p className="text-body font-semibold text-aviso-text">
+            {sinProveedorCount === 1 ? '1 producto sin proveedor.' : `${sinProveedorCount} productos sin proveedor.`}
+          </p>
+          {filter !== 'sin-proveedor' ? (
+            <Button variant="secondary" onClick={() => setFilter('sin-proveedor')}>
+              Ver cuáles
+            </Button>
+          ) : null}
+        </div>
       ) : null}
 
       <div className={`grid grid-cols-1 gap-6 ${formOpen ? 'lg:grid-cols-2' : ''}`}>

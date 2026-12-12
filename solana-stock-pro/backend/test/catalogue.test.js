@@ -313,6 +313,7 @@ describe('soft-deleted product', () => {
       name: 'Producto soft',
       unitBaseId: ids.unitId,
       familyId: ids.familyId,
+      suppliers: [{ supplierId: ids.supplierAId, conversionToBase: 1 }],
     });
     expect(create.status).toBe(201);
     const productId = create.body.product.id;
@@ -381,5 +382,52 @@ describe('settings', () => {
     expect(getUserAfter.status).toBe(200);
     expect(getUserAfter.body.settings).not.toHaveProperty('notifyEmails');
     expect(JSON.stringify(getUserAfter.body)).not.toContain('sergio@solana.local');
+  });
+});
+
+describe('every product has a supplier', () => {
+  it('a new product without a supplier is rejected; links cannot drop to none; a single link is the supplier', async () => {
+    const agent = await loginAs('admin', 'admin-supplier-required@example.com');
+    const ids = await seedBaseCatalogue();
+
+    const none = await agent.post('/api/products').send({ name: 'Sin proveedor', unitBaseId: ids.unitId });
+    expect(none.status).toBe(400);
+    expect(none.body.error).toBe('Elige el proveedor del producto');
+    const empty = await agent.post('/api/products').send({ name: 'Sin proveedor', unitBaseId: ids.unitId, suppliers: [] });
+    expect(empty.status).toBe(400);
+    expect((await pool.query(`SELECT count(*)::int AS c FROM products WHERE name = 'Sin proveedor'`)).rows[0].c).toBe(0);
+
+    // One link, not marked: it becomes the preferred supplier.
+    const one = await agent
+      .post('/api/products')
+      .send({ name: 'Con proveedor', unitBaseId: ids.unitId, suppliers: [{ supplierId: ids.supplierAId, conversionToBase: 1 }] });
+    expect(one.status).toBe(201);
+    expect(one.body.product.suppliers).toMatchObject([{ supplierId: ids.supplierAId, isPreferred: true }]);
+    const id = one.body.product.id;
+
+    // Two links and none marked: which one is the supplier is not clear.
+    const two = await agent.put(`/api/products/${id}/suppliers`).send({
+      suppliers: [
+        { supplierId: ids.supplierAId, conversionToBase: 1 },
+        { supplierId: ids.supplierBId, conversionToBase: 1 },
+      ],
+    });
+    expect(two.status).toBe(400);
+    expect(two.body.error).toBe('Elige el proveedor del producto');
+
+    for (const call of [
+      () => agent.put(`/api/products/${id}/suppliers`).send({ suppliers: [] }),
+      () => agent.put(`/api/products/${id}`).send({ suppliers: [] }),
+      () => agent.patch(`/api/products/${id}`).send({ suppliers: [] }),
+    ]) {
+      const res = await call();
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('Elige el proveedor del producto');
+    }
+
+    // Edits that leave the suppliers alone still work.
+    const patched = await agent.patch(`/api/products/${id}`).send({ minStock: 4 });
+    expect(patched.status).toBe(200);
+    expect(patched.body.product.suppliers).toHaveLength(1);
   });
 });

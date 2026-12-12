@@ -343,6 +343,17 @@ async function replaceProductSuppliers(client, productId, links, userId) {
   if (preferredCount > 1) {
     throw Object.assign(new Error('Solo puede haber un proveedor preferido por producto'), { status: 400 });
   }
+  // Every product has a supplier: its preferred link. A single link is the supplier even when it
+  // is not marked; several links need one marked as preferred.
+  if (normalized.length === 0) {
+    throw Object.assign(new Error('Elige el proveedor del producto'), { status: 400 });
+  }
+  if (preferredCount === 0) {
+    if (normalized.length !== 1) {
+      throw Object.assign(new Error('Elige el proveedor del producto'), { status: 400 });
+    }
+    normalized[0].isPreferred = true;
+  }
 
   await client.query('DELETE FROM product_suppliers WHERE product_id = $1', [productId]);
 
@@ -1455,9 +1466,8 @@ router.post('/products', requireAuth, requireAdmin, async (req, res, next) => {
     );
     const id = rows[0].id;
 
-    if (Array.isArray(req.body?.suppliers)) {
-      await replaceProductSuppliers(client, id, req.body.suppliers, actorUserId(req));
-    }
+    // A new product needs its supplier (replaceProductSuppliers checks the links).
+    await replaceProductSuppliers(client, id, Array.isArray(req.body?.suppliers) ? req.body.suppliers : [], actorUserId(req));
 
     await writeAudit({
       actorUserId: actorUserId(req),

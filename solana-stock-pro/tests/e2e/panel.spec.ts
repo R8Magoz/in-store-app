@@ -60,6 +60,8 @@ async function plantSupplierWithShortage(stamp: number) {
 test.describe('Control de stock and Tendencias', () => {
   test('the Admin landing is Control de stock, Tendencias opens from the menu, old Panel routes redirect', async ({ page }) => {
     test.setTimeout(60_000);
+    // At least one sent count, for the Registro de conteos.
+    await plantSupplierWithShortage(Date.now());
     await page.setViewportSize({ width: 1280, height: 800 });
     await login(page);
     await page.goto('/');
@@ -80,6 +82,16 @@ test.describe('Control de stock and Tendencias', () => {
     expect(order.filter((t) => ['Estado de los productos', 'Pedidos por proveedor', 'Calendario de pedidos', 'Registro de conteos', 'Recepción'].includes(t))).toEqual([
       'Estado de los productos', 'Pedidos por proveedor', 'Calendario de pedidos', 'Registro de conteos',
     ]);
+    // Registro de conteos is the Historial table (Día, Hora, Contado por, Productos, En rotura); a row opens the count.
+    const registro = page.getByTestId('registro-tabla');
+    await expect(registro.locator('thead th')).toHaveText(['Día', 'Hora', 'Contado por', 'Productos', 'En rotura']);
+    const firstRow = registro.locator('tbody tr').first();
+    const sessionId = await firstRow.getAttribute('data-session-id');
+    await firstRow.click();
+    await expect(page).toHaveURL(new RegExp(`/historial/${sessionId}$`));
+    await page.goto('/admin/control');
+    const nav2 = page.getByRole('navigation', { name: 'Admin' });
+    await expect(nav2).toBeVisible({ timeout: 20_000 });
 
     await nav.getByRole('link', { name: 'Tendencias' }).click();
     await expect(page).toHaveURL(/\/admin\/tendencias$/);
@@ -188,6 +200,19 @@ test.describe('Control de stock and Tendencias', () => {
     // The weekday rule, no Copiar tabla; the Stock cell tinted, Sugerido regular on light grey.
     await expect(block.getByTestId('pedido-regla')).toHaveText('Pedir como muy tarde el día antes a las 12:00. Entrega todos los días.');
     await expect(block.getByRole('button', { name: 'Copiar tabla' })).toHaveCount(0);
+    // Everything about the supplier is left-aligned under its name; only Hecho is on the right.
+    const nameBox = (await block.locator('h3').boundingBox())!;
+    const hechoBox = (await block.getByRole('button', { name: 'Hecho', exact: true }).boundingBox())!;
+    for (const id of ['pedido-regla', 'pedido-condiciones']) {
+      const el = block.getByTestId(id);
+      if (await el.count()) {
+        const b = (await el.boundingBox())!;
+        expect(Math.abs(b.x - nameBox.x), `${id} left edge`).toBeLessThanOrEqual(1);
+        expect(b.x + b.width, `${id} left of Hecho`).toBeLessThanOrEqual(hechoBox.x);
+      }
+    }
+    // No "Sin proveedor" line under Pedidos.
+    await expect(page.getByTestId('pedidos-sin-proveedor')).toHaveCount(0);
     const row0 = block.getByTestId('pedido-row').filter({ hasText: productName });
     expect(await row0.getByTestId('pedido-stock').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(251, 228, 225)');
     const sug = await row0.getByTestId('pedido-sugerido').evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, w: getComputedStyle(el).fontWeight }));

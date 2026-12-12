@@ -13,7 +13,7 @@ import { CalendarioSection, EstadoSection, PedidosSection, RegistroSection } fro
 import { usePanel } from './usePanel';
 
 export default function ControlPage() {
-  const { panel, err, load, busyId, toast, loadingMore, hecho, deshacer, moreRegistro } = usePanel();
+  const { panel, err, load, busyId, toast, hecho, deshacer } = usePanel();
   const [filter, setFilter] = useState<PanelFigure['status'] | null>(null);
 
   return (
@@ -47,7 +47,7 @@ export default function ControlPage() {
           <div className="space-y-6 pt-2">
             <PedidosSection pedidos={panel.pedidos} busyId={busyId} onHecho={hecho} onUndo={deshacer} />
             <CalendarioSection calendario={panel.calendario} />
-            <RegistroSection registro={panel.registro} loadingMore={loadingMore} onMore={moreRegistro} />
+            <RegistroSection />
           </div>
         </>
       ) : null}

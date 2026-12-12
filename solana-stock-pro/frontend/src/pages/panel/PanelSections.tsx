@@ -4,7 +4,7 @@
  * Recepción. Tables use the shared Table (components/Table.tsx), long
  * lists end with "Ver más" or "Ver todos", and every section has a one-sentence empty state.
  */
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type {
   Panel,
@@ -12,12 +12,16 @@ import type {
   PanelDoneSupplier,
   PanelFigure,
   PanelPendingSupplier,
-  PanelRegistro,
   PanelStatus,
   PanelTrendRow,
 } from '../../api/client';
+import type { CountSession } from '../../api/client';
+import { stockApi, userFacingApiError } from '../../api/client';
 import { Button } from '../../components/Button';
+import { ErrorState } from '../../components/ErrorState';
+import { Skeleton } from '../../components/Skeleton';
 import { RowTh, Table, Td, Th } from '../../components/Table';
+import { CountList } from '../stock/CountList';
 import { keepQtyTogether } from '../../lib/qtyText';
 import { supplierDisplay } from '../../lib/supplierName';
 import { STOCK_LEVEL_EDGE_CLASS, STOCK_LEVEL_LABEL, STOCK_LEVEL_TEXT_CLASS, VALOR_INUSUAL_CLASS } from '../../lib/stockLevel';
@@ -162,34 +166,28 @@ export function EstadoSection({
 function PendingBlock({ s, busy, onHecho }: { s: PanelPendingSupplier; busy: boolean; onHecho: () => void }) {
   return (
     <article className="card space-y-2 py-3 sm:py-3" data-testid="pedido-proveedor" data-supplier={s.name}>
-      {/* Line 1: the name, and "Último Hecho" small and muted on the right. Line 2: the weekday rule,
-          and the conditions small on the right. Long text wraps under, never pushes the name. */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-            <h3 className="min-w-0 break-words text-card text-text">{supplierDisplay(s.name)}</h3>
-            {s.lastHechoShort ? (
-              <span className="text-secondary text-text-muted" data-testid="pedido-ultimo-hecho">
-                {s.lastHechoShort}
-              </span>
-            ) : null}
-          </div>
-          {s.ruleText || s.conditionsText ? (
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-              {s.ruleText ? (
-                <p className="min-w-0 text-body text-text" data-testid="pedido-regla">
-                  {s.ruleText}
-                </p>
-              ) : null}
-              {s.conditionsText ? (
-                <p className="min-w-0 break-words text-secondary text-text-muted" data-testid="pedido-condiciones">
-                  {s.conditionsText}
-                </p>
-              ) : null}
-            </div>
+      {/* Everything about the supplier sits left-aligned under its name (the weekday rule, the
+          method, the minimum and other conditions, "Último Hecho"); only Hecho is on the right. */}
+      <div className="flex items-start gap-4">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <h3 className="min-w-0 break-words text-card text-text">{supplierDisplay(s.name)}</h3>
+          {s.ruleText ? (
+            <p className="text-body text-text" data-testid="pedido-regla">
+              {s.ruleText}
+            </p>
+          ) : null}
+          {s.conditionsText ? (
+            <p className="break-words text-secondary text-text-muted" data-testid="pedido-condiciones">
+              {s.conditionsText}
+            </p>
+          ) : null}
+          {s.lastHechoShort ? (
+            <p className="text-secondary text-text-muted" data-testid="pedido-ultimo-hecho">
+              {s.lastHechoShort}
+            </p>
           ) : null}
         </div>
-        <Button onClick={onHecho} loading={busy} className="self-start">
+        <Button onClick={onHecho} loading={busy} className="shrink-0">
           Hecho
         </Button>
       </div>
@@ -269,21 +267,6 @@ function DoneBlock({ s, busy, onUndo }: { s: PanelDoneSupplier; busy: boolean; o
   );
 }
 
-/** Products without a supplier that are in rotura: one line under Pedidos por proveedor. */
-function SinProveedorLine({ enRotura }: { enRotura: number }) {
-  if (enRotura === 0) return null;
-  return (
-    <p className="text-body text-text" data-testid="pedidos-sin-proveedor">
-      <span className="font-semibold text-status-rotura">
-        Sin proveedor: {enRotura === 1 ? '1 producto en rotura.' : `${enRotura} productos en rotura.`}
-      </span>{' '}
-      <Link className="text-link underline-offset-2 hover:underline" to="/admin/productos">
-        Asigna un proveedor en Admin, Productos.
-      </Link>
-    </p>
-  );
-}
-
 export function PedidosSection({
   pedidos,
   busyId,
@@ -311,7 +294,6 @@ export function PedidosSection({
       {pedidos.done.map((s) => (
         <DoneBlock key={s.supplierId} s={s} busy={busyId === s.hecho.id} onUndo={() => onUndo(s.hecho.id)} />
       ))}
-      <SinProveedorLine enRotura={pedidos.sinProveedor.enRotura} />
     </section>
   );
 }
@@ -519,7 +501,7 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                 <tr>
                   <Th main>Proveedor</Th>
                   {visible.map((d) => (
-                    <Th key={d.day} num wrap>
+                    <Th key={d.day} num wrap className="cal-dia">
                       {d.short}
                     </Th>
                   ))}
@@ -533,7 +515,7 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                       {supplierDisplay(r.name)}
                     </RowTh>
                     {visible.map((d) => (
-                      <Td key={d.day} num wrap>
+                      <Td key={d.day} num wrap className="cal-dia">
                         <CalendarCell entrega={r.cells[d.i].entrega} pedir={r.cells[d.i].pedir} />
                       </Td>
                     ))}
@@ -592,47 +574,47 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
 
 /* ------------------------------------------------------------------ Registro */
 
-export function RegistroSection({
-  registro,
-  loadingMore,
-  onMore,
-}: {
-  registro: PanelRegistro;
-  loadingMore: boolean;
-  onMore: () => void;
-}) {
+const REGISTRO_PAGE = 10;
+
+/**
+ * Registro de conteos: the sent counts in the same list as Historial (CountList: Día, Hora,
+ * Contado por, Productos, En rotura); each row opens /historial/:id. The latest 10, then Ver más.
+ */
+export function RegistroSection() {
+  const [sessions, setSessions] = useState<CountSession[] | null>(null);
+  const [err, setErr] = useState('');
+  const [shown, setShown] = useState(REGISTRO_PAGE);
+
+  const load = useCallback(async () => {
+    setErr('');
+    try {
+      const { sessions: rows } = await stockApi.listSessions('cerrado');
+      setSessions(rows);
+    } catch (e) {
+      setErr(userFacingApiError(e, 'No se pudo cargar el registro'));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
   return (
-    <section className="space-y-2" aria-labelledby="registro-title">
-      <SectionHeading id="registro-title" title="Registro de conteos" aside="Conteos enviados, del más reciente al más antiguo" />
-      {registro.rows.length === 0 ? (
-        <EmptyLine>Aún no hay ningún conteo enviado.</EmptyLine>
-      ) : (
+    <section className="space-y-2" aria-labelledby="registro-title" data-testid="registro">
+      <SectionHeading id="registro-title" title="Registro de conteos" />
+      {err ? <ErrorState message={err} onRetry={load} /> : null}
+      {!sessions && !err ? <Skeleton rows={3} label="Cargando el registro" /> : null}
+      {sessions && sessions.length === 0 ? <EmptyLine>Aún no hay ningún conteo enviado.</EmptyLine> : null}
+      {sessions && sessions.length > 0 ? (
         <>
-          <Table>
-              <thead>
-                <tr>
-                  <Th fit>Día</Th>
-                  <Th num>Hora</Th>
-                  <Th main>Por</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {registro.rows.map((r) => (
-                  <tr key={r.day} data-testid="registro-row">
-                    <RowTh fit>{r.dayText}</RowTh>
-                    <Td num className={r.sent ? undefined : 'font-semibold text-status-rotura'}>{r.timeText}</Td>
-                    <Td main className={r.sent ? undefined : 'text-text-muted'}>{r.byText}</Td>
-                  </tr>
-                ))}
-              </tbody>
-          </Table>
-          {registro.nextBefore ? (
-            <Button variant="secondary" onClick={onMore} loading={loadingMore}>
+          <CountList sessions={sessions.slice(0, shown)} testId="registro" />
+          {sessions.length > shown ? (
+            <Button variant="secondary" onClick={() => setShown((n) => n + REGISTRO_PAGE)}>
               Ver más
             </Button>
           ) : null}
         </>
-      )}
+      ) : null}
     </section>
   );
 }

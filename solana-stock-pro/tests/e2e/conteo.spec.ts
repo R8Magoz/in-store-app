@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { ensureOpenCount } from './open-count';
 import fs from 'node:fs';
 import path from 'node:path';
+import { supplierLinks } from './supplier-link';
 
 const adminEmail = (
   process.env.INITIAL_ADMIN_EMAIL ||
@@ -84,7 +85,7 @@ test.describe('WP3 Conteo', () => {
 
     const productName = `E2E Conteo Step ${Date.now()}`;
     const created = await page.request.post('/api/products', {
-      data: {
+      data: { suppliers: await supplierLinks(page),
         name: productName,
         unitBaseId: unitId,
         minStock: 6,

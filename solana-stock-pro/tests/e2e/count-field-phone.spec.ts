@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { supplierLinks } from './supplier-link';
 
 const adminEmail = (
   process.env.INITIAL_ADMIN_EMAIL ||
@@ -54,7 +55,7 @@ test.describe('Campo de conteo en móvil', () => {
     expect(unitRes.ok()).toBeTruthy();
     const unitId = (await unitRes.json()).unit.id as string;
     const prodRes = await page.request.post('/api/products', {
-      data: { name: `Campo kg ${stamp}`, unitBaseId: unitId, minStock: 0, countOrder: 0, isActive: true },
+      data: { suppliers: await supplierLinks(page), name: `Campo kg ${stamp}`, unitBaseId: unitId, minStock: 0, countOrder: 0, isActive: true },
     });
     expect(prodRes.ok()).toBeTruthy();
     const productId = (await prodRes.json()).product.id as string;
