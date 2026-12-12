@@ -108,8 +108,8 @@ describe('demo data (scripts/demo-semana.mjs)', () => {
     const rows = panel.pedidos.pending.flatMap((s) => s.rows);
     expect(rows.some((r) => r.usePerDayText && r.stock >= r.min)).toBe(true);
     expect(panel.tendencias.length).toBeGreaterThan(0);
-    expect(panel.recepcion.some((r) => r.kind === 'no_ha_llegado' && r.word === 'No ha llegado.')).toBe(true);
-    expect(panel.recepcion.some((r) => r.kind === 'recibido' && r.text.startsWith('Pedido marcado por'))).toBe(true);
+    expect(panel.recepcion.some((r) => r.kind === 'no_ha_llegado' && r.estado === 'No ha llegado' && r.productsText === 'Nada ha subido')).toBe(true);
+    expect(panel.recepcion.some((r) => r.kind === 'recibido' && r.estado === 'Pedido marcado' && r.productsText.length > 0)).toBe(true);
     expect(panel.calendario.sinDias).toBeGreaterThanOrEqual(2);
     expect(panel.calendario.rows.length).toBeGreaterThan(0);
     expect(panel.registro.rows.length).toBeGreaterThan(0);

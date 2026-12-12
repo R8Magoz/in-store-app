@@ -252,7 +252,7 @@ export function receptionRows(products, hechos, countDays, todayKey, days = 7) {
       }
       const g = groups.get(key);
       if (a.day < g.fromDay) g.fromDay = a.day;
-      g.rises.push({ productId: p.productId, name: p.name, unit: p.unit, delta });
+      g.rises.push({ productId: p.productId, name: p.name, unit: p.unit, delta, from: Number(a.qty), to: Number(b.qty) });
     }
   }
   const matched = new Set();

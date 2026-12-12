@@ -84,9 +84,10 @@ test.describe('Control de stock and Tendencias', () => {
     await nav.getByRole('link', { name: 'Tendencias' }).click();
     await expect(page).toHaveURL(/\/admin\/tendencias$/);
     await expect(page.getByRole('heading', { name: 'Tendencias', level: 1 })).toBeVisible();
-    for (const name of ['Uso en los últimos 7 días', 'Recepción']) {
-      await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
-    }
+    // Uso has no section title (the page title and the table's header row are enough); then Recepción.
+    await expect(page.getByTestId('uso')).toBeVisible();
+    await expect(page.getByText('Uso en los últimos 7 días')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Recepción', level: 2 })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Calendario de pedidos' })).toHaveCount(0);
 
     for (const old of ['/admin/panel', '/panel']) {

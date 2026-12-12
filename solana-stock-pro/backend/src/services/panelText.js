@@ -234,21 +234,35 @@ export function howToOrderShort(supplier) {
   return words[supplier?.orderMethod] || 'Sin dato';
 }
 
+/** Longest "Productos que han subido" line written as "de X a Y"; longer lines use "+N" for every product. */
+export const RISES_FULL_MAX = 60;
+
 /**
- * Recepción: one sentence per row, starting with a coloured word.
- * - Recibido: Hecho was marked and stock rose.
- * - No ha llegado: Hecho was marked but nothing rose by the delivery count.
- * - Sin pedido marcado: stock rose with no Hecho.
- * @param {{ kind: 'subida'|'sin_subida', rises: { name, unit, delta }[], hecho: { doneByName, doneAt } | null }} row
+ * Recepción, "Productos que han subido": "Croissant de 4 a 28 ud, Tomate de 7 a 8 kg" while the
+ * line stays within RISES_FULL_MAX characters, otherwise "Croissant +24 ud, Tomate +1 kg".
+ * @param {{ name: string, unit: string, delta: number, from: number, to: number }[]} rises
  */
-export function recepcionLine(row) {
-  const list = row.rises.map((x) => `${x.name} ${withUnit(x.delta, x.unit)}`).join(', ');
-  const marked = row.hecho
-    ? `Pedido marcado por ${row.hecho.doneByName || 'Sin nombre'} el ${dayLabel(madridDay(row.hecho.doneAt))}`
-    : '';
-  if (row.kind === 'sin_subida') {
-    return { kind: 'no_ha_llegado', word: 'No ha llegado.', text: `${marked}, pero en el conteo no ha subido nada.` };
-  }
-  if (row.hecho) return { kind: 'recibido', word: 'Recibido.', text: `${marked}. Ha subido: ${list}.` };
-  return { kind: 'sin_pedido', word: 'Sin pedido marcado.', text: `Ha subido: ${list}. Nadie pulsó Hecho para este proveedor.` };
+export function risesText(rises) {
+  if (!rises.length) return 'Nada ha subido';
+  const full = rises.map((x) => `${x.name} de ${fmtNum(x.from)} a ${withUnit(x.to, x.unit)}`).join(', ');
+  if (full.length <= RISES_FULL_MAX) return full;
+  return rises.map((x) => `${x.name} +${withUnit(x.delta, x.unit)}`).join(', ');
+}
+
+const RECEPCION_ESTADO = {
+  recibido: 'Pedido marcado',
+  sin_pedido: 'Sin pedido marcado',
+  no_ha_llegado: 'No ha llegado',
+};
+
+/**
+ * Recepción, one row per supplier delivery: the Estado and the products that rose.
+ * - Pedido marcado: Hecho was marked and stock rose.
+ * - Sin pedido marcado: stock rose with no Hecho.
+ * - No ha llegado: Hecho was marked but nothing rose by the delivery count ("Nada ha subido").
+ * @param {{ kind: 'subida'|'sin_subida', rises: object[], hecho: object | null }} row
+ */
+export function recepcionEstado(row) {
+  const kind = row.kind === 'sin_subida' ? 'no_ha_llegado' : row.hecho ? 'recibido' : 'sin_pedido';
+  return { kind, estado: RECEPCION_ESTADO[kind], productsText: risesText(kind === 'no_ha_llegado' ? [] : row.rises) };
 }
