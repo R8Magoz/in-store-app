@@ -17,7 +17,6 @@ async function agentFor(role, email, fullName = 'Marc Prueba') {
 
 const ENDPOINTS = [
   ['get', '/api/panel'],
-  ['get', '/api/panel/registro'],
   ['post', '/api/panel/suppliers/00000000-0000-0000-0000-000000000000/hecho'],
   ['delete', '/api/panel/hecho/00000000-0000-0000-0000-000000000000'],
 ];
@@ -39,9 +38,8 @@ describe('Panel API', () => {
     expect(p.pedidos.pending).toEqual([]);
     expect(p.recepcion).toEqual([]);
     expect(p.tendencias).toEqual([]);
-    expect(p.registro.rows).toEqual([]);
-    const reg = await admin.get('/api/panel/registro?before=2026-12-01');
-    expect(reg.status).toBe(200);
+    // The old Registro data is gone (Control de stock lists counts with the Historial list).
+    expect(p.registro).toBeUndefined();
   });
 
   it('answers 403 to the Tienda account on every Panel endpoint', async () => {
@@ -146,29 +144,63 @@ describe('Panel API', () => {
     expect((await bad({ orderMethod: 'fax' })).body.error).toBe('La forma de pedir no es válida');
   });
 
-  it('Registro: one row per day, newest first, "No enviado" for a day without a count', async () => {
-    const admin = await agentFor('admin', 'panel-registro@example.com');
+  it('Recepción: rows by expected delivery from the counts, the delivery days and Hecho', async () => {
+    const admin = await agentFor('admin', 'panel-recepcion@example.com');
+    const unit = await pool.query(`INSERT INTO units (name, abrev) VALUES ('Kilos recepción', 'kg') RETURNING id`);
+    // Asentador delivers miércoles (3); Lácteos has no Días de reparto.
+    const asentador = await pool.query(`INSERT INTO suppliers (name, delivery_days) VALUES ('Asentador recepción', '{3}') RETURNING id`);
+    const lacteos = await pool.query(`INSERT INTO suppliers (name) VALUES ('Lácteos recepción') RETURNING id`);
+    const tomate = await pool.query(`INSERT INTO products (name, unit_base_id) VALUES ('Tomate recepción', $1) RETURNING id`, [unit.rows[0].id]);
+    const yogur = await pool.query(`INSERT INTO products (name, unit_base_id) VALUES ('Yogur recepción', $1) RETURNING id`, [unit.rows[0].id]);
     await pool.query(
-      `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, first_submitted_at, counted_by_name, revision)
-       VALUES ('cerrado', '2026-12-08T20:00:00Z', '2026-12-08T20:39:00Z', '2026-12-08T20:55:00Z', '2026-12-08T20:39:00Z', 'Laia', 2),
-              ('cerrado', '2026-12-10T20:00:00Z', '2026-12-10T20:48:00Z', '2026-12-10T20:48:00Z', '2026-12-10T20:48:00Z', 'Ana', 1)`,
+      `INSERT INTO product_suppliers (product_id, supplier_id, conversion_to_base, is_preferred) VALUES ($1, $2, 1, TRUE), ($3, $4, 1, TRUE)`,
+      [tomate.rows[0].id, asentador.rows[0].id, yogur.rows[0].id, lacteos.rows[0].id],
     );
-    const { rows: laia } = await pool.query(`SELECT id FROM count_sessions WHERE counted_by_name = 'Laia'`);
-    const unit = await pool.query(`INSERT INTO units (name, abrev) VALUES ('Ud registro', 'ud') RETURNING id`);
-    const prod = await pool.query(`INSERT INTO products (name, unit_base_id) VALUES ('Croissant registro', $1) RETURNING id`, [unit.rows[0].id]);
+    // Night counts martes 8, miércoles 9 and jueves 10 (21:00 Madrid).
+    const ids = [];
+    for (const day of ['2026-12-08', '2026-12-09', '2026-12-10']) {
+      const { rows } = await pool.query(
+        `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, first_submitted_at, counted_by_name, revision)
+         VALUES ('cerrado', $1, $1, $1, $1, 'Ana', 1) RETURNING id`,
+        [`${day}T20:00:00Z`],
+      );
+      ids.push(rows[0].id);
+    }
+    const line = (session, product, qty) =>
+      pool.query(`INSERT INTO count_lines (session_id, product_id, counted_qty, reviewed) VALUES ($1, $2, $3, TRUE)`, [session, product, qty]);
+    await line(ids[0], tomate.rows[0].id, 3);
+    await line(ids[1], tomate.rows[0].id, 11);
+    await line(ids[2], tomate.rows[0].id, 9);
+    await line(ids[0], yogur.rows[0].id, 2);
+    await line(ids[1], yogur.rows[0].id, 2);
+    await line(ids[2], yogur.rows[0].id, 10);
     await pool.query(
-      `INSERT INTO count_corrections (session_id, product_id, old_qty, new_qty, employee_name, created_at)
-       VALUES ($1, $2, 1, 6, 'Sergio', '2026-12-08T20:55:00Z')`,
-      [laia[0].id, prod.rows[0].id],
+      `INSERT INTO supplier_orders_done (supplier_id, done_by_name, done_at, delivery_date) VALUES ($1, 'Marc', '2026-12-08T09:00:00Z', '2026-12-09')`,
+      [asentador.rows[0].id],
     );
-    const res = await admin.get('/api/panel/registro?now=2026-12-10T23:30:00Z');
-    expect(res.body.registro.rows).toEqual([
-      { day: '2026-12-10', dayText: 'Jueves 10 dic', sent: true, timeText: '21:48', byText: 'Ana' },
-      { day: '2026-12-09', dayText: 'Miércoles 9 dic', sent: false, timeText: 'No enviado', byText: 'Sin dato' },
-      { day: '2026-12-08', dayText: 'Martes 8 dic', sent: true, timeText: '21:39', byText: 'Laia (corregido por Sergio a las 21:55)' },
+
+    const res = await admin.get('/api/panel?now=2026-12-10T22:00:00Z');
+    expect(res.status).toBe(200);
+    expect(res.body.panel.recepcion).toEqual([
+      {
+        day: '2026-12-10',
+        dayText: 'Jueves 10',
+        supplierName: 'Lácteos recepción',
+        kind: 'sin_entrega',
+        estado: 'Subida sin entrega prevista',
+        productsText: 'Yogur recepción de 2 a 10 kg',
+      },
+      {
+        day: '2026-12-09',
+        dayText: 'Miércoles 9',
+        supplierName: 'Asentador recepción',
+        kind: 'llego',
+        estado: 'Llegó',
+        productsText: 'Tomate recepción de 3 a 11 kg',
+      },
     ]);
-    expect(res.body.registro.nextBefore).toBeNull();
   });
+
   it('"Conteo sin enviar": who and when it started, how many saved, and the last sent count', async () => {
     const admin = await agentFor('admin', 'panel-aviso@example.com', 'Administrador');
     const { rows: users } = await pool.query(`SELECT id FROM users WHERE email = 'panel-aviso@example.com'`);

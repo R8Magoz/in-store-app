@@ -230,52 +230,115 @@ export function statusStreak(series, min, max) {
 /* ------------------------------------------------------------------ Recepción */
 
 /**
- * Rows of Recepción for the last `days` days.
- * @param {{ productId, name, unit, supplierId: string|null, series: { day, qty }[] }[]} products
+ * Recepción for the last `days` days (today included): one row per expected delivery, plus one
+ * per stock rise on a day when none of the product's suppliers was expected.
+ *
+ * - Expected delivery: a supplier with products whose Días de reparto include the day's weekday,
+ *   or one with a Hecho for that delivery date. At most one per supplier and day.
+ * - Counts compared: day-end to day-end, the last sent count of each day (night, or the only one;
+ *   a midday count while the night one is not sent yet). Each count day C is compared with the
+ *   previous count day P; a rise between them belongs to a delivery expected in (P, C], so a day
+ *   with no count is seen on the next one (still dated by its delivery day). A day with no count
+ *   yet (today before the count) has no rows.
+ * - Only products saved in both counts take part (an unsaved optional product is not a zero).
+ * - A rising product goes to the first of its suppliers (preferred first) expected in (P, C], to
+ *   that supplier's latest expected day there; otherwise to "Subida sin entrega prevista" under its
+ *   preferred supplier, dated C.
+ * - States: llego (Hecho and a rise), sin_pedido (a rise, no Hecho), no_ha_llegado (Hecho, nothing
+ *   rose), sin_entrega (a rise with no delivery expected). An expected delivery with no Hecho and
+ *   no rise has no row, nor one where none of the supplier's products was saved in both counts.
+ * - Only net change is visible: a small delivery used up before the count looks like nothing came.
+ *
+ * @param {{ productId, name, unit, supplierIds: string[], series: { day, qty }[] }[]} products
+ *   `supplierIds`: every supplier linked to the product, the preferred one first
+ * @param {{ id, deliveryDays: number[] }[]} suppliers
  * @param {{ id, supplierId, doneByName, doneAt, deliveryDate }[]} hechos
- * @param {string[]} countDays days with a sent count, oldest first
- * @returns {{ day, supplierId, kind: 'subida'|'sin_subida', rises: { productId, name, unit, delta }[], hecho }[]}
+ * @param {string[]} countDays days with a sent count
+ * @returns {{ day, supplierId: string|null, kind: 'llego'|'sin_pedido'|'no_ha_llegado'|'sin_entrega', rises: { productId, name, unit, delta, from, to }[], hecho: object|null }[]}
  */
-export function receptionRows(products, hechos, countDays, todayKey, days = 7) {
-  const since = addDays(todayKey, -days);
-  const groups = new Map();
+export function receptionRows(products, suppliers, hechos, countDays, todayKey, days = 7) {
+  const first = addDays(todayKey, -(days - 1));
+  const counts = [...new Set(countDays)].sort();
+  // The last value of each product on each count day.
+  const dayEnd = new Map();
   for (const p of products) {
-    for (let i = 1; i < p.series.length; i += 1) {
-      const a = p.series[i - 1];
-      const b = p.series[i];
-      if (b.day <= since || b.day > todayKey) continue;
-      const delta = Number(b.qty) - Number(a.qty);
-      if (!(delta > 1e-9)) continue;
-      const key = `${b.day}|${p.supplierId || ''}`;
-      if (!groups.has(key)) {
-        groups.set(key, { day: b.day, fromDay: a.day, supplierId: p.supplierId || null, kind: 'subida', rises: [], hecho: null });
+    const m = new Map();
+    for (const pt of p.series) m.set(pt.day, Number(pt.qty));
+    dayEnd.set(p.productId, m);
+  }
+  const withProducts = new Set(products.flatMap((p) => p.supplierIds));
+  const deliveryDays = new Map(suppliers.map((s) => [s.id, s.deliveryDays || []]));
+
+  /** Suppliers expected on a day: by weekday (with products) or by a Hecho for that date. */
+  function expectedOn(day) {
+    const out = new Set();
+    for (const id of withProducts) {
+      if ((deliveryDays.get(id) || []).includes(isoWeekdayOfDayKey(day))) out.add(id);
+    }
+    for (const h of hechos) if (h.deliveryDate === day) out.add(h.supplierId);
+    return out;
+  }
+
+  const deliveries = new Map(); // `${day}|${supplierId}` -> row
+  const unexpected = new Map(); // `${day}|${supplierId}` -> row
+  for (let i = 1; i < counts.length; i += 1) {
+    const prev = counts[i - 1];
+    const cur = counts[i];
+    if (cur < first || cur > todayKey) continue;
+    // Expected deliveries in (prev, cur], inside the window; per supplier its latest day there.
+    const latest = new Map();
+    const inPair = [];
+    for (let d = addDays(prev, 1); d <= cur; d = addDays(d, 1)) {
+      if (d < first) continue;
+      for (const id of expectedOn(d)) {
+        latest.set(id, d);
+        const key = `${d}|${id}`;
+        inPair.push(key);
+        if (!deliveries.has(key)) {
+          const hecho = hechos
+            .filter((h) => h.supplierId === id && h.deliveryDate === d)
+            .sort((a, b) => String(b.doneAt).localeCompare(String(a.doneAt)))[0] || null;
+          deliveries.set(key, { day: d, supplierId: id, rises: [], hecho, seen: false });
+        }
       }
-      const g = groups.get(key);
-      if (a.day < g.fromDay) g.fromDay = a.day;
-      g.rises.push({ productId: p.productId, name: p.name, unit: p.unit, delta, from: Number(a.qty), to: Number(b.qty) });
+    }
+    const seen = new Set();
+    for (const p of products) {
+      const m = dayEnd.get(p.productId);
+      if (!m.has(prev) || !m.has(cur)) continue;
+      // Saved in both counts: each of its suppliers had something to compare.
+      for (const id of p.supplierIds) seen.add(id);
+      const from = m.get(prev);
+      const to = m.get(cur);
+      const delta = to - from;
+      if (!(delta > 1e-9)) continue;
+      const rise = { productId: p.productId, name: p.name, unit: p.unit, delta, from, to };
+      const supplierId = p.supplierIds.find((id) => latest.has(id));
+      if (supplierId) {
+        deliveries.get(`${latest.get(supplierId)}|${supplierId}`).rises.push(rise);
+      } else {
+        const owner = p.supplierIds[0] || null;
+        const key = `${cur}|${owner || ''}`;
+        if (!unexpected.has(key)) unexpected.set(key, { day: cur, supplierId: owner, kind: 'sin_entrega', rises: [], hecho: null });
+        unexpected.get(key).rises.push(rise);
+      }
+    }
+    for (const key of inPair) {
+      const r = deliveries.get(key);
+      if (seen.has(r.supplierId)) r.seen = true;
     }
   }
-  const matched = new Set();
-  for (const g of groups.values()) {
-    g.rises.sort((x, y) => y.delta - x.delta || x.name.localeCompare(y.name, 'es'));
-    if (!g.supplierId) continue;
-    const h = hechos
-      .filter((x) => x.supplierId === g.supplierId && x.deliveryDate > g.fromDay && x.deliveryDate <= g.day)
-      .sort((x, y) => String(y.doneAt).localeCompare(String(x.doneAt)))[0];
-    if (h) {
-      g.hecho = h;
-      matched.add(h.id);
-    }
+
+  const rows = [];
+  for (const r of deliveries.values()) {
+    if (!r.seen) continue;
+    const kind = r.rises.length ? (r.hecho ? 'llego' : 'sin_pedido') : r.hecho ? 'no_ha_llegado' : null;
+    if (!kind) continue;
+    rows.push({ day: r.day, supplierId: r.supplierId, kind, rises: r.rises, hecho: r.hecho });
   }
-  const rows = [...groups.values()];
-  // "Hecho" with nothing from that supplier risen by the first count on or after its delivery date.
-  for (const h of hechos) {
-    if (matched.has(h.id) || h.deliveryDate > todayKey) continue;
-    const firstCount = countDays.find((d) => d >= h.deliveryDate);
-    if (!firstCount || firstCount <= since) continue;
-    rows.push({ day: firstCount, fromDay: firstCount, supplierId: h.supplierId, kind: 'sin_subida', rises: [], hecho: h });
-  }
-  rows.sort((x, y) => y.day.localeCompare(x.day) || (x.kind === 'sin_subida') - (y.kind === 'sin_subida'));
+  rows.push(...unexpected.values());
+  for (const r of rows) r.rises.sort((x, y) => y.delta - x.delta || x.name.localeCompare(y.name, 'es'));
+  rows.sort((x, y) => y.day.localeCompare(x.day));
   return rows;
 }
 

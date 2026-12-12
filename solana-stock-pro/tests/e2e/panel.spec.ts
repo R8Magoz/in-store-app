@@ -129,6 +129,74 @@ test.describe('Control de stock and Tendencias', () => {
   });
 
 
+  test('Recepción: one row per expected delivery, the four states with their words and colours', async ({ page }) => {
+    test.setTimeout(90_000);
+    const stamp = Date.now();
+    // Madrid days: yesterday is the delivery day, the day before is the previous count.
+    const madridDay = (offset: number) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date(Date.now() + offset * 86400000));
+    const delivery = madridDay(-1);
+    const before = madridDay(-2);
+    const isoWeekday = ((new Date(`${delivery}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+    const pg = await import('pg');
+    const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
+    const names = { llego: `Recep llegó ${stamp}`, sinPedido: `Recep sin pedido ${stamp}`, noLlega: `Recep no llega ${stamp}`, sinEntrega: `Recep sin entrega ${stamp}` };
+    try {
+      const unit = await pool.query(`INSERT INTO units (name, abrev) VALUES ($1, 'kg') RETURNING id`, [`Kilos recep ${stamp}`]);
+      const sessions = [];
+      for (const day of [before, delivery]) {
+        const { rows } = await pool.query(
+          `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, first_submitted_at, counted_by_name, revision)
+           VALUES ('cerrado', $1, $1, $1, $1, 'Ana', 1) RETURNING id`,
+          [`${day}T10:00:00Z`],
+        );
+        sessions.push(rows[0].id);
+      }
+      // [supplier name, delivers that weekday, Hecho for the delivery, quantities before and on the day]
+      const plan: [string, boolean, boolean, number, number][] = [
+        [names.llego, true, true, 2, 9],
+        [names.sinPedido, true, false, 1, 6],
+        [names.noLlega, true, true, 5, 4],
+        [names.sinEntrega, false, false, 1, 7],
+      ];
+      for (const [name, delivers, hecho, from, to] of plan) {
+        const sup = await pool.query(`INSERT INTO suppliers (name, delivery_days) VALUES ($1, $2::smallint[]) RETURNING id`, [name, delivers ? [isoWeekday] : []]);
+        const prod = await pool.query(`INSERT INTO products (name, unit_base_id, compulsory_days) VALUES ($1, $2, '{}') RETURNING id`, [`Producto ${name}`, unit.rows[0].id]);
+        await pool.query(`INSERT INTO product_suppliers (product_id, supplier_id, conversion_to_base, is_preferred) VALUES ($1, $2, 1, TRUE)`, [prod.rows[0].id, sup.rows[0].id]);
+        await pool.query(`INSERT INTO count_lines (session_id, product_id, counted_qty, reviewed) VALUES ($1, $2, $3, TRUE), ($4, $2, $5, TRUE)`, [
+          sessions[0], prod.rows[0].id, from, sessions[1], to,
+        ]);
+        if (hecho) {
+          await pool.query(`INSERT INTO supplier_orders_done (supplier_id, done_by_name, done_at, delivery_date) VALUES ($1, 'Marc', $2, $3)`, [
+            sup.rows[0].id, `${before}T09:00:00Z`, delivery,
+          ]);
+        }
+      }
+    } finally {
+      await pool.end();
+    }
+
+    await login(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/admin/tendencias');
+    const recepcion = page.getByTestId('recepcion');
+    await expect(recepcion).toBeVisible({ timeout: 20_000 });
+    await expect(recepcion.locator('thead th')).toHaveText(['Día', 'Proveedor', 'Estado', 'Qué subió']);
+    const ver = recepcion.getByRole('button', { name: 'Ver más' });
+    if (await ver.count()) await ver.click();
+    const row = (name: string) => recepcion.getByTestId('recepcion-row').filter({ hasText: name });
+    const expectRow = async (name: string, kind: string, estado: string, color: string, products: string) => {
+      await expect(row(name)).toHaveAttribute('data-kind', kind);
+      await expect(row(name).getByTestId('recepcion-estado')).toHaveText(estado);
+      await expect(row(name).getByTestId('recepcion-estado')).toHaveCSS('color', color);
+      await expect(row(name).getByTestId('recepcion-productos')).toHaveText(products);
+    };
+    await expectRow(names.llego, 'llego', 'Llegó', 'rgb(47, 107, 63)', `Producto ${names.llego} de 2 a 9 kg`);
+    await expectRow(names.sinPedido, 'sin_pedido', 'Llegó sin pedido marcado', 'rgb(78, 85, 150)', `Producto ${names.sinPedido} de 1 a 6 kg`);
+    await expectRow(names.noLlega, 'no_ha_llegado', 'No ha llegado', 'rgb(180, 35, 24)', 'Nada ha subido');
+    await expectRow(names.sinEntrega, 'sin_entrega', 'Subida sin entrega prevista', 'rgb(31, 31, 31)', `Producto ${names.sinEntrega} de 1 a 7 kg`);
+  });
+
   test('Calendario de pedidos: weekday columns, no week line, one Reglas line per supplier', async ({ page }) => {
     test.setTimeout(60_000);
     const stamp = Date.now();

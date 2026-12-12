@@ -1089,6 +1089,56 @@ test('design review screenshot set', async ({ page }) => {
        VALUES ($1, $2, 'Marc', now() - interval '4 days', (now() - interval '3 days')::date)`,
       [supplierIds[0], admins[0]?.id ?? null],
     );
+    // Recepción, Llegó and Subida sin entrega prevista: two late counts (23:00 Madrid, after the
+    // other counts of those days), 3 and 2 days ago; a supplier delivering on the second day with a
+    // Hecho for it, and one with no Días de reparto, each with a product that rose.
+    {
+      const lateCount = async (daysAgo: number) =>
+        (
+          await pool.query(
+            `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, first_submitted_at, counted_by_name, revision)
+             SELECT 'cerrado', t, t, t, t, 'Laia', 1
+             FROM (SELECT ((date_trunc('day', now() AT TIME ZONE 'Europe/Madrid') - make_interval(days => $1) + interval '23 hours')
+                           AT TIME ZONE 'Europe/Madrid') AS t) x
+             RETURNING id`,
+            [daysAgo],
+          )
+        ).rows[0].id as string;
+      const before = await lateCount(3);
+      const delivery = await lateCount(2);
+      const { rows: unit } = await pool.query(`SELECT id FROM units ORDER BY (abrev = 'kg') DESC, name LIMIT 1`);
+      const plant = async (supplier: string, deliversThatDay: boolean, product: string, from: number, to: number) => {
+        const { rows: sup } = await pool.query(
+          `INSERT INTO suppliers (name, delivery_days)
+           VALUES ($1, CASE WHEN $2 THEN ARRAY[EXTRACT(ISODOW FROM (now() AT TIME ZONE 'Europe/Madrid')::date - 2)::smallint] ELSE '{}'::smallint[] END)
+           RETURNING id`,
+          [supplier, deliversThatDay],
+        );
+        const { rows: prod } = await pool.query(
+          `INSERT INTO products (name, unit_base_id, min_stock, compulsory_days) VALUES ($1, $2, 0, '{}') RETURNING id`,
+          [product, unit[0].id],
+        );
+        await pool.query(`INSERT INTO product_suppliers (product_id, supplier_id, conversion_to_base, is_preferred) VALUES ($1, $2, 1, TRUE)`, [
+          prod[0].id,
+          sup[0].id,
+        ]);
+        await pool.query(`INSERT INTO count_lines (session_id, product_id, counted_qty, reviewed) VALUES ($1, $3, $4, TRUE), ($2, $3, $5, TRUE)`, [
+          before,
+          delivery,
+          prod[0].id,
+          from,
+          to,
+        ]);
+        return sup[0].id as string;
+      };
+      const frutas = await plant('Frutas del Garraf', true, 'Naranja de zumo', 4, 16);
+      await pool.query(
+        `INSERT INTO supplier_orders_done (supplier_id, done_by, done_by_name, done_at, delivery_date)
+         VALUES ($1, $2, 'Marc', now() - interval '3 days', (now() AT TIME ZONE 'Europe/Madrid')::date - 2)`,
+        [frutas, admins[0]?.id ?? null],
+      );
+      await plant('Quesería del Montseny', false, 'Queso tierno', 1, 5);
+    }
     await pool.query(`UPDATE count_sessions SET status = 'cancelado' WHERE status = 'abierto'`);
     // An open count started 2 h 10 min ago, for the "Conteo sin enviar" warning.
     const { rows: open } = await pool.query(
@@ -1175,9 +1225,9 @@ test('design review screenshot set', async ({ page }) => {
     await recepcion.scrollIntoViewIfNeeded();
     await shot(page, '21-tendencias', 'recepcion', {
       clip: recepcion,
-      note: 'Recepción: one row per delivery; Productos que han subido (de X a Y, or +N when long); Estado: Pedido marcado (green), Sin pedido marcado (accent), No ha llegado (red, Nada ha subido)',
+      note: 'Recepción: one row per expected delivery (Día, Proveedor, Estado, Qué subió): Llegó (green), Llegó sin pedido marcado (blue), No ha llegado (red, Nada ha subido), Subida sin entrega prevista (ink)',
     });
-    for (const kind of ['recibido', 'no_ha_llegado', 'sin_pedido']) {
+    for (const kind of ['llego', 'sin_pedido', 'no_ha_llegado', 'sin_entrega']) {
       if (!(await recepcion.locator(`[data-kind="${kind}"]`).count())) gaps.push(`21-tendencias recepcion: no ${kind} row`);
     }
     const rotura = page.getByTestId('rotura-chart');

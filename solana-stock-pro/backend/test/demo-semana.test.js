@@ -114,10 +114,10 @@ describe('demo data (scripts/demo-semana.mjs)', () => {
     expect(panel.usoSemana.length).toBeLessThanOrEqual(5);
     expect(panel.usoSemana.every((r) => r.texts.length === 7)).toBe(true);
     expect(panel.recepcion.some((r) => r.kind === 'no_ha_llegado' && r.estado === 'No ha llegado' && r.productsText === 'Nada ha subido')).toBe(true);
-    expect(panel.recepcion.some((r) => r.kind === 'recibido' && r.estado === 'Pedido marcado' && r.productsText.length > 0)).toBe(true);
+    expect(panel.recepcion.some((r) => r.kind === 'llego' && r.estado === 'Llegó' && r.productsText.length > 0)).toBe(true);
     expect(panel.calendario.sinDias).toBeGreaterThanOrEqual(2);
     expect(panel.calendario.rows.length).toBeGreaterThan(0);
-    expect(panel.registro.rows.length).toBeGreaterThan(0);
+    expect(panel.registro).toBeUndefined();
     // The real count is ignored while the demo is applied.
     expect(panel.summary.countText).not.toContain('Prueba Real');
     expect(panel.estado.rows.find((r) => r.name === 'Tomate')?.stock).not.toBe(999);
