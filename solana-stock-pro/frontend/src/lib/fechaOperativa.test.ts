@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   defaultExportRange,
+  diaYNumero,
   fechaOperativa,
   fechaOperativaConHora,
   formatExportDay,
@@ -44,5 +45,12 @@ describe('fechaOperativa', () => {
     expect(formatExportRangeSummary('2026-11-07', '2026-12-06')).toBe(
       `del ${formatExportDay('2026-11-07')} al ${formatExportDay('2026-12-06')}`,
     );
+  });
+});
+
+describe('diaYNumero', () => {
+  it('reads "viernes 11" in Madrid time, also just after midnight', () => {
+    expect(diaYNumero('2026-12-11T20:41:00Z')).toBe('viernes 11');
+    expect(diaYNumero('2026-12-11T23:30:00Z')).toBe('sábado 12');
   });
 });

@@ -455,7 +455,7 @@ test('design review screenshot set', async ({ page, context }) => {
   }
   await page.evaluate(() => sessionStorage.removeItem('solana.conteo.oldSessionAccepted'));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Conteo sin enviar' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('conteo-sin-enviar')).toBeVisible({ timeout: 20_000 });
   await shot(page, '02-conteo', 'aviso-sesion-anterior', {
     note: 'Open count from a previous day: full-page notice (Empezar el conteo de hoy / Enviar el del …)',
   });
@@ -471,7 +471,7 @@ test('design review screenshot set', async ({ page, context }) => {
   // Back to the notice, then "Empezar el conteo de hoy".
   await page.evaluate(() => sessionStorage.removeItem('solana.conteo.oldSessionAccepted'));
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Conteo sin enviar' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('conteo-sin-enviar')).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Empezar el conteo de hoy' }).click();
   await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 20_000 });
   await shot(page, '04-conteo-sin-enviar', 'empezado-hoy', {
@@ -511,7 +511,7 @@ test('design review screenshot set', async ({ page, context }) => {
   }
   await page.evaluate(() => sessionStorage.removeItem('solana.conteo.oldSessionAccepted'));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Conteo sin enviar' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('conteo-sin-enviar')).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Empezar el conteo de hoy' }).click();
   await expect(page.getByRole('dialog')).toBeVisible({ timeout: 8_000 });
   await expect(page.getByText(/Se descartarán 2 correcciones sin enviar/)).toBeVisible();

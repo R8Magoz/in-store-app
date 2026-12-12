@@ -92,9 +92,6 @@ export default function ExportarPage() {
     <div className="space-y-6 max-w-4xl">
       <div>
         <h1 className="text-2xl text-text">Exportar a Excel</h1>
-        <p className="text-base text-text-muted mt-1">
-          Un archivo con los conteos del periodo que elijas. Cada conteo de Historial también tiene su botón de descarga.
-        </p>
       </div>
 
       <section className="card space-y-3" aria-labelledby="periodo-title">
@@ -177,9 +174,6 @@ export default function ExportarPage() {
                 : 'Calculando el contenido del archivo.'}
           </p>
         )}
-        <p className="text-sm text-text-muted">
-          Hasta 31 días, una columna por día. Hasta 6 meses, una columna por semana. Más de 6 meses, una columna por mes.
-        </p>
       </section>
 
       {netErr ? <ErrorState message={netErr} onRetry={() => void download()} /> : null}

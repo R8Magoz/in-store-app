@@ -123,7 +123,6 @@ export default function ConteosPage() {
             <CompulsoryDaysPicker
               idPrefix="dos-conteos-dias"
               label="Días con dos conteos"
-              hint="Los demás días hay un solo conteo, como siempre."
               value={settings.dias}
               onChange={(dias) => update({ dias })}
             />
@@ -159,10 +158,6 @@ export default function ConteosPage() {
         </form>
       ) : null}
 
-      <p className="text-sm text-text-muted">
-        Con dos conteos, el email diario sale tras el conteo de noche, como ahora. En Historial y en el Excel cada conteo
-        aparece con su turno; la columna de cada día en &ldquo;Por producto&rdquo; toma el de noche.
-      </p>
 
       {toast ? <Toast tone="success" message={toast} className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2" /> : null}
     </div>

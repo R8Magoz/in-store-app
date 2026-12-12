@@ -321,11 +321,9 @@ export default function DirectorioPage() {
           <h3 id="prov-pedidos-title" className="text-base font-semibold text-text">
             Pedidos
           </h3>
-          <p className="text-sm text-text-muted">Todo opcional. El panel lo usa para decir cuándo pedir.</p>
           <CompulsoryDaysPicker
             idPrefix="prov-reparto"
             label="Días de reparto"
-            hint="Sin días de reparto, el pedido sugerido llega hasta el mínimo."
             value={draft.deliveryDays}
             onChange={(deliveryDays) => setDraft({ ...draft, deliveryDays })}
           />
@@ -348,7 +346,6 @@ export default function DirectorioPage() {
             id="prov-hora-limite"
             as="select"
             label="Hora límite"
-            hint="Hora de Madrid. Por defecto, 12:00."
             value={draft.cutoffTime}
             onChange={(e) => setDraft({ ...draft, cutoffTime: e.target.value })}
           >
@@ -375,7 +372,6 @@ export default function DirectorioPage() {
             <Field
               id="prov-como-contacto"
               label="Contacto para pedir (opcional)"
-              hint="Por ejemplo, el email, el número o la web del portal."
               value={draft.orderContact}
               onChange={(e) => setDraft({ ...draft, orderContact: e.target.value })}
             />
@@ -383,7 +379,6 @@ export default function DirectorioPage() {
           <Field
             id="prov-minimo-eur"
             label="Pedido mínimo (€)"
-            hint="Con coma para los decimales, por ejemplo 150 o 62,50."
             inputMode="decimal"
             value={draft.minOrderEur}
             error={isEurInput(draft.minOrderEur) ? undefined : 'Escribe un importe en euros, como 150 o 62,50'}
@@ -392,7 +387,6 @@ export default function DirectorioPage() {
           <Field
             id="prov-minimo"
             label="Otras condiciones"
-            hint="Se muestra tal cual, por ejemplo 60 kg u 8 cajas."
             value={draft.minOrder}
             onChange={(e) => setDraft({ ...draft, minOrder: e.target.value })}
           />
@@ -476,7 +470,6 @@ export default function DirectorioPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl md:text-3xl text-text">Proveedores</h1>
-          <p className="text-sm text-text-muted mt-1">Contactos y productos vinculados.</p>
         </div>
         <Button type="button" onClick={openNew}>
           Nuevo proveedor

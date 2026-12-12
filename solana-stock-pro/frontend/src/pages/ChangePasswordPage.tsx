@@ -44,13 +44,9 @@ export default function ChangePasswordPage() {
         <div className="flex justify-center mb-2">
           <SolanaLogo />
         </div>
-        <p className="text-center text-text-muted text-sm mb-8">Nueva contraseña obligatoria</p>
 
         <div className="card">
           <h1 className="text-lg font-semibold text-text mb-1">Definir contraseña</h1>
-          <p className="text-xs text-text-muted mb-6">
-            Es tu primer acceso o se ha restablecido la cuenta. Sustituye la contraseña temporal por una definitiva.
-          </p>
 
           <form onSubmit={onSubmit} className="space-y-4">
             <div>

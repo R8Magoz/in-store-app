@@ -628,11 +628,6 @@ export default function ProductosPage() {
     await persistOrder(next);
   }
 
-  const unitHint = unitLocked
-    ? 'Esta unidad no se puede cambiar porque el producto ya tiene movimientos de stock.'
-    : policy.testMode && hasMovements
-      ? 'Las cantidades anteriores quedarán en la unidad antigua.'
-      : undefined;
 
   const formPanel = (
     <form
@@ -719,7 +714,6 @@ export default function ProductosPage() {
         value={draft.unitBaseId}
         onChange={(e) => setDraft((d) => ({ ...d, unitBaseId: e.target.value }))}
         disabled={unitLocked}
-        hint={unitHint}
       >
         <option value="">Elegir unidad</option>
         {units.map((u) => (
@@ -756,7 +750,6 @@ export default function ProductosPage() {
         value={draft.maxStock}
         onChange={(e) => setDraft((d) => ({ ...d, maxStock: e.target.value }))}
         error={maxStockError(draft.minStock, draft.maxStock) ?? undefined}
-        hint={`Opcional, en ${draft.unitBaseId ? units.find((u) => u.id === draft.unitBaseId)?.abrev || 'la unidad del producto' : 'la unidad del producto'}.`}
       />
 
       <CompulsoryDaysPicker
@@ -787,7 +780,6 @@ export default function ProductosPage() {
         inputMode="decimal"
         value={draft.conversionToBase}
         onChange={(e) => setDraft((d) => ({ ...d, conversionToBase: e.target.value }))}
-        hint="Ejemplo: si el proveedor vende cajas de 12 unidades, pon 12."
       />
       <Field
         id="producto-multiple"
@@ -796,7 +788,6 @@ export default function ProductosPage() {
         inputMode="decimal"
         value={draft.purchaseMultiple}
         onChange={(e) => setDraft((d) => ({ ...d, purchaseMultiple: e.target.value }))}
-        hint="Ejemplo: si solo puedes pedir de 6 en 6, pon 6."
       />
 
       <label className="flex items-center gap-2 min-h-[var(--target-min)]">
@@ -819,9 +810,6 @@ export default function ProductosPage() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl text-text">Productos</h1>
-          <p className="text-base text-text-muted mt-1">
-            Unidad de conteo, mínimo, días obligatorios y orden de recorrido.
-          </p>
         </div>
         <Button type="button" onClick={openNew}>
           Nuevo producto
@@ -856,6 +844,8 @@ export default function ProductosPage() {
         <div className={`space-y-3 ${formOpen ? 'max-xl:hidden' : ''}`}>
           <Field
             id="productos-buscar"
+            type="search"
+            className="inp--search"
             label="Buscar"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -1043,6 +1033,8 @@ export default function ProductosPage() {
         <div className="space-y-3">
           <Field
             id="asignar-buscar"
+            type="search"
+            className="inp--search"
             label="Buscar proveedor"
             value={assignSearch}
             onChange={(e) => setAssignSearch(e.target.value)}

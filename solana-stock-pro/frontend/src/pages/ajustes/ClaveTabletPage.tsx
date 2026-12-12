@@ -46,9 +46,6 @@ export default function ClaveTabletPage() {
     <div className="space-y-6 max-w-lg">
       <div>
         <h1 className="text-2xl text-text">Contraseña</h1>
-        <p className="text-base text-text-muted mt-1">
-          Cambia la contraseña de la cuenta Tienda de esta tablet.
-        </p>
       </div>
       <form onSubmit={onSubmit} className="card space-y-4">
         <Field

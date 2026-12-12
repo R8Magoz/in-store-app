@@ -125,8 +125,9 @@ export function AdminLayout() {
     <div className="min-h-dvh flex flex-col bg-harina">
       <AppHeader width="max-w-7xl" />
 
-      {/* The sidebar stretches to the content height, so Cerrar sesión ends where the page content ends. */}
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 pt-4 pb-8 md:flex-row md:gap-6 md:pt-6">
+      {/* The sidebar stretches to the content height (the row does not grow to fill the screen), so
+          Cerrar sesión ends where the last element of the page content ends. */}
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 pt-4 pb-8 md:flex-row md:gap-6 md:pt-6">
         {officeAccess ? (
           <aside className="w-full shrink-0 md:w-56 md:flex md:flex-col" aria-label="Menú de Admin">
             {headerDetail ? (

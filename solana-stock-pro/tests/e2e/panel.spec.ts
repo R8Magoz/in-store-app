@@ -80,7 +80,6 @@ test.describe('Control de stock and Tendencias', () => {
     await nav.getByRole('link', { name: 'Tendencias' }).click();
     await expect(page).toHaveURL(/\/admin\/tendencias$/);
     await expect(page.getByRole('heading', { name: 'Tendencias', level: 1 })).toBeVisible();
-    await expect(page.getByText('Para planificar: cómo cambia el uso y cuándo se pide a cada proveedor.')).toBeVisible();
     for (const name of ['Uso en los últimos 7 días', 'Calendario de pedidos', 'Registro de conteos']) {
       await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
     }

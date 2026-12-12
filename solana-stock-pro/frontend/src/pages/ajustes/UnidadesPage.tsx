@@ -143,9 +143,6 @@ export default function UnidadesPage() {
     <div className="space-y-6 max-w-xl">
       <div>
         <h1 className="text-2xl text-text">Unidades y familias</h1>
-        <p className="text-base text-text-muted mt-1">
-          Unidades de conteo, familias y el mínimo por defecto al crear productos.
-        </p>
       </div>
 
       {err ? (
@@ -166,7 +163,6 @@ export default function UnidadesPage() {
           inputMode="decimal"
           value={defaultMinStock}
           onChange={(e) => setDefaultMinStock(e.target.value)}
-          hint="Se aplica al crear un producto nuevo si no indicas otro mínimo."
         />
         <Button
           type="button"

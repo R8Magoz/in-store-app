@@ -104,10 +104,6 @@ export default function EmailDiarioPage() {
     <div className="space-y-6 max-w-3xl">
       <div>
         <h1 className="text-2xl text-text">Email diario</h1>
-        <p className="text-base text-text-muted mt-1">
-          Un email al día con el último conteo enviado y lo que hay que pedir a cada proveedor. Cada envío
-          queda guardado abajo, en Últimos envíos.
-        </p>
       </div>
 
       {loadErr ? <ErrorState message={loadErr} onRetry={() => setReloadKey((k) => k + 1)} /> : null}
@@ -118,7 +114,6 @@ export default function EmailDiarioPage() {
           <section className="card flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-lg font-semibold text-text">Enviar el email diario</h2>
-              <p className="text-sm text-text-muted">Si lo desactivas, no se envía nada, pero Control de stock sigue igual.</p>
             </div>
             <label className="flex items-center gap-3 min-h-[var(--target-min)] cursor-pointer">
               <span className="text-base font-semibold text-text">{settings.enabled ? 'Activado' : 'Desactivado'}</span>
@@ -153,7 +148,7 @@ export default function EmailDiarioPage() {
                 ))}
               </ul>
             ) : (
-              <p className="text-base text-text-muted">Ninguno. Sin destinatarios, el email solo queda registrado.</p>
+              <p className="text-base text-text-muted">Ninguno.</p>
             )}
             <form className="space-y-1" onSubmit={onAdd} noValidate>
               <label className="lbl" htmlFor="email-diario-nuevo">
@@ -191,10 +186,6 @@ export default function EmailDiarioPage() {
                 <h2 id="hora-envio-title" className="text-lg font-semibold text-text">
                   Hora de envío
                 </h2>
-                <p className="text-sm text-text-muted">
-                  Hora de Madrid. Se envía en los 5 minutos siguientes. Si el conteo llega más tarde, se envía 15
-                  minutos después.
-                </p>
               </div>
               <Button
                 variant="secondary"

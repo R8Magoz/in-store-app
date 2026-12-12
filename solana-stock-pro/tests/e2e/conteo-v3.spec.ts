@@ -85,7 +85,8 @@ test.describe('Conteo v3', () => {
     const obligSection = page.getByTestId('conteo-obligatorios');
     const optSection = page.getByTestId('conteo-opcionales');
     await expect(obligSection.getByRole('heading', { name: 'Obligatorios hoy' })).toBeVisible();
-    await expect(optSection.getByText('Cuéntalos si te da tiempo. No hace falta para enviar.')).toBeVisible();
+    // No helper line under Opcionales: the section title is enough.
+    await expect(optSection.getByText('Cuéntalos si te da tiempo')).toHaveCount(0);
     const card = obligSection.locator(`article[data-product-id="${obligatorio}"]`);
     await expect(card).toHaveCount(1);
     await expect(optSection.locator(`article[data-product-id="${opcional}"]`)).toHaveCount(1);

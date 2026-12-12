@@ -23,7 +23,7 @@ import {
   readOfflineSnapshot,
   saveOfflineSnapshot,
 } from './conteoOfflineQueue';
-import { diaSemana, fechaCorta, isPreviousMadridDay, madridDayKey } from '../../lib/fechaOperativa';
+import { diaSemana, diaYNumero, fechaCorta, isPreviousMadridDay, madridDayKey } from '../../lib/fechaOperativa';
 import {
   correctionText,
   fmtQty,
@@ -569,8 +569,6 @@ export default function ConteoPage() {
   }
 
   if (showOldNotice && session) {
-    const oldDay = fechaCorta(session.startedAt);
-    const productos = total === 1 ? 'producto' : 'productos';
     // Sent, then reopened for corrections: starting today closes it back as sent.
     const wasSent = Boolean(session.submittedAt);
     const unsent = session.unsentCorrections || [];
@@ -597,18 +595,8 @@ export default function ConteoPage() {
         <div>
           <h1 className="text-2xl text-text">Conteo del día</h1>
         </div>
-        <section className="card space-y-4" aria-labelledby="conteo-sin-enviar">
-          <h2 id="conteo-sin-enviar" className="text-xl text-text">
-            Conteo sin enviar
-          </h2>
-          <p className="text-base text-text">
-            Hay un conteo sin enviar del {oldDay} ({savedCount} de {total} {productos}).
-          </p>
-          <p className="text-base text-text-muted">
-            {wasSent
-              ? 'Ese conteo ya se envió y se reabrió para corregirlo. Si empiezas el de hoy, vuelve a quedar como se envió y no se manda ningún aviso.'
-              : 'Si empiezas el de hoy, ese conteo queda en el Historial como abandonado: no cambia el stock y no se envía ningún aviso.'}
-          </p>
+        <section className="card space-y-4" data-testid="conteo-sin-enviar">
+          <p className="text-base text-text">El conteo del {diaYNumero(session.startedAt)} no se ha enviado.</p>
           {err && (
             <p className="text-base text-rejected-text" role="alert">
               {err}
@@ -1027,7 +1015,6 @@ export default function ConteoPage() {
               </h2>
               <span className="h-px flex-1 bg-border" aria-hidden="true" />
             </div>
-            <p className="text-sm text-text-muted">Cuéntalos si te da tiempo. No hace falta para enviar.</p>
           </div>
           {renderFamilies(optionalFamilies)}
         </section>

@@ -174,7 +174,6 @@ export default function ConteoRevisarPage() {
           <ul className="card card--obligatorio divide-y divide-obligatorio-border overflow-hidden p-0 sm:p-0">
             {summary.flagged.map(renderRow)}
           </ul>
-          <p className="text-sm text-text-muted">Si algún valor está mal, toca el producto para corregirlo.</p>
         </section>
       ) : null}
 

@@ -525,6 +525,12 @@
     }
   }
 
+  /* Search fields read as a search box on the cream page: white, with a stronger border. */
+  .inp--search {
+    background: var(--color-sal);
+    border-color: var(--color-text-faint);
+  }
+
   .inp--invalid {
     border-color: var(--color-danger);
     box-shadow: 0 0 0 1px var(--color-danger);
