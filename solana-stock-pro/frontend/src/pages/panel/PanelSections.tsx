@@ -355,7 +355,7 @@ export function RecepcionSection({ rows }: { rows: Panel['recepcion'] }) {
                 <p className="text-base font-semibold text-text">
                   {r.dayText}, {supplierDisplay(r.supplierName)}
                 </p>
-                <p className="text-base text-text">{r.productsText}</p>
+                <p className="text-base text-text">{keepQtyTogether(r.productsText)}</p>
                 <p className={`text-base font-semibold ${RECEPCION_ESTADO_CLASS[r.kind]}`}>{r.estado}</p>
               </li>
             ))}
@@ -379,9 +379,9 @@ export function RecepcionSection({ rows }: { rows: Panel['recepcion'] }) {
                       {r.dayText}
                     </th>
                     <td className="min-w-[16rem] text-text" data-testid="recepcion-productos">
-                      {r.productsText}
+                      {keepQtyTogether(r.productsText)}
                     </td>
-                    <td className="min-w-[9rem] text-text">{supplierDisplay(r.supplierName)}</td>
+                    <td className="min-w-[12rem] text-text">{supplierDisplay(r.supplierName)}</td>
                     <td className={`whitespace-nowrap font-semibold ${RECEPCION_ESTADO_CLASS[r.kind]}`} data-testid="recepcion-estado">
                       {r.estado}
                     </td>
