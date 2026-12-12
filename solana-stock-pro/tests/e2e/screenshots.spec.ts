@@ -50,7 +50,6 @@ const indexLines: string[] = [
   '| --- | --- |',
 ];
 const gaps: string[] = [];
-let copiarListaSample = '';
 
 async function login(page: Page, email: string, password: string) {
   await page.goto('/login');
@@ -112,6 +111,8 @@ async function shot(
     const file = `${screen}--${state}--${vp.id}.png`;
     const dest = path.join(outDir, file);
     if (opts.clip) {
+      // Centre the element first so the sticky header never covers its top edge.
+      await opts.clip.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await opts.clip.screenshot({ path: dest });
     } else {
       await page.screenshot({ path: dest, fullPage: opts.fullPage !== false });
@@ -168,7 +169,7 @@ async function fillAllDueViaApi(page: Page, overrides: Record<string, number> = 
 
 test.describe.configure({ mode: 'serial' });
 
-test('design review screenshot set', async ({ page, context }) => {
+test('design review screenshot set', async ({ page }) => {
   test.setTimeout(1_500_000);
   fs.mkdirSync(outDir, { recursive: true });
 
@@ -988,6 +989,7 @@ test('design review screenshot set', async ({ page, context }) => {
          AND id NOT IN (SELECT id FROM suppliers WHERE is_active ORDER BY name DESC LIMIT 2)`,
       [supplierIds],
     );
+    let lastSessionId: string | null = null;
     for (let d = 35; d >= 1; d -= 1) {
       const { rows: s } = await pool.query(
         `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, first_submitted_at, counted_by_name, revision)
@@ -996,6 +998,7 @@ test('design review screenshot set', async ({ page, context }) => {
          RETURNING id`,
         [d, ['Ana', 'Jordi', 'Laia'][d % 3]],
       );
+      lastSessionId = s[0].id;
       for (const [i, p] of prods.entries()) {
         const use = Math.max(1, Math.round(p.min / 4)) * (i % 3 === 0 && d <= 7 ? 1.3 : 1);
         // Days since the last restock: every 6 days, the last one 3 days ago.
@@ -1007,6 +1010,29 @@ test('design review screenshot set', async ({ page, context }) => {
           [s[0].id, p.id, qty],
         );
       }
+    }
+    // A supplier with a long name and long Otras condiciones, with one product in rotura, to check
+    // how Pedidos por proveedor wraps at 375px and 1280px.
+    {
+      const { rows: unit } = await pool.query(`SELECT id FROM units ORDER BY (abrev = 'kg') DESC, name LIMIT 1`);
+      const { rows: longSup } = await pool.query(
+        `INSERT INTO suppliers (name, delivery_days, lead_days, cutoff_time, order_method, min_order_eur, min_order)
+         VALUES ('Distribuciones Hortofrutícolas del Penedès i el Garraf', '{2,5}', 2, '11:00', 'email', 150,
+                 '3 bandejas de 2 kg por referencia; los festivos, consultar antes por teléfono')
+         RETURNING id`,
+      );
+      const { rows: longProd } = await pool.query(
+        `INSERT INTO products (name, unit_base_id, min_stock, compulsory_days) VALUES ('Tomate de colgar del Penedès', $1, 10, '{}') RETURNING id`,
+        [unit[0].id],
+      );
+      await pool.query(
+        `INSERT INTO product_suppliers (product_id, supplier_id, conversion_to_base, is_preferred) VALUES ($1, $2, 1, TRUE)`,
+        [longProd[0].id, longSup[0].id],
+      );
+      await pool.query(`INSERT INTO count_lines (session_id, product_id, counted_qty, reviewed) VALUES ($1, $2, 2, TRUE)`, [
+        lastSessionId,
+        longProd[0].id,
+      ]);
     }
     const { rows: admins } = await pool.query(`SELECT id, full_name FROM users WHERE role = 'admin' ORDER BY created_at LIMIT 1`);
     if (supplierIds[1]) {
@@ -1049,7 +1075,7 @@ test('design review screenshot set', async ({ page, context }) => {
       [open[0].id],
     );
     await pool.end();
-    seedInfo.push(`Control de stock and Tendencias: 35 daily counts for ${prods.length} products, delivery days for every supplier but two, one Hecho received and one with nothing risen, an open count from 2 h 10 min ago`);
+    seedInfo.push(`Control de stock and Tendencias: 35 daily counts for ${prods.length} products, delivery days for every supplier but two, one Hecho received and one with nothing risen, an open count from 2 h 10 min ago, and a long-named supplier with long Otras condiciones`);
 
     await page.goto('/admin/control');
     await expect(page.getByRole('heading', { name: 'Control de stock', level: 1 })).toBeVisible({ timeout: 15_000 });
@@ -1059,7 +1085,7 @@ test('design review screenshot set', async ({ page, context }) => {
     await expect(aviso.getByRole('button')).toHaveCount(0);
     await shot(page, '20-control-de-stock', 'arriba', {
       fullPage: false,
-      note: 'Control de stock top: the compact Conteo sin enviar warning, three figure cards in one row, Estado de los productos right under them',
+      note: 'Control de stock top: "Conteo sin enviar. Último conteo: …", three tinted figure cards in one row, Estado de los productos right under them',
     });
 
     const pool2 = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
@@ -1069,17 +1095,24 @@ test('design review screenshot set', async ({ page, context }) => {
     await expect(page.getByTestId('panel-figures')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('aviso-conteo')).toHaveCount(0);
     await shot(page, '20-control-de-stock', 'completo', {
-      note: 'Control de stock: figures, Estado (grouped, colour edge, no status column), Pedidos por proveedor, Recepción',
+      note: 'Control de stock: tinted figures, Estado (tinted rows), Pedidos por proveedor, Calendario de pedidos, Registro de conteos',
     });
-    const recepcion = page.getByTestId('recepcion');
-    await recepcion.scrollIntoViewIfNeeded();
-    await shot(page, '20-control-de-stock', 'recepcion', {
-      clip: recepcion,
-      note: 'Recepción: Entrega, Proveedor, Qué ha pasado; Recibido (green), No ha llegado (red), Sin pedido marcado (accent)',
-    });
-    for (const kind of ['recibido', 'no_ha_llegado', 'sin_pedido']) {
-      if (!(await recepcion.locator(`[data-kind="${kind}"]`).count())) gaps.push(`20-control-de-stock recepcion: no ${kind} row`);
+    const longBlock = page.locator('[data-testid="pedido-proveedor"][data-supplier^="Distribuciones Hortofrutícolas"]');
+    if (await longBlock.isVisible().catch(() => false)) {
+      await longBlock.scrollIntoViewIfNeeded();
+      await shot(page, '20-control-de-stock', 'pedidos-nombre-largo', {
+        clip: longBlock,
+        note: 'Pedidos por proveedor: a long supplier name and long Otras condiciones wrap under, never push the name',
+      });
+    } else {
+      gaps.push('20-control-de-stock pedidos-nombre-largo: the long-named supplier has nothing to order');
     }
+    const calendarioCtl = page.getByTestId('calendario');
+    await calendarioCtl.scrollIntoViewIfNeeded();
+    await shot(page, '20-control-de-stock', 'calendario', {
+      clip: calendarioCtl,
+      note: 'Calendario de pedidos, now in Control de stock, unchanged',
+    });
 
     await page.getByTestId('figure-en_rotura').click();
     await shot(page, '20-control-de-stock', 'filtro-en-rotura', {
@@ -1093,16 +1126,13 @@ test('design review screenshot set', async ({ page, context }) => {
       await firstPending.scrollIntoViewIfNeeded();
       await shot(page, '20-control-de-stock', 'pedidos-por-proveedor', {
         clip: firstPending,
-        note: 'Pedidos por proveedor with an open order: on a phone one row per product (Stock in its colour, mínimo, uso al día; Sugerido in bold on the right), the table from 640px',
+        note: 'Pedidos por proveedor with an open order: name and Último Hecho, the weekday rule and the conditions, Hecho; on a phone one row per product (Sugerido on grey), the grid table with a tinted Stock cell from 640px',
       });
-      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-      await firstPending.getByRole('button', { name: 'Copiar tabla' }).click();
-      copiarListaSample = await page.evaluate(async () => navigator.clipboard.readText()).catch(() => '');
       await firstPending.getByRole('button', { name: 'Hecho' }).click();
       await expect(page.getByTestId('pedido-hecho').first()).toBeVisible({ timeout: 10_000 });
       await shot(page, '20-control-de-stock', 'pedidos-tras-hecho', {
         clip: page.locator('section[aria-labelledby="pedidos-title"]'),
-        note: 'Pedidos por proveedor after Hecho: the supplier collapses to its Hecho line with Deshacer',
+        note: 'Pedidos por proveedor after Hecho: one line, the name, "Marcado hecho por … a las …" and Deshacer',
       });
     } else {
       gaps.push('20-control-de-stock pedidos-tras-hecho: no pending supplier');
@@ -1110,17 +1140,20 @@ test('design review screenshot set', async ({ page, context }) => {
 
     await page.goto('/admin/tendencias');
     await expect(page.getByRole('heading', { name: 'Tendencias', level: 1 })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('calendario')).toBeVisible();
+    const recepcion = page.getByTestId('recepcion');
+    await expect(recepcion).toBeVisible();
     await shot(page, '21-tendencias', 'completo', {
-      note: 'Tendencias: Uso en los últimos 7 días (two bars, Sube or Baja), Calendario de pedidos (grid on laptop, list by day on phone), Registro de conteos',
+      note: 'Tendencias: Uso en los últimos 7 días (two bars, Sube or Baja), Recepción (moved from Control de stock, unchanged)',
     });
-    await shot(page, '21-tendencias', 'arriba', { fullPage: false, note: 'Tendencias top: title, line, Uso en los últimos 7 días' });
-    const calendario = page.getByTestId('calendario');
-    await calendario.scrollIntoViewIfNeeded();
-    await shot(page, '21-tendencias', 'calendario', {
-      clip: calendario,
-      note: 'Calendario de pedidos: Lun to Dom columns, Pedir HH:MM in azulejo-strong, Entrega in green, Reglas (ordering method and minimum in euros; on phone under the pedir lines only), the sin días line',
+    await shot(page, '21-tendencias', 'arriba', { fullPage: false, note: 'Tendencias top: title, Uso en los últimos 7 días' });
+    await recepcion.scrollIntoViewIfNeeded();
+    await shot(page, '21-tendencias', 'recepcion', {
+      clip: recepcion,
+      note: 'Recepción: Entrega, Proveedor, Qué ha pasado; Recibido (green), No ha llegado (red), Sin pedido marcado (accent)',
     });
+    for (const kind of ['recibido', 'no_ha_llegado', 'sin_pedido']) {
+      if (!(await recepcion.locator(`[data-kind="${kind}"]`).count())) gaps.push(`21-tendencias recepcion: no ${kind} row`);
+    }
   }
 
   // ── 22 Dos conteos ──────────────────────────────────────────────────────
@@ -1413,7 +1446,6 @@ test('design review screenshot set', async ({ page, context }) => {
   }
 
   // Write INDEX + zip
-  indexLines.push('', '## Copiar tabla (sample, Panel)', '', '```', copiarListaSample || '(vacío — no se pudo leer el portapapeles)', '```', '');
   indexLines.push('', '## Seed', '');
   for (const n of seedInfo) indexLines.push(`- ${n}`);
   indexLines.push('', '## Gaps / not captured', '');

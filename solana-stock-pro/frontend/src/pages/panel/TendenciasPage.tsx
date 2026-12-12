@@ -1,15 +1,16 @@
 /**
- * Tendencias (`/admin/tendencias`): for planning. Uso en los últimos 7 días, the Calendario de
- * pedidos for the coming week and the Registro de conteos. Data: GET /api/panel.
+ * Tendencias (`/admin/tendencias`): Uso en los últimos 7 días and Recepción (a deduction from
+ * counts). The Calendario de pedidos and the Registro de conteos are in Control de stock.
+ * Data: GET /api/panel.
  */
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { Toast } from '../../components/Toast';
-import { CalendarioSection, RegistroSection, UsoSection } from './PanelSections';
+import { RecepcionSection, UsoSection } from './PanelSections';
 import { usePanel } from './usePanel';
 
 export default function TendenciasPage() {
-  const { panel, err, load, toast, loadingMore, moreRegistro } = usePanel();
+  const { panel, err, load, toast } = usePanel();
 
   return (
     <div className="space-y-6">
@@ -23,8 +24,7 @@ export default function TendenciasPage() {
       {panel ? (
         <>
           <UsoSection rows={panel.tendencias} />
-          <CalendarioSection calendario={panel.calendario} />
-          <RegistroSection registro={panel.registro} loadingMore={loadingMore} onMore={moreRegistro} />
+          <RecepcionSection rows={panel.recepcion} />
         </>
       ) : null}
 

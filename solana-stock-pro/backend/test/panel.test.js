@@ -104,16 +104,19 @@ describe('Panel API', () => {
     expect(before.estado.rows[0]).toMatchObject({ name: 'Tomate panel', minText: '8 kg', maxText: '' });
     expect(before.pedidos.idle).toEqual([]);
     expect(before.pedidos.sinDias).toBe(1);
-    expect(before.pedidos.headline).toBe('1 pendiente, el primero antes del domingo 13 a las 12:00');
+    expect(before.pedidos.headline).toBeUndefined();
     const block = before.pedidos.pending[0];
     expect(block).toMatchObject({
       name: 'Asentador panel',
       deadlineText: 'Pedir antes del domingo 13 a las 12:00. Entrega el lunes 14.',
       howText: 'Pedido por su portal. Pedido mínimo: 62,50 €. Otras condiciones: 60 kg.',
       lastHechoText: null,
+      lastHechoShort: null,
+      ruleText: 'Pedir como muy tarde los domingos y miércoles a las 12:00. Entrega los lunes y jueves.',
+      conditionsText: 'Por portal. Pedido mínimo: 62,50 €. Otras condiciones: 60 kg.',
     });
     expect(block.rows.map((r) => [r.name, r.sugeridoText])).toEqual([['Tomate panel', '5 kg']]);
-    expect(block.copyText).toBe('Producto\tCantidad\tUnidad\nTomate panel\t5\tkg');
+    expect(block.copyText).toBeUndefined();
 
     const hecho = await admin.post(`/api/panel/suppliers/${supplierId}/hecho`).send({ now });
     expect(hecho.status).toBe(201);
@@ -122,7 +125,8 @@ describe('Panel API', () => {
 
     const after = (await admin.get(`/api/panel?now=${now}`)).body.panel;
     expect(after.pedidos.pending).toEqual([]);
-    expect(after.pedidos.done[0].hecho.text).toBe('Hecho por Sergio Prueba a las 23:00. Entrega el lunes 14.');
+    expect(after.pedidos.done[0].hecho.text).toBe('Marcado hecho por Sergio Prueba a las 23:00');
+    expect(after.pedidos.done[0].lastHechoShort).toBe('Último Hecho: Sergio Prueba, jueves 10');
     expect(after.pedidos.done[0].lastHechoText).toBe('Último Hecho: Sergio Prueba, jueves 10 a las 23:00');
 
     // Deshacer is refused once the delivery date has passed, and works before it.
@@ -187,7 +191,7 @@ describe('Panel API', () => {
 
     const none = (await admin.get(`/api/panel?now=${now}`)).body.panel;
     expect(none.warning.text).toBe(
-      'Empezado el viernes 11 a las 17:17 por Administrador. 1 de 1 productos contados. Aún no hay ningún conteo enviado.',
+      'Aún no hay ningún conteo enviado.',
     );
 
     // A count sent jueves 10 at 21:41 Madrid.
@@ -197,7 +201,7 @@ describe('Panel API', () => {
     );
     const withLast = (await admin.get(`/api/panel?now=${now}`)).body.panel;
     expect(withLast.warning.text).toBe(
-      'Empezado el viernes 11 a las 17:17 por Administrador. 1 de 1 productos contados. Último conteo enviado: jueves 10 a las 21:41.',
+      'Último conteo: jueves 10 a las 21:41.',
     );
     expect(withLast.warning.text).not.toContain('Lleva');
   });

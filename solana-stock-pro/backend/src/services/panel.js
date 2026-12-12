@@ -35,13 +35,15 @@ import {
   fmtNum,
   fmtUse,
   formatPurchase,
-  hechoCollapsedLine,
+  conditionsLine,
+  hechoMarkedLine,
+  lastHechoShort,
+  weekdayRuleLine,
   howToOrderLine,
   reglasLine,
   lastHechoLine,
   madridDay,
   madridTime,
-  plural,
   purchaseUnit,
   recepcionLine,
   shortDayLabel,
@@ -223,10 +225,14 @@ export function buildSupplierOrders(data, now) {
       deadlineShort: deadlineShort(next),
       deliveryText: next ? `entrega el ${dayLabel(next.deliveryDate)}` : null,
       howText: howToOrderLine(s),
+      // Control de stock: the header's right side, the weekday rule and the conditions beside it.
+      lastHechoShort: lastHechoShort(lastHecho.get(s.id)),
+      ruleText: weekdayRuleLine(s),
+      conditionsText: conditionsLine(s),
     };
     const active = activeHecho.get(s.id);
     if (active) {
-      done.push({ ...base, hecho: { ...active, text: hechoCollapsedLine(active) }, canUndo: active.deliveryDate >= today });
+      done.push({ ...base, hecho: { ...active, text: hechoMarkedLine(active) }, canUndo: active.deliveryDate >= today });
       continue;
     }
     const rows = [];
@@ -279,11 +285,7 @@ export function buildSupplierOrders(data, now) {
     }
     rows.sort(compareBySeverity);
     if (rows.length) {
-      pending.push({
-        ...base,
-        rows,
-        copyText: ['Producto\tCantidad\tUnidad', ...rows.map((r) => `${r.name}\t${fmtNum(r.packs)}\t${r.unitText}`)].join('\n'),
-      });
+      pending.push({ ...base, rows });
     } else if (!s.deliveryDays.length) {
       // Folded into one line under Próximos pedidos.
       sinDias += 1;
@@ -517,18 +519,13 @@ export async function buildPanel({ now = new Date() } = {}) {
   const open = await openCountInfo();
   const warn = open ? stuckCountWarning({ startedAt: open.started_at }, now, settings) : null;
   const last = data.sessions[data.sessions.length - 1] || null;
-  // "Empezado el jueves 10 a las 17:17 por Administrador. 5 de 71 productos contados.
-  // Último conteo enviado: miércoles 9 a las 21:41." A warning only: no duration line.
+  // "Último conteo: viernes 11 a las 21:41." after the bold "Conteo sin enviar." Nothing else.
   const warning = warn
     ? {
         reason: warn.reason,
-        text:
-          `Empezado el ${dayLabel(madridDay(open.started_at))} a las ${madridTime(open.started_at)}` +
-          `${open.started_by_name ? ` por ${open.started_by_name}` : ''}. ` +
-          `${open.saved} de ${open.total} productos contados. ` +
-          (last
-            ? `Último conteo enviado: ${dayLabel(madridDay(last.sentAt))} a las ${madridTime(last.sentAt)}.`
-            : 'Aún no hay ningún conteo enviado.'),
+        text: last
+          ? `Último conteo: ${dayLabel(madridDay(last.sentAt))} a las ${madridTime(last.sentAt)}.`
+          : 'Aún no hay ningún conteo enviado.',
       }
     : null;
 
@@ -540,8 +537,6 @@ export async function buildPanel({ now = new Date() } = {}) {
   };
   const states = productStates(data, today);
   const orders = buildSupplierOrders(data, now);
-  const pendingCount = orders.pending.length;
-  const first = orders.pending.find((p) => p.deadline);
   const registro = await buildRegistro(now);
 
   return {
@@ -558,9 +553,6 @@ export async function buildPanel({ now = new Date() } = {}) {
         : null,
     },
     pedidos: {
-      headline: pendingCount
-        ? `${plural(pendingCount, 'pendiente', 'pendientes')}${first ? `, el primero antes del ${first.deadlineShort.replace(' antes de las ', ' a las ')}` : ''}`
-        : 'Nada pendiente',
       ...orders,
     },
     recepcion: recepcion(data, today),

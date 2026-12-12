@@ -1,7 +1,7 @@
 /**
- * The three figures of Control de stock, in one row: a card about 64px high with a 6px left
- * edge in its status colour, the label and the number. Each card is a real button
- * (aria-pressed) that filters Estado de los productos.
+ * The three figures of Control de stock, in one row: a card about 64px high, tinted in its status
+ * colour with a 1px border in the same colour (2px when pressed), the label and the number in the
+ * strong status colour. Each card is a real button (aria-pressed) that filters Estado de los productos.
  */
 import type { PanelFigure } from '../../api/client';
 import { STOCK_LEVEL_EDGE_CLASS, STOCK_LEVEL_TEXT_CLASS } from '../../lib/stockLevel';
