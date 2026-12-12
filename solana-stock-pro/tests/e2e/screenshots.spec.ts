@@ -993,6 +993,14 @@ test('design review screenshot set', async ({ page }) => {
       [supplierIds],
     );
     let lastSessionId: string | null = null;
+    // A daily product with a clear Saturday peak (18 a day, 10 on other days), so Uso por día de
+    // la semana shows a highlighted day.
+    const { rows: udUnit } = await pool.query(`SELECT id FROM units ORDER BY (abrev = 'ud') DESC, name LIMIT 1`);
+    const { rows: peakProd } = await pool.query(
+      `INSERT INTO products (name, unit_base_id, min_stock, compulsory_days) VALUES ('Pan de payés', $1, 5, '{1,2,3,4,5,6,7}') RETURNING id`,
+      [udUnit[0].id],
+    );
+    let peakQty = 420;
     for (let d = 35; d >= 1; d -= 1) {
       const { rows: s } = await pool.query(
         `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, first_submitted_at, counted_by_name, revision)
@@ -1002,6 +1010,15 @@ test('design review screenshot set', async ({ page }) => {
         [d, ['Ana', 'Jordi', 'Laia'][d % 3]],
       );
       lastSessionId = s[0].id;
+      if (d < 35) {
+        const dow = new Date(Date.now() - d * 86_400_000).getDay(); // 6 = sábado
+        peakQty -= dow === 6 ? 18 : 10;
+      }
+      await pool.query(`INSERT INTO count_lines (session_id, product_id, counted_qty, reviewed) VALUES ($1, $2, $3, TRUE)`, [
+        s[0].id,
+        peakProd[0].id,
+        peakQty,
+      ]);
       for (const [i, p] of prods.entries()) {
         const use = Math.max(1, Math.round(p.min / 4)) * (i % 3 === 0 && d <= 7 ? 1.3 : 1);
         // Days since the last restock: every 6 days, the last one 3 days ago.
