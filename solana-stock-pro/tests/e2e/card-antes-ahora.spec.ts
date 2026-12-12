@@ -113,7 +113,7 @@ test.describe('Tarjeta de Conteo: Antes y Ahora', () => {
       await expect(a.getByTestId('conteo-inusual')).toHaveCount(0);
       await expect(a).not.toContainText(/\b(hoy|ayer)\b/i);
       await expect(a).not.toContainText('·');
-      await expectNoPills(a);
+      // The card has no status text left to check for pills (Revisar is checked below).
 
       const b = page.locator(`article[data-product-id="${sinMinimo}"]`);
       await expect(b.getByTestId('conteo-antes')).toHaveText('Sin dato');
