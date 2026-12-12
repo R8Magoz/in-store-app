@@ -5,7 +5,7 @@
  * - Rows 44px high, 1px horizontal dividers only, no vertical lines.
  * - Column kinds: `main` (the text column that takes the leftover width), `fit` (short text, as narrow
  *   as its content, left-aligned) and `num` (numbers and statuses: centred, header and value, as narrow
- *   as their content, never stretched). `wrap` lets a centred column wrap (Reglas, Estado on a phone).
+ *   as their content, never stretched). `wrap` lets a centred column wrap (Estado on a phone).
  * - The first column stays put when the table scrolls sideways on a phone.
  * Usage: <Table><thead><tr><Th main>Producto</Th><Th num>Stock</Th></tr></thead><tbody>…<Td num>…</Td></tbody></Table>
  */

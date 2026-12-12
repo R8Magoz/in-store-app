@@ -112,7 +112,7 @@ Every table is the shared `Table` (`frontend/src/components/Table.tsx`; `Th`, `R
 
 - Header: 15px semibold, `table-head-text` #455371 on `table-head-bg` #E9EBF5, a 1px bottom border, so it never matches the cream page or a white card.
 - Rows 44px high; horizontal 1px dividers only, no vertical lines.
-- Column kinds: `main`, the text column that takes the leftover width; `fit`, short text as narrow as its content, left-aligned; `num`, numbers and statuses (Stock, Mínimo, Uso al día, Sugerido, Productos, En rotura, weekday columns, Estado, Reglas), centred in header and value, as narrow as their content and never stretched. `wrap` lets a centred column wrap.
+- Column kinds: `main`, the text column that takes the leftover width; `fit`, short text as narrow as its content, left-aligned; `num`, numbers and statuses (Stock, Mínimo, Uso al día, Sugerido, Productos, En rotura, weekday columns, Estado, Reglas), centred in header and value, as narrow as their content and never stretched. `wrap` lets a centred column wrap (the Estado of a count's detail on a phone).
 - The first column stays put when a table scrolls sideways on a phone. Tints (`panel-tint`, `panel-tint-cell`, `panel-calc`) keep working inside it.
 
 ## Component metrics (solana-auth)

@@ -523,9 +523,7 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                       {d.short}
                     </Th>
                   ))}
-                  <Th num wrap className="min-w-[10rem]">
-                    Reglas
-                  </Th>
+                  <Th num>Reglas</Th>
                 </tr>
               </thead>
               <tbody>
@@ -539,7 +537,7 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                         <CalendarCell entrega={r.cells[d.i].entrega} pedir={r.cells[d.i].pedir} />
                       </Td>
                     ))}
-                    <Td num wrap className="min-w-[10rem]" data-testid="calendario-reglas">
+                    <Td num data-testid="calendario-reglas">
                       {r.reglas}
                     </Td>
                   </tr>
