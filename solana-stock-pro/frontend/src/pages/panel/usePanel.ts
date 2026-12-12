@@ -3,7 +3,7 @@
  * load, Hecho, Deshacer, Copiar tabla and "Ver más" in Registro, with one toast.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { panelApi, userFacingApiError, type Panel, type PanelPendingSupplier } from '../../api/client';
+import { panelApi, userFacingApiError, type Panel } from '../../api/client';
 
 export type PanelToast = { tone: 'success' | 'error'; text: string } | null;
 
@@ -54,15 +54,6 @@ export function usePanel() {
     }
   }
 
-  async function copy(s: PanelPendingSupplier) {
-    try {
-      await navigator.clipboard.writeText(s.copyText);
-      setToast({ tone: 'success', text: `Tabla de ${s.name} copiada` });
-    } catch {
-      setToast({ tone: 'error', text: 'No se pudo copiar la tabla' });
-    }
-  }
-
   async function moreRegistro() {
     if (!panel?.registro.nextBefore) return;
     setLoadingMore(true);
@@ -79,5 +70,5 @@ export function usePanel() {
     }
   }
 
-  return { panel, err, load, busyId, toast, loadingMore, hecho, deshacer, copy, moreRegistro };
+  return { panel, err, load, busyId, toast, loadingMore, hecho, deshacer, moreRegistro };
 }

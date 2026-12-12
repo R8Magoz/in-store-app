@@ -83,6 +83,54 @@ export function lastHechoLine(h, { email = false } = {}) {
     : `Último Hecho: ${h.doneByName}, ${day} a las ${madridTime(h.doneAt)}`;
 }
 
+/** Control de stock, supplier header: "Último Hecho: Marc, lunes 7" (no time). */
+export function lastHechoShort(h) {
+  if (!h) return null;
+  return `Último Hecho: ${h.doneByName}, ${dayLabel(madridDay(h.doneAt))}`;
+}
+
+/** Control de stock, after Hecho: "Marcado hecho por Marc a las 22:34". */
+export function hechoMarkedLine(h) {
+  return `Marcado hecho por ${h.doneByName} a las ${madridTime(h.doneAt)}`;
+}
+
+function joinY(items) {
+  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
+}
+
+/**
+ * The ordering rule by weekday, from Días de reparto, Antelación and Hora límite:
+ * "Pedir como muy tarde los domingos a las 11:00. Entrega los martes." Order days follow the
+ * delivery days' order; every day reads "Pedir como muy tarde el día antes a las 12:00. Entrega todos
+ * los días." Null without Días de reparto.
+ */
+export function weekdayRuleLine(supplier) {
+  const days = [...new Set((supplier?.deliveryDays || []).map(Number))].filter((d) => d >= 1 && d <= 7).sort((a, b) => a - b);
+  if (!days.length) return null;
+  const lead = Number(supplier.leadDays ?? 1) || 0;
+  const cutoff = String(supplier.cutoffTime || '12:00').slice(0, 5);
+  if (days.length === 7) {
+    const when = lead === 0 ? 'el mismo día' : lead === 1 ? 'el día antes' : `${lead} días antes`;
+    return `Pedir como muy tarde ${when} a las ${cutoff}. Entrega todos los días.`;
+  }
+  const orderDays = [];
+  for (const d of days) {
+    const o = ((((d - 1 - lead) % 7) + 7) % 7) + 1;
+    if (!orderDays.includes(o)) orderDays.push(o);
+  }
+  return `Pedir como muy tarde los ${joinY(orderDays.map((d) => WEEKDAY_PLURAL[d]))} a las ${cutoff}. Entrega los ${joinY(days.map((d) => WEEKDAY_PLURAL[d]))}.`;
+}
+
+/** Control de stock, beside the rule: "Por email. Pedido mínimo: 150 €. Otras condiciones: 3 bandejas." */
+export function conditionsLine(supplier) {
+  const method = { portal: 'Por portal.', email: 'Por email.', telefono: 'Por teléfono.', whatsapp: 'Por WhatsApp.' }[supplier?.orderMethod];
+  const parts = [];
+  if (method) parts.push(method);
+  if (supplier?.minOrderEur != null) parts.push(`Pedido mínimo: ${eurText(supplier.minOrderEur)}.`);
+  if (supplier?.minOrder) parts.push(`Otras condiciones: ${supplier.minOrder}.`);
+  return parts.length ? parts.join(' ') : null;
+}
+
 /** "Hecho por Sergio a las 9:12. Entrega el viernes 11." */
 export function hechoCollapsedLine(h) {
   const t = madridTime(h.doneAt).replace(/^0(\d)/, '$1');

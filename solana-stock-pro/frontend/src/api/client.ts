@@ -604,12 +604,18 @@ export type PanelSupplierBase = {
   supplierId: string;
   name: string;
   lastHechoText: string | null;
+  /** Control de stock header, right: "Último Hecho: Marc, lunes 7". */
+  lastHechoShort: string | null;
   deadline: string | null;
   deadlineText: string | null;
   howText: string | null;
+  /** "Pedir como muy tarde los domingos a las 11:00. Entrega los martes." (null without Días de reparto) */
+  ruleText: string | null;
+  /** "Por email. Pedido mínimo: 150 €. Otras condiciones: 3 bandejas." */
+  conditionsText: string | null;
 };
 
-export type PanelPendingSupplier = PanelSupplierBase & { rows: PanelOrderRow[]; copyText: string };
+export type PanelPendingSupplier = PanelSupplierBase & { rows: PanelOrderRow[] };
 export type PanelDoneSupplier = PanelSupplierBase & { hecho: PanelHecho; canUndo: boolean };
 export type PanelIdleSupplier = PanelSupplierBase & { whenText: string };
 
@@ -657,7 +663,6 @@ export type Panel = {
   figures: PanelFigure[];
   estado: { rows: PanelEstadoRow[]; correctCount: number; footText: string | null };
   pedidos: {
-    headline: string;
     pending: PanelPendingSupplier[];
     done: PanelDoneSupplier[];
     /** Suppliers with products, Días de reparto and nothing to order. */

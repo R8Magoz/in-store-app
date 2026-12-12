@@ -75,14 +75,19 @@ test.describe('Control de stock and Tendencias', () => {
     const estado = page.getByRole('heading', { name: 'Estado de los productos' });
     await expect(estado).toBeVisible();
     expect((await estado.boundingBox())!.y).toBeLessThan(800);
-    await expect(page.getByRole('heading', { name: 'Recepción' })).toBeAttached();
+    // Order: Estado, Pedidos por proveedor, Calendario de pedidos, Registro de conteos (no Recepción).
+    const order = await page.locator('main h2').allInnerTexts();
+    expect(order.filter((t) => ['Estado de los productos', 'Pedidos por proveedor', 'Calendario de pedidos', 'Registro de conteos', 'Recepción'].includes(t))).toEqual([
+      'Estado de los productos', 'Pedidos por proveedor', 'Calendario de pedidos', 'Registro de conteos',
+    ]);
 
     await nav.getByRole('link', { name: 'Tendencias' }).click();
     await expect(page).toHaveURL(/\/admin\/tendencias$/);
     await expect(page.getByRole('heading', { name: 'Tendencias', level: 1 })).toBeVisible();
-    for (const name of ['Uso en los últimos 7 días', 'Calendario de pedidos', 'Registro de conteos']) {
+    for (const name of ['Uso en los últimos 7 días', 'Recepción']) {
       await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
     }
+    await expect(page.getByRole('heading', { name: 'Calendario de pedidos' })).toHaveCount(0);
 
     for (const old of ['/admin/panel', '/panel']) {
       await page.goto(old);
@@ -97,7 +102,7 @@ test.describe('Control de stock and Tendencias', () => {
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByRole('heading', { name: path.endsWith('control') ? 'Recepción' : 'Registro de conteos' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: path.endsWith('control') ? 'Registro de conteos' : 'Recepción' })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} at 375px`).toBeLessThanOrEqual(375);
     }
   });
@@ -130,7 +135,7 @@ test.describe('Control de stock and Tendencias', () => {
     }
     await login(page);
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/admin/tendencias');
+    await page.goto('/admin/control');
     const cal = page.getByTestId('calendario');
     await expect(cal).toBeVisible({ timeout: 20_000 });
     await expect(cal).not.toContainText('Semana del');
@@ -171,11 +176,24 @@ test.describe('Control de stock and Tendencias', () => {
     const block = page.locator(`[data-testid="pedido-proveedor"][data-supplier="${supplierName}"]`);
     await expect(block).toBeVisible({ timeout: 20_000 });
     await expect(block.getByTestId('pedido-row').filter({ hasText: productName })).toContainText('5 kg');
+    // The weekday rule, no Copiar tabla; the Stock cell tinted, Sugerido regular on light grey.
+    await expect(block.getByTestId('pedido-regla')).toHaveText('Pedir como muy tarde el día antes a las 12:00. Entrega todos los días.');
+    await expect(block.getByRole('button', { name: 'Copiar tabla' })).toHaveCount(0);
+    const row0 = block.getByTestId('pedido-row').filter({ hasText: productName });
+    expect(await row0.getByTestId('pedido-stock').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(251, 228, 225)');
+    const sug = await row0.getByTestId('pedido-sugerido').evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, w: getComputedStyle(el).fontWeight }));
+    expect(sug).toEqual({ bg: 'rgb(237, 234, 226)', w: '400' });
 
     // The En rotura card filters Estado de los productos, and pressing it again clears the filter.
     const card = page.getByTestId('figure-en_rotura');
+    // Tinted card with a 1px border in the status colour.
+    expect(await card.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).borderTopColor, getComputedStyle(el).borderTopWidth])).toEqual([
+      'rgb(251, 228, 225)', 'rgb(180, 35, 24)', '1px',
+    ]);
     await card.click();
     await expect(card).toHaveAttribute('aria-pressed', 'true');
+    // Estado rows are tinted in their status colour.
+    expect(await page.getByTestId('estado-row').first().locator('th').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(251, 228, 225)');
     const statuses = await page.getByTestId('estado-row').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-status')));
     expect(statuses.length).toBeGreaterThan(0);
     expect(new Set(statuses)).toEqual(new Set(['en_rotura']));
@@ -184,7 +202,8 @@ test.describe('Control de stock and Tendencias', () => {
 
     await block.getByRole('button', { name: 'Hecho' }).click();
     const done = page.locator(`[data-testid="pedido-hecho"][data-supplier="${supplierName}"]`);
-    await expect(done).toContainText(/Hecho por .+ a las \d{1,2}:\d{2}\. Entrega el /);
+    await expect(done.locator('p')).toHaveText(/^Marcado hecho por .+ a las \d{2}:\d{2}$/);
+    await expect(done).not.toContainText('Entrega');
     await expect(block).toHaveCount(0);
     await expect(page.getByTestId('pedido-row').filter({ hasText: productName })).toHaveCount(0);
 

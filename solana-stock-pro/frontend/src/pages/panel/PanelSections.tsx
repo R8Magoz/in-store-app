@@ -1,7 +1,7 @@
 /**
  * Sections of the two Admin pages. Control de stock: Estado de los productos, Pedidos por
- * proveedor, Recepción. Tendencias: Uso en los últimos 7 días, Calendario de pedidos, Registro de
- * conteos. Tables scroll sideways on phones with the first column frozen (.panel-table), long
+ * proveedor, Calendario de pedidos, Registro de conteos. Tendencias: Uso en los últimos 7 días,
+ * Recepción. Tables scroll sideways on phones with the first column frozen (.panel-table), long
  * lists end with "Ver más" or "Ver todos", and every section has a one-sentence empty state.
  */
 import { Fragment, useState, type ReactNode } from 'react';
@@ -124,14 +124,14 @@ export function EstadoSection({
               <tbody>
                 {groups.map((g) => (
                   <Fragment key={g.status}>
-                    {/* The label keeps the meaning when the colour edge can't be seen. */}
-                    <tr className={`estado-group panel-edge ${STOCK_LEVEL_EDGE_CLASS[g.status]}`} data-testid="estado-group" data-status={g.status}>
+                    {/* The label keeps the meaning when the tint can't be seen. */}
+                    <tr className="estado-group" data-testid="estado-group" data-status={g.status}>
                       <th scope="colgroup" colSpan={5} className={`text-sm font-semibold ${STOCK_LEVEL_TEXT_CLASS[g.status]}`}>
                         {STOCK_LEVEL_LABEL[g.status]}, {g.rows.length}
                       </th>
                     </tr>
                     {g.rows.map((r) => (
-                      <tr key={r.productId} className={`panel-edge ${STOCK_LEVEL_EDGE_CLASS[r.status]}`} data-testid="estado-row" data-status={r.status}>
+                      <tr key={r.productId} className={`panel-tint ${STOCK_LEVEL_EDGE_CLASS[r.status]}`} data-testid="estado-row" data-status={r.status}>
                         <th scope="row" className="font-semibold text-text sm:min-w-[9rem]">
                           {r.name}
                           {r.inusual ? (
@@ -164,42 +164,42 @@ export function EstadoSection({
 
 /* ------------------------------------------------------------------ Pedidos */
 
-function PendingBlock({
-  s,
-  busy,
-  onHecho,
-  onCopy,
-}: {
-  s: PanelPendingSupplier;
-  busy: boolean;
-  onHecho: () => void;
-  onCopy: () => void;
-}) {
+function PendingBlock({ s, busy, onHecho }: { s: PanelPendingSupplier; busy: boolean; onHecho: () => void }) {
   return (
-    <article className="card space-y-3" data-testid="pedido-proveedor" data-supplier={s.name}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-0.5">
-          <h3 className="text-lg font-semibold text-text">
-            {supplierDisplay(s.name)}
-            {s.lastHechoText ? (
-              // Its own line, free to wrap, so a long one never widens the page on a phone.
-              <span className="block text-sm font-semibold text-flag">{s.lastHechoText}</span>
+    <article className="card space-y-2 py-3 sm:py-3" data-testid="pedido-proveedor" data-supplier={s.name}>
+      {/* Line 1: the name, and "Último Hecho" small and muted on the right. Line 2: the weekday rule,
+          and the conditions small on the right. Long text wraps under, never pushes the name. */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <h3 className="min-w-0 break-words text-lg font-semibold text-text">{supplierDisplay(s.name)}</h3>
+            {s.lastHechoShort ? (
+              <span className="text-sm text-text-muted" data-testid="pedido-ultimo-hecho">
+                {s.lastHechoShort}
+              </span>
             ) : null}
-          </h3>
-          {s.deadlineText ? <p className="text-base font-semibold text-text">{s.deadlineText}</p> : null}
-          {s.howText ? <p className="text-sm text-text-muted">{s.howText}</p> : null}
+          </div>
+          {s.ruleText || s.conditionsText ? (
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              {s.ruleText ? (
+                <p className="min-w-0 text-base text-text" data-testid="pedido-regla">
+                  {s.ruleText}
+                </p>
+              ) : null}
+              {s.conditionsText ? (
+                <p className="min-w-0 break-words text-sm text-text-muted" data-testid="pedido-condiciones">
+                  {s.conditionsText}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
-        <div className="flex gap-2 shrink-0">
-          <Button variant="secondary" onClick={onCopy}>
-            Copiar tabla
-          </Button>
-          <Button onClick={onHecho} loading={busy}>
-            Hecho
-          </Button>
-        </div>
+        <Button onClick={onHecho} loading={busy} className="self-start">
+          Hecho
+        </Button>
       </div>
       {/* Phone: one row each, no sideways scroll. The name, then "Stock 5 ud, mínimo 10 ud, uso 3 ud
-          al día" (Stock in its status colour), and Sugerido in bold on the right. */}
+          al día" (Stock in its status colour), and Sugerido on light grey on the right. */}
       <ul className="divide-y divide-border-light rounded-[var(--radius-card)] border border-border-light sm:hidden" data-testid="pedido-movil">
         {s.rows.map((r) => (
           <li key={r.productId} className="flex items-start justify-between gap-3 px-3 py-2" data-testid="pedido-movil-row">
@@ -213,14 +213,17 @@ function PendingBlock({
               {r.countedOn ? <p className="text-sm text-text-muted">{r.countedOn}</p> : null}
             </div>
             {/* A long Sugerido ("25 Tarrinas de 500 g") wraps in its own column instead of squeezing the name. */}
-            <span className="max-w-[45%] text-right text-base font-bold text-text" data-testid="pedido-movil-sugerido">
+            <span
+              className="max-w-[45%] rounded-[var(--radius-control)] bg-surface-warm px-2 py-1 text-right text-base text-text"
+              data-testid="pedido-movil-sugerido"
+            >
               {keepQtyTogether(r.sugeridoText)}
             </span>
           </li>
         ))}
       </ul>
       <div className="panel-table-wrap hidden sm:block">
-        <table className="panel-table">
+        <table className="panel-table panel-table--grid">
           <thead>
             <tr>
               <th scope="col">Producto</th>
@@ -245,10 +248,17 @@ function PendingBlock({
                   {r.name}
                   {r.countedOn ? <span className="block text-sm text-text-muted">{r.countedOn}</span> : null}
                 </th>
-                <td className={`num font-semibold ${STOCK_LEVEL_TEXT_CLASS[r.status]}`}>{r.stockText}</td>
+                <td
+                  className={`num panel-tint-cell font-semibold ${STOCK_LEVEL_EDGE_CLASS[r.status]} ${STOCK_LEVEL_TEXT_CLASS[r.status]}`}
+                  data-testid="pedido-stock"
+                >
+                  {r.stockText}
+                </td>
                 <td className="num text-text">{r.minText}</td>
                 <td className="num text-text">{r.usePerDayText ?? ''}</td>
-                <td className="num font-bold text-text">{r.sugeridoText}</td>
+                <td className="num panel-calc text-text" data-testid="pedido-sugerido">
+                  {r.sugeridoText}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -259,12 +269,11 @@ function PendingBlock({
 }
 
 function DoneBlock({ s, busy, onUndo }: { s: PanelDoneSupplier; busy: boolean; onUndo: () => void }) {
+  // One line: the name on the left; "Marcado hecho por Marc a las 22:34" and Deshacer on the right.
   return (
-    <article className="card flex flex-wrap items-center justify-between gap-3" data-testid="pedido-hecho" data-supplier={s.name}>
-      <div className="min-w-0">
-        <h3 className="text-lg font-semibold text-text">{supplierDisplay(s.name)}</h3>
-        <p className="text-base font-semibold text-approved-text">{s.hecho.text}</p>
-      </div>
+    <article className="card flex flex-wrap items-center gap-x-4 gap-y-1 py-2 sm:py-2" data-testid="pedido-hecho" data-supplier={s.name}>
+      <h3 className="min-w-0 flex-1 break-words text-lg font-semibold text-text">{supplierDisplay(s.name)}</h3>
+      <p className="text-base text-approved-text">{s.hecho.text}</p>
       {s.canUndo ? (
         <Button variant="secondary" onClick={onUndo} loading={busy}>
           Deshacer
@@ -294,26 +303,23 @@ export function PedidosSection({
   busyId,
   onHecho,
   onUndo,
-  onCopy,
 }: {
   pedidos: Panel['pedidos'];
   busyId: string | null;
   onHecho: (supplierId: string) => void;
   onUndo: (hechoId: string) => void;
-  onCopy: (s: PanelPendingSupplier) => void;
 }) {
   const nothing = !pedidos.pending.length && !pedidos.done.length;
   return (
     <section className="space-y-3" aria-labelledby="pedidos-title">
-      <SectionHeading id="pedidos-title" title="Pedidos por proveedor" aside={pedidos.headline} />
-      {nothing ? <EmptyLine>Nada que pedir ahora. El Calendario de pedidos está en Tendencias.</EmptyLine> : null}
+      <SectionHeading id="pedidos-title" title="Pedidos por proveedor" />
+      {nothing ? <EmptyLine>Nada que pedir ahora.</EmptyLine> : null}
       {pedidos.pending.map((s) => (
         <PendingBlock
           key={s.supplierId}
           s={s}
           busy={busyId === s.supplierId}
           onHecho={() => onHecho(s.supplierId)}
-          onCopy={() => onCopy(s)}
         />
       ))}
       {pedidos.done.map((s) => (

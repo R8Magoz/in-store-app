@@ -45,6 +45,8 @@ Three statuses, the same words and colours on every screen (`frontend/src/lib/st
 | Por encima del máximo | above the maximum, only when one is set | `status-maximo` #C2410C |
 | Correcto | none of the above, with a minimum or a maximum set | `status-ok` #2F6B3F (6.37:1 on white, 5.68:1 on harina) |
 
+In Control de stock the figure cards, the Estado rows and the Stock cell in Pedidos por proveedor use a soft tint of the status colour (`tint-rotura` #FBE4E1, `tint-casi` #FBF5DC, `tint-maximo` #FDEEE6; Correcto stays white) and keep their text; figure cards add a 1px border in the status colour (2px when pressed). No left colour edges.
+
 No minimum: the first two never apply. No maximum: the third never applies. "Valor inusual" is a flag, not a status, in the accent colour `flag` #4E5596.
 
 On the Conteo card there is no status text: the bar under the controls is full width, its fill is the value in the field (which starts at Antes) in the status colour and moves as the value changes. Ticks mark "Mín. 8" and "Máx. 25"; without a maximum the scale goes to 1,5 × the minimum and there is no Máx. tick; with neither, there is no bar. Tick labels never wrap. The only text under the bar is the "Valor inusual" flag: below the minimum, above the maximum, or more than 3 times up or down from Antes (`cardValorInusual` in `frontend/src/lib/stockBar.ts`).
@@ -104,4 +106,4 @@ These apply to every UI string, API error message, email, export file content an
 
 ## Shell
 
-Tabs in the header's segmented control, for every account: **Conteo**, **Historial** and **Admin**. Everyone lands on Conteo. Admin opens Control de stock (its first menu item); the Tienda account first gives an admin email and password (Modo encargado). Office destinations (Control de stock, Tendencias, Productos, Unidades y familias, Empleados, Proveedores, Usuarios, Email diario, Exportar a Excel, Contraseña) are in the Admin menu. The suggested order is in Control de stock; use trends and the Calendario de pedidos are in Tendencias. Recetas is no longer in the app. There is no clock-in.
+Tabs in the header's segmented control, for every account: **Conteo**, **Historial** and **Admin**. Everyone lands on Conteo. Admin opens Control de stock (its first menu item); the Tienda account first gives an admin email and password (Modo encargado). Office destinations (Control de stock, Tendencias, Productos, Unidades y familias, Empleados, Proveedores, Usuarios, Email diario, Exportar a Excel, Contraseña) are in the Admin menu. The suggested order, the Calendario de pedidos and the Registro de conteos are in Control de stock; use trends and Recepción are in Tendencias. Recetas is no longer in the app. There is no clock-in.

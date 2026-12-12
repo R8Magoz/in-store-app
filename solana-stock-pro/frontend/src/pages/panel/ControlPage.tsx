@@ -1,7 +1,7 @@
 /**
  * Control de stock: the Admin landing page (`/admin/control`). Top to bottom: the "Conteo sin
  * enviar" warning, three figure cards that filter Estado de los productos, Estado, Pedidos
- * por proveedor and Recepción. Data: GET /api/panel (shared with Tendencias).
+ * por proveedor, the Calendario de pedidos and the Registro de conteos. Data: GET /api/panel (shared with Tendencias).
  */
 import { useState } from 'react';
 import type { PanelFigure } from '../../api/client';
@@ -9,11 +9,11 @@ import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { Toast } from '../../components/Toast';
 import { FigureCards } from './FigureCards';
-import { EstadoSection, PedidosSection, RecepcionSection } from './PanelSections';
+import { CalendarioSection, EstadoSection, PedidosSection, RegistroSection } from './PanelSections';
 import { usePanel } from './usePanel';
 
 export default function ControlPage() {
-  const { panel, err, load, busyId, toast, hecho, deshacer, copy } = usePanel();
+  const { panel, err, load, busyId, toast, loadingMore, hecho, deshacer, moreRegistro } = usePanel();
   const [filter, setFilter] = useState<PanelFigure['status'] | null>(null);
 
   return (
@@ -26,7 +26,7 @@ export default function ControlPage() {
           className="rounded-[var(--radius-card)] border border-aviso-border bg-aviso-bg px-4 py-2"
           data-testid="aviso-conteo"
         >
-          {/* A warning only: a manager asks someone to finish the count. */}
+          {/* "Conteo sin enviar. Último conteo: viernes 11 a las 21:41." Nothing else. */}
           <p className="text-base text-text">
             <span className="font-semibold text-aviso-text">Conteo sin enviar.</span> {panel.warning.text}
           </p>
@@ -45,8 +45,9 @@ export default function ControlPage() {
           />
           <EstadoSection estado={panel.estado} filter={filter} />
           <div className="space-y-6 pt-2">
-            <PedidosSection pedidos={panel.pedidos} busyId={busyId} onHecho={hecho} onUndo={deshacer} onCopy={copy} />
-            <RecepcionSection rows={panel.recepcion} />
+            <PedidosSection pedidos={panel.pedidos} busyId={busyId} onHecho={hecho} onUndo={deshacer} />
+            <CalendarioSection calendario={panel.calendario} />
+            <RegistroSection registro={panel.registro} loadingMore={loadingMore} onMore={moreRegistro} />
           </div>
         </>
       ) : null}
