@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import type { Supplier } from '../../api/client';
+import { eurInput, isEurInput } from '../../lib/euros';
 import { supplierDisplay } from '../../lib/supplierName';
 import { catalogueApi, userFacingApiError} from '../../api/client';
 import { Button } from '../../components/Button';
@@ -24,6 +25,7 @@ type Draft = {
   orderMethod: '' | 'portal' | 'email' | 'telefono' | 'whatsapp';
   orderContact: string;
   minOrder: string;
+  minOrderEur: string;
 };
 
 const emptyDraft = (): Draft => ({
@@ -41,6 +43,7 @@ const emptyDraft = (): Draft => ({
   orderMethod: '',
   orderContact: '',
   minOrder: '',
+  minOrderEur: '',
 });
 
 function draftFromSupplier(s: Supplier): Draft {
@@ -62,6 +65,7 @@ function draftFromSupplier(s: Supplier): Draft {
     orderMethod: s.orderMethod || '',
     orderContact: s.orderContact || '',
     minOrder: s.minOrder || '',
+    minOrderEur: eurInput(s.minOrderEur),
   };
 }
 
@@ -149,6 +153,10 @@ export default function DirectorioPage() {
       setErr('El nombre del proveedor es obligatorio');
       return;
     }
+    if (!isEurInput(draft.minOrderEur)) {
+      setErr('El pedido mínimo tiene que ser un importe en euros, como 150 o 62,50');
+      return;
+    }
     const phone = draft.phone.trim() || null;
     const whatsapp = draft.whatsappSameAsPhone
       ? phone
@@ -167,6 +175,7 @@ export default function DirectorioPage() {
       orderMethod: draft.orderMethod || null,
       orderContact: draft.orderContact.trim() || null,
       minOrder: draft.minOrder.trim() || null,
+      minOrderEur: draft.minOrderEur.trim() || null,
     };
     setBusy(true);
     setErr('');
@@ -372,8 +381,17 @@ export default function DirectorioPage() {
             />
           ) : null}
           <Field
+            id="prov-minimo-eur"
+            label="Pedido mínimo (€)"
+            hint="Con coma para los decimales, por ejemplo 150 o 62,50."
+            inputMode="decimal"
+            value={draft.minOrderEur}
+            error={isEurInput(draft.minOrderEur) ? undefined : 'Escribe un importe en euros, como 150 o 62,50'}
+            onChange={(e) => setDraft({ ...draft, minOrderEur: e.target.value })}
+          />
+          <Field
             id="prov-minimo"
-            label="Pedido mínimo"
+            label="Otras condiciones"
             hint="Se muestra tal cual, por ejemplo 60 kg u 8 cajas."
             value={draft.minOrder}
             onChange={(e) => setDraft({ ...draft, minOrder: e.target.value })}

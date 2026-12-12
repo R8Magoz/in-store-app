@@ -841,10 +841,11 @@ test('design review screenshot set', async ({ page, context }) => {
     await pedidos.getByRole('button', { name: 'lunes' }).click();
     await pedidos.getByRole('button', { name: 'jueves' }).click();
     await page.locator('#prov-como').selectOption('portal');
+    await page.locator('#prov-minimo-eur').fill('62,50');
     await page.locator('#prov-minimo').fill('60 kg');
     await shot(page, '10-ajustes-proveedores', 'pedidos-campos', {
       clip: pedidos,
-      note: 'Proveedor: Días de reparto, Antelación, Hora límite, Cómo se pide, Pedido mínimo (all optional)',
+      note: 'Proveedor: Días de reparto, Antelación, Hora límite, Cómo se pide, Pedido mínimo (€), Otras condiciones (all optional)',
     });
   }
 
@@ -1118,7 +1119,7 @@ test('design review screenshot set', async ({ page, context }) => {
     await calendario.scrollIntoViewIfNeeded();
     await shot(page, '21-tendencias', 'calendario', {
       clip: calendario,
-      note: 'Calendario de pedidos: Pedir HH:MM in azulejo-strong, Entrega in green, Cómo se pide, the sin días line',
+      note: 'Calendario de pedidos: Lun to Dom columns, Pedir HH:MM in azulejo-strong, Entrega in green, Reglas (ordering method and minimum in euros; on phone under the pedir lines only), the sin días line',
     });
   }
 

@@ -714,6 +714,13 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Header date: left out on very narrow phones so the tabs never wrap or leave the screen. */
+  @media (max-width: 359px) {
+    .header-clock {
+      display: none;
+    }
+  }
+
   /* Status colour for the 6px edge of a figure card and the 4px edge of an Estado row. */
   .panel-edge--en_rotura {
     --edge: var(--color-status-rotura);

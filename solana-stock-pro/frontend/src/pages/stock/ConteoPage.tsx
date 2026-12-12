@@ -23,7 +23,7 @@ import {
   readOfflineSnapshot,
   saveOfflineSnapshot,
 } from './conteoOfflineQueue';
-import { diaSemana, fechaCorta, fechaOperativa, isPreviousMadridDay, madridDayKey } from '../../lib/fechaOperativa';
+import { diaSemana, fechaCorta, isPreviousMadridDay, madridDayKey } from '../../lib/fechaOperativa';
 import {
   correctionText,
   fmtQty,
@@ -596,7 +596,6 @@ export default function ConteoPage() {
       <div className="space-y-4">
         <div>
           <h1 className="text-2xl text-text">Conteo del día</h1>
-          <p className="text-base text-text">{fechaOperativa(todayIso)}</p>
         </div>
         <section className="card space-y-4" aria-labelledby="conteo-sin-enviar">
           <h2 id="conteo-sin-enviar" className="text-xl text-text">
@@ -878,9 +877,8 @@ export default function ConteoPage() {
               ? `Conteo de ${TURNO_NAME[session.turno]}`
               : 'Conteo del día'}
         </h1>
-        <p className="text-base text-text">
-          {isOldSession ? `Sin enviar, hoy es ${fechaCorta(todayIso)}` : fechaOperativa(todayIso)}
-        </p>
+        {/* Today's date is in the header; an old open count still says it is not today's. */}
+        {isOldSession ? <p className="text-base text-text">{`Sin enviar, hoy es ${fechaCorta(todayIso)}`}</p> : null}
       </div>
 
       {showClosedBanner && (

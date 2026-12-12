@@ -264,7 +264,10 @@ export type Supplier = {
   cutoffTime?: string;
   orderMethod?: 'portal' | 'email' | 'telefono' | 'whatsapp' | null;
   orderContact?: string | null;
+  /** "Otras condiciones" (free text, e.g. "60 kg"). */
   minOrder?: string | null;
+  /** "Pedido mínimo (€)": the supplier's minimum order in euros (an order condition, not a price). */
+  minOrderEur?: number | null;
 };
 
 /** Per-supplier ordering settings (Ajustes, Proveedores), all optional. */
@@ -275,6 +278,8 @@ export type SupplierOrderSettings = {
   orderMethod?: 'portal' | 'email' | 'telefono' | 'whatsapp' | null;
   orderContact?: string | null;
   minOrder?: string | null;
+  /** "150" or "62,50" as typed; the API parses it. */
+  minOrderEur?: string | number | null;
 };
 
 export type ProductSupplierLink = {
@@ -635,9 +640,10 @@ export type PanelTrendRow = {
 export type PanelCalendarCell = { day: string; entrega: boolean; pedir: string | null };
 
 export type PanelCalendario = {
-  weekText: string;
+  /** By weekday: short "Lun" … "Dom", long "Lunes" … "Domingo" (no dates). */
   days: { day: string; short: string; long: string }[];
-  rows: { supplierId: string; name: string; howText: string; cells: PanelCalendarCell[] }[];
+  /** Reglas: "WhatsApp, mínimo 150 €", or "Sin reglas". */
+  rows: { supplierId: string; name: string; reglas: string; cells: PanelCalendarCell[] }[];
   sinDias: number;
 };
 

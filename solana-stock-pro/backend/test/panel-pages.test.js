@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calendarWeekStart, orderCalendar } from '../src/services/panelRules.js';
-import { recepcionLine, weekRangeText, weekdayShort } from '../src/services/panelText.js';
+import { recepcionLine, weekdayLong, weekdayShort } from '../src/services/panelText.js';
 
 // 2026-12-08 11:00 Madrid is a martes; 2026-12-07 is a lunes.
 const marcadoMartes = { doneByName: 'Marc', doneAt: '2026-12-08T10:00:00Z', deliveryDate: '2026-12-09' };
@@ -70,9 +70,9 @@ describe('Calendario de pedidos', () => {
     expect(b.cells[3].entrega).toBe(true);
   });
 
-  it('labels the week and the days', () => {
-    expect(weekRangeText('2026-12-14', '2026-12-20')).toBe('Semana del 14 al 20 de diciembre');
-    expect(weekRangeText('2026-12-28', '2027-01-03')).toBe('Semana del 28 de diciembre al 3 de enero');
-    expect(weekdayShort('2026-12-16')).toBe('Mié 16');
+  it('labels the days by weekday, with no dates', () => {
+    expect(weekdayShort('2026-12-16')).toBe('Mié');
+    expect(weekdayShort('2026-12-19')).toBe('Sáb');
+    expect(weekdayLong('2026-12-14')).toBe('Lunes');
   });
 });

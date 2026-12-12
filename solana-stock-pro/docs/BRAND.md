@@ -86,6 +86,7 @@ These apply to every UI string, API error message, email, export file content an
 - One header for every page (`AppHeader`), in the same inner container as the page content (`max-w-*` and `px-4`). The logo's left edge lines up with the page title (Conteo, Historial) or the Admin menu.
 - Logo 36px tall on tablet and desktop, 32px below 640px, aspect ratio kept, no padding around the image (`SolanaLogo variant="header"`).
 - Logo and the segmented control **Conteo | Historial | Admin** sit on one line, vertically centred. No gear.
+- Next to the logo, the current day and time in Madrid, updated every minute, 14px muted: "Viernes 11 dic, 22:48". Below 640px it is 12px and shows only "Vie 11 dic"; below 360px it is hidden so the tabs never wrap. Page titles have no date line under them.
 - Active tab: Conteo and Historial are azulejo-strong with white text. **Admin is sol** (`--color-sol`) with dark text and a slightly darker sol border (`--color-sol-border`), so Admin mode is obvious.
 - Admin: the same header with Admin highlighted. The sidebar stretches to the content height; **Cerrar sesión** is a filled teja button (primary) at its very bottom, aligned with the end of the page content, and the last item of the phone menu. Above the menu, muted 14px, the person's name, or "Modo encargado: {nombre}, 10 min" with the time left. No "·". No "Volver al conteo": the Conteo tab goes back (and ends Modo encargado).
 

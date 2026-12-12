@@ -67,9 +67,10 @@ describe('Panel API', () => {
       cutoffTime: '12:00',
       orderMethod: 'portal',
       minOrder: '60 kg',
+      minOrderEur: '62,50',
     });
     expect(supplier.status).toBe(201);
-    expect(supplier.body.supplier).toMatchObject({ deliveryDays: [1, 4], leadDays: 1, cutoffTime: '12:00', orderMethod: 'portal', minOrder: '60 kg' });
+    expect(supplier.body.supplier).toMatchObject({ deliveryDays: [1, 4], leadDays: 1, cutoffTime: '12:00', orderMethod: 'portal', minOrder: '60 kg', minOrderEur: 62.5 });
     const supplierId = supplier.body.supplier.id;
     await pool.query(
       `INSERT INTO product_suppliers (product_id, supplier_id, conversion_to_base, is_preferred) VALUES ($1, $2, 1, TRUE)`,
@@ -108,7 +109,7 @@ describe('Panel API', () => {
     expect(block).toMatchObject({
       name: 'Asentador panel',
       deadlineText: 'Pedir antes del domingo 13 a las 12:00. Entrega el lunes 14.',
-      howText: 'Pedido por su portal. Pedido mínimo: 60 kg.',
+      howText: 'Pedido por su portal. Pedido mínimo: 62,50 €. Otras condiciones: 60 kg.',
       lastHechoText: null,
     });
     expect(block.rows.map((r) => [r.name, r.sugeridoText])).toEqual([['Tomate panel', '5 kg']]);

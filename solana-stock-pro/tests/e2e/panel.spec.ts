@@ -104,6 +104,64 @@ test.describe('Control de stock and Tendencias', () => {
   });
 
 
+  test('Calendario de pedidos: weekday columns, no week line, one Reglas line per supplier', async ({ page }) => {
+    test.setTimeout(60_000);
+    const stamp = Date.now();
+    const name = `Reglas panel ${stamp}`;
+    const pg = await import('pg');
+    const pool = new pg.default.Pool({ connectionString: resolveTestDatabaseUrl() });
+    try {
+      // The Calendario lists suppliers with at least one product.
+      const unit = await pool.query(`INSERT INTO units (name, abrev) VALUES ($1, 'kg') RETURNING id`, [`Kilos reglas ${stamp}`]);
+      const product = await pool.query(
+        `INSERT INTO products (name, unit_base_id, min_stock, compulsory_days) VALUES ($1, $2, 8, '{}') RETURNING id`,
+        [`Harina reglas ${stamp}`, unit.rows[0].id],
+      );
+      const supplier = await pool.query(
+        `INSERT INTO suppliers (name, delivery_days, lead_days, cutoff_time, order_method, min_order_eur)
+         VALUES ($1, '{1,2,3,4,5,6,7}', 1, '12:00', 'whatsapp', 150) RETURNING id`,
+        [name],
+      );
+      await pool.query(
+        `INSERT INTO product_suppliers (product_id, supplier_id, conversion_to_base, is_preferred) VALUES ($1, $2, 1, TRUE)`,
+        [product.rows[0].id, supplier.rows[0].id],
+      );
+    } finally {
+      await pool.end();
+    }
+    await login(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/admin/tendencias');
+    const cal = page.getByTestId('calendario');
+    await expect(cal).toBeVisible({ timeout: 20_000 });
+    await expect(cal).not.toContainText('Semana del');
+    const heads = cal.getByTestId('calendario-tabla').locator('thead th');
+    await expect(heads).toHaveText(['Proveedor', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom', 'Reglas']);
+    const row = cal.locator(`[data-testid="calendario-row"][data-supplier="${name}"]`);
+    const reglas = row.getByTestId('calendario-reglas');
+    await expect(reglas).toHaveText('WhatsApp, mínimo 150 €');
+    // Never wraps on laptop.
+    const lines = await reglas.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return new Set(Array.from(range.getClientRects(), (r) => Math.round(r.top))).size;
+    });
+    expect(lines).toBe(1);
+
+    // Phone: day headings are full weekday names and Reglas sits under the supplier's name.
+    await page.setViewportSize({ width: 375, height: 812 });
+    const lista = cal.getByTestId('calendario-lista');
+    await expect(lista).toBeVisible();
+    await expect(lista.getByText('Lunes', { exact: true })).toBeVisible();
+    // Reglas sits under the "pedir antes de las" lines only, never under "entrega".
+    const pedir = lista.locator('li', { hasText: name }).filter({ hasText: 'pedir antes de las' }).first();
+    await expect(pedir.getByTestId('calendario-reglas-movil')).toHaveText('WhatsApp, mínimo 150 €');
+    for (const li of await lista.locator('li', { hasText: name }).all()) {
+      const text = await li.innerText();
+      await expect(li.getByTestId('calendario-reglas-movil')).toHaveCount(text.includes('pedir antes de las') ? 1 : 0);
+    }
+  });
+
   test('Hecho collapses the supplier and its products are not suggested again; Deshacer restores it', async ({ page }) => {
     test.setTimeout(90_000);
     const { productName, supplierName } = await plantSupplierWithShortage(Date.now());

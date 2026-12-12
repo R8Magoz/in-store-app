@@ -37,7 +37,7 @@ import {
   formatPurchase,
   hechoCollapsedLine,
   howToOrderLine,
-  howToOrderShort,
+  reglasLine,
   lastHechoLine,
   madridDay,
   madridTime,
@@ -45,7 +45,7 @@ import {
   purchaseUnit,
   recepcionLine,
   shortDayLabel,
-  weekRangeText,
+  weekdayLong,
   weekdayShort,
   withUnit,
 } from './panelText.js';
@@ -64,6 +64,7 @@ function mapSupplier(r) {
     orderMethod: r.order_method || null,
     orderContact: r.order_contact || null,
     minOrder: r.min_order || null,
+    minOrderEur: r.min_order_eur == null ? null : Number(r.min_order_eur),
   };
 }
 
@@ -108,7 +109,7 @@ export async function loadPanelData(now, client = pool) {
   );
   const { rows: suppliers } = await client.query(
     `SELECT id, name, delivery_days, lead_days, cutoff_time::text AS cutoff_time,
-            order_method, order_contact, min_order
+            order_method, order_contact, min_order, min_order_eur
      FROM suppliers WHERE is_active = TRUE ORDER BY name ASC`,
   );
   const { rows: hechos } = await client.query(
@@ -413,13 +414,13 @@ function calendario(data, today) {
     data.suppliers.filter((s) => withProducts.has(s.id)),
     weekStart,
   );
+  // Suppliers work by weekday: the columns are Lun to Dom, with no dates.
   return {
-    weekText: weekRangeText(cal.days[0], cal.days[6]),
-    days: cal.days.map((d) => ({ day: d, short: weekdayShort(d), long: dayLabelCap(d) })),
+    days: cal.days.map((d) => ({ day: d, short: weekdayShort(d), long: weekdayLong(d) })),
     rows: cal.rows.map((r) => ({
       supplierId: r.supplierId,
       name: r.name,
-      howText: howToOrderShort(r.supplier),
+      reglas: reglasLine(r.supplier),
       cells: r.cells,
     })),
     sinDias: cal.sinDias,
