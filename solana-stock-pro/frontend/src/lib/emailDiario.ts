@@ -2,9 +2,10 @@
  * Ajustes, Email diario: shared rules for the page (same limits and messages as the API,
  * backend/src/routes/settings.js and services/dailyEmailSchedule.js).
  */
-import type { DailyEmailEnvio, DailyEmailTimes } from '../api/client';
+import type { DailyEmailEnvio, DailyEmailSlots } from '../api/client';
 
 export const MAX_RECIPIENTS = 10;
+export const MAX_SLOTS_PER_DAY = 24;
 export const DEFAULT_TIME = '22:00';
 export const SIN_EMAIL = '';
 
@@ -37,10 +38,31 @@ export function newRecipientError(raw: string, current: string[]): string | null
   return null;
 }
 
-/** Copy Monday's value to the other six days. */
-export function applyMondayToAll(times: DailyEmailTimes): DailyEmailTimes {
-  const monday = times['1'] ?? null;
-  return Object.fromEntries(WEEKDAYS.map((d) => [d.key, monday]));
+/** Error for "Añadir hora" on one day, or null when the time can be added. */
+export function newSlotError(time: string, current: string[]): string | null {
+  if (!TIME_OPTIONS.includes(time)) return 'Elige una hora';
+  if (current.includes(time)) return `Las ${time} ya están en la lista`;
+  if (current.length >= MAX_SLOTS_PER_DAY) return `Como máximo ${MAX_SLOTS_PER_DAY} horas al día`;
+  return null;
+}
+
+/** Add a time to one day, kept in order. */
+export function addSlot(slots: DailyEmailSlots, day: string, time: string): DailyEmailSlots {
+  const list = slots[day] || [];
+  if (list.includes(time)) return slots;
+  return { ...slots, [day]: [...list, time].sort() };
+}
+
+/** Remove a time from one day. */
+export function removeSlot(slots: DailyEmailSlots, day: string, time: string): DailyEmailSlots {
+  return { ...slots, [day]: (slots[day] || []).filter((t) => t !== time) };
+}
+
+/** "Copiar a otros días": the chosen days get exactly the times of `from`. */
+export function copySlots(slots: DailyEmailSlots, from: string, to: string[]): DailyEmailSlots {
+  const next = { ...slots };
+  for (const day of to) if (day !== from) next[day] = [...(slots[from] || [])];
+  return next;
 }
 
 /** "Jueves 10 dic" from "2026-12-10". */
@@ -76,6 +98,7 @@ export function envioResult(envio: Pick<DailyEmailEnvio, 'status' | 'reason' | '
         : envio.reason === 'sin_conteo'
           ? 'Sin conteo. '
           : '';
+  if (envio.status === 'unchanged') return 'Sin cambios';
   if (envio.status === 'failed') return `${prefix}No se pudo enviar`;
   if (envio.status === 'skipped') {
     return n === 0

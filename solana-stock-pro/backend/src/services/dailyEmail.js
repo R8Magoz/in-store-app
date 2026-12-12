@@ -66,7 +66,7 @@ export function plural(n, one, many) {
  */
 export async function buildCountEmailContent(sessionId, { correction = false, now = new Date() } = {}, client = pool) {
   const { rows: sessions } = await client.query(
-    `SELECT id, revision, started_at, submitted_at, closed_at, counted_by_name
+    `SELECT id, revision, started_at, submitted_at, closed_at, counted_by_name, turno
      FROM count_sessions WHERE id = $1`,
     [sessionId],
   );
@@ -137,6 +137,8 @@ export async function buildCountEmailContent(sessionId, { correction = false, no
     kind: correction ? 'count_correction' : 'count_summary',
     day: madridDayKey(session.started_at),
     dayLabel: madridLongDay(session.started_at),
+    // A midday count is named in the subject and title ("Conteo de mediodía del …").
+    turno: session.turno || null,
     sessionId: session.id,
     revision: session.revision,
     countedBy: session.counted_by_name || 'Sin nombre',
@@ -228,11 +230,14 @@ export function joinY(items) {
   return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
 }
 
+/** "Conteo del jueves 10 de diciembre", or "Conteo de mediodía del …" for a midday count. */
+export function countName(c) {
+  return `${c.turno === 'mediodia' ? 'Conteo de mediodía' : 'Conteo'} del ${c.dayLabel}`;
+}
+
 export function countSubject(c) {
-  const base =
-    `Conteo del ${c.dayLabel}: ${c.totals.enRotura} en rotura, ` +
-    plural(c.totals.pedidos, 'pedido pendiente', 'pedidos pendientes');
-  return c.kind === 'count_correction' ? `Corrección del conteo del ${base.slice('Conteo del '.length)}` : base;
+  const base = `${countName(c)}: ${c.totals.enRotura} en rotura, ${plural(c.totals.pedidos, 'pedido pendiente', 'pedidos pendientes')}`;
+  return c.kind === 'count_correction' ? `Corrección del ${base.charAt(0).toLowerCase()}${base.slice(1)}` : base;
 }
 
 export function noCountSubject() {
@@ -306,7 +311,8 @@ export function renderCountEmail(c) {
   const subject = countSubject(c);
   const review = reviewRows(c);
   const idle = idleLine(c);
-  const title = c.kind === 'count_correction' ? `Corrección del conteo del ${c.dayLabel}` : `Conteo del ${c.dayLabel}`;
+  const name = countName(c);
+  const title = c.kind === 'count_correction' ? `Corrección del ${name.charAt(0).toLowerCase()}${name.slice(1)}` : name;
 
   // Text version: the same content.
   const t = [title, headerLine(c), ''];

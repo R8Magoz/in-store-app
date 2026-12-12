@@ -39,12 +39,12 @@ test.describe('Dos conteos al día', () => {
     await login(page);
 
     // Admin, Conteos: switch on for every day, midday all optional (the default).
-    await page.goto('/admin/conteos');
-    await expect(page.getByRole('heading', { name: 'Conteos', level: 1 })).toBeVisible({ timeout: 20_000 });
+    await page.goto('/admin/conteos-y-email');
+    await expect(page.getByRole('heading', { name: 'Conteos', level: 2 })).toBeVisible({ timeout: 20_000 });
     await page.getByRole('switch', { name: 'Dos conteos al día' }).check();
     await page.getByRole('button', { name: 'Todos' }).click();
     await expect(page.getByRole('radio', { name: 'Solo en el conteo de noche (el de mediodía es opcional)' })).toBeChecked();
-    await page.getByRole('button', { name: 'Guardar' }).click();
+    await page.getByTestId('conteos-form').getByRole('button', { name: 'Guardar' }).click();
     await expect(page.getByText('Guardado', { exact: true })).toBeVisible();
 
     const stamp = Date.now();

@@ -1,9 +1,10 @@
 /**
- * Ajustes, Email diario (admins): the switch, recipients, send time per weekday and
- * Últimos envíos with the stored copy of each email. Layout follows the approved
- * "Ajustes: email diario" artboard. Replaces the old Notificaciones page.
+ * Admin, Conteos y email, bottom section (admins): the switch, recipients (at most 10), send
+ * times per weekday (any number up to 24: add, remove, copy to other days) and Últimos envíos
+ * with the stored copy of each email ("Sin cambios" rows have none).
  */
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { X } from 'lucide-react';
 import {
   dailyEmailApi,
   userFacingApiError,
@@ -18,17 +19,19 @@ import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { Toast } from '../../components/Toast';
 import {
-  SIN_EMAIL,
   TIME_OPTIONS,
   WEEKDAYS,
-  applyMondayToAll,
+  addSlot,
+  copySlots,
   envioDayLabel,
   envioResult,
   envioTime,
   newRecipientError,
+  newSlotError,
+  removeSlot,
 } from '../../lib/emailDiario';
 
-export default function EmailDiarioPage() {
+export function EmailSection() {
   const [settings, setSettings] = useState<DailyEmailSettings | null>(null);
   const [loadErr, setLoadErr] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -41,6 +44,12 @@ export default function EmailDiarioPage() {
   const [enviosErr, setEnviosErr] = useState('');
   const [viewing, setViewing] = useState<DailyEmailSnapshot | null>(null);
   const [viewErr, setViewErr] = useState('');
+  // "Añadir hora": the time chosen per day, and an error per day.
+  const [adding, setAdding] = useState<Record<string, string>>({});
+  const [slotErr, setSlotErr] = useState<Record<string, string>>({});
+  // "Copiar a otros días": the day copied from and the days ticked.
+  const [copyFrom, setCopyFrom] = useState<string | null>(null);
+  const [copyTo, setCopyTo] = useState<string[]>([]);
 
   const loadEnvios = useCallback(() => {
     setEnviosErr('');
@@ -101,10 +110,10 @@ export default function EmailDiarioPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-3xl">
-      <div>
-        <h1 className="text-2xl text-text">Email diario</h1>
-      </div>
+    <section className="space-y-3" aria-labelledby="email-title">
+      <h2 id="email-title" className="text-xl font-semibold text-text">
+        Email
+      </h2>
 
       {loadErr ? <ErrorState message={loadErr} onRetry={() => setReloadKey((k) => k + 1)} /> : null}
       {!settings && !loadErr ? <Skeleton rows={3} label="Cargando el email diario" /> : null}
@@ -113,7 +122,7 @@ export default function EmailDiarioPage() {
         <>
           <section className="card flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-lg font-semibold text-text">Enviar el email diario</h2>
+              <h3 className="text-lg font-semibold text-text">Enviar el email diario</h3>
             </div>
             <label className="flex items-center gap-3 min-h-[var(--target-min)] cursor-pointer">
               <span className="text-base font-semibold text-text">{settings.enabled ? 'Activado' : 'Desactivado'}</span>
@@ -129,9 +138,9 @@ export default function EmailDiarioPage() {
           </section>
 
           <section className="card space-y-3" aria-labelledby="destinatarios-title">
-            <h2 id="destinatarios-title" className="text-lg font-semibold text-text">
+            <h3 id="destinatarios-title" className="text-lg font-semibold text-text">
               Destinatarios
-            </h2>
+            </h3>
             {settings.recipients.length ? (
               <ul className="rounded-[var(--radius-control)] border border-border-light divide-y divide-border-light">
                 {settings.recipients.map((email) => (
@@ -181,58 +190,86 @@ export default function EmailDiarioPage() {
           </section>
 
           <section className="card space-y-3" aria-labelledby="hora-envio-title">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0 sm:flex-1">
-                <h2 id="hora-envio-title" className="text-lg font-semibold text-text">
-                  Hora de envío
-                </h2>
-              </div>
-              <Button
-                variant="secondary"
-                className="self-start shrink-0"
-                onClick={() => update({ times: applyMondayToAll(settings.times) })}
-              >
-                Aplicar el lunes a todos
-              </Button>
-            </div>
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="bg-harina">
-                  <th scope="col" className="text-left text-sm font-semibold text-text-muted px-3 py-2">
-                    Día
-                  </th>
-                  <th scope="col" className="text-left text-sm font-semibold text-text-muted px-3 py-2">
-                    Hora
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {WEEKDAYS.map((d) => (
-                  <tr key={d.key} className="border-t border-border-light">
-                    <th scope="row" className="text-left text-base font-semibold text-text-muted bg-harina px-3 py-2">
-                      <label htmlFor={`hora-${d.key}`}>{d.label}</label>
-                    </th>
-                    <td className="px-3 py-2">
+            <h3 id="hora-envio-title" className="text-lg font-semibold text-text">
+              Horas de envío
+            </h3>
+            <ul className="divide-y divide-border-light rounded-[var(--radius-control)] border border-border-light" data-testid="horas-envio">
+              {WEEKDAYS.map((d) => {
+                const list = settings.slots[d.key] || [];
+                const choice = adding[d.key] ?? '22:00';
+                return (
+                  <li key={d.key} className="space-y-2 px-3 py-3" data-testid={`horas-${d.key}`}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="w-24 shrink-0 text-base font-semibold text-text">{d.label}</span>
+                      {list.length === 0 ? <span className="text-base text-text-muted">Sin email</span> : null}
+                      {list.map((t) => (
+                        <span
+                          key={t}
+                          className="inline-flex min-h-[var(--target-min)] items-center gap-1 rounded-[var(--radius-control)] border border-border bg-harina pl-3 tabular-nums text-text"
+                          data-testid="hora-envio"
+                        >
+                          {t}
+                          <button
+                            type="button"
+                            className="inline-flex min-h-[var(--target-min)] min-w-[var(--target-min)] items-center justify-center text-text-muted hover:text-text"
+                            aria-label={`Quitar ${t} del ${d.label.toLowerCase()}`}
+                            onClick={() => update({ slots: removeSlot(settings.slots, d.key, t) })}
+                          >
+                            <X size={18} strokeWidth={1.75} aria-hidden="true" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="sr-only" htmlFor={`hora-nueva-${d.key}`}>
+                        Hora nueva del {d.label.toLowerCase()}
+                      </label>
                       <select
-                        id={`hora-${d.key}`}
+                        id={`hora-nueva-${d.key}`}
                         className="inp w-auto"
-                        value={settings.times[d.key] ?? SIN_EMAIL}
-                        onChange={(e) =>
-                          update({ times: { ...settings.times, [d.key]: e.target.value || null } })
-                        }
+                        value={choice}
+                        onChange={(e) => {
+                          setAdding({ ...adding, [d.key]: e.target.value });
+                          setSlotErr({ ...slotErr, [d.key]: '' });
+                        }}
                       >
-                        <option value={SIN_EMAIL}>Sin email</option>
                         {TIME_OPTIONS.map((t) => (
                           <option key={t} value={t}>
                             {t}
                           </option>
                         ))}
                       </select>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      <Button
+                        variant="secondary"
+                        aria-label={`Añadir hora al ${d.label.toLowerCase()}`}
+                        onClick={() => {
+                          const err = newSlotError(choice, list);
+                          setSlotErr({ ...slotErr, [d.key]: err || '' });
+                          if (!err) update({ slots: addSlot(settings.slots, d.key, choice) });
+                        }}
+                      >
+                        Añadir hora
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        aria-label={`Copiar las horas del ${d.label.toLowerCase()} a otros días`}
+                        onClick={() => {
+                          setCopyFrom(d.key);
+                          setCopyTo([]);
+                        }}
+                      >
+                        Copiar a otros días
+                      </Button>
+                    </div>
+                    {slotErr[d.key] ? (
+                      <p className="text-sm text-rejected-text" role="alert">
+                        {slotErr[d.key]}
+                      </p>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
           </section>
 
           <div className="space-y-2">
@@ -250,9 +287,9 @@ export default function EmailDiarioPage() {
       ) : null}
 
       <section className="card space-y-3" aria-labelledby="envios-title">
-        <h2 id="envios-title" className="text-lg font-semibold text-text">
+        <h3 id="envios-title" className="text-lg font-semibold text-text">
           Últimos envíos
-        </h2>
+        </h3>
         {enviosErr ? <ErrorState message={enviosErr} onRetry={loadEnvios} /> : null}
         {!envios && !enviosErr ? <Skeleton rows={2} label="Cargando los envíos" /> : null}
         {envios && envios.length === 0 ? (
@@ -283,6 +320,7 @@ export default function EmailDiarioPage() {
                   <td className="px-3 py-2 text-base text-text tabular-nums">{envioTime(e.builtAt)}</td>
                   <td className="px-3 py-2 text-base text-text">{envioResult(e)}</td>
                   <td className="px-3 py-1 text-right">
+                    {e.status === 'unchanged' ? null : (
                     <button
                       type="button"
                       className="text-link min-h-[var(--target-min)] px-2 text-base"
@@ -291,6 +329,7 @@ export default function EmailDiarioPage() {
                     >
                       Ver
                     </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -303,6 +342,38 @@ export default function EmailDiarioPage() {
           </p>
         ) : null}
       </section>
+
+      <Dialog
+        open={copyFrom != null}
+        title={`Copiar las horas del ${WEEKDAYS.find((d) => d.key === copyFrom)?.label.toLowerCase() ?? ''}`}
+        onClose={() => setCopyFrom(null)}
+        secondaryAction={{ label: 'Cancelar', onClick: () => setCopyFrom(null) }}
+        primaryAction={{
+          label: 'Copiar',
+          disabled: copyTo.length === 0,
+          onClick: () => {
+            if (settings && copyFrom) update({ slots: copySlots(settings.slots, copyFrom, copyTo) });
+            setCopyFrom(null);
+          },
+        }}
+      >
+        <fieldset className="space-y-1">
+          <legend className="lbl">Días</legend>
+          {WEEKDAYS.filter((d) => d.key !== copyFrom).map((d) => (
+            <label key={d.key} className="flex min-h-[var(--target-min)] cursor-pointer items-center gap-3 text-base text-text">
+              <input
+                type="checkbox"
+                className="size-5 accent-teja"
+                checked={copyTo.includes(d.key)}
+                onChange={(e) =>
+                  setCopyTo(e.target.checked ? [...copyTo, d.key] : copyTo.filter((k) => k !== d.key))
+                }
+              />
+              {d.label}
+            </label>
+          ))}
+        </fieldset>
+      </Dialog>
 
       <Dialog
         open={viewing != null}
@@ -326,6 +397,6 @@ export default function EmailDiarioPage() {
           </div>
         ) : null}
       </Dialog>
-    </div>
+    </section>
   );
 }

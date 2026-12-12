@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   TIME_OPTIONS,
-  applyMondayToAll,
+  addSlot,
+  copySlots,
+  newSlotError,
+  removeSlot,
   envioDayLabel,
   envioResult,
   newRecipientError,
@@ -25,10 +28,22 @@ describe('Email diario helpers', () => {
     expect(newRecipientError('otro@solana.example', ten)).toBe('Como máximo 10 destinatarios');
   });
 
-  it('"Aplicar el lunes a todos" copies Monday, including Sin email', () => {
-    const times = { 1: '20:00', 2: '22:00', 3: null, 4: '22:00', 5: '22:00', 6: '22:00', 7: null };
-    expect(applyMondayToAll(times)).toEqual({ 1: '20:00', 2: '20:00', 3: '20:00', 4: '20:00', 5: '20:00', 6: '20:00', 7: '20:00' });
-    expect(Object.values(applyMondayToAll({ ...times, 1: null })).every((v) => v === null)).toBe(true);
+  it('send times: add in order, no repeats, at most 24, remove, copy to other days', () => {
+    const slots = { 1: ['22:00'], 2: ['22:00'], 3: [], 4: ['22:00'], 5: ['22:00'], 6: ['22:00'], 7: [] };
+    const monday = addSlot(addSlot(slots, '1', '06:00'), '1', '16:00');
+    expect(monday['1']).toEqual(['06:00', '16:00', '22:00']);
+    expect(addSlot(monday, '1', '06:00')).toBe(monday);
+    expect(removeSlot(monday, '1', '16:00')['1']).toEqual(['06:00', '22:00']);
+    const copied = copySlots(monday, '1', ['3', '7', '1']);
+    expect(copied['3']).toEqual(['06:00', '16:00', '22:00']);
+    expect(copied['7']).toEqual(['06:00', '16:00', '22:00']);
+    expect(copied['2']).toEqual(['22:00']);
+    // A copy is its own list: changing it leaves Monday alone.
+    expect(removeSlot(copied, '3', '06:00')['1']).toEqual(['06:00', '16:00', '22:00']);
+    expect(newSlotError('06:00', ['06:00'])).toBe('Las 06:00 ya están en la lista');
+    expect(newSlotError('06:10', [])).toBe('Elige una hora');
+    expect(newSlotError('06:00', TIME_OPTIONS.slice(0, 24))).toBe('Como máximo 24 horas al día');
+    expect(newSlotError('23:00', [])).toBeNull();
   });
 
   it('labels the day and the result of each send', () => {
@@ -44,6 +59,8 @@ describe('Email diario helpers', () => {
     expect(envioResult({ status: 'skipped', reason: 'a_la_hora', recipients: ['a@b.es'] })).toBe(
       'Solo registrado, envío desactivado',
     );
+    expect(envioResult({ status: 'unchanged', reason: 'sin_cambios', recipients: [] })).toBe('Sin cambios');
+    expect(envioResult({ status: 'sent', reason: 'hora', recipients: ['a@b.es'] })).toBe('Enviado a 1 destinatario');
     expect(envioResult({ status: 'failed', reason: 'correccion', recipients: ['a@b.es'] })).toBe(
       'Corrección. No se pudo enviar',
     );

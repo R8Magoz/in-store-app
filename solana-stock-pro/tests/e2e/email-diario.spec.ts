@@ -19,41 +19,52 @@ async function login(page: Page) {
   await expect(page).not.toHaveURL(/\/login/);
 }
 
-const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
-
-test.describe('Admin, Email diario', () => {
-  test('add an address, apply 20:00 from Monday to every day, save, and both are kept after reload', async ({
-    page,
-  }) => {
+test.describe('Admin, Conteos y email', () => {
+  test('old addresses redirect; add a recipient and send times, copy a day, save, all kept after reload', async ({ page }) => {
     test.setTimeout(90_000);
     await login(page);
     // Start from a known state (retries reuse the database).
-    const reset = await page.request.put('/api/settings/daily-email', {
-      data: {
-        enabled: true,
-        recipients: [],
-        times: { 1: '22:00', 2: '22:00', 3: '22:00', 4: '22:00', 5: '22:00', 6: '22:00', 7: '22:00' },
-      },
-    });
+    const every = Object.fromEntries(['1', '2', '3', '4', '5', '6', '7'].map((k) => [k, ['22:00']]));
+    const reset = await page.request.put('/api/settings/daily-email', { data: { enabled: true, recipients: [], slots: every } });
     expect(reset.ok()).toBeTruthy();
 
-    await page.goto('/admin/email-diario');
-    await expect(page.getByRole('heading', { name: 'Email diario', level: 1 })).toBeVisible({ timeout: 20_000 });
+    for (const old of ['/admin/conteos', '/admin/notificaciones', '/admin/email-diario']) {
+      await page.goto(old);
+      await expect(page).toHaveURL(/\/admin\/conteos-y-email$/);
+    }
+    await expect(page.getByRole('heading', { name: 'Conteos y email', level: 1 })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'Conteos', level: 2 })).toBeVisible();
+    const emailSection = page.getByRole('region', { name: 'Email', exact: true });
 
     const email = `encargado.${Date.now()}@solana.example`;
     await page.getByLabel('Añadir email').fill(email);
     await page.getByRole('button', { name: 'Añadir', exact: true }).click();
     await expect(page.getByTestId('destinatario').filter({ hasText: email })).toBeVisible();
 
-    await page.getByLabel('Lunes', { exact: true }).selectOption('20:00');
-    await page.getByRole('button', { name: 'Aplicar el lunes a todos' }).click();
-    for (const day of DAYS) await expect(page.getByLabel(day, { exact: true })).toHaveValue('20:00');
+    // Lunes: add 06:00 and 16:00 next to 22:00; a repeat is refused.
+    const lunes = page.getByTestId('horas-1');
+    for (const t of ['06:00', '16:00', '16:00']) {
+      await page.locator('#hora-nueva-1').selectOption(t);
+      await page.getByRole('button', { name: 'Añadir hora al lunes' }).click();
+    }
+    await expect(lunes.getByRole('alert')).toHaveText('Las 16:00 ya están en la lista');
+    await expect(lunes.getByTestId('hora-envio')).toHaveText(['06:00', '16:00', '22:00']);
+    // Martes: remove its only time, then copy Monday to Martes.
+    await page.getByRole('button', { name: 'Quitar 22:00 del martes' }).click();
+    await expect(page.getByTestId('horas-2')).toContainText('Sin email');
+    await page.getByRole('button', { name: 'Copiar las horas del lunes a otros días' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Martes').check();
+    await dialog.getByRole('button', { name: 'Copiar', exact: true }).click();
+    await expect(page.getByTestId('horas-2').getByTestId('hora-envio')).toHaveText(['06:00', '16:00', '22:00']);
 
-    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await emailSection.getByRole('button', { name: 'Guardar', exact: true }).click();
     await expect(page.getByText('Email diario guardado')).toBeVisible();
 
     await page.reload();
     await expect(page.getByTestId('destinatario').filter({ hasText: email })).toBeVisible({ timeout: 20_000 });
-    for (const day of DAYS) await expect(page.getByLabel(day, { exact: true })).toHaveValue('20:00');
+    await expect(page.getByTestId('horas-1').getByTestId('hora-envio')).toHaveText(['06:00', '16:00', '22:00']);
+    await expect(page.getByTestId('horas-2').getByTestId('hora-envio')).toHaveText(['06:00', '16:00', '22:00']);
+    await expect(page.getByTestId('horas-3').getByTestId('hora-envio')).toHaveText(['22:00']);
   });
 });

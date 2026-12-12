@@ -131,8 +131,8 @@ describe('two counts a day: sessions and email', () => {
       .send({ ...settings(), dias: [1, 2, 3, 4, 5, 6, 7] });
     expect(saved.status).toBe(200);
     expect(saved.body.conteos.enabled).toBe(true);
-    await pool.query(`UPDATE app_settings SET notify_emails = '{marc@solana.example}', daily_email_times =
-      '{"1":"00:00","2":"00:00","3":"00:00","4":"00:00","5":"00:00","6":"00:00","7":"00:00"}'::jsonb WHERE id = 1`);
+    await pool.query(`UPDATE app_settings SET notify_emails = '{marc@solana.example}', daily_email_slots =
+      '{"1":["00:00"],"2":["00:00"],"3":["00:00"],"4":["00:00"],"5":["00:00"],"6":["00:00"],"7":["00:00"]}'::jsonb WHERE id = 1`);
     const { rows: emp } = await pool.query(`INSERT INTO employees (name) VALUES ('Jordi') RETURNING id`);
 
     // A two-count day needs a turn.

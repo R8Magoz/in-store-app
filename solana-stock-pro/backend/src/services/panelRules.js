@@ -8,7 +8,7 @@ import {
   isoWeekdayOfDayKey,
   madridDayKey,
   madridWallTimeToUtc,
-  scheduledAtForDay,
+  lastSlotForDay,
 } from './dailyEmailSchedule.js';
 
 export const RESERVE = 0.15;
@@ -424,9 +424,9 @@ export function orderCalendar(suppliers, weekStart) {
 
 /**
  * "Conteo sin enviar": an open count started on an earlier day, open for more than 2 hours,
- * or still open at that day's email time.
+ * or still open at that day's last email time.
  * @param {{ startedAt } | null} open
- * @param {{ enabled: boolean, times: Record<string, string|null> }} emailSettings
+ * @param {{ enabled: boolean, slots: Record<string, string[]> }} emailSettings
  * @returns {{ reason: 'otro_dia'|'dos_horas'|'hora_email', minutesOpen: number } | null}
  */
 export function stuckCountWarning(open, now, emailSettings) {
@@ -438,7 +438,8 @@ export function stuckCountWarning(open, now, emailSettings) {
   if (madridDayKey(started) < today) return { reason: 'otro_dia', minutesOpen };
   if (minutesOpen > STUCK_AFTER_MINUTES) return { reason: 'dos_horas', minutesOpen };
   if (emailSettings?.enabled) {
-    const at = scheduledAtForDay(emailSettings.times, today);
+    // The day's last send time (the one that would send "no se ha enviado el conteo").
+    const at = lastSlotForDay(emailSettings.slots, today);
     if (at && nowMs >= at.getTime()) return { reason: 'hora_email', minutesOpen };
   }
   return null;

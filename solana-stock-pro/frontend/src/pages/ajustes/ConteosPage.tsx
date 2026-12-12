@@ -1,5 +1,5 @@
 /**
- * Admin, Conteos: two counts a day. The switch, the time each count starts ("a partir de",
+ * Admin, Conteos y email, top section: two counts a day. The switch, the time each count starts ("a partir de",
  * a 24-hour select like Email diario, so no AM or PM whatever the browser's language),
  * the days with two counts and which counts have compulsory products. Layout follows the
  * "Admin, Conteos" artboard (right column of "Revisar y dos conteos").
@@ -13,7 +13,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { Toast } from '../../components/Toast';
 import { TIME_OPTIONS } from '../../lib/emailDiario';
 
-export default function ConteosPage() {
+export function ConteosSection() {
   const [settings, setSettings] = useState<ConteosSettings | null>(null);
   const [loadErr, setLoadErr] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -57,8 +57,10 @@ export default function ConteosPage() {
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <h1 className="text-2xl text-text">Conteos</h1>
+    <section className="space-y-3" aria-labelledby="conteos-title">
+      <h2 id="conteos-title" className="text-xl font-semibold text-text">
+        Conteos
+      </h2>
 
       {loadErr ? <ErrorState message={loadErr} onRetry={() => setReloadKey((k) => k + 1)} /> : null}
       {!settings && !loadErr ? <Skeleton rows={3} label="Cargando los conteos" /> : null}
@@ -76,9 +78,6 @@ export default function ConteosPage() {
             />
             <span className="min-w-0">
               <span className="block text-lg font-semibold text-text">Dos conteos al día</span>
-              <span className="block text-sm text-text-muted">
-                Para días con doble turno: uno al acabar el mediodía y otro al cerrar.
-              </span>
             </span>
           </label>
 
@@ -160,6 +159,6 @@ export default function ConteosPage() {
 
 
       {toast ? <Toast tone="success" message={toast} className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2" /> : null}
-    </div>
+    </section>
   );
 }

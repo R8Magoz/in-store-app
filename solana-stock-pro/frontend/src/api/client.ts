@@ -525,19 +525,21 @@ export const employeesApi = {
 };
 
 /** ISO weekday "1" (lunes) to "7" (domingo): "HH:MM" Madrid time, or null for "Sin email". */
-export type DailyEmailTimes = Record<string, string | null>;
+/** Send times per ISO weekday "1" (lunes) to "7" (domingo): sorted "HH:MM", at most 24; [] = Sin email. */
+export type DailyEmailSlots = Record<string, string[]>;
 
 export type DailyEmailSettings = {
   enabled: boolean;
   recipients: string[];
-  times: DailyEmailTimes;
+  slots: DailyEmailSlots;
 };
 
 export type DailyEmailEnvio = {
   id: string;
   kind: 'count_summary' | 'count_correction' | 'no_count' | string;
-  status: 'sent' | 'skipped' | 'failed';
-  /** a_la_hora | tarde | correccion | sin_conteo */
+  /** unchanged: "Sin cambios", a send time with nothing new since the day's previous email. */
+  status: 'sent' | 'skipped' | 'failed' | 'unchanged';
+  /** hora | tarde | correccion | sin_conteo | sin_cambios (a_la_hora on older rows) */
   reason: string | null;
   recipients: string[];
   subject: string;
