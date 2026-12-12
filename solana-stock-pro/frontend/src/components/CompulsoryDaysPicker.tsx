@@ -53,7 +53,7 @@ export function CompulsoryDaysPicker({
               aria-pressed={on}
               aria-label={d.name}
               title={d.name}
-              className={`min-h-[var(--target-min)] min-w-0 text-base font-semibold border-l border-border first:border-l-0 ${
+              className={`min-h-[var(--target-min)] min-w-0 text-body font-semibold border-l border-border first:border-l-0 ${
                 on ? 'bg-azulejo-strong text-sal' : 'bg-sal text-text'
               }`}
               onClick={() => toggle(d.iso)}
@@ -66,14 +66,14 @@ export function CompulsoryDaysPicker({
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          className="min-h-[var(--target-min)] px-3 rounded-xl text-sm font-semibold text-link"
+          className="min-h-[var(--target-min)] px-3 rounded-xl text-secondary font-semibold text-link"
           onClick={() => onChange([...ALL_DAYS])}
         >
           Todos
         </button>
         <button
           type="button"
-          className="min-h-[var(--target-min)] px-3 rounded-xl text-sm font-semibold text-link"
+          className="min-h-[var(--target-min)] px-3 rounded-xl text-secondary font-semibold text-link"
           onClick={() => onChange([])}
         >
           Ninguno

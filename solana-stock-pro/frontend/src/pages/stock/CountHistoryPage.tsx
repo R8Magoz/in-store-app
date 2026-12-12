@@ -4,6 +4,7 @@ import type { CountSession } from '../../api/client';
 import { stockApi, userFacingApiError } from '../../api/client';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { Table, Td, Th } from '../../components/Table';
 import { fechaOperativa, horaOperativa } from '../../lib/fechaOperativa';
 import { fmtCount } from '../../lib/exportar';
 import { corregido, momentoConteo, plural } from '../../lib/historial';
@@ -76,88 +77,76 @@ export default function CountHistoryPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl text-text">Historial</h1>
+      <h1 className="text-page text-text">Historial</h1>
       {err ? (
-        <p className="text-base text-rejected-text" role="alert">
+        <p className="text-body text-rejected-text" role="alert">
           {err}
         </p>
       ) : null}
       {sessions.length === 0 && !err ? (
         <div className="card space-y-3">
-          <p className="text-base text-text-muted">Todavía no hay conteos enviados.</p>
+          <p className="text-body text-text-muted">Todavía no hay conteos enviados.</p>
           <Button onClick={() => nav('/')}>Ir al conteo</Button>
         </div>
       ) : null}
 
       {sessions.length > 0 && wide ? (
-        <div className="panel-table-wrap" data-testid="historial-tabla">
-          <table className="panel-table panel-table--grid historial-table">
-            <thead>
-              <tr>
-                <th scope="col">Día</th>
-                <th scope="col">Hora</th>
-                <th scope="col">Contado por</th>
-                <th scope="col" className="num">
-                  Productos
-                </th>
-                <th scope="col" className="num">
-                  En rotura
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {sessions.map((session) => {
-                const when = momentoConteo(session);
-                const below = session.belowMinCount ?? 0;
-                return (
-                  <tr
-                    key={session.id}
-                    data-session-id={session.id}
-                    className="historial-row"
-                    onClick={() => go(session.id)}
-                  >
-                    <td className="whitespace-nowrap text-text">{diaTabla(when)}</td>
-                    <td className="whitespace-nowrap tabular-nums text-text">
-                      {horaOperativa(when)}
-                      {session.turno ? (
-                        <span className="block text-sm text-text-muted" data-testid="historial-turno">
-                          {TURNO_LABEL[session.turno]}
-                        </span>
-                      ) : null}
-                    </td>
-                    <td>
-                      <Link
-                        to={`/historial/${session.id}`}
-                        className="historial-name text-lg font-bold text-text"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {session.countedByName || 'Sin nombre'}
-                      </Link>
-                      <span className="ml-3 inline-flex gap-3">
-                        <Marcas session={session} />
+        <Table testId="historial-tabla">
+          <thead>
+            <tr>
+              <Th fit>Día</Th>
+              <Th num>Hora</Th>
+              <Th main>Contado por</Th>
+              <Th num>Productos</Th>
+              <Th num>En rotura</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {sessions.map((session) => {
+              const when = momentoConteo(session);
+              const below = session.belowMinCount ?? 0;
+              return (
+                <tr key={session.id} data-session-id={session.id} className="historial-row" onClick={() => go(session.id)}>
+                  <Td fit>{diaTabla(when)}</Td>
+                  <Td num>
+                    {horaOperativa(when)}
+                    {session.turno ? (
+                      <span className="block text-secondary text-text-muted" data-testid="historial-turno">
+                        {TURNO_LABEL[session.turno]}
                       </span>
-                    </td>
-                    <td className="num text-text">{session.lineCount ?? 0}</td>
-                    {session.status === 'abandonado' ? (
-                      <td className="num text-text-muted" data-testid="historial-rotura">
-                        No se envió
-                      </td>
-                    ) : (
-                      <td
-                        className={`num font-semibold ${
-                          below > 0 ? 'panel-tint-cell panel-edge--en_rotura text-status-rotura' : 'text-text'
-                        }`}
-                        data-testid="historial-rotura"
-                      >
-                        {below}
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    ) : null}
+                  </Td>
+                  <Td main>
+                    <Link
+                      to={`/historial/${session.id}`}
+                      className="historial-name font-semibold text-text"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {session.countedByName || 'Sin nombre'}
+                    </Link>
+                    <span className="ml-3 inline-flex gap-3">
+                      <Marcas session={session} />
+                    </span>
+                  </Td>
+                  <Td num>{session.lineCount ?? 0}</Td>
+                  {session.status === 'abandonado' ? (
+                    <Td num className="text-text-muted" data-testid="historial-rotura">
+                      No se envió
+                    </Td>
+                  ) : (
+                    <Td
+                      num
+                      className={below > 0 ? 'panel-tint-cell panel-edge--en_rotura font-semibold text-status-rotura' : undefined}
+                      data-testid="historial-rotura"
+                    >
+                      {below}
+                    </Td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </Table>
       ) : null}
 
       {sessions.length > 0 && !wide ? (
@@ -177,14 +166,14 @@ export default function CountHistoryPage() {
                 onKeyDown={(e) => onKey(e, session.id)}
               >
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <p className="text-xl font-bold text-text">{session.countedByName || 'Sin nombre'}</p>
+                  <p className="text-card text-text">{session.countedByName || 'Sin nombre'}</p>
                   <Marcas session={session} />
                 </div>
-                <p className="text-base text-text">
+                <p className="text-body text-text">
                   {diaTabla(when)}, <span className="tabular-nums">{horaOperativa(when)}</span>
                   {session.turno ? <span data-testid="historial-turno">, {TURNO_LABEL[session.turno]}</span> : null}
                 </p>
-                <p className="text-base text-text">
+                <p className="text-body text-text">
                   {plural(session.lineCount ?? 0, 'producto', 'productos')},{' '}
                   {session.status === 'abandonado' ? (
                     'no se envió'

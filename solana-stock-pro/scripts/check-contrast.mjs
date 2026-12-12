@@ -80,6 +80,8 @@ const pairDefs = [
   { name: 'pending status text on harina', fg: 'color-pending-text', bg: 'color-harina', min: 4.5, role: 'text' },
   { name: 'rejected status text on white', fg: 'color-rejected-text', bg: 'color-sal', min: 4.5, role: 'text' },
   { name: 'rejected status text on harina', fg: 'color-rejected-text', bg: 'color-harina', min: 4.5, role: 'text' },
+  // Table header text on the table header background.
+  { name: 'table header text on its background', fg: 'color-table-head-text', bg: 'color-table-head-bg', min: 4.5, role: 'text' },
   // The three stock statuses and the Valor inusual flag, as plain text on cards and the page.
   { name: 'En rotura on white', fg: 'color-status-rotura', bg: 'color-sal', min: 4.5, role: 'text' },
   { name: 'En rotura on harina', fg: 'color-status-rotura', bg: 'color-harina', min: 4.5, role: 'text' },

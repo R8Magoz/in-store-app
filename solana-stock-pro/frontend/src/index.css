@@ -38,6 +38,9 @@
   /* Brand palette — docs/BRAND.md */
   --color-oliva: #a6b57e;
   --color-azulejo: #6974b7;
+  /* Table header: the logo blue as text on azulejo at about 10 %, so it never matches the page or a card. */
+  --color-table-head-text: #455371;
+  --color-table-head-bg: #e9ebf5;
   --color-azulejo-hover: #5662a3;
   /* Selected segmented control fill; white text must clear WCAG AA 4.5:1 */
   --color-azulejo-strong: #4f5a96;
@@ -104,9 +107,15 @@
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   --font-sans: var(--font-body);
 
-  --text-body: 16px;
-  --text-secondary: 14px;
-  --text-caption: 12px;
+  /* The six text styles (BRAND.md, "Type"); nothing else, nothing below 13px. Inputs stay 16px
+     so phones never zoom on focus. */
+  --text-page: 24px;
+  --text-section: 18px;
+  --text-card: 16px;
+  --text-body: 15px;
+  --text-kpi: 28px;
+  --text-secondary: 13px;
+  --text-input: 16px;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -155,7 +164,15 @@
     color: var(--color-text);
     font-family: var(--font-body);
     font-size: var(--text-body);
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Inputs keep 16px so a phone never zooms in when one is tapped. */
+  input,
+  select,
+  textarea {
+    font-size: var(--text-input);
   }
 
   *:focus-visible {
@@ -212,7 +229,7 @@
     border: 1.5px solid var(--color-border);
     border-radius: var(--radius-control);
     padding: var(--space-2) 11px;
-    font-size: var(--text-body);
+    font-size: var(--text-input);
     color: var(--color-text);
     font-family: inherit;
     min-height: var(--target-min);
@@ -280,8 +297,8 @@
     text-align: right;
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    font-size: 1.25rem;
-    font-weight: 700;
+    font-size: var(--text-section);
+    font-weight: 600;
     color: var(--color-text);
   }
 
@@ -450,7 +467,7 @@
     border-radius: var(--radius-control);
     background: var(--color-azulejo-soft);
     color: var(--color-azulejo-strong);
-    font-size: 1.5rem;
+    font-size: var(--text-page);
     font-weight: 600;
     line-height: 1;
     transition: background var(--motion-duration-micro) var(--motion-ease-standard);
@@ -611,7 +628,7 @@
     border: none;
     padding: 9px 18px;
     border-radius: var(--radius-control);
-    font-size: var(--text-secondary);
+    font-size: var(--text-body);
     font-weight: 600;
   }
 
@@ -625,7 +642,7 @@
     border: 1.5px solid var(--color-teja);
     padding: 8px 18px;
     border-radius: var(--radius-control);
-    font-size: var(--text-secondary);
+    font-size: var(--text-body);
     font-weight: 500;
   }
 
@@ -667,62 +684,83 @@
     transform: translateX(20px);
   }
 
-  /* Panel tables: scroll inside, first column frozen when they scroll sideways on phones. */
-  .panel-table-wrap {
+  /* Tables (components/Table.tsx): one style for every table. Header 15px semibold in the
+     table-head colours with a 1px bottom border; rows 44px; horizontal dividers only. The wrapper
+     scrolls, and the first column stays put when a table scrolls sideways on a phone. */
+  .data-table-wrap {
     overflow: auto;
     border: 1px solid var(--color-border-light);
     border-radius: var(--radius-card);
     background: var(--color-sal);
   }
 
-  .panel-table {
+  .data-table {
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
+    font-size: var(--text-body);
   }
 
-  .panel-table th,
-  .panel-table td {
-    padding: var(--space-2) var(--space-3);
+  .data-table th,
+  .data-table td {
+    height: var(--target-min);
+    padding: 6px var(--space-3);
     border-bottom: 1px solid var(--color-border-light);
     text-align: left;
-    vertical-align: top;
+    vertical-align: middle;
   }
 
-  .panel-table thead th {
+  /* Row headers are regular text unless a cell asks for semibold (:where keeps utilities stronger). */
+  :where(.data-table tbody th) {
+    font-weight: 400;
+  }
+
+  .data-table tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  .data-table thead th {
     position: sticky;
     top: 0;
     z-index: 1;
-    background: var(--color-harina);
-    color: var(--color-text-muted);
-    font-size: var(--text-secondary);
+    background: var(--color-table-head-bg);
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-table-head-text);
     font-weight: 600;
     white-space: nowrap;
   }
 
-  .panel-table th:first-child,
-  .panel-table td:first-child {
+  .data-table th:first-child,
+  .data-table td:first-child {
     position: sticky;
     left: 0;
     background: var(--color-sal);
-    box-shadow: 1px 0 0 var(--color-border-light);
   }
 
-  .panel-table thead th:first-child {
+  .data-table thead th:first-child {
     z-index: 2;
-    background: var(--color-harina);
+    background: var(--color-table-head-bg);
   }
 
-  /* Calendario de pedidos: tighter cells so a week fits a laptop. */
-  .panel-table--compact th,
-  .panel-table--compact td {
-    padding: var(--space-2);
+  /* Column kinds: main takes the leftover width; fit and num are as narrow as their content. */
+  .data-table .main {
+    width: 100%;
   }
 
-  .panel-table .num {
-    text-align: right;
+  .data-table .fit {
+    width: 1%;
     white-space: nowrap;
-    font-variant-numeric: tabular-nums;
+  }
+
+  .data-table .num {
+    width: 1%;
+    padding-inline: var(--space-4);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .data-table .num.wrap {
+    white-space: normal;
   }
 
   /* Header date: left out on very narrow phones so the tabs never wrap or leave the screen. */
@@ -796,7 +834,7 @@
     color: var(--color-text-muted);
   }
 
-  .panel-card .panel-table-wrap {
+  .panel-card .data-table-wrap {
     border: 0;
     border-top: 1px solid var(--color-border-light);
     border-radius: 0;
@@ -804,33 +842,21 @@
 
   /* Estado: each product row tinted in its status colour (Correcto rows stay white); group label
      rows on harina keep their text. */
-  .panel-table tr.panel-tint > * {
+  .data-table tr.panel-tint > * {
     background: var(--tint);
   }
 
-  /* Pedidos por proveedor: full grid lines, the Stock cell tinted, Sugerido on light grey. */
-  .panel-table--grid th + th,
-  .panel-table--grid th + td,
-  .panel-table--grid td + td {
-    border-left: 1px solid var(--color-border-light);
-  }
-
-  .panel-table td.panel-tint-cell {
+  /* Pedidos por proveedor: the Stock cell tinted, Sugerido on light grey. */
+  .data-table td.panel-tint-cell {
     background: var(--tint);
   }
 
-  .panel-table .panel-calc {
+  .data-table .panel-calc {
     background: var(--color-surface-warm);
     font-weight: 400;
   }
 
-  /* Historial: each row opens the count's overview; cells centred, about 48px high. */
-  .historial-table td {
-    padding-top: var(--space-3);
-    padding-bottom: var(--space-3);
-    vertical-align: middle;
-  }
-
+  /* Historial: each row opens the count's overview. */
   .historial-row {
     cursor: pointer;
   }
@@ -855,7 +881,8 @@
     cursor: pointer;
   }
 
-  .panel-table tr.estado-group > :first-child {
+  .data-table tr.estado-group > :first-child {
+    height: auto;
     background: var(--color-harina);
     padding-top: var(--space-1);
     padding-bottom: var(--space-1);
@@ -912,7 +939,7 @@
     border: 1.5px solid transparent;
     padding: 8px 18px;
     border-radius: var(--radius-control);
-    font-size: var(--text-secondary);
+    font-size: var(--text-body);
     font-weight: 500;
   }
 
@@ -926,7 +953,7 @@
     border: none;
     padding: 9px 18px;
     border-radius: var(--radius-control);
-    font-size: var(--text-secondary);
+    font-size: var(--text-body);
     font-weight: 600;
   }
 
@@ -940,7 +967,7 @@
     border: 1.5px solid var(--color-rejected-bg);
     padding: 8px 18px;
     border-radius: var(--radius-control);
-    font-size: var(--text-secondary);
+    font-size: var(--text-body);
     font-weight: 600;
   }
 
@@ -954,7 +981,7 @@
     border: none;
     padding: 6px 12px;
     border-radius: 6px;
-    font-size: var(--text-caption);
+    font-size: var(--text-secondary);
     font-weight: 600;
     white-space: nowrap;
   }
@@ -1015,7 +1042,7 @@
     pointer-events: auto;
     padding: 10px 14px;
     border-radius: var(--radius-card);
-    font-size: var(--text-secondary);
+    font-size: var(--text-body);
     font-weight: 500;
     font-family: var(--font-body);
     box-shadow: var(--elevation-card);

@@ -86,8 +86,8 @@ export default function StockPage({ basePath }: Props) {
           Volver
         </SolanaButton>
         <div>
-          <h1 className="text-xl md:text-2xl text-text font-semibold">{selected.name}</h1>
-          <p className="text-sm text-text-muted mt-1">
+          <h1 className="text-page text-text">{selected.name}</h1>
+          <p className="text-secondary text-text-muted mt-1">
             Stock: <span className="font-semibold text-text">{selected.quantity}</span>{' '}
             {selected.unitAbrev || ''}
             <span className={`ml-2 ${badge.className}`}>
@@ -114,7 +114,7 @@ export default function StockPage({ basePath }: Props) {
               <option value="inicial">Inicial</option>
             </select>
             <input
-              className="inp text-base"
+              className="inp"
               inputMode="decimal"
               placeholder="Cantidad"
               value={moveQty}
@@ -131,21 +131,21 @@ export default function StockPage({ basePath }: Props) {
             </SolanaButton>
           </div>
         )}
-        {err && <p className="text-sm text-rejected-text">{err}</p>}
+        {err && <p className="text-secondary text-rejected-text">{err}</p>}
         <ul className="divide-y divide-border-light border border-border rounded-xl bg-sal overflow-hidden">
           {movements.length === 0 ? (
-            <li className="px-4 py-3 text-sm text-text-muted">Sin movimientos.</li>
+            <li className="px-4 py-3 text-secondary text-text-muted">Sin movimientos.</li>
           ) : (
             movements.map((m) => (
-              <li key={m.id} className="px-4 py-3 text-sm flex justify-between gap-3">
+              <li key={m.id} className="px-4 py-3 text-secondary flex justify-between gap-3">
                 <div>
                   <p className="font-semibold text-text">
                     {m.quantity > 0 ? '+' : ''}
                     {m.quantity}, {m.type}
                   </p>
-                  <p className="text-xs text-text-muted">{m.reason || 'Sin motivo'}</p>
+                  <p className="text-secondary text-text-muted">{m.reason || 'Sin motivo'}</p>
                 </div>
-                <time className="text-xs text-text-faint shrink-0">
+                <time className="text-secondary text-text-faint shrink-0">
                   {new Date(m.occurredAt).toLocaleString('es-ES')}
                 </time>
               </li>
@@ -160,8 +160,8 @@ export default function StockPage({ basePath }: Props) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl md:text-3xl text-text">Stock</h1>
-          <p className="text-sm text-text-muted mt-1">
+          <h1 className="text-page text-text">Stock</h1>
+          <p className="text-secondary text-text-muted mt-1">
             Cantidades derivadas del ledger de movimientos.
           </p>
         </div>
@@ -180,7 +180,7 @@ export default function StockPage({ basePath }: Props) {
       <div className="flex flex-wrap gap-3">
         <input
           type="search"
-          className="inp max-w-xs text-base"
+          className="inp max-w-xs"
           placeholder="Buscar…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -199,7 +199,7 @@ export default function StockPage({ basePath }: Props) {
         <button
           type="button"
           onClick={() => setFamilyId('')}
-          className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-bold border ${
+          className={`min-h-[30px] px-2.5 rounded-lg text-secondary font-bold border ${
             familyId === '' ? 'bg-azulejo text-sal border-azulejo' : 'bg-sal text-text-muted border-border'
           }`}
         >
@@ -210,7 +210,7 @@ export default function StockPage({ basePath }: Props) {
             type="button"
             key={f.id}
             onClick={() => setFamilyId((prev) => (prev === f.id ? '' : f.id))}
-            className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-bold border ${
+            className={`min-h-[30px] px-2.5 rounded-lg text-secondary font-bold border ${
               familyId === f.id ? 'bg-azulejo text-sal border-azulejo' : 'bg-sal text-text-muted border-border'
             }`}
           >
@@ -232,7 +232,7 @@ export default function StockPage({ basePath }: Props) {
             key={label}
             type="button"
             onClick={() => setStatus(id)}
-            className={`min-h-[34px] px-3 rounded-lg text-xs font-bold border ${
+            className={`min-h-[34px] px-3 rounded-lg text-secondary font-bold border ${
               status === id ? 'bg-text text-sal border-text' : 'bg-sal text-text border-border'
             }`}
           >
@@ -241,7 +241,7 @@ export default function StockPage({ basePath }: Props) {
         ))}
       </div>
 
-      {err && <p className="text-sm text-rejected-text">{err}</p>}
+      {err && <p className="text-secondary text-rejected-text">{err}</p>}
 
       <ul className="divide-y divide-border-light border border-border rounded-xl bg-sal overflow-hidden">
         {products
@@ -259,7 +259,7 @@ export default function StockPage({ basePath }: Props) {
                   <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${tokenSwatch(p.familyColorToken)}`} />
                   <span className="flex-1 min-w-0">
                     <span className="block font-semibold text-text truncate">{p.name}</span>
-                    <span className="block text-xs text-text-muted">
+                    <span className="block text-secondary text-text-muted">
                       {p.familyName || 'Sin familia'}, mínimo {p.minStock}
                     </span>
                   </span>

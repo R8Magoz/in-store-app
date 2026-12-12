@@ -17,7 +17,7 @@ export default function TendenciasPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl text-text">Tendencias</h1>
+        <h1 className="text-page text-text">Tendencias</h1>
       </div>
 
       {err ? <ErrorState message={err} onRetry={load} /> : null}

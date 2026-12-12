@@ -45,7 +45,7 @@ export function EditableNumber({
         }}
         className={`inp ${inputClassName}`}
       />
-      {suffix ? <span className="text-sm text-text-muted shrink-0">{suffix}</span> : null}
+      {suffix ? <span className="text-secondary text-text-muted shrink-0">{suffix}</span> : null}
     </div>
   );
 }

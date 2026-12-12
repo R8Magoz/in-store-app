@@ -25,8 +25,8 @@ export default function ProductosPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl md:text-3xl text-text">Productos</h1>
-        <p className="text-sm text-text-muted mt-1">
+        <h1 className="text-page text-text">Productos</h1>
+        <p className="text-secondary text-text-muted mt-1">
           Catálogo de referencia: nombre, familia y unidad base.
         </p>
       </div>
@@ -40,10 +40,10 @@ export default function ProductosPage() {
         aria-label="Buscar producto"
       />
 
-      {err && <p className="text-sm text-rejected-text">{err}</p>}
+      {err && <p className="text-secondary text-rejected-text">{err}</p>}
 
       {products.length === 0 && !err ? (
-        <p className="text-sm text-text-muted py-8">No hay productos activos.</p>
+        <p className="text-secondary text-text-muted py-8">No hay productos activos.</p>
       ) : (
         <ul className="divide-y divide-border-light border border-border rounded-xl bg-sal overflow-hidden">
           {products.map((p) => (
@@ -54,7 +54,7 @@ export default function ProductosPage() {
               />
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-text truncate">{p.name}</p>
-                <p className="text-xs text-text-muted">
+                <p className="text-secondary text-text-muted">
                   {[p.familyName, p.unitAbrev || p.unitName].filter(Boolean).join(', ') || 'Sin datos'}
                 </p>
               </div>

@@ -150,14 +150,14 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
       <div className="modal-panel !max-w-lg w-full max-h-[90vh] overflow-hidden flex flex-col !p-0">
         <div className="px-5 py-4 border-b border-border flex justify-between items-start gap-3">
           <div>
-            <h2 id="user-modal-title" className="text-xl text-text">
+            <h2 id="user-modal-title" className="text-section text-text">
               {editing ? 'Editar usuario' : 'Nuevo usuario'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-text-muted hover:text-teja text-sm font-bold px-2 py-1 rounded-lg"
+            className="text-text-muted hover:text-teja text-secondary font-bold px-2 py-1 rounded-lg"
             aria-label="Cerrar"
           >
             ✕
@@ -217,10 +217,10 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
                     className="rounded border-border text-text focus:ring-teja disabled:cursor-not-allowed"
                     style={{ accentColor: 'var(--color-teja)' }}
                   />
-                  <span className="text-sm font-semibold text-text">Cuenta activa</span>
+                  <span className="text-secondary font-semibold text-text">Cuenta activa</span>
                 </label>
                 {editing && actor && editing.id === actor.id ? (
-                  <p className="mt-1 text-sm text-text-muted">No puedes desactivar tu propia cuenta</p>
+                  <p className="mt-1 text-secondary text-text-muted">No puedes desactivar tu propia cuenta</p>
                 ) : null}
               </div>
             )}
@@ -313,7 +313,7 @@ export default function UsuariosPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl md:text-3xl text-text">Usuarios</h1>
+          <h1 className="text-page text-text">Usuarios</h1>
         </div>
         <SolanaButton className="shrink-0 w-full sm:w-auto" onClick={openCreate}>
           Nuevo usuario
@@ -322,9 +322,9 @@ export default function UsuariosPage() {
 
       <section className="card !p-0 overflow-hidden">
         <div className="px-4 sm:px-5 py-3 border-b border-border bg-surface-warm">
-          <h2 className="text-sm font-semibold text-text">Equipo y accesos</h2>
+          <h2 className="text-secondary font-semibold text-text">Equipo y accesos</h2>
         </div>
-        {loadErr && <p className="p-4 text-rejected-text text-sm">{loadErr}</p>}
+        {loadErr && <p className="p-4 text-rejected-text text-secondary">{loadErr}</p>}
         <ul className="divide-y divide-border/70">
           {rows.map((u) => (
             <li
@@ -332,13 +332,13 @@ export default function UsuariosPage() {
               className="px-4 sm:px-5 py-4 hover:bg-alpha-teja-7/40 transition-colors flex flex-col lg:flex-row lg:items-center gap-4"
             >
               <div className="flex-1 min-w-0 space-y-1">
-                <p className="font-bold text-text text-base leading-tight truncate">
+                <p className="font-bold text-text text-body leading-tight truncate">
                   {u.fullName || u.email?.split('@')[0] || 'Sin nombre'}
                 </p>
-                <p className="text-sm text-text-muted truncate">{u.email}</p>
+                <p className="text-secondary text-text-muted truncate">{u.email}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2 lg:gap-3">
-                <span className="text-sm font-semibold text-text">
+                <span className="text-secondary font-semibold text-text">
                   {roleLabel(u.role)}
                 </span>
                 <span
@@ -347,7 +347,7 @@ export default function UsuariosPage() {
                   {u.isActive !== false ? 'Activa' : 'Desactivada'}
                 </span>
                 {canEdit(u) ? (
-                  <SolanaButton variant="ghost" className="!min-h-[40px] !py-2 !text-xs !px-3" onClick={() => openEdit(u)} disabled={busy}>
+                  <SolanaButton variant="ghost" className="!min-h-[40px] !py-2 !text-secondary !px-3" onClick={() => openEdit(u)} disabled={busy}>
                     Editar
                   </SolanaButton>
                 ) : null}
@@ -356,7 +356,7 @@ export default function UsuariosPage() {
           ))}
         </ul>
         {rows.length === 0 && !loadErr && (
-          <p className="p-8 text-center text-sm text-text-muted">No hay usuarios que mostrar.</p>
+          <p className="p-8 text-center text-secondary text-text-muted">No hay usuarios que mostrar.</p>
         )}
       </section>
 

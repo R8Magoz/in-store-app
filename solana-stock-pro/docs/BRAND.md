@@ -14,7 +14,7 @@ Source of truth for Solana apps (stock, auth). Component metrics match solana-au
 | harina | #F3F2EC | Page background |
 | sal | #FFFFFF | Cards / surfaces |
 
-Logo colour #455371 — logo artwork only, never a UI token.
+Logo colour #455371: logo artwork, and the table header text (`table-head-text`, on `table-head-bg` #E9EBF5, azulejo at about 10 %). Nowhere else.
 
 ## Text and neutrals
 
@@ -59,7 +59,19 @@ Use `logo.png` only. Place on **sal**, **sol**, or **oliva** backgrounds only. N
 
 ## Type
 
-- **Body:** proportional system stack (`--font-body`), minimum 16px. Secondary 14px. Caption 12px for non-essential metadata only. Nothing below 12px.
+- **Six text styles, nothing else** (tokens `--text-*`, Tailwind `text-page`, `text-section`, `text-card`, `text-body`, `text-kpi`, `text-secondary`):
+
+  | Style | Size and weight | Use |
+  |---|---|---|
+  | Page title | 24px semibold | the one h1 of a page |
+  | Section title | 18px semibold | a section or a card section heading, dialog titles |
+  | Card title | 16px semibold | the title of a card (a supplier, a product on Conteo, a count on a phone) |
+  | Body and table | 15px regular | text, buttons and every table cell and header |
+  | KPI figure | 28px bold, in the status colour | the Control de stock figure cards |
+  | Secondary | 13px regular, `text-muted` | labels, notes, the header clock, metadata |
+
+  Nothing below 13px. Inputs keep 16px (`--text-input`) so a phone never zooms in on focus. Every number uses tabular figures (set on `body`). Emphasis inside a row is semibold at 15px, never bigger. `scripts/check-type.mjs` (in `npm run check`) fails on Tailwind's own sizes (`text-sm`, `text-lg`...), arbitrary sizes, inline `fontSize`, any CSS `font-size` that is not a `--text-*` token, and a `<table>` outside `Table`.
+- **Proportional system stack** (`--font-body`) for all of it.
 - **Mono:** JetBrains Mono self-hosted (`frontend/public/fonts/`), weights 400/500/600/700 — quantities, codes, and the logo only. No Google Fonts CDN.
 
 ## Name and voice
@@ -88,11 +100,20 @@ These apply to every UI string, API error message, email, export file content an
 - One header for every page (`AppHeader`), in the same inner container as the page content (`max-w-*` and `px-4`). The logo's left edge lines up with the page title (Conteo, Historial) or the Admin menu.
 - Logo 36px tall on tablet and desktop, 32px below 640px, aspect ratio kept, no padding around the image (`SolanaLogo variant="header"`).
 - Logo and the segmented control **Conteo | Historial | Admin** sit on one line, vertically centred. No gear.
-- At the right edge of the header, in line with the right edge of the page content, the current day and time in Madrid, updated every minute, 14px muted: "Viernes 11 dic, 22:48". Below 640px it is 12px and shows only "Vie 11 dic"; below 360px it is hidden so the tabs never wrap. Page titles have no date line under them.
+- At the right edge of the header, in line with the right edge of the page content, the current day and time in Madrid, updated every minute, secondary (13px) muted: "Viernes 11 dic, 22:48". Below 640px it shows only "Vie 11 dic"; below 360px it is hidden so the tabs never wrap. Page titles have no date line under them.
 - Conteo and Historial share one content width and side padding (`StoreLayout`); Admin has its own wider layout.
 - **Less text:** no grey subtitles or helper lines under page titles, section titles or fields. Labels, values, buttons and error messages only. Search fields are white with a `text-faint` border (`.inp--search`).
 - Active tab: Conteo and Historial are azulejo-strong with white text. **Admin is sol** (`--color-sol`) with dark text and a slightly darker sol border (`--color-sol-border`), so Admin mode is obvious.
 - Admin: the same header with Admin highlighted. The sidebar stretches to the content height; **Cerrar sesión** is a filled teja button (primary) at its very bottom, aligned with the end of the page content, and the last item of the phone menu. Above the menu, muted 14px, the person's name, or "Modo encargado: {nombre}, 10 min" with the time left. No "·". No "Volver al conteo": the Conteo tab goes back (and ends Modo encargado).
+
+## Tables
+
+Every table is the shared `Table` (`frontend/src/components/Table.tsx`; `Th`, `RowTh`, `Td`):
+
+- Header: 15px semibold, `table-head-text` #455371 on `table-head-bg` #E9EBF5, a 1px bottom border, so it never matches the cream page or a white card.
+- Rows 44px high; horizontal 1px dividers only, no vertical lines.
+- Column kinds: `main`, the text column that takes the leftover width; `fit`, short text as narrow as its content, left-aligned; `num`, numbers and statuses (Stock, Mínimo, Uso al día, Sugerido, Productos, En rotura, weekday columns, Estado, Reglas), centred in header and value, as narrow as their content and never stretched. `wrap` lets a centred column wrap (the Estado of a count's detail on a phone, the Calendario weekday cells).
+- The first column stays put when a table scrolls sideways on a phone. Tints (`panel-tint`, `panel-tint-cell`, `panel-calc`) keep working inside it.
 
 ## Component metrics (solana-auth)
 

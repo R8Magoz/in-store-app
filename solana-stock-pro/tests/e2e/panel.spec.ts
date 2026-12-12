@@ -232,7 +232,52 @@ test.describe('Control de stock and Tendencias', () => {
     const sugerido = await row.getByTestId('pedido-movil-sugerido').boundingBox();
     expect(sugerido!.x + sugerido!.width, 'Sugerido inside the 375px screen').toBeLessThanOrEqual(375);
     expect(await block.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await expect(block.locator('.panel-table-wrap')).toBeHidden();
+    await expect(block.locator('.data-table-wrap')).toBeHidden();
+  });
+
+  test('the text styles and the shared table: header colours, 44px rows, centred numbers, no vertical lines', { tag: '@smoke' }, async ({ page }) => {
+    test.setTimeout(90_000);
+    const { supplierName } = await plantSupplierWithShortage(Date.now());
+    await login(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.reload();
+    const style = (sel: import('@playwright/test').Locator) =>
+      sel.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return { size: cs.fontSize, weight: cs.fontWeight };
+      });
+    expect(await style(page.getByRole('heading', { name: 'Control de stock', level: 1 }))).toEqual({ size: '24px', weight: '600' });
+    expect(await style(page.getByRole('heading', { name: 'Pedidos por proveedor', level: 2 }))).toEqual({ size: '18px', weight: '600' });
+    expect(await style(page.getByTestId('figure-count').first())).toEqual({ size: '28px', weight: '700' });
+
+    const block = page.locator(`[data-testid="pedido-proveedor"][data-supplier="${supplierName}"]`);
+    await expect(block).toBeVisible({ timeout: 20_000 });
+    expect(await style(block.locator('h3'))).toEqual({ size: '16px', weight: '600' });
+    const table = block.locator('table.data-table');
+    const head = await table.locator('thead th').evaluateAll((ths) =>
+      ths.map((el) => {
+        const cs = getComputedStyle(el);
+        return { text: el.textContent, size: cs.fontSize, weight: cs.fontWeight, color: cs.color, bg: cs.backgroundColor, align: cs.textAlign, left: cs.borderLeftWidth, width: el.getBoundingClientRect().width };
+      }),
+    );
+    for (const h of head) {
+      expect(h).toMatchObject({ size: '15px', weight: '600', color: 'rgb(69, 83, 113)', bg: 'rgb(233, 235, 245)', left: '0px' });
+    }
+    expect(head.map((h) => h.align)).toEqual(['left', 'center', 'center', 'center', 'center']);
+    // The product column takes the leftover width; the numeric columns stay narrow.
+    for (const h of head.slice(1)) expect(h.width).toBeLessThan(head[0].width);
+    const cells = await table.locator('tbody tr').first().locator('th, td').evaluateAll((els) =>
+      els.map((el) => {
+        const cs = getComputedStyle(el);
+        return { size: cs.fontSize, align: cs.textAlign, left: cs.borderLeftWidth, height: el.getBoundingClientRect().height };
+      }),
+    );
+    expect(cells.map((c) => c.align)).toEqual(['left', 'center', 'center', 'center', 'center']);
+    for (const c of cells) {
+      expect(c.size).toBe('15px');
+      expect(c.left).toBe('0px');
+      expect(c.height).toBeGreaterThanOrEqual(44);
+    }
   });
 
   test('the figure cards stay one row of about 64px with 0, 3 and 60 products, at 375px and 1280px', async ({ page }) => {

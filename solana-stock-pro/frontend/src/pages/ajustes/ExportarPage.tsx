@@ -91,11 +91,11 @@ export default function ExportarPage() {
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
-        <h1 className="text-2xl text-text">Exportar a Excel</h1>
+        <h1 className="text-page text-text">Exportar a Excel</h1>
       </div>
 
       <section className="card space-y-3" aria-labelledby="periodo-title">
-        <h2 id="periodo-title" className="text-lg font-semibold text-text">
+        <h2 id="periodo-title" className="text-section font-semibold text-text">
           Periodo
         </h2>
         <div className="flex flex-wrap gap-2" role="group" aria-labelledby="periodo-title">
@@ -107,7 +107,7 @@ export default function ExportarPage() {
                 type="button"
                 aria-pressed={pressed}
                 onClick={() => choose(p.kind)}
-                className={`min-h-[var(--target-min)] px-4 rounded-[var(--radius-control)] border text-base font-semibold ${
+                className={`min-h-[var(--target-min)] px-4 rounded-[var(--radius-control)] border text-body font-semibold ${
                   pressed
                     ? 'bg-azulejo-strong border-azulejo-strong text-sal'
                     : 'bg-sal border-border text-text hover:bg-alpha-teja-7'
@@ -152,13 +152,13 @@ export default function ExportarPage() {
         data-testid="export-archivo"
         data-mode={preview && preview.desde === desde && preview.hasta === hasta ? preview.mode : ''}
       >
-        <h2 id="archivo-title" className="text-lg font-semibold text-text">
+        <h2 id="archivo-title" className="text-section font-semibold text-text">
           El archivo tendrá
         </h2>
         {preview ? (
           <ul className="space-y-1">
             {fileLines(preview).map((l) => (
-              <li key={l.sheet} className="text-base text-text">
+              <li key={l.sheet} className="text-body text-text">
                 <strong>{l.sheet}:</strong> {l.text}
                 {l.strong ? <strong>{l.strong}</strong> : null}
                 {l.after ?? ''}
@@ -166,7 +166,7 @@ export default function ExportarPage() {
             ))}
           </ul>
         ) : (
-          <p className="text-base text-text-muted">
+          <p className="text-body text-text-muted">
             {!valid
               ? 'Elige un periodo válido.'
               : previewErr

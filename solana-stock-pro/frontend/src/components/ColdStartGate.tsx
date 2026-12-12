@@ -77,8 +77,8 @@ export function ColdStartGate({ children }: { children: ReactNode }) {
             aria-hidden
           />
           <div>
-            <p className="text-lg font-semibold text-text">Despertando el servidor…</p>
-            <p className="text-sm text-text-muted mt-1">(hasta 1 minuto)</p>
+            <p className="text-section font-semibold text-text">Despertando el servidor…</p>
+            <p className="text-secondary text-text-muted mt-1">(hasta 1 minuto)</p>
           </div>
         </div>
       </div>

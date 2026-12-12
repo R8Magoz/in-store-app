@@ -45,7 +45,7 @@ export default function ClaveTabletPage() {
   return (
     <div className="space-y-6 max-w-lg">
       <div>
-        <h1 className="text-2xl text-text">Contraseña</h1>
+        <h1 className="text-page text-text">Contraseña</h1>
       </div>
       <form onSubmit={onSubmit} className="card space-y-4">
         <Field
@@ -76,7 +76,7 @@ export default function ClaveTabletPage() {
           onChange={(e) => setConfirm(e.target.value)}
           error={err || undefined}
         />
-        {toast ? <p className="text-base text-approved-text">{toast}</p> : null}
+        {toast ? <p className="text-body text-approved-text">{toast}</p> : null}
         <Button type="submit" loading={busy}>
           Cambiar contraseña
         </Button>

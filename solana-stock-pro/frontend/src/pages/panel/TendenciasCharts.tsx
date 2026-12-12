@@ -7,6 +7,7 @@
  */
 import type { ReactNode } from 'react';
 import type { PanelRoturaRow, PanelUsoSemanaRow } from '../../api/client';
+import { RowTh, Table, Td, Th } from '../../components/Table';
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
@@ -14,10 +15,10 @@ function ChartCard({ id, title, testId, children }: { id: string; title: string;
   return (
     <section className="panel-card" aria-labelledby={id} data-testid={testId}>
       <div className="panel-card__head">
-        <h2 id={id} className="text-xl font-semibold text-text">
+        <h2 id={id} className="text-section font-semibold text-text">
           {title}
         </h2>
-        <p className="text-sm text-text-muted">Últimas 4 semanas</p>
+        <p className="text-secondary text-text-muted">Últimas 4 semanas</p>
       </div>
       {children}
     </section>
@@ -40,7 +41,7 @@ export function RoturaChart({ rows }: { rows: PanelRoturaRow[] }) {
                 <rect className="rotura-bar__track" x="0" y="0" width="100%" height="12" rx="6" />
                 <rect className="rotura-bar__fill" x="0" y="0" height="12" rx="6" width={`${Math.max(4, Math.round((r.days / Math.max(1, r.total)) * 100))}%`} />
               </svg>
-              <span className="whitespace-nowrap text-right text-base tabular-nums text-text" data-testid="rotura-dias">
+              <span className="whitespace-nowrap text-right text-body tabular-nums text-text" data-testid="rotura-dias">
                 {r.text}
               </span>
             </li>
@@ -73,7 +74,7 @@ export function UsoSemanaChart({ rows }: { rows: PanelUsoSemanaRow[] }) {
                       key={WEEKDAYS[i]}
                       className={`rounded-[var(--radius-control)] px-1 py-1 text-center ${i === r.peakIndex ? 'uso-pico font-semibold' : ''}`}
                     >
-                      <span className="block text-xs text-text-muted">{WEEKDAYS[i]}</span>
+                      <span className="block text-secondary text-text-muted">{WEEKDAYS[i]}</span>
                       <span className="block whitespace-nowrap tabular-nums text-text">{t}</span>
                     </div>
                   ))}
@@ -81,38 +82,37 @@ export function UsoSemanaChart({ rows }: { rows: PanelUsoSemanaRow[] }) {
               </li>
             ))}
           </ul>
-          <div className="panel-table-wrap hidden sm:block">
-            <table className="panel-table">
+          <Table className="hidden sm:block">
               <thead>
                 <tr>
-                  <th scope="col">Producto</th>
+                  <Th main>Producto</Th>
                   {WEEKDAYS.map((d) => (
-                    <th key={d} scope="col" className="num">
+                    <Th key={d} num>
                       {d}
-                    </th>
+                    </Th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.productId} data-testid="uso-semana-row">
-                    <th scope="row" className="min-w-[12rem] font-semibold text-text">
+                    <RowTh main className="min-w-[12rem] font-semibold">
                       {unitName(r)}
-                    </th>
+                    </RowTh>
                     {r.texts.map((t, i) => (
-                      <td
+                      <Td
                         key={WEEKDAYS[i]}
-                        className={`num text-text ${i === r.peakIndex ? 'uso-pico font-semibold' : ''}`}
+                        num
+                        className={i === r.peakIndex ? 'uso-pico font-semibold' : undefined}
                         data-peak={i === r.peakIndex ? 'true' : undefined}
                       >
                         {t}
-                      </td>
+                      </Td>
                     ))}
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </Table>
         </>
       )}
     </ChartCard>

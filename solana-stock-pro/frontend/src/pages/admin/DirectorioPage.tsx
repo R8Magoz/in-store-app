@@ -268,7 +268,7 @@ export default function DirectorioPage() {
     formOpen && draft ? (
       <form className="card space-y-3" onSubmit={(e) => void save(e)}>
         <div className="flex items-start justify-between gap-2">
-          <h2 className="text-lg font-semibold text-text">
+          <h2 className="text-section font-semibold text-text">
             {isNew ? 'Nuevo proveedor' : 'Editar proveedor'}
           </h2>
           {/* From 1024px the panel is always open: no Cerrar. */}
@@ -305,7 +305,7 @@ export default function DirectorioPage() {
             });
           }}
         />
-        <label className="flex items-center gap-2 text-sm text-text min-h-[var(--target-min)]">
+        <label className="flex items-center gap-2 text-secondary text-text min-h-[var(--target-min)]">
           <input
             type="checkbox"
             className="size-4 accent-teja"
@@ -347,7 +347,7 @@ export default function DirectorioPage() {
           onChange={(e) => setDraft({ ...draft, website: e.target.value })}
         />
         <section className="space-y-3 rounded-xl border border-border-light p-3" aria-labelledby="prov-pedidos-title">
-          <h3 id="prov-pedidos-title" className="text-base font-semibold text-text">
+          <h3 id="prov-pedidos-title" className="text-body font-semibold text-text">
             Pedidos
           </h3>
           <CompulsoryDaysPicker
@@ -439,13 +439,13 @@ export default function DirectorioPage() {
         {!isNew && selectedId ? (
           <div className="flex flex-wrap gap-2 pt-1">
             {draft.phone.trim() ? (
-              <a className="btn-secondary text-sm" href={`tel:${phoneDigits(draft.phone) || draft.phone}`}>
+              <a className="btn-secondary text-secondary" href={`tel:${phoneDigits(draft.phone) || draft.phone}`}>
                 Llamar
               </a>
             ) : null}
             {waHref(draft.whatsappSameAsPhone ? draft.phone : draft.whatsapp) ? (
               <a
-                className="btn-secondary text-sm"
+                className="btn-secondary text-secondary"
                 href={waHref(draft.whatsappSameAsPhone ? draft.phone : draft.whatsapp) || undefined}
                 target="_blank"
                 rel="noreferrer"
@@ -454,13 +454,13 @@ export default function DirectorioPage() {
               </a>
             ) : null}
             {draft.email.trim() ? (
-              <a className="btn-secondary text-sm" href={`mailto:${draft.email.trim()}`}>
+              <a className="btn-secondary text-secondary" href={`mailto:${draft.email.trim()}`}>
                 Email
               </a>
             ) : null}
             {websiteHref(draft.website) ? (
               <a
-                className="btn-secondary text-sm"
+                className="btn-secondary text-secondary"
                 href={websiteHref(draft.website) || undefined}
                 target="_blank"
                 rel="noreferrer"
@@ -501,20 +501,20 @@ export default function DirectorioPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl md:text-3xl text-text">Proveedores</h1>
+          <h1 className="text-page text-text">Proveedores</h1>
         </div>
         <Button type="button" onClick={openNew}>
           Nuevo proveedor
         </Button>
       </div>
 
-      {err ? <p className="text-sm text-rejected-text">{err}</p> : null}
+      {err ? <p className="text-secondary text-rejected-text">{err}</p> : null}
       {toast ? <Toast tone="success" message={toast} /> : null}
 
       <div className={`grid grid-cols-1 gap-6 ${formOpen ? 'lg:grid-cols-2' : ''}`}>
         <div className={`space-y-2 ${formOpen ? 'max-lg:hidden' : ''}`}>
           {suppliers.length === 0 ? (
-            <p className="text-sm text-text-muted py-6">No hay proveedores activos.</p>
+            <p className="text-secondary text-text-muted py-6">No hay proveedores activos.</p>
           ) : (
             <ul className="divide-y divide-border-light border border-border rounded-xl overflow-hidden bg-sal">
               {suppliers.map((s) => {
@@ -535,7 +535,7 @@ export default function DirectorioPage() {
                       }}
                     >
                       <span className="block font-semibold text-text">{supplierDisplay(s.name)}</span>
-                      <span className="block text-sm text-text-muted mt-0.5">
+                      <span className="block text-secondary text-text-muted mt-0.5">
                         {[s.contactName, s.phone].filter(Boolean).join(', ') || 'Sin contacto'}
                         {', '}
                         {count === 1 ? '1 producto' : `${count} productos`}
@@ -619,7 +619,7 @@ export default function DirectorioPage() {
           ))}
         </Field>
         {absorbTarget ? (
-          <p className="text-sm text-text-muted">
+          <p className="text-secondary text-text-muted">
             {absorbTarget.name} (
             {absorbTarget.productCount === 1
               ? '1 producto'

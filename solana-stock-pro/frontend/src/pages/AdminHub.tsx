@@ -40,8 +40,8 @@ export default function AdminHub() {
   return (
     <div className="space-y-6 max-w-lg">
       <form className="card space-y-3" onSubmit={onElevate}>
-        <h1 className="text-2xl text-text">Modo encargado</h1>
-        <p className="text-base text-text-muted">
+        <h1 className="text-page text-text">Modo encargado</h1>
+        <p className="text-body text-text-muted">
           Introduce la cuenta de un administrador. La sesión de la tienda no se cierra. Tras 10 minutos sin
           actividad de encargado, vuelves a la tienda.
         </p>
@@ -64,7 +64,7 @@ export default function AdminHub() {
           onChange={(e) => setElevatePassword(e.target.value)}
         />
         {elevateErr && (
-          <p className="text-base text-rejected-text" role="alert">
+          <p className="text-body text-rejected-text" role="alert">
             {elevateErr}
           </p>
         )}

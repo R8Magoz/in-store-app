@@ -15,7 +15,7 @@ export function ProductThumb({
   imgUrl,
   colorToken,
   sizeClass = 'w-14 h-14',
-  textClass = 'text-xl',
+  textClass = 'text-section',
 }: Props) {
   const [failed, setFailed] = useState(false);
   const showImg = Boolean(imgUrl) && !failed;

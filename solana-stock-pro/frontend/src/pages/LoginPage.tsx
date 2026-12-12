@@ -37,7 +37,7 @@ export default function LoginPage() {
         </div>
 
         <div className="card">
-          <h1 className="text-lg font-semibold text-text mb-1">Iniciar sesión</h1>
+          <h1 className="text-section font-semibold text-text mb-1">Iniciar sesión</h1>
 
           <form onSubmit={onSubmit} className="space-y-4">
             <div>

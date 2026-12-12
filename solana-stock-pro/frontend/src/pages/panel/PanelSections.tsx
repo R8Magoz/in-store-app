@@ -1,7 +1,7 @@
 /**
  * Sections of the two Admin pages. Control de stock: Estado de los productos, Pedidos por
  * proveedor, Calendario de pedidos, Registro de conteos. Tendencias: Uso (no section title),
- * Recepción. Tables scroll sideways on phones with the first column frozen (.panel-table), long
+ * Recepción. Tables use the shared Table (components/Table.tsx), long
  * lists end with "Ver más" or "Ver todos", and every section has a one-sentence empty state.
  */
 import { Fragment, useState, type ReactNode } from 'react';
@@ -17,6 +17,7 @@ import type {
   PanelTrendRow,
 } from '../../api/client';
 import { Button } from '../../components/Button';
+import { RowTh, Table, Td, Th } from '../../components/Table';
 import { keepQtyTogether } from '../../lib/qtyText';
 import { supplierDisplay } from '../../lib/supplierName';
 import { STOCK_LEVEL_EDGE_CLASS, STOCK_LEVEL_LABEL, STOCK_LEVEL_TEXT_CLASS, VALOR_INUSUAL_CLASS } from '../../lib/stockLevel';
@@ -24,16 +25,16 @@ import { STOCK_LEVEL_EDGE_CLASS, STOCK_LEVEL_LABEL, STOCK_LEVEL_TEXT_CLASS, VALO
 export function SectionHeading({ title, aside, id }: { title: string; aside?: string; id: string }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <h2 id={id} className="text-xl font-semibold text-text">
+      <h2 id={id} className="text-section font-semibold text-text">
         {title}
       </h2>
-      {aside ? <p className="text-sm text-text-muted">{aside}</p> : null}
+      {aside ? <p className="text-secondary text-text-muted">{aside}</p> : null}
     </div>
   );
 }
 
 export function EmptyLine({ children }: { children: string }) {
-  return <p className="card text-base text-text-muted">{children}</p>;
+  return <p className="card text-body text-text-muted">{children}</p>;
 }
 
 /** A white card with the title on the left and a short note on the right; tables sit flush. */
@@ -55,10 +56,10 @@ function PanelCard({
   return (
     <section className="panel-card" aria-labelledby={id} data-testid={testId}>
       <div className="panel-card__head">
-        <h2 id={id} className="text-xl font-semibold text-text">
+        <h2 id={id} className="text-section font-semibold text-text">
           {title}
         </h2>
-        {action ?? (aside ? <p className="text-sm text-text-muted">{aside}</p> : null)}
+        {action ?? (aside ? <p className="text-secondary text-text-muted">{aside}</p> : null)}
       </div>
       {children}
     </section>
@@ -85,7 +86,7 @@ export function EstadoSection({
       id="estado-title"
       title="Estado de los productos"
       action={
-        <label className="inline-flex min-h-[var(--target-min)] cursor-pointer items-center gap-2 text-base text-text">
+        <label className="inline-flex min-h-[var(--target-min)] cursor-pointer items-center gap-2 text-body text-text">
           <input
             type="checkbox"
             className="size-5 accent-teja"
@@ -102,23 +103,18 @@ export function EstadoSection({
         </p>
       ) : (
         <>
-          <div className="panel-table-wrap max-h-[30rem]" data-testid="estado-table">
-            <table className="panel-table">
+          <Table className="max-h-[30rem]" testId="estado-table">
               <thead>
                 <tr>
-                  <th scope="col">Producto</th>
-                  <th scope="col" className="hidden sm:table-cell">
+                  <Th main>Producto</Th>
+                  <Th fit className="hidden sm:table-cell">
                     Proveedor
-                  </th>
-                  <th scope="col" className="num">
-                    Stock
-                  </th>
-                  <th scope="col" className="num">
-                    Mínimo
-                  </th>
-                  <th scope="col" className="num hidden sm:table-cell">
+                  </Th>
+                  <Th num>Stock</Th>
+                  <Th num>Mínimo</Th>
+                  <Th num className="hidden sm:table-cell">
                     Máximo
-                  </th>
+                  </Th>
                 </tr>
               </thead>
               <tbody>
@@ -126,35 +122,34 @@ export function EstadoSection({
                   <Fragment key={g.status}>
                     {/* The label keeps the meaning when the tint can't be seen. */}
                     <tr className="estado-group" data-testid="estado-group" data-status={g.status}>
-                      <th scope="colgroup" colSpan={5} className={`text-sm font-semibold ${STOCK_LEVEL_TEXT_CLASS[g.status]}`}>
+                      <th scope="colgroup" colSpan={5} className={`text-secondary font-semibold ${STOCK_LEVEL_TEXT_CLASS[g.status]}`}>
                         {STOCK_LEVEL_LABEL[g.status]}, {g.rows.length}
                       </th>
                     </tr>
                     {g.rows.map((r) => (
                       <tr key={r.productId} className={`panel-tint ${STOCK_LEVEL_EDGE_CLASS[r.status]}`} data-testid="estado-row" data-status={r.status}>
-                        <th scope="row" className="font-semibold text-text sm:min-w-[9rem]">
+                        <RowTh main className="font-semibold sm:min-w-[9rem]">
                           {r.name}
                           {r.inusual ? (
-                            <span className={`ml-2 text-sm font-semibold ${VALOR_INUSUAL_CLASS}`} title={r.inusual}>
+                            <span className={`ml-2 text-secondary font-semibold ${VALOR_INUSUAL_CLASS}`} title={r.inusual}>
                               Valor inusual
                             </span>
                           ) : null}
                           {/* Below 640px the supplier is a muted line under the name, not a column. */}
-                          <span className="block text-sm font-normal text-text-muted sm:hidden" data-testid="estado-proveedor">
+                          <span className="block text-secondary font-normal text-text-muted sm:hidden" data-testid="estado-proveedor">
                             {supplierDisplay(r.supplierName)}
                           </span>
-                        </th>
-                        <td className="hidden whitespace-nowrap text-text sm:table-cell">{supplierDisplay(r.supplierName)}</td>
-                        <td className={`num font-bold ${STOCK_LEVEL_TEXT_CLASS[r.status]}`}>{r.stockText}</td>
-                        <td className="num text-text">{r.minText}</td>
-                        <td className="num hidden text-text sm:table-cell">{r.maxText}</td>
+                        </RowTh>
+                        <Td fit className="hidden sm:table-cell">{supplierDisplay(r.supplierName)}</Td>
+                        <Td num className={`font-semibold ${STOCK_LEVEL_TEXT_CLASS[r.status]}`}>{r.stockText}</Td>
+                        <Td num>{r.minText}</Td>
+                        <Td num className="hidden sm:table-cell">{r.maxText}</Td>
                       </tr>
                     ))}
                   </Fragment>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </Table>
           {estado.footText ? <p className="panel-card__foot" data-testid="estado-pie">{estado.footText}</p> : null}
         </>
       )}
@@ -172,9 +167,9 @@ function PendingBlock({ s, busy, onHecho }: { s: PanelPendingSupplier; busy: boo
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-            <h3 className="min-w-0 break-words text-lg font-semibold text-text">{supplierDisplay(s.name)}</h3>
+            <h3 className="min-w-0 break-words text-card text-text">{supplierDisplay(s.name)}</h3>
             {s.lastHechoShort ? (
-              <span className="text-sm text-text-muted" data-testid="pedido-ultimo-hecho">
+              <span className="text-secondary text-text-muted" data-testid="pedido-ultimo-hecho">
                 {s.lastHechoShort}
               </span>
             ) : null}
@@ -182,12 +177,12 @@ function PendingBlock({ s, busy, onHecho }: { s: PanelPendingSupplier; busy: boo
           {s.ruleText || s.conditionsText ? (
             <div className="flex flex-wrap items-baseline justify-between gap-x-4">
               {s.ruleText ? (
-                <p className="min-w-0 text-base text-text" data-testid="pedido-regla">
+                <p className="min-w-0 text-body text-text" data-testid="pedido-regla">
                   {s.ruleText}
                 </p>
               ) : null}
               {s.conditionsText ? (
-                <p className="min-w-0 break-words text-sm text-text-muted" data-testid="pedido-condiciones">
+                <p className="min-w-0 break-words text-secondary text-text-muted" data-testid="pedido-condiciones">
                   {s.conditionsText}
                 </p>
               ) : null}
@@ -204,17 +199,17 @@ function PendingBlock({ s, busy, onHecho }: { s: PanelPendingSupplier; busy: boo
         {s.rows.map((r) => (
           <li key={r.productId} className="flex items-start justify-between gap-3 px-3 py-2" data-testid="pedido-movil-row">
             <div className="min-w-0 flex-1">
-              <p className="break-words text-base text-text">{r.name}</p>
-              <p className="text-sm text-text-muted">
+              <p className="break-words text-body text-text">{r.name}</p>
+              <p className="text-secondary text-text-muted">
                 Stock <span className={`font-semibold ${STOCK_LEVEL_TEXT_CLASS[r.status]}`}>{r.stockText}</span>
                 {r.min > 0 ? `, mínimo ${r.minText}` : ''}
                 {r.usePerDayText ? `, uso ${r.usePerDayText} al día` : ''}
               </p>
-              {r.countedOn ? <p className="text-sm text-text-muted">{r.countedOn}</p> : null}
+              {r.countedOn ? <p className="text-secondary text-text-muted">{r.countedOn}</p> : null}
             </div>
             {/* A long Sugerido ("25 Tarrinas de 500 g") wraps in its own column instead of squeezing the name. */}
             <span
-              className="max-w-[45%] rounded-[var(--radius-control)] bg-surface-warm px-2 py-1 text-right text-base text-text"
+              className="max-w-[45%] rounded-[var(--radius-control)] bg-surface-warm px-2 py-1 text-right text-body text-text"
               data-testid="pedido-movil-sugerido"
             >
               {keepQtyTogether(r.sugeridoText)}
@@ -222,48 +217,39 @@ function PendingBlock({ s, busy, onHecho }: { s: PanelPendingSupplier; busy: boo
           </li>
         ))}
       </ul>
-      <div className="panel-table-wrap hidden sm:block">
-        <table className="panel-table panel-table--grid">
+      <Table className="hidden sm:block">
           <thead>
             <tr>
-              <th scope="col">Producto</th>
-              <th scope="col" className="num">
-                Stock
-              </th>
-              <th scope="col" className="num">
-                Mínimo
-              </th>
-              <th scope="col" className="num">
-                Uso al día
-              </th>
-              <th scope="col" className="num">
-                Sugerido
-              </th>
+              <Th main>Producto</Th>
+              <Th num>Stock</Th>
+              <Th num>Mínimo</Th>
+              <Th num>Uso al día</Th>
+              <Th num>Sugerido</Th>
             </tr>
           </thead>
           <tbody>
             {s.rows.map((r) => (
               <tr key={r.productId} data-testid="pedido-row">
-                <th scope="row" className="font-normal text-text min-w-[9rem]">
+                <RowTh main className="min-w-[9rem]">
                   {r.name}
-                  {r.countedOn ? <span className="block text-sm text-text-muted">{r.countedOn}</span> : null}
-                </th>
-                <td
-                  className={`num panel-tint-cell font-semibold ${STOCK_LEVEL_EDGE_CLASS[r.status]} ${STOCK_LEVEL_TEXT_CLASS[r.status]}`}
+                  {r.countedOn ? <span className="block text-secondary text-text-muted">{r.countedOn}</span> : null}
+                </RowTh>
+                <Td
+                  num
+                  className={`panel-tint-cell font-semibold ${STOCK_LEVEL_EDGE_CLASS[r.status]} ${STOCK_LEVEL_TEXT_CLASS[r.status]}`}
                   data-testid="pedido-stock"
                 >
                   {r.stockText}
-                </td>
-                <td className="num text-text">{r.minText}</td>
-                <td className="num text-text">{r.usePerDayText ?? ''}</td>
-                <td className="num panel-calc text-text" data-testid="pedido-sugerido">
+                </Td>
+                <Td num>{r.minText}</Td>
+                <Td num>{r.usePerDayText ?? ''}</Td>
+                <Td num className="panel-calc" data-testid="pedido-sugerido">
                   {r.sugeridoText}
-                </td>
+                </Td>
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+      </Table>
     </article>
   );
 }
@@ -272,8 +258,8 @@ function DoneBlock({ s, busy, onUndo }: { s: PanelDoneSupplier; busy: boolean; o
   // One line: the name on the left; "Marcado hecho por Marc a las 22:34" and Deshacer on the right.
   return (
     <article className="card flex flex-wrap items-center gap-x-4 gap-y-1 py-2 sm:py-2" data-testid="pedido-hecho" data-supplier={s.name}>
-      <h3 className="min-w-0 flex-1 break-words text-lg font-semibold text-text">{supplierDisplay(s.name)}</h3>
-      <p className="text-base text-approved-text">{s.hecho.text}</p>
+      <h3 className="min-w-0 flex-1 break-words text-card text-text">{supplierDisplay(s.name)}</h3>
+      <p className="text-body text-approved-text">{s.hecho.text}</p>
       {s.canUndo ? (
         <Button variant="secondary" onClick={onUndo} loading={busy}>
           Deshacer
@@ -287,7 +273,7 @@ function DoneBlock({ s, busy, onUndo }: { s: PanelDoneSupplier; busy: boolean; o
 function SinProveedorLine({ enRotura }: { enRotura: number }) {
   if (enRotura === 0) return null;
   return (
-    <p className="text-base text-text" data-testid="pedidos-sin-proveedor">
+    <p className="text-body text-text" data-testid="pedidos-sin-proveedor">
       <span className="font-semibold text-status-rotura">
         Sin proveedor: {enRotura === 1 ? '1 producto en rotura.' : `${enRotura} productos en rotura.`}
       </span>{' '}
@@ -352,44 +338,38 @@ export function RecepcionSection({ rows }: { rows: Panel['recepcion'] }) {
           <ul className="divide-y divide-border-light border-t border-border-light sm:hidden" data-testid="recepcion-lista">
             {shown.map((r) => (
               <li key={`${r.day}-${r.supplierName}-${r.kind}`} className="space-y-0.5 px-4 py-3" data-kind={r.kind}>
-                <p className="text-base font-semibold text-text">
+                <p className="text-body font-semibold text-text">
                   {r.dayText}, {supplierDisplay(r.supplierName)}
                 </p>
-                <p className="text-base text-text">{keepQtyTogether(r.productsText)}</p>
-                <p className={`text-base font-semibold ${RECEPCION_ESTADO_CLASS[r.kind]}`}>{r.estado}</p>
+                <p className="text-body text-text">{keepQtyTogether(r.productsText)}</p>
+                <p className={`text-body font-semibold ${RECEPCION_ESTADO_CLASS[r.kind]}`}>{r.estado}</p>
               </li>
             ))}
           </ul>
-          <div className="panel-table-wrap hidden sm:block">
-            <table className="panel-table">
+          <Table className="hidden sm:block">
               <thead>
                 <tr>
-                  <th scope="col">Día</th>
-                  <th scope="col" className="w-full">
-                    Productos que han subido
-                  </th>
-                  <th scope="col">Proveedor</th>
-                  <th scope="col">Estado</th>
+                  <Th fit>Día</Th>
+                  <Th main>Productos que han subido</Th>
+                  <Th fit>Proveedor</Th>
+                  <Th num>Estado</Th>
                 </tr>
               </thead>
               <tbody>
                 {shown.map((r) => (
                   <tr key={`${r.day}-${r.supplierName}-${r.kind}`} data-testid="recepcion-row" data-kind={r.kind}>
-                    <th scope="row" className="whitespace-nowrap font-normal text-text">
-                      {r.dayText}
-                    </th>
-                    <td className="min-w-[16rem] text-text" data-testid="recepcion-productos">
+                    <RowTh fit>{r.dayText}</RowTh>
+                    <Td main className="min-w-[16rem]" data-testid="recepcion-productos">
                       {keepQtyTogether(r.productsText)}
-                    </td>
-                    <td className="min-w-[12rem] text-text">{supplierDisplay(r.supplierName)}</td>
-                    <td className={`whitespace-nowrap font-semibold ${RECEPCION_ESTADO_CLASS[r.kind]}`} data-testid="recepcion-estado">
+                    </Td>
+                    <Td fit>{supplierDisplay(r.supplierName)}</Td>
+                    <Td num className={`font-semibold ${RECEPCION_ESTADO_CLASS[r.kind]}`} data-testid="recepcion-estado">
                       {r.estado}
-                    </td>
+                    </Td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </Table>
           {!all && rows.length > 10 ? (
             <div className="panel-card__foot">
               <Button variant="secondary" onClick={() => setAll(true)}>
@@ -436,7 +416,7 @@ export function UsoSection({ rows }: { rows: PanelTrendRow[] }) {
                     <span className="min-w-0 font-semibold text-text">{r.name}</span>
                     <span className="shrink-0 text-text">{r.changeText}</span>
                   </div>
-                  <p className="text-sm text-text-muted">
+                  <p className="text-secondary text-text-muted">
                     Últimos 7 días {r.nowText} al día, media 4 semanas {r.beforeText}
                   </p>
                   <UsoBars now={r.nowPerDay} before={r.beforePerDay} />
@@ -445,48 +425,38 @@ export function UsoSection({ rows }: { rows: PanelTrendRow[] }) {
             </ul>
           ) : null}
           {shown.length ? (
-            <div className="panel-table-wrap hidden sm:block">
-              <table className="panel-table">
+            <Table className="hidden sm:block">
                 <thead>
                   <tr>
-                    <th scope="col">Producto</th>
-                    <th scope="col" className="num">
-                      Al día, últimos 7 días
-                    </th>
-                    <th scope="col" className="num">
-                      Al día, media 4 semanas
-                    </th>
-                    <th scope="col" className="min-w-[10rem]">
-                      Comparación
-                    </th>
-                    <th scope="col" className="num">
-                      Cambio
-                    </th>
+                    <Th main>Producto</Th>
+                    <Th num>Al día, últimos 7 días</Th>
+                    <Th num>Al día, media 4 semanas</Th>
+                    <Th className="min-w-[12rem]">Comparación</Th>
+                    <Th num>Cambio</Th>
                   </tr>
                 </thead>
                 <tbody>
                   {shown.map((r) => (
                     <tr key={r.productId} data-testid="uso-row">
-                      <th scope="row" className="min-w-[12rem] font-semibold text-text">
+                      <RowTh main className="min-w-[12rem] font-semibold">
                         {r.name}
-                      </th>
-                      <td className="num text-text">{r.nowText}</td>
-                      <td className="num text-text">{r.beforeText}</td>
-                      <td className="w-1/3 align-middle">
+                      </RowTh>
+                      <Td num>{r.nowText}</Td>
+                      <Td num>{r.beforeText}</Td>
+                      <Td className="w-1/4">
                         <UsoBars now={r.nowPerDay} before={r.beforePerDay} />
-                      </td>
-                      <td className="num text-text" data-testid="uso-cambio">
+                      </Td>
+                      <Td num data-testid="uso-cambio">
                         {r.changeText}
-                      </td>
+                      </Td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+            </Table>
           ) : (
             <p className="panel-card__foot">Ningún producto ha cambiado un 10 % o más.</p>
           )}
-          <div className="panel-card__foot flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-muted">
+          <div className="panel-card__foot flex flex-wrap items-center gap-x-4 gap-y-1 text-secondary text-text-muted">
             <span className="inline-flex items-center gap-1.5">
               <span className="uso-swatch bg-azulejo-strong" aria-hidden="true" />
               Últimos 7 días
@@ -530,7 +500,7 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
     .filter((d) => d.i < 6 || rows.some((r) => r.cells[d.i].entrega || r.cells[d.i].pedir));
   const sinDiasLine =
     sinDias > 0 ? (
-      <p className="panel-card__foot text-sm text-text-muted" data-testid="calendario-sin-dias">
+      <p className="panel-card__foot text-secondary text-text-muted" data-testid="calendario-sin-dias">
         {sinDias === 1 ? '1 proveedor sin días de reparto.' : `${sinDias} proveedores sin días de reparto.`}{' '}
         <Link className="text-link underline-offset-2 hover:underline" to="/admin/proveedores">
           {sinDias === 1 ? 'Configúralo en Admin, Proveedores.' : 'Configúralos en Admin, Proveedores.'}
@@ -544,38 +514,36 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
       ) : (
         <>
           {/* Laptop and tablet: a weekly grid. */}
-          <div className="panel-table-wrap hidden sm:block" data-testid="calendario-tabla">
-            <table className="panel-table panel-table--compact">
+          <Table className="hidden sm:block" testId="calendario-tabla">
               <thead>
                 <tr>
-                  <th scope="col">Proveedor</th>
+                  <Th main>Proveedor</Th>
                   {visible.map((d) => (
-                    <th key={d.day} scope="col" className="whitespace-nowrap text-center">
+                    <Th key={d.day} num wrap>
                       {d.short}
-                    </th>
+                    </Th>
                   ))}
-                  <th scope="col">Reglas</th>
+                  <Th num>Reglas</Th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.supplierId} data-testid="calendario-row" data-supplier={r.name}>
-                    <th scope="row" className="min-w-[9rem] align-middle font-semibold text-text">
+                    <RowTh main className="min-w-[9rem] font-semibold">
                       {supplierDisplay(r.name)}
-                    </th>
+                    </RowTh>
                     {visible.map((d) => (
-                      <td key={d.day} className="whitespace-nowrap text-center align-middle text-sm">
+                      <Td key={d.day} num wrap>
                         <CalendarCell entrega={r.cells[d.i].entrega} pedir={r.cells[d.i].pedir} />
-                      </td>
+                      </Td>
                     ))}
-                    <td className="whitespace-nowrap align-middle text-text" data-testid="calendario-reglas">
+                    <Td num data-testid="calendario-reglas">
                       {r.reglas}
-                    </td>
+                    </Td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </Table>
           {/* Phone: a list by day. */}
           <div className="divide-y divide-border-light sm:hidden" data-testid="calendario-lista">
             {visible
@@ -591,10 +559,10 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
               .filter((d) => d.items.length)
               .map((d) => (
                 <div key={d.day} className="space-y-1 px-4 py-3">
-                  <h3 className="text-base font-semibold text-text">{d.long}</h3>
+                  <h3 className="text-body font-semibold text-text">{d.long}</h3>
                   <ul className="space-y-1">
                     {d.items.map((it) => (
-                      <li key={it.name} className="text-base text-text">
+                      <li key={it.name} className="text-body text-text">
                         <p>
                           <span className="font-semibold">{supplierDisplay(it.name)}</span>,{' '}
                           {it.entrega ? <span className="font-semibold text-status-ok">entrega</span> : null}
@@ -605,7 +573,7 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                         </p>
                         {/* Reglas only on the days to order, under the supplier's name; never "Sin reglas" on phone. */}
                         {it.pedir && it.reglas !== 'Sin reglas' ? (
-                          <p className="text-sm text-text-muted" data-testid="calendario-reglas-movil">
+                          <p className="text-secondary text-text-muted" data-testid="calendario-reglas-movil">
                             {it.reglas}
                           </p>
                         ) : null}
@@ -640,28 +608,24 @@ export function RegistroSection({
         <EmptyLine>Aún no hay ningún conteo enviado.</EmptyLine>
       ) : (
         <>
-          <div className="panel-table-wrap">
-            <table className="panel-table">
+          <Table>
               <thead>
                 <tr>
-                  <th scope="col">Día</th>
-                  <th scope="col">Hora</th>
-                  <th scope="col">Por</th>
+                  <Th fit>Día</Th>
+                  <Th num>Hora</Th>
+                  <Th main>Por</Th>
                 </tr>
               </thead>
               <tbody>
                 {registro.rows.map((r) => (
                   <tr key={r.day} data-testid="registro-row">
-                    <th scope="row" className="font-normal text-text whitespace-nowrap">
-                      {r.dayText}
-                    </th>
-                    <td className={r.sent ? 'text-text tabular-nums' : 'font-semibold text-status-rotura'}>{r.timeText}</td>
-                    <td className={r.sent ? 'text-text' : 'text-text-muted'}>{r.byText}</td>
+                    <RowTh fit>{r.dayText}</RowTh>
+                    <Td num className={r.sent ? undefined : 'font-semibold text-status-rotura'}>{r.timeText}</Td>
+                    <Td main className={r.sent ? undefined : 'text-text-muted'}>{r.byText}</Td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </Table>
           {registro.nextBefore ? (
             <Button variant="secondary" onClick={onMore} loading={loadingMore}>
               Ver más

@@ -115,7 +115,7 @@ export default function ConteoRevisarPage() {
   }
 
   if (loading) {
-    return <p className="text-base text-text-muted">Preparando revisión…</p>;
+    return <p className="text-body text-text-muted">Preparando revisión…</p>;
   }
 
   const renderRow = ({ product: p, line, reason }: Row) => (
@@ -132,17 +132,17 @@ export default function ConteoRevisarPage() {
           imgUrl={p.imgUrl}
           colorToken={p.familyColorToken}
           sizeClass="w-10 h-10"
-          textClass="text-base"
+          textClass="text-body"
         />
         <span className="min-w-0 flex-1">
-          <span className={`block break-words text-base text-text ${reason ? 'font-semibold' : ''}`}>{p.name}</span>
+          <span className={`block break-words text-body text-text ${reason ? 'font-semibold' : ''}`}>{p.name}</span>
           {reason ? (
-            <span className={`block text-sm font-semibold ${reason.className}`} data-testid="revisar-motivo">
+            <span className={`block text-secondary font-semibold ${reason.className}`} data-testid="revisar-motivo">
               {reason.text}
             </span>
           ) : null}
         </span>
-        <span className="shrink-0 whitespace-nowrap text-base font-bold text-text tabular-nums" data-testid="revisar-valor">
+        <span className="shrink-0 whitespace-nowrap text-body font-bold text-text tabular-nums" data-testid="revisar-valor">
           {qtyWithUnit(Number(line.countedQty), p.unitAbrev || 'ud')}
         </span>
         <ChevronRight className="shrink-0 text-text-muted" size={20} strokeWidth={1.75} aria-hidden="true" />
@@ -152,23 +152,23 @@ export default function ConteoRevisarPage() {
 
   return (
     <div className="space-y-6 max-w-2xl pb-28">
-      <h1 className="text-2xl text-text">Revisar y enviar</h1>
+      <h1 className="text-page text-text">Revisar y enviar</h1>
 
       {err ? (
-        <p className="text-base text-rejected-text" role="alert">
+        <p className="text-body text-rejected-text" role="alert">
           {err}
         </p>
       ) : null}
 
       {!ready ? (
-        <p className="card text-base text-pending-text">
+        <p className="card text-body text-pending-text">
           Todavía faltan productos por guardar. Vuelve al conteo y pulsa Guardar en cada uno.
         </p>
       ) : null}
 
       {summary.flagged.length > 0 ? (
         <section className="space-y-2" aria-labelledby="revisar-estos" data-testid="revisar-estos">
-          <h2 id="revisar-estos" className="text-lg font-semibold text-azulejo-strong">
+          <h2 id="revisar-estos" className="text-section font-semibold text-azulejo-strong">
             Revisa estos productos, {summary.flagged.length}
           </h2>
           <ul className="card card--obligatorio divide-y divide-obligatorio-border overflow-hidden p-0 sm:p-0">
@@ -179,7 +179,7 @@ export default function ConteoRevisarPage() {
 
       {summary.rest.length > 0 ? (
         <section className="space-y-2" aria-labelledby="revisar-resto" data-testid="revisar-resto">
-          <h2 id="revisar-resto" className="text-lg font-semibold text-text">
+          <h2 id="revisar-resto" className="text-section font-semibold text-text">
             El resto, {summary.rest.length}
           </h2>
           <ul className="card divide-y divide-border-light overflow-hidden p-0 sm:p-0">{summary.rest.map(renderRow)}</ul>
@@ -187,9 +187,9 @@ export default function ConteoRevisarPage() {
       ) : null}
 
       <fieldset className="space-y-2 border-0 p-0 m-0">
-        <legend className="text-lg font-semibold text-text">¿Quién ha hecho el conteo?</legend>
+        <legend className="text-section font-semibold text-text">¿Quién ha hecho el conteo?</legend>
         {employees.length === 0 ? (
-          <p className="text-base text-text-muted">No hay empleados activos. Añádelos en Admin, Empleados.</p>
+          <p className="text-body text-text-muted">No hay empleados activos. Añádelos en Admin, Empleados.</p>
         ) : (
           <div role="radiogroup" aria-label="Quién ha hecho el conteo" className="grid gap-2">
             {employees.map((e) => {
@@ -200,7 +200,7 @@ export default function ConteoRevisarPage() {
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  className={`min-h-14 w-full rounded-xl border-2 px-4 py-3 text-left text-base font-semibold inline-flex items-center gap-3 ${
+                  className={`min-h-14 w-full rounded-xl border-2 px-4 py-3 text-left text-body font-semibold inline-flex items-center gap-3 ${
                     selected
                       ? 'border-teja bg-alpha-teja-7 text-text shadow-card'
                       : 'border-border bg-sal text-text hover:bg-alpha-teja-7'
