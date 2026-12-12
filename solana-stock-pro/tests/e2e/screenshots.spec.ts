@@ -1143,13 +1143,13 @@ test('design review screenshot set', async ({ page }) => {
     const recepcion = page.getByTestId('recepcion');
     await expect(recepcion).toBeVisible();
     await shot(page, '21-tendencias', 'completo', {
-      note: 'Tendencias: Uso en los últimos 7 días (two bars, Sube or Baja), Recepción (moved from Control de stock, unchanged)',
+      note: 'Tendencias: Uso (no section title; Últimos 7 días, Media 4 semanas, Comparación, Cambio), Recepción (Día, Productos que han subido, Proveedor, Estado)',
     });
-    await shot(page, '21-tendencias', 'arriba', { fullPage: false, note: 'Tendencias top: title, Uso en los últimos 7 días' });
+    await shot(page, '21-tendencias', 'arriba', { fullPage: false, note: 'Tendencias top: the title and the Uso table' });
     await recepcion.scrollIntoViewIfNeeded();
     await shot(page, '21-tendencias', 'recepcion', {
       clip: recepcion,
-      note: 'Recepción: Entrega, Proveedor, Qué ha pasado; Recibido (green), No ha llegado (red), Sin pedido marcado (accent)',
+      note: 'Recepción: one row per delivery; Productos que han subido (de X a Y, or +N when long); Estado: Pedido marcado (green), Sin pedido marcado (accent), No ha llegado (red, Nada ha subido)',
     });
     for (const kind of ['recibido', 'no_ha_llegado', 'sin_pedido']) {
       if (!(await recepcion.locator(`[data-kind="${kind}"]`).count())) gaps.push(`21-tendencias recepcion: no ${kind} row`);

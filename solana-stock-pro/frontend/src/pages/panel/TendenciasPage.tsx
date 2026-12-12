@@ -1,5 +1,5 @@
 /**
- * Tendencias (`/admin/tendencias`): Uso en los últimos 7 días and Recepción (a deduction from
+ * Tendencias (`/admin/tendencias`): Uso (the last 7 days against the 4 weeks before) and Recepción (a deduction from
  * counts). The Calendario de pedidos and the Registro de conteos are in Control de stock.
  * Data: GET /api/panel.
  */

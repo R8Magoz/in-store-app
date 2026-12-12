@@ -1,6 +1,6 @@
 /**
  * Sections of the two Admin pages. Control de stock: Estado de los productos, Pedidos por
- * proveedor, Calendario de pedidos, Registro de conteos. Tendencias: Uso en los últimos 7 días,
+ * proveedor, Calendario de pedidos, Registro de conteos. Tendencias: Uso (no section title),
  * Recepción. Tables scroll sideways on phones with the first column frozen (.panel-table), long
  * lists end with "Ver más" or "Ver todos", and every section has a one-sentence empty state.
  */
@@ -332,12 +332,13 @@ export function PedidosSection({
 
 /* ------------------------------------------------------------------ Recepción */
 
-const RECEPCION_WORD_CLASS: Record<Panel['recepcion'][number]['kind'], string> = {
+const RECEPCION_ESTADO_CLASS: Record<Panel['recepcion'][number]['kind'], string> = {
   recibido: 'text-status-ok',
   no_ha_llegado: 'text-status-rotura',
   sin_pedido: VALOR_INUSUAL_CLASS,
 };
 
+/** Recepción: one row per supplier delivery, newest first, the last 7 days. Products is the main column. */
 export function RecepcionSection({ rows }: { rows: Panel['recepcion'] }) {
   const [all, setAll] = useState(false);
   const shown = all ? rows : rows.slice(0, 10);
@@ -347,16 +348,15 @@ export function RecepcionSection({ rows }: { rows: Panel['recepcion'] }) {
         <p className="panel-card__foot">No ha subido nada en los últimos 7 días.</p>
       ) : (
         <>
-          {/* Phone: one stacked row each, the day and supplier in bold, the sentence under it. */}
+          {/* Phone: the day and supplier on one bold line, the products under it, the Estado as coloured text. */}
           <ul className="divide-y divide-border-light border-t border-border-light sm:hidden" data-testid="recepcion-lista">
             {shown.map((r) => (
-              <li key={`${r.day}-${r.supplierName}-${r.kind}`} className="space-y-1 px-4 py-3" data-kind={r.kind}>
+              <li key={`${r.day}-${r.supplierName}-${r.kind}`} className="space-y-0.5 px-4 py-3" data-kind={r.kind}>
                 <p className="text-base font-semibold text-text">
                   {r.dayText}, {supplierDisplay(r.supplierName)}
                 </p>
-                <p className="text-base text-text">
-                  <span className={`font-semibold ${RECEPCION_WORD_CLASS[r.kind]}`}>{r.word}</span> {r.text}
-                </p>
+                <p className="text-base text-text">{keepQtyTogether(r.productsText)}</p>
+                <p className={`text-base font-semibold ${RECEPCION_ESTADO_CLASS[r.kind]}`}>{r.estado}</p>
               </li>
             ))}
           </ul>
@@ -364,9 +364,12 @@ export function RecepcionSection({ rows }: { rows: Panel['recepcion'] }) {
             <table className="panel-table">
               <thead>
                 <tr>
-                  <th scope="col">Entrega</th>
+                  <th scope="col">Día</th>
+                  <th scope="col" className="w-full">
+                    Productos que han subido
+                  </th>
                   <th scope="col">Proveedor</th>
-                  <th scope="col">Qué ha pasado</th>
+                  <th scope="col">Estado</th>
                 </tr>
               </thead>
               <tbody>
@@ -375,9 +378,12 @@ export function RecepcionSection({ rows }: { rows: Panel['recepcion'] }) {
                     <th scope="row" className="whitespace-nowrap font-normal text-text">
                       {r.dayText}
                     </th>
-                    <td className="min-w-[9rem] font-semibold text-text">{supplierDisplay(r.supplierName)}</td>
-                    <td className="min-w-[16rem] text-text">
-                      <span className={`font-semibold ${RECEPCION_WORD_CLASS[r.kind]}`}>{r.word}</span> {r.text}
+                    <td className="min-w-[16rem] text-text" data-testid="recepcion-productos">
+                      {keepQtyTogether(r.productsText)}
+                    </td>
+                    <td className="min-w-[12rem] text-text">{supplierDisplay(r.supplierName)}</td>
+                    <td className={`whitespace-nowrap font-semibold ${RECEPCION_ESTADO_CLASS[r.kind]}`} data-testid="recepcion-estado">
+                      {r.estado}
                     </td>
                   </tr>
                 ))}
@@ -416,12 +422,8 @@ export function UsoSection({ rows }: { rows: PanelTrendRow[] }) {
   const shown = all ? rows : rows.filter((r) => r.shown);
   const hidden = rows.length - rows.filter((r) => r.shown).length;
   return (
-    <PanelCard
-      id="uso-title"
-      title="Uso en los últimos 7 días"
-      aside="Comparado con la media de las 4 semanas anteriores"
-      testId="uso"
-    >
+    // No section title: the page title "Tendencias" and the table's header row are enough.
+    <section className="panel-card" aria-label="Uso" data-testid="uso">
       {rows.length === 0 ? (
         <p className="panel-card__foot">Aún no hay datos suficientes: hacen falta al menos 3 semanas de conteos diarios.</p>
       ) : (
@@ -432,10 +434,10 @@ export function UsoSection({ rows }: { rows: PanelTrendRow[] }) {
                 <li key={r.productId} className="space-y-1 px-4 py-3">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0 font-semibold text-text">{r.name}</span>
-                    <span className="shrink-0 font-bold text-text">{r.changeText}</span>
+                    <span className="shrink-0 text-text">{r.changeText}</span>
                   </div>
                   <p className="text-sm text-text-muted">
-                    {r.nowText} al día, antes {r.beforeText}
+                    Últimos 7 días {r.nowText} al día, media 4 semanas {r.beforeText}
                   </p>
                   <UsoBars now={r.nowPerDay} before={r.beforePerDay} />
                 </li>
@@ -449,10 +451,10 @@ export function UsoSection({ rows }: { rows: PanelTrendRow[] }) {
                   <tr>
                     <th scope="col">Producto</th>
                     <th scope="col" className="num">
-                      Uso al día ahora
+                      Al día, últimos 7 días
                     </th>
                     <th scope="col" className="num">
-                      Antes
+                      Al día, media 4 semanas
                     </th>
                     <th scope="col" className="min-w-[10rem]">
                       Comparación
@@ -465,7 +467,7 @@ export function UsoSection({ rows }: { rows: PanelTrendRow[] }) {
                 <tbody>
                   {shown.map((r) => (
                     <tr key={r.productId} data-testid="uso-row">
-                      <th scope="row" className="min-w-[9rem] font-semibold text-text">
+                      <th scope="row" className="min-w-[12rem] font-semibold text-text">
                         {r.name}
                       </th>
                       <td className="num text-text">{r.nowText}</td>
@@ -473,7 +475,9 @@ export function UsoSection({ rows }: { rows: PanelTrendRow[] }) {
                       <td className="w-1/3 align-middle">
                         <UsoBars now={r.nowPerDay} before={r.beforePerDay} />
                       </td>
-                      <td className="num font-bold text-text">{r.changeText}</td>
+                      <td className="num text-text" data-testid="uso-cambio">
+                        {r.changeText}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -489,27 +493,21 @@ export function UsoSection({ rows }: { rows: PanelTrendRow[] }) {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="uso-swatch bg-obligatorio-border" aria-hidden="true" />
-              Media anterior
+              Media 4 semanas
             </span>
-            <span>
-              {all ? 'Todos los productos que se cuentan a diario.' : 'Solo productos con un cambio de 10 % o más.'}
-              {!all && hidden > 0 ? (
-                <>
-                  {' '}
-                  <button
-                    type="button"
-                    className="min-h-[var(--target-min)] font-semibold text-link underline-offset-2 hover:underline"
-                    onClick={() => setAll(true)}
-                  >
-                    Ver todos
-                  </button>
-                </>
-              ) : null}
-            </span>
+            {!all && hidden > 0 ? (
+              <button
+                type="button"
+                className="min-h-[var(--target-min)] font-semibold text-link underline-offset-2 hover:underline"
+                onClick={() => setAll(true)}
+              >
+                Ver todos
+              </button>
+            ) : null}
           </div>
         </>
       )}
-    </PanelCard>
+    </section>
   );
 }
 

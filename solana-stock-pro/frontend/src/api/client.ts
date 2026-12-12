@@ -620,14 +620,15 @@ export type PanelDoneSupplier = PanelSupplierBase & { hecho: PanelHecho; canUndo
 export type PanelIdleSupplier = PanelSupplierBase & { whenText: string };
 
 export type PanelRecepcionRow = {
-  /** Entrega: the expected delivery day of the Hecho, or the count that saw the rise. */
+  /** Día: the expected delivery day of the Hecho, or the count that saw the rise. */
   day: string;
   dayText: string;
   supplierName: string;
   kind: 'recibido' | 'no_ha_llegado' | 'sin_pedido';
-  /** The coloured word that starts the sentence: "Recibido.", "No ha llegado.", "Sin pedido marcado." */
-  word: string;
-  text: string;
+  /** "Pedido marcado", "Sin pedido marcado" or "No ha llegado". */
+  estado: string;
+  /** "Croissant de 4 a 28 ud, Tomate de 7 a 8 kg", "+N" when long, or "Nada ha subido". */
+  productsText: string;
 };
 
 export type PanelTrendRow = {

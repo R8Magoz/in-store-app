@@ -45,7 +45,7 @@ import {
   madridDay,
   madridTime,
   purchaseUnit,
-  recepcionLine,
+  recepcionEstado,
   shortDayLabel,
   weekdayLong,
   weekdayShort,
@@ -363,18 +363,18 @@ function recepcion(data, today) {
     series: data.seriesByProduct.get(p.id) || [],
   }));
   const countDays = [...new Set(data.sessions.map((s) => s.day))];
-  // Entrega: the expected delivery day of the Hecho, or the count that saw the rise. Newest first.
+  // Día: the expected delivery day of the Hecho, or the count that saw the rise. Newest first.
   return receptionRows(products, data.hechos, countDays, today)
     .map((r) => {
-      const line = recepcionLine(r);
+      const line = recepcionEstado(r);
       const day = r.hecho ? r.hecho.deliveryDate : r.day;
       return {
         day,
         dayText: dayLabelCap(day),
         supplierName: r.supplierId ? supplierName.get(r.supplierId) || 'Sin proveedor' : 'Sin proveedor',
         kind: line.kind,
-        word: line.word,
-        text: line.text,
+        estado: line.estado,
+        productsText: line.productsText,
       };
     })
     .sort((a, b) => b.day.localeCompare(a.day) || a.supplierName.localeCompare(b.supplierName, 'es'));
