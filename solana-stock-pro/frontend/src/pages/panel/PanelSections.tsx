@@ -467,7 +467,7 @@ export function UsoSection({ rows }: { rows: PanelTrendRow[] }) {
                 <tbody>
                   {shown.map((r) => (
                     <tr key={r.productId} data-testid="uso-row">
-                      <th scope="row" className="min-w-[9rem] font-semibold text-text">
+                      <th scope="row" className="min-w-[12rem] font-semibold text-text">
                         {r.name}
                       </th>
                       <td className="num text-text">{r.nowText}</td>
