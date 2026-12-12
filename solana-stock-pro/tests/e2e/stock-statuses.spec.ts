@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { supplierLinks } from './supplier-link';
 
 const adminEmail = (
   process.env.INITIAL_ADMIN_EMAIL ||
@@ -30,7 +31,7 @@ test.describe('Estados de stock', () => {
     const unitBaseId = (await unitRes.json()).unit.id as string;
     const name = `Estados ${stamp}`;
     const created = await page.request.post('/api/products', {
-      data: { name, unitBaseId, minStock: 10, maxStock: 20, countOrder: 0, isActive: true },
+      data: { suppliers: await supplierLinks(page), name, unitBaseId, minStock: 10, maxStock: 20, countOrder: 0, isActive: true },
     });
     expect(created.ok()).toBeTruthy();
     const productId = (await created.json()).product.id as string;

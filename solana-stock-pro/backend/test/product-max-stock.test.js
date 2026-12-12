@@ -4,6 +4,7 @@ import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
 import { stockStatus } from '../src/services/stockLevel.js';
 import { insertUser } from './helpers/users.js';
+import { supplierLinks } from './helpers/supplier.js';
 
 const app = createApp();
 
@@ -24,7 +25,7 @@ describe('product maximum', () => {
   it('is saved, returned with products and stock, changed and cleared', async () => {
     const admin = await agentFor('admin', 'max-admin@example.com');
     const unit = await unitId();
-    const created = await admin.post('/api/products').send({ name: 'Harina', unitBaseId: unit, minStock: 10, maxStock: 50 });
+    const created = await admin.post('/api/products').send({ name: 'Harina', unitBaseId: unit, minStock: 10, maxStock: 50, suppliers: await supplierLinks(pool) });
     expect(created.status).toBe(201);
     expect(created.body.product.maxStock).toBe(50);
     const id = created.body.product.id;
@@ -50,7 +51,7 @@ describe('product maximum', () => {
     expect(bad.status).toBe(400);
     expect(bad.body.error).toBe('El máximo tiene que ser mayor que el mínimo');
 
-    const ok = await admin.post('/api/products').send({ name: 'Sal', unitBaseId: unit, minStock: 10, maxStock: 20 });
+    const ok = await admin.post('/api/products').send({ name: 'Sal', unitBaseId: unit, minStock: 10, maxStock: 20, suppliers: await supplierLinks(pool) });
     expect(ok.status).toBe(201);
     // Raising the minimum to the maximum is refused too.
     const raise = await admin.patch(`/api/products/${ok.body.product.id}`).send({ minStock: 20 });

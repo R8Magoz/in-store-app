@@ -769,6 +769,12 @@
     white-space: normal;
   }
 
+  /* Calendario de pedidos: the weekday columns share one equal width. */
+  .data-table .num.cal-dia {
+    width: 9%;
+    padding-inline: var(--space-2);
+  }
+
   /* Header date: left out on very narrow phones so the tabs never wrap or leave the screen. */
   @media (max-width: 359px) {
     .header-clock {

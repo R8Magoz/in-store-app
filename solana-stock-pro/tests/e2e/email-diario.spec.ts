@@ -66,6 +66,10 @@ test.describe('Admin, Conteos y email', () => {
 
     // One Guardar for the page saves both sections.
     await expect(page.getByRole('button', { name: 'Guardar', exact: true })).toHaveCount(1);
+    // Guardar sits right under the form, above Últimos envíos.
+    const guardarBox = (await page.getByTestId('guardar-barra').boundingBox())!;
+    const enviosBox = (await page.getByRole('heading', { name: 'Últimos envíos' }).boundingBox())!;
+    expect(guardarBox.y + guardarBox.height).toBeLessThanOrEqual(enviosBox.y);
     await page.getByTestId('guardar-barra').getByRole('button', { name: 'Guardar', exact: true }).click();
     await expect(page.getByText('Cambios guardados')).toBeVisible();
 

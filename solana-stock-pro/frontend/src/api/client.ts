@@ -686,7 +686,6 @@ export type Panel = {
     idle: PanelIdleSupplier[];
     /** Suppliers with products but no Días de reparto (folded into one line). */
     sinDias: number;
-    sinProveedor: { enRotura: number };
   };
   recepcion: PanelRecepcionRow[];
   tendencias: PanelTrendRow[];
@@ -698,8 +697,6 @@ export type Panel = {
 
 export const panelApi = {
   get: () => api<{ panel: Panel }>('/api/panel'),
-  registro: (before: string) =>
-    api<{ registro: PanelRegistro }>(`/api/panel/registro?before=${encodeURIComponent(before)}`),
   hecho: (supplierId: string) =>
     api<{ hecho: { id: string; deliveryDate: string } }>(`/api/panel/suppliers/${supplierId}/hecho`, {
       method: 'POST',

@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { orderContactField } from '../../lib/orderContact';
+import { orderContactField, prefillOrderContact } from '../../lib/orderContact';
 import { useMediaQuery, WIDE_QUERY } from '../../lib/useMediaQuery';
 import type { Supplier } from '../../api/client';
 import { eurInput, isEurInput } from '../../lib/euros';
@@ -389,7 +389,21 @@ export default function DirectorioPage() {
             as="select"
             label="Cómo se pide"
             value={draft.orderMethod}
-            onChange={(e) => setDraft({ ...draft, orderMethod: e.target.value as Draft['orderMethod'] })}
+            onChange={(e) => {
+              // The contact fills itself from the supplier's Email, Web or Teléfono.
+              const orderMethod = e.target.value as Draft['orderMethod'];
+              const contacts = {
+                email: draft.email,
+                website: draft.website,
+                phone: draft.phone,
+                whatsapp: draft.whatsappSameAsPhone ? draft.phone : draft.whatsapp,
+              };
+              setDraft({
+                ...draft,
+                orderMethod,
+                orderContact: prefillOrderContact(draft.orderMethod, orderMethod, draft.orderContact, contacts),
+              });
+            }}
           >
             <option value="">Sin indicar</option>
             <option value="portal">Portal</option>

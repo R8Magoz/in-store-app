@@ -10,7 +10,7 @@ import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { Toast } from '../../components/Toast';
 import { ConteosSection } from './ConteosPage';
-import { EmailSection } from './EmailDiarioPage';
+import { EmailSection, UltimosEnvios } from './EmailDiarioPage';
 import type { SectionHandle } from './sectionHandle';
 
 export default function ConteosEmailPage() {
@@ -85,6 +85,7 @@ export default function ConteosEmailPage() {
           Guardar
         </Button>
       </div>
+      <UltimosEnvios />
       {toast ? <Toast tone="success" message={toast} className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 sm:bottom-4" /> : null}
 
       <Dialog

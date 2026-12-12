@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { supplierLinks } from './supplier-link';
 
 const adminEmail = (
   process.env.INITIAL_ADMIN_EMAIL ||
@@ -29,7 +30,7 @@ async function createUnit(page: Page, name: string, abrev: string, countStep: nu
 
 async function createProduct(page: Page, name: string, unitBaseId: string) {
   const res = await page.request.post('/api/products', {
-    data: { name, unitBaseId, minStock: 0, countOrder: 0, isActive: true },
+    data: { suppliers: await supplierLinks(page), name, unitBaseId, minStock: 0, countOrder: 0, isActive: true },
   });
   expect(res.ok()).toBeTruthy();
   return (await res.json()).product.id as string;

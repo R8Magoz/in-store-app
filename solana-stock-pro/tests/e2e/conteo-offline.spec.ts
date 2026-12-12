@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ensureOpenCount } from './open-count';
+import { supplierLinks } from './supplier-link';
 
 const adminEmail = (
   process.env.INITIAL_ADMIN_EMAIL ||
@@ -47,7 +48,7 @@ test.describe('WP3 Conteo offline queue', () => {
     for (let i = 0; i < 3; i++) {
       const name = `E2E Offline ${i + 1} ${stamp}`;
       const created = await page.request.post('/api/products', {
-        data: {
+        data: { suppliers: await supplierLinks(page),
           name,
           unitBaseId: unitId,
           minStock: 2,

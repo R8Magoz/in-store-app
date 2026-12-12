@@ -16,3 +16,37 @@ const FIELDS: Record<Exclude<OrderMethod, ''>, OrderContactField> = {
 export function orderContactField(method: OrderMethod | null | undefined): OrderContactField | null {
   return method ? FIELDS[method] ?? null : null;
 }
+
+export type SupplierContacts = { email: string; website: string; phone: string; whatsapp: string };
+
+/** The supplier's own contact that fits a method: Web for a portal, Email, Teléfono, WhatsApp. */
+export function contactFor(method: OrderMethod | null | undefined, c: SupplierContacts): string {
+  switch (method) {
+    case 'portal':
+      return c.website.trim();
+    case 'email':
+      return c.email.trim();
+    case 'telefono':
+      return c.phone.trim();
+    case 'whatsapp':
+      return (c.whatsapp || c.phone).trim();
+    default:
+      return '';
+  }
+}
+
+/**
+ * When Cómo se pide changes, prefill the contact from the supplier's Email, Web or Teléfono.
+ * A contact the person typed themselves is kept: only an empty field, or one that still holds
+ * the prefill of the previous method, is replaced.
+ */
+export function prefillOrderContact(
+  prev: OrderMethod | null | undefined,
+  next: OrderMethod | null | undefined,
+  current: string,
+  c: SupplierContacts,
+): string {
+  const untouched = current.trim() === '' || current.trim() === contactFor(prev, c);
+  if (!untouched) return current;
+  return contactFor(next, c);
+}

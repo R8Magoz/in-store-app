@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { supplierLinks } from './supplier-link';
 
 const adminEmail = (
   process.env.INITIAL_ADMIN_EMAIL ||
@@ -37,7 +38,7 @@ test.describe('Conteo card v2', () => {
     const kg = units.find((u) => (u.abrev || '').toLowerCase() === 'kg') ?? units[0];
     const name = `Tarjeta v2 ${Date.now()}`;
     const created = await page.request.post('/api/products', {
-      data: { name, unitBaseId: kg.id, minStock: 8, maxStock: 25, compulsoryDays: [1, 2, 3, 4, 5, 6, 7], isActive: true },
+      data: { suppliers: await supplierLinks(page), name, unitBaseId: kg.id, minStock: 8, maxStock: 25, compulsoryDays: [1, 2, 3, 4, 5, 6, 7], isActive: true },
     });
     expect(created.ok()).toBeTruthy();
     const productId = (await created.json()).product.id as string;

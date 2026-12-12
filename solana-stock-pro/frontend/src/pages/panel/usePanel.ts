@@ -12,7 +12,6 @@ export function usePanel() {
   const [err, setErr] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toast, setToast] = useState<PanelToast>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
 
   const load = useCallback(async () => {
     setErr('');
@@ -54,21 +53,5 @@ export function usePanel() {
     }
   }
 
-  async function moreRegistro() {
-    if (!panel?.registro.nextBefore) return;
-    setLoadingMore(true);
-    try {
-      const { registro } = await panelApi.registro(panel.registro.nextBefore);
-      setPanel({
-        ...panel,
-        registro: { rows: [...panel.registro.rows, ...registro.rows], nextBefore: registro.nextBefore },
-      });
-    } catch (e) {
-      setToast({ tone: 'error', text: userFacingApiError(e, 'No se pudo cargar más') });
-    } finally {
-      setLoadingMore(false);
-    }
-  }
-
-  return { panel, err, load, busyId, toast, loadingMore, hecho, deshacer, moreRegistro };
+  return { panel, err, load, busyId, toast, hecho, deshacer };
 }
