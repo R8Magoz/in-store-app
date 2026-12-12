@@ -19,6 +19,8 @@ import {
   nextDelivery,
   orderCalendar,
   receptionRows,
+  roturaDays,
+  weekdayAverages,
   stuckCountWarning,
   suggestQuantity,
   trendLabel,
@@ -409,6 +411,45 @@ function tendencias(data) {
   return out;
 }
 
+/** Tendencias, chart A: the 8 products with the most days in rotura in the last 4 weeks. */
+function roturaRanking(data) {
+  const lastDay = data.sessions[data.sessions.length - 1]?.day;
+  if (!lastDay) return [];
+  const rows = [];
+  for (const p of data.products) {
+    if (!(p.min > 0)) continue;
+    const r = roturaDays(dayEndSeries(data.seriesByProduct.get(p.id) || []), p.min, p.max, lastDay);
+    if (r.days > 0) rows.push({ productId: p.id, name: p.name, days: r.days, total: r.total, text: `${r.days} de ${r.total} días` });
+  }
+  rows.sort((a, b) => b.days - a.days || b.days / b.total - a.days / a.total || a.name.localeCompare(b.name, 'es'));
+  return rows.slice(0, 8);
+}
+
+/** Tendencias, chart B: average use per weekday, last 4 weeks, for the 5 most-used daily products. */
+function usoSemana(data) {
+  const lastDay = data.sessions[data.sessions.length - 1]?.day;
+  if (!lastDay) return [];
+  const rows = [];
+  for (const p of data.products) {
+    if (!isDaily(p)) continue;
+    const avg = weekdayAverages(useIntervals(dayEndSeries(data.seriesByProduct.get(p.id) || [])), lastDay);
+    if (!(avg.total > 0) || avg.byWeekday.every((v) => v == null)) continue;
+    const known = avg.byWeekday.filter((v) => v != null);
+    const peak = Math.max(...known);
+    rows.push({
+      productId: p.id,
+      name: p.name,
+      unit: p.unit || '',
+      total: avg.total,
+      values: avg.byWeekday,
+      texts: avg.byWeekday.map((v) => (v == null ? 'Sin dato' : fmtUse(v))),
+      peakIndex: peak > 0 ? avg.byWeekday.indexOf(peak) : null,
+    });
+  }
+  rows.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'es'));
+  return rows.slice(0, 5).map(({ total, ...r }) => r);
+}
+
 function calendario(data, today) {
   const withProducts = new Set(data.products.map((p) => p.supplierId).filter(Boolean));
   const weekStart = calendarWeekStart(today);
@@ -557,6 +598,8 @@ export async function buildPanel({ now = new Date() } = {}) {
     },
     recepcion: recepcion(data, today),
     tendencias: tendencias(data),
+    rotura: roturaRanking(data),
+    usoSemana: usoSemana(data),
     calendario: calendario(data, today),
     registro,
   };

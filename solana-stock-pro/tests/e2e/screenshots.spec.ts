@@ -1143,7 +1143,7 @@ test('design review screenshot set', async ({ page }) => {
     const recepcion = page.getByTestId('recepcion');
     await expect(recepcion).toBeVisible();
     await shot(page, '21-tendencias', 'completo', {
-      note: 'Tendencias: Uso (no section title; Últimos 7 días, Media 4 semanas, Comparación, Cambio), Recepción (Día, Productos que han subido, Proveedor, Estado)',
+      note: 'Tendencias: Uso, Recepción, Productos más veces en rotura, Uso por día de la semana',
     });
     await shot(page, '21-tendencias', 'arriba', { fullPage: false, note: 'Tendencias top: the title and the Uso table' });
     await recepcion.scrollIntoViewIfNeeded();
@@ -1154,6 +1154,17 @@ test('design review screenshot set', async ({ page }) => {
     for (const kind of ['recibido', 'no_ha_llegado', 'sin_pedido']) {
       if (!(await recepcion.locator(`[data-kind="${kind}"]`).count())) gaps.push(`21-tendencias recepcion: no ${kind} row`);
     }
+    const rotura = page.getByTestId('rotura-chart');
+    await shot(page, '21-tendencias', 'rotura', {
+      clip: rotura,
+      note: 'Productos más veces en rotura, últimas 4 semanas: bars on the rotura tint, "N de M días" next to each',
+    });
+    if (!(await rotura.getByTestId('rotura-row').count())) gaps.push('21-tendencias rotura: no product in rotura');
+    const usoSemana = page.getByTestId('uso-semana');
+    await shot(page, '21-tendencias', 'uso-semana', {
+      clip: usoSemana,
+      note: 'Uso por día de la semana: the 5 most-used daily products, average Lun to Dom, the busiest day tinted and in bold',
+    });
   }
 
   // ── 22 Dos conteos ──────────────────────────────────────────────────────

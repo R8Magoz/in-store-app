@@ -315,6 +315,46 @@ export function trendLabel(change) {
   return { text: `${change > 0 ? 'Sube' : 'Baja'} ${pct} %`, highlight: Math.abs(change) > TREND_HIGHLIGHT };
 }
 
+/* ------------------------------------------------------------------ Tendencias charts */
+
+/** Window of the two Tendencias charts: the last 4 weeks up to the last count day. */
+export const CHART_WINDOW_DAYS = 28;
+
+/**
+ * "Productos más veces en rotura": of the product's day-end counts in the window, how many were
+ * below the minimum.
+ * @param {{ day: string, qty: number }[]} dayEnd one value per counted day, oldest first
+ * @returns {{ days: number, total: number }}
+ */
+export function roturaDays(dayEnd, min, max, lastDay, windowDays = CHART_WINDOW_DAYS) {
+  const since = addDays(lastDay, -windowDays);
+  let days = 0;
+  let total = 0;
+  for (const pt of dayEnd) {
+    if (pt.day <= since || pt.day > lastDay) continue;
+    total += 1;
+    if (stockStatus(pt.qty, min, max) === 'en_rotura') days += 1;
+  }
+  return { days, total };
+}
+
+/**
+ * "Uso por día de la semana": the average use per ISO weekday (1 = lunes) from one-day usable
+ * intervals in the window, and the total use (to pick the top products).
+ * @returns {{ total: number, byWeekday: (number|null)[] }} byWeekday[0] is lunes; null without data
+ */
+export function weekdayAverages(intervals, lastDay, windowDays = CHART_WINDOW_DAYS) {
+  const since = addDays(lastDay, -windowDays);
+  const lists = [[], [], [], [], [], [], []];
+  let total = 0;
+  for (const iv of intervals) {
+    if (iv.skipped || iv.toDay <= since || iv.toDay > lastDay) continue;
+    total += iv.use;
+    if (iv.days === 1) lists[isoWeekdayOfDayKey(iv.toDay) - 1].push(iv.use);
+  }
+  return { total, byWeekday: lists.map((l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null)) };
+}
+
 /* ------------------------------------------------------------------ Calendario */
 
 /** First day of the Calendario de pedidos: today when it is Monday, otherwise next Monday. */
