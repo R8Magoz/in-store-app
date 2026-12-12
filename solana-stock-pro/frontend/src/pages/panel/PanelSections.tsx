@@ -301,56 +301,63 @@ export function PedidosSection({
 /* ------------------------------------------------------------------ Recepción */
 
 const RECEPCION_ESTADO_CLASS: Record<Panel['recepcion'][number]['kind'], string> = {
-  recibido: 'text-status-ok',
-  no_ha_llegado: 'text-status-rotura',
-  sin_pedido: VALOR_INUSUAL_CLASS,
+  llego: 'font-semibold text-status-ok',
+  sin_pedido: `font-semibold ${VALOR_INUSUAL_CLASS}`,
+  no_ha_llegado: 'font-semibold text-status-rotura',
+  // Plain ink: the words say it.
+  sin_entrega: 'text-text',
 };
 
-/** Recepción: one row per supplier delivery, newest first, the last 7 days. Products is the main column. */
+/**
+ * Recepción, the last 7 days: one row per expected delivery (Llegó, Llegó sin pedido marcado, No ha
+ * llegado) and per stock rise with no delivery expected (Subida sin entrega prevista). Newest first.
+ * Columns: Día, Proveedor, Estado, Qué subió (the main column).
+ */
 export function RecepcionSection({ rows }: { rows: Panel['recepcion'] }) {
   const [all, setAll] = useState(false);
   const shown = all ? rows : rows.slice(0, 10);
+  const key = (r: Panel['recepcion'][number]) => `${r.day}-${r.supplierName}-${r.kind}`;
   return (
     <PanelCard id="recepcion-title" title="Recepción" aside="Últimos 7 días" testId="recepcion">
       {rows.length === 0 ? (
-        <p className="panel-card__foot">No ha subido nada en los últimos 7 días.</p>
+        <p className="panel-card__foot">Ninguna entrega en los últimos 7 días.</p>
       ) : (
         <>
-          {/* Phone: the day and supplier on one bold line, the products under it, the Estado as coloured text. */}
+          {/* Phone: the day and supplier on one bold line, the Estado, then what rose. */}
           <ul className="divide-y divide-border-light border-t border-border-light sm:hidden" data-testid="recepcion-lista">
             {shown.map((r) => (
-              <li key={`${r.day}-${r.supplierName}-${r.kind}`} className="space-y-0.5 px-4 py-3" data-kind={r.kind}>
+              <li key={key(r)} className="space-y-0.5 px-4 py-3" data-kind={r.kind}>
                 <p className="text-body font-semibold text-text">
                   {r.dayText}, {supplierDisplay(r.supplierName)}
                 </p>
+                <p className={`text-body ${RECEPCION_ESTADO_CLASS[r.kind]}`}>{r.estado}</p>
                 <p className="text-body text-text">{keepQtyTogether(r.productsText)}</p>
-                <p className={`text-body font-semibold ${RECEPCION_ESTADO_CLASS[r.kind]}`}>{r.estado}</p>
               </li>
             ))}
           </ul>
           <Table className="hidden sm:block">
-              <thead>
-                <tr>
-                  <Th fit>Día</Th>
-                  <Th main>Productos que han subido</Th>
-                  <Th fit>Proveedor</Th>
-                  <Th num>Estado</Th>
+            <thead>
+              <tr>
+                <Th fit>Día</Th>
+                <Th fit>Proveedor</Th>
+                <Th num>Estado</Th>
+                <Th main>Qué subió</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={key(r)} data-testid="recepcion-row" data-kind={r.kind}>
+                  <RowTh fit>{r.dayText}</RowTh>
+                  <Td fit>{supplierDisplay(r.supplierName)}</Td>
+                  <Td num className={RECEPCION_ESTADO_CLASS[r.kind]} data-testid="recepcion-estado">
+                    {r.estado}
+                  </Td>
+                  <Td main className="min-w-[16rem]" data-testid="recepcion-productos">
+                    {keepQtyTogether(r.productsText)}
+                  </Td>
                 </tr>
-              </thead>
-              <tbody>
-                {shown.map((r) => (
-                  <tr key={`${r.day}-${r.supplierName}-${r.kind}`} data-testid="recepcion-row" data-kind={r.kind}>
-                    <RowTh fit>{r.dayText}</RowTh>
-                    <Td main className="min-w-[16rem]" data-testid="recepcion-productos">
-                      {keepQtyTogether(r.productsText)}
-                    </Td>
-                    <Td fit>{supplierDisplay(r.supplierName)}</Td>
-                    <Td num className={`font-semibold ${RECEPCION_ESTADO_CLASS[r.kind]}`} data-testid="recepcion-estado">
-                      {r.estado}
-                    </Td>
-                  </tr>
-                ))}
-              </tbody>
+              ))}
+            </tbody>
           </Table>
           {!all && rows.length > 10 ? (
             <div className="panel-card__foot">

@@ -170,32 +170,121 @@ describe('statuses at their boundaries', () => {
   });
 });
 
-describe('Recepción', () => {
-  const asentador = 'sup-a';
-  const products = [
-    { productId: 't', name: 'Tomate', unit: 'kg', supplierId: asentador, series: series('2026-12-07', [3, 11, 9]) },
-    { productId: 'e', name: 'Espinacas', unit: 'kg', supplierId: asentador, series: series('2026-12-07', [1, 4, 3]) },
-    { productId: 'd', name: 'Dátiles', unit: 'kg', supplierId: null, series: series('2026-12-07', [1, 1, 3]) },
+describe('Recepción: one row per expected delivery', () => {
+  // 2026-12-07 lunes ... 2026-12-13 domingo. Asentador delivers lunes, miércoles and viernes;
+  // Panadería martes and jueves; Lácteos never (no Días de reparto).
+  const suppliers = [
+    { id: 'asentador', deliveryDays: [1, 3, 5] },
+    { id: 'panaderia', deliveryDays: [2, 4] },
+    { id: 'lacteos', deliveryDays: [] },
   ];
-  const countDays = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'];
+  const at = (entries) => entries.map(([day, qty]) => ({ day, qty }));
+  const hecho = (id, supplierId, deliveryDate) => ({ id, supplierId, doneByName: 'Marc', doneAt: `${deliveryDate}T08:00:00Z`, deliveryDate });
+  const days = (...list) => list;
 
-  it('a rise with an order, a rise without one, and a Hecho with no rise', () => {
-    const hechos = [
-      { id: 'h1', supplierId: asentador, doneByName: 'Marc', doneAt: '2026-12-07T17:20:00Z', deliveryDate: '2026-12-08' },
-      { id: 'h2', supplierId: 'sup-b', doneByName: 'Sergio', doneAt: '2026-12-04T10:05:00Z', deliveryDate: '2026-12-07' },
+  it('Llegó, Llegó sin pedido marcado, No ha llegado and Subida sin entrega prevista', () => {
+    const products = [
+      { productId: 't', name: 'Tomate', unit: 'kg', supplierIds: ['asentador'], series: at([['2026-12-08', 3], ['2026-12-09', 11], ['2026-12-10', 9], ['2026-12-11', 10]]) },
+      { productId: 'c', name: 'Croissant', unit: 'ud', supplierIds: ['panaderia'], series: at([['2026-12-08', 4], ['2026-12-09', 2], ['2026-12-10', 30], ['2026-12-11', 25]]) },
+      { productId: 'y', name: 'Yogur', unit: 'ud', supplierIds: ['lacteos'], series: at([['2026-12-08', 2], ['2026-12-09', 2], ['2026-12-10', 2], ['2026-12-11', 12]]) },
     ];
-    const rows = receptionRows(products, hechos, countDays, '2026-12-10');
-    const withOrder = rows.find((r) => r.supplierId === asentador);
-    expect(withOrder).toMatchObject({ day: '2026-12-08', kind: 'subida', hecho: { id: 'h1' } });
-    expect(withOrder.rises.map((x) => [x.name, x.delta])).toEqual([['Tomate', 8], ['Espinacas', 3]]);
-    expect(rows.find((r) => r.supplierId === null)).toMatchObject({ day: '2026-12-09', kind: 'subida', hecho: null });
-    expect(rows.find((r) => r.supplierId === 'sup-b')).toMatchObject({ day: '2026-12-07', kind: 'sin_subida', hecho: { id: 'h2' } });
-    expect(rows.map((r) => r.day)).toEqual(['2026-12-09', '2026-12-08', '2026-12-07']);
+    const hechos = [hecho('h1', 'asentador', '2026-12-09'), hecho('h2', 'asentador', '2026-12-11')];
+    const rows = receptionRows(products, suppliers, hechos, days('2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'), '2026-12-11');
+    const pick = (day, supplierId) => rows.find((r) => r.day === day && r.supplierId === supplierId);
+    // Miércoles 9: Hecho and Tomate rose from 3 to 11.
+    expect(pick('2026-12-09', 'asentador')).toMatchObject({ kind: 'llego', hecho: { id: 'h1' } });
+    expect(pick('2026-12-09', 'asentador').rises.map((r) => [r.name, r.from, r.to])).toEqual([['Tomate', 3, 11]]);
+    // Jueves 10: no Hecho, Croissant rose.
+    expect(pick('2026-12-10', 'panaderia')).toMatchObject({ kind: 'sin_pedido', hecho: null });
+    // Viernes 11: Hecho, Tomate rose by 1 (any rise counts).
+    expect(pick('2026-12-11', 'asentador')).toMatchObject({ kind: 'llego' });
+    // Viernes 11: Yogur rose and Lácteos was not expected.
+    expect(pick('2026-12-11', 'lacteos')).toMatchObject({ kind: 'sin_entrega', hecho: null });
+    // Martes 8 is the first count (nothing to compare with); no Hecho and no rise: no row.
+    expect(rows.some((r) => r.day === '2026-12-08')).toBe(false);
+    expect(rows.map((r) => r.day)).toEqual(['2026-12-11', '2026-12-11', '2026-12-10', '2026-12-09']);
   });
 
-  it('a Hecho whose delivery is still ahead is not "No ha subido nada"', () => {
-    const hechos = [{ id: 'h3', supplierId: 'sup-b', doneByName: 'Ana', doneAt: '2026-12-10T08:00:00Z', deliveryDate: '2026-12-12' }];
-    expect(receptionRows(products, hechos, countDays, '2026-12-10').some((r) => r.kind === 'sin_subida')).toBe(false);
+  it('a Hecho with nothing risen is No ha llegado; a late rise the next day is its own row', () => {
+    const products = [
+      { productId: 't', name: 'Tomate', unit: 'kg', supplierIds: ['asentador'], series: at([['2026-12-08', 5], ['2026-12-09', 4], ['2026-12-10', 12]]) },
+    ];
+    const rows = receptionRows(products, suppliers, [hecho('h1', 'asentador', '2026-12-09')], days('2026-12-08', '2026-12-09', '2026-12-10'), '2026-12-10');
+    expect(rows).toMatchObject([
+      { day: '2026-12-10', supplierId: 'asentador', kind: 'sin_entrega' },
+      { day: '2026-12-09', supplierId: 'asentador', kind: 'no_ha_llegado', rises: [] },
+    ]);
+  });
+
+  it('two suppliers the same day; a product linked to two goes to the expected one, preferred first', () => {
+    // Jueves 10: Panadería (weekday) and Asentador (a Hecho for that date) are both expected.
+    const products = [
+      { productId: 'c', name: 'Croissant', unit: 'ud', supplierIds: ['panaderia'], series: at([['2026-12-09', 2], ['2026-12-10', 20]]) },
+      { productId: 'h', name: 'Harina', unit: 'kg', supplierIds: ['lacteos', 'asentador'], series: at([['2026-12-09', 1], ['2026-12-10', 25]]) },
+      { productId: 'p', name: 'Pan', unit: 'ud', supplierIds: ['panaderia', 'asentador'], series: at([['2026-12-09', 3], ['2026-12-10', 9]]) },
+    ];
+    const rows = receptionRows(products, suppliers, [hecho('h3', 'asentador', '2026-12-10')], days('2026-12-09', '2026-12-10'), '2026-12-10');
+    const pan = rows.find((r) => r.supplierId === 'panaderia');
+    const asent = rows.find((r) => r.supplierId === 'asentador');
+    expect(pan).toMatchObject({ day: '2026-12-10', kind: 'sin_pedido' });
+    expect(pan.rises.map((r) => r.name)).toEqual(['Croissant', 'Pan']);
+    // Harina: its preferred supplier (Lácteos) was not expected, Asentador was.
+    expect(asent).toMatchObject({ day: '2026-12-10', kind: 'llego', hecho: { id: 'h3' } });
+    expect(asent.rises.map((r) => r.name)).toEqual(['Harina']);
+    expect(rows.some((r) => r.kind === 'sin_entrega')).toBe(false);
+  });
+
+  it('two counts a day: day-end to day-end, a midday count stands in until the night one', () => {
+    const products = [
+      {
+        productId: 't',
+        name: 'Tomate',
+        unit: 'kg',
+        supplierIds: ['asentador'],
+        // dayEndSeries keeps the night count of a day, or its only count.
+        series: at([['2026-12-08', 6], ['2026-12-09', 14]]),
+      },
+    ];
+    const rows = receptionRows(products, suppliers, [hecho('h1', 'asentador', '2026-12-09')], days('2026-12-08', '2026-12-09'), '2026-12-09');
+    expect(rows).toMatchObject([{ day: '2026-12-09', kind: 'llego' }]);
+  });
+
+  it('no count yet on the delivery day: no row; a missed day is seen on the next count, dated by its day', () => {
+    const products = [
+      { productId: 't', name: 'Tomate', unit: 'kg', supplierIds: ['asentador'], series: at([['2026-12-08', 6], ['2026-12-10', 14]]) },
+    ];
+    const hechos = [hecho('h1', 'asentador', '2026-12-09'), hecho('h2', 'asentador', '2026-12-11')];
+    // Miércoles 9 had no count: the jueves 10 count shows the delivery, dated miércoles 9.
+    const rows = receptionRows(products, suppliers, hechos, days('2026-12-08', '2026-12-10'), '2026-12-11');
+    expect(rows).toMatchObject([{ day: '2026-12-09', supplierId: 'asentador', kind: 'llego' }]);
+    // Viernes 11 (today) has no count yet: no row for its Hecho.
+    expect(rows.some((r) => r.day === '2026-12-11')).toBe(false);
+  });
+
+  it('a product not saved in both counts takes no part; a delivery with none of its products saved has no row', () => {
+    const products = [
+      // Optional and saved only on the delivery day: no comparison, not a rise from zero.
+      { productId: 'a', name: 'Aceite', unit: 'L', supplierIds: ['asentador'], series: at([['2026-12-09', 8]]) },
+    ];
+    const rows = receptionRows(products, suppliers, [hecho('h1', 'asentador', '2026-12-09')], days('2026-12-08', '2026-12-09'), '2026-12-09');
+    expect(rows).toEqual([]);
+  });
+
+  it('a Hecho on a day that is not a delivery weekday still makes that day an expected delivery', () => {
+    // Domingo 13 is not an Asentador day.
+    const products = [
+      { productId: 't', name: 'Tomate', unit: 'kg', supplierIds: ['asentador'], series: at([['2026-12-12', 2], ['2026-12-13', 2]]) },
+    ];
+    const rows = receptionRows(products, suppliers, [hecho('h4', 'asentador', '2026-12-13')], days('2026-12-12', '2026-12-13'), '2026-12-13');
+    expect(rows).toMatchObject([{ day: '2026-12-13', kind: 'no_ha_llegado', hecho: { id: 'h4' } }]);
+  });
+
+  it('only the last 7 days', () => {
+    const products = [
+      { productId: 'c', name: 'Croissant', unit: 'ud', supplierIds: ['panaderia'], series: at([['2026-11-30', 1], ['2026-12-01', 9], ['2026-12-10', 2], ['2026-12-11', 8]]) },
+    ];
+    const rows = receptionRows(products, suppliers, [], days('2026-11-30', '2026-12-01', '2026-12-10', '2026-12-11'), '2026-12-11');
+    expect(rows.map((r) => r.day)).toEqual(['2026-12-11']);
   });
 });
 

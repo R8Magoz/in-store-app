@@ -49,14 +49,12 @@ import {
   madridTime,
   purchaseUnit,
   recepcionEstado,
-  shortDayLabel,
   weekdayLong,
   weekdayShort,
   withUnit,
 } from './panelText.js';
 
 const HISTORY_DAYS = 70;
-const REGISTRO_PAGE_DAYS = 14;
 const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
 function mapSupplier(r) {
@@ -112,6 +110,18 @@ export async function loadPanelData(now, client = pool) {
      WHERE p.is_active = TRUE
      ORDER BY p.name ASC`,
   );
+  // Every active supplier linked to each product, the preferred one first (Recepción).
+  const { rows: links } = await client.query(
+    `SELECT ps.product_id, ps.supplier_id
+     FROM product_suppliers ps
+     JOIN suppliers s ON s.id = ps.supplier_id AND s.is_active = TRUE
+     ORDER BY ps.is_preferred DESC, s.name ASC`,
+  );
+  const linksByProduct = new Map();
+  for (const l of links) {
+    if (!linksByProduct.has(l.product_id)) linksByProduct.set(l.product_id, []);
+    linksByProduct.get(l.product_id).push(l.supplier_id);
+  }
   const { rows: suppliers } = await client.query(
     `SELECT id, name, delivery_days, lead_days, cutoff_time::text AS cutoff_time,
             order_method, order_contact, min_order, min_order_eur
@@ -155,6 +165,8 @@ export async function loadPanelData(now, client = pool) {
       unit: p.unit || '',
       compulsoryDays: (p.compulsory_days || []).map(Number),
       supplierId: p.supplier_id || null,
+      // The preferred supplier first, then the other linked ones.
+      supplierIds: [...new Set([p.supplier_id, ...(linksByProduct.get(p.id) || [])].filter(Boolean))],
       purchaseFormat: p.purchase_format || null,
       conversion: p.conversion || 1,
       multiple: p.multiple || 1,
@@ -357,15 +369,16 @@ function recepcion(data, today) {
     productId: p.id,
     name: p.name,
     unit: p.unit,
-    supplierId: p.supplierId,
-    series: data.seriesByProduct.get(p.id) || [],
+    supplierIds: p.supplierIds,
+    series: dayEndSeries(data.seriesByProduct.get(p.id) || []),
   }));
   const countDays = [...new Set(data.sessions.map((s) => s.day))];
-  // Día: the expected delivery day of the Hecho, or the count that saw the rise. Newest first.
-  return receptionRows(products, data.hechos, countDays, today)
+  // One row per expected delivery (Día: its delivery day) and per rise with no delivery expected
+  // (Día: the count that saw it). Newest first, then by supplier.
+  return receptionRows(products, data.suppliers, data.hechos, countDays, today)
     .map((r) => {
       const line = recepcionEstado(r);
-      const day = r.hecho ? r.hecho.deliveryDate : r.day;
+      const day = r.day;
       return {
         day,
         dayText: dayLabelCap(day),
@@ -474,50 +487,6 @@ function calendario(data, today) {
   };
 }
 
-/** Registro: one row per day, newest first, from `beforeDay` (exclusive) backwards. */
-export async function buildRegistro(now, beforeDay = null, client = pool) {
-  const today = madridDayKey(now);
-  const end = beforeDay ? addDays(beforeDay, -1) : today;
-  const { rows: first } = await client.query(
-    `SELECT min(started_at) AS first FROM count_sessions WHERE status = 'cerrado' AND submitted_at IS NOT NULL`,
-  );
-  if (!first[0]?.first) return { rows: [], nextBefore: null };
-  const firstDay = madridDayKey(first[0].first);
-  const start = [addDays(end, -(REGISTRO_PAGE_DAYS - 1)), firstDay].sort()[1];
-  if (end < firstDay) return { rows: [], nextBefore: null };
-  const { rows: sessions } = await client.query(
-    `SELECT cs.id, cs.started_at, cs.counted_by_name,
-            COALESCE(cs.first_submitted_at, cs.submitted_at) AS sent_at,
-            corr.employee_name AS corrected_by, corr.created_at AS corrected_at
-     FROM count_sessions cs
-     LEFT JOIN LATERAL (
-       SELECT c.employee_name, c.created_at FROM count_corrections c
-       WHERE c.session_id = cs.id ORDER BY c.created_at DESC LIMIT 1
-     ) corr ON TRUE
-     WHERE cs.status = 'cerrado' AND cs.submitted_at IS NOT NULL
-       AND (cs.started_at AT TIME ZONE 'Europe/Madrid')::date BETWEEN $1::date AND $2::date
-     ORDER BY sent_at ASC`,
-    [start, end],
-  );
-  const byDay = new Map();
-  for (const s of sessions) byDay.set(madridDayKey(s.started_at), s);
-  const rows = [];
-  for (let d = end; d >= start; d = addDays(d, -1)) {
-    const s = byDay.get(d);
-    if (!s) {
-      if (d === today) continue;
-      rows.push({ day: d, dayText: shortDayLabel(d), sent: false, timeText: 'No enviado', byText: 'Sin dato' });
-      continue;
-    }
-    let byText = s.counted_by_name || 'Sin nombre';
-    if (s.corrected_at) {
-      byText += ` (corregido por ${s.corrected_by || 'Sin nombre'} a las ${madridTime(s.corrected_at)})`;
-    }
-    rows.push({ day: d, dayText: shortDayLabel(d), sent: true, timeText: madridTime(s.sent_at), byText });
-  }
-  return { rows, nextBefore: start > firstDay ? start : null };
-}
-
 async function openCountInfo(client = pool) {
   const { rows } = await client.query(
     `SELECT cs.id, cs.started_at, u.full_name AS started_by_name,
@@ -582,7 +551,6 @@ export async function buildPanel({ now = new Date() } = {}) {
   };
   const states = productStates(data, today);
   const orders = buildSupplierOrders(data, now);
-  const registro = await buildRegistro(now);
 
   return {
     generatedAt: new Date(now).toISOString(),
@@ -605,6 +573,5 @@ export async function buildPanel({ now = new Date() } = {}) {
     rotura: roturaRanking(data),
     usoSemana: usoSemana(data),
     calendario: calendario(data, today),
-    registro,
   };
 }

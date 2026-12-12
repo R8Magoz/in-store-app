@@ -1175,9 +1175,9 @@ test('design review screenshot set', async ({ page }) => {
     await recepcion.scrollIntoViewIfNeeded();
     await shot(page, '21-tendencias', 'recepcion', {
       clip: recepcion,
-      note: 'Recepción: one row per delivery; Productos que han subido (de X a Y, or +N when long); Estado: Pedido marcado (green), Sin pedido marcado (accent), No ha llegado (red, Nada ha subido)',
+      note: 'Recepción: one row per expected delivery (Día, Proveedor, Estado, Qué subió): Llegó (green), Llegó sin pedido marcado (blue), No ha llegado (red, Nada ha subido), Subida sin entrega prevista (ink)',
     });
-    for (const kind of ['recibido', 'no_ha_llegado', 'sin_pedido']) {
+    for (const kind of ['llego', 'sin_pedido', 'no_ha_llegado', 'sin_entrega']) {
       if (!(await recepcion.locator(`[data-kind="${kind}"]`).count())) gaps.push(`21-tendencias recepcion: no ${kind} row`);
     }
     const rotura = page.getByTestId('rotura-chart');

@@ -250,19 +250,21 @@ export function risesText(rises) {
 }
 
 const RECEPCION_ESTADO = {
-  recibido: 'Pedido marcado',
-  sin_pedido: 'Sin pedido marcado',
+  llego: 'Llegó',
+  sin_pedido: 'Llegó sin pedido marcado',
   no_ha_llegado: 'No ha llegado',
+  sin_entrega: 'Subida sin entrega prevista',
 };
 
 /**
- * Recepción, one row per supplier delivery: the Estado and the products that rose.
- * - Pedido marcado: Hecho was marked and stock rose.
- * - Sin pedido marcado: stock rose with no Hecho.
- * - No ha llegado: Hecho was marked but nothing rose by the delivery count ("Nada ha subido").
- * @param {{ kind: 'subida'|'sin_subida', rises: object[], hecho: object | null }} row
+ * Recepción, one row per expected delivery (and per rise with no delivery expected): the Estado
+ * and "Qué subió".
+ * - Llegó: Hecho marked for that delivery and stock rose.
+ * - Llegó sin pedido marcado: stock rose with no Hecho.
+ * - No ha llegado: Hecho marked but nothing rose ("Nada ha subido").
+ * - Subida sin entrega prevista: stock rose on a day with no delivery expected.
+ * @param {{ kind: 'llego'|'sin_pedido'|'no_ha_llegado'|'sin_entrega', rises: object[] }} row
  */
 export function recepcionEstado(row) {
-  const kind = row.kind === 'sin_subida' ? 'no_ha_llegado' : row.hecho ? 'recibido' : 'sin_pedido';
-  return { kind, estado: RECEPCION_ESTADO[kind], productsText: risesText(kind === 'no_ha_llegado' ? [] : row.rises) };
+  return { kind: row.kind, estado: RECEPCION_ESTADO[row.kind], productsText: risesText(row.kind === 'no_ha_llegado' ? [] : row.rises) };
 }

@@ -2,22 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { calendarWeekStart, orderCalendar, roturaDays, weekdayAverages, weekdayPeak } from '../src/services/panelRules.js';
 import { recepcionEstado, risesText, weekdayLong, weekdayShort } from '../src/services/panelText.js';
 
-// 2026-12-08 11:00 Madrid is a martes; 2026-12-07 is a lunes.
-const marcadoMartes = { doneByName: 'Marc', doneAt: '2026-12-08T10:00:00Z', deliveryDate: '2026-12-09' };
-const marcadoLunes = { doneByName: 'Marc', doneAt: '2026-12-07T10:00:00Z', deliveryDate: '2026-12-08' };
 
-describe('Recepción: one row per supplier delivery', () => {
-  it('Pedido marcado: Hecho was marked and stock rose; "de X a Y" when the line is short', () => {
+describe('Recepción: the state words', () => {
+  it('Llegó: Hecho and a rise; "de X a Y" when the line is short', () => {
     expect(
       recepcionEstado({
-        kind: 'subida',
-        hecho: marcadoMartes,
+        kind: 'llego',
         rises: [
           { name: 'Croissant', unit: 'ud', delta: 24, from: 4, to: 28 },
           { name: 'Tomate', unit: 'kg', delta: 1, from: 7, to: 8 },
         ],
       }),
-    ).toEqual({ kind: 'recibido', estado: 'Pedido marcado', productsText: 'Croissant de 4 a 28 ud, Tomate de 7 a 8 kg' });
+    ).toEqual({ kind: 'llego', estado: 'Llegó', productsText: 'Croissant de 4 a 28 ud, Tomate de 7 a 8 kg' });
   });
 
   it('a long line uses "+N" for every product', () => {
@@ -29,20 +25,11 @@ describe('Recepción: one row per supplier delivery', () => {
     expect(risesText(rises)).toBe('Croissant +24 ud, Pain au chocolat +18 ud, Tomate +1,5 kg');
   });
 
-  it('No ha llegado: Hecho was marked but nothing rose by the delivery count', () => {
-    expect(recepcionEstado({ kind: 'sin_subida', hecho: marcadoLunes, rises: [] })).toEqual({
-      kind: 'no_ha_llegado',
-      estado: 'No ha llegado',
-      productsText: 'Nada ha subido',
-    });
-  });
-
-  it('Sin pedido marcado: stock rose with no Hecho', () => {
-    expect(recepcionEstado({ kind: 'subida', hecho: null, rises: [{ name: 'Tomate', unit: 'kg', delta: 7, from: 1, to: 8 }] })).toEqual({
-      kind: 'sin_pedido',
-      estado: 'Sin pedido marcado',
-      productsText: 'Tomate de 1 a 8 kg',
-    });
+  it('No ha llegado, Llegó sin pedido marcado, Subida sin entrega prevista', () => {
+    const tomate = [{ name: 'Tomate', unit: 'kg', delta: 7, from: 1, to: 8 }];
+    expect(recepcionEstado({ kind: 'no_ha_llegado', rises: [] })).toEqual({ kind: 'no_ha_llegado', estado: 'No ha llegado', productsText: 'Nada ha subido' });
+    expect(recepcionEstado({ kind: 'sin_pedido', rises: tomate })).toEqual({ kind: 'sin_pedido', estado: 'Llegó sin pedido marcado', productsText: 'Tomate de 1 a 8 kg' });
+    expect(recepcionEstado({ kind: 'sin_entrega', rises: tomate })).toEqual({ kind: 'sin_entrega', estado: 'Subida sin entrega prevista', productsText: 'Tomate de 1 a 8 kg' });
   });
 });
 

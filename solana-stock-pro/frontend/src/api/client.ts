@@ -622,12 +622,12 @@ export type PanelDoneSupplier = PanelSupplierBase & { hecho: PanelHecho; canUndo
 export type PanelIdleSupplier = PanelSupplierBase & { whenText: string };
 
 export type PanelRecepcionRow = {
-  /** Día: the expected delivery day of the Hecho, or the count that saw the rise. */
+  /** Día: the expected delivery day, or (Subida sin entrega prevista) the count that saw the rise. */
   day: string;
   dayText: string;
   supplierName: string;
-  kind: 'recibido' | 'no_ha_llegado' | 'sin_pedido';
-  /** "Pedido marcado", "Sin pedido marcado" or "No ha llegado". */
+  kind: 'llego' | 'sin_pedido' | 'no_ha_llegado' | 'sin_entrega';
+  /** "Llegó", "Llegó sin pedido marcado", "No ha llegado" or "Subida sin entrega prevista". */
   estado: string;
   /** "Croissant de 4 a 28 ud, Tomate de 7 a 8 kg", "+N" when long, or "Nada ha subido". */
   productsText: string;
@@ -670,8 +670,6 @@ export type PanelCalendario = {
   sinDias: number;
 };
 
-export type PanelRegistroRow = { day: string; dayText: string; sent: boolean; timeText: string; byText: string };
-export type PanelRegistro = { rows: PanelRegistroRow[]; nextBefore: string | null };
 
 export type Panel = {
   generatedAt: string;
@@ -692,7 +690,6 @@ export type Panel = {
   rotura: PanelRoturaRow[];
   usoSemana: PanelUsoSemanaRow[];
   calendario: PanelCalendario;
-  registro: PanelRegistro;
 };
 
 export const panelApi = {

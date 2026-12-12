@@ -4,13 +4,12 @@ import { config } from '../config.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireAdmin } from '../middleware/roles.js';
 import { actorUserId } from '../middleware/elevation.js';
-import { buildPanel, buildRegistro } from '../services/panel.js';
+import { buildPanel } from '../services/panel.js';
 import { hechoDeliveryDate } from '../services/panelRules.js';
 import { madridDayKey } from '../services/dailyEmailSchedule.js';
 
 const router = Router();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Server time; tests may pass ?now= only in AUTH_TEST_MODE (read at call time, as tests set it late). */
 function nowFor(req) {
@@ -28,16 +27,6 @@ router.use(requireAuth, requireAdmin);
 router.get('/', async (req, res, next) => {
   try {
     res.json({ panel: await buildPanel({ now: nowFor(req) }) });
-  } catch (e) {
-    next(e);
-  }
-});
-
-router.get('/registro', async (req, res, next) => {
-  try {
-    const before = req.query.before ? String(req.query.before) : null;
-    if (before && !DAY_RE.test(before)) return res.status(400).json({ error: 'Fecha no válida' });
-    res.json({ registro: await buildRegistro(nowFor(req), before) });
   } catch (e) {
     next(e);
   }
