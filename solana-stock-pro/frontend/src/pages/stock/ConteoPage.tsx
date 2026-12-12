@@ -888,7 +888,6 @@ export default function ConteoPage() {
       {aviso ? (
         <p
           className="rounded-[var(--radius-card)] border border-aviso-border bg-aviso-bg px-4 py-2 text-body text-text"
-          role="status"
           data-testid="conteo-aviso"
         >
           {aviso}
