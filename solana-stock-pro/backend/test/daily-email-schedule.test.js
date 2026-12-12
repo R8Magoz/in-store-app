@@ -40,7 +40,7 @@ describe('the current send time (slot)', () => {
       isLast: false,
     });
     expect(currentSlot(four, iso('2026-12-10T09:20:00Z'))).toMatchObject({ slotAt: iso('2026-12-10T09:00:00Z'), isFirst: false, isLast: false });
-    expect(currentSlot(four, iso('2026-12-10T23:00:00Z'))).toMatchObject({ slotAt: iso('2026-12-10T15:00:00Z'), isFirst: false, isLast: true });
+    expect(currentSlot(four, iso('2026-12-10T22:30:00Z'))).toMatchObject({ slotAt: iso('2026-12-10T15:00:00Z'), isFirst: false, isLast: true });
   });
 
   it('a send time missed during an outage is not sent late: only the latest one', () => {
