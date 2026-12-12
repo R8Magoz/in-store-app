@@ -222,7 +222,7 @@ const HEAD_BG = '#F9F8F4';
 const TEJA = '#BC575D';
 const FONT = 'font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif';
 export const FOOTER_TEXT =
-  'Este email también queda guardado tal como se envió, en Admin, Email diario, Últimos envíos.';
+  'Este email también queda guardado tal como se envió, en Admin, Conteos y email, Últimos envíos.';
 
 /** "A, B y C". */
 export function joinY(items) {
