@@ -519,7 +519,7 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                 <tr>
                   <Th main>Proveedor</Th>
                   {visible.map((d) => (
-                    <Th key={d.day} num>
+                    <Th key={d.day} num wrap>
                       {d.short}
                     </Th>
                   ))}
@@ -533,7 +533,7 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                       {supplierDisplay(r.name)}
                     </RowTh>
                     {visible.map((d) => (
-                      <Td key={d.day} num>
+                      <Td key={d.day} num wrap>
                         <CalendarCell entrega={r.cells[d.i].entrega} pedir={r.cells[d.i].pedir} />
                       </Td>
                     ))}
