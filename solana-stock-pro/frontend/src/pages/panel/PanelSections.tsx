@@ -306,13 +306,6 @@ export function PedidosSection({
   return (
     <section className="space-y-3" aria-labelledby="pedidos-title">
       <SectionHeading id="pedidos-title" title="Pedidos por proveedor" aside={pedidos.headline} />
-      <p className="text-sm text-text-muted">
-        Hecho solo marca que el pedido está hecho; no se apunta la cantidad. La entrega se ve sola en Recepción cuando el
-        stock sube. Cómo se calcula el sugerido: el uso al día de las últimas 4 semanas, sacado de los conteos (por día
-        de la semana cuando hay datos), durante los días hasta la entrega que sigue a la de este pedido, con un 15 % de
-        reserva, sin bajar del mínimo, sin pasar del máximo y redondeado al formato de compra. Los productos que se
-        cuentan una vez por semana se reponen hasta el mínimo. No conoce festivos ni eventos: revisa esos días a mano.
-      </p>
       {nothing ? <EmptyLine>Nada que pedir ahora. El Calendario de pedidos está en Tendencias.</EmptyLine> : null}
       {pedidos.pending.map((s) => (
         <PendingBlock
@@ -606,8 +599,8 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                             <span className="font-semibold text-azulejo-strong">pedir antes de las {it.pedir}</span>
                           ) : null}
                         </p>
-                        {/* Reglas only on the days to order, under the supplier's name. */}
-                        {it.pedir ? (
+                        {/* Reglas only on the days to order, under the supplier's name; never "Sin reglas" on phone. */}
+                        {it.pedir && it.reglas !== 'Sin reglas' ? (
                           <p className="text-sm text-text-muted" data-testid="calendario-reglas-movil">
                             {it.reglas}
                           </p>

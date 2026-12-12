@@ -12,7 +12,6 @@ type Props = {
   disabled?: boolean;
   /** Defaults to "Obligatorio los días" (products); Proveedores uses "Días de reparto". */
   label?: string;
-  hint?: string;
 };
 
 export function CompulsoryDaysPicker({
@@ -21,11 +20,9 @@ export function CompulsoryDaysPicker({
   idPrefix,
   disabled = false,
   label = 'Obligatorio los días',
-  hint = 'Los demás días aparece como opcional.',
 }: Props) {
   const selected = new Set(normalizeDays(value));
   const legendId = `${idPrefix}-legend`;
-  const hintId = `${idPrefix}-hint`;
 
   function toggle(iso: number) {
     const next = new Set(selected);
@@ -35,7 +32,7 @@ export function CompulsoryDaysPicker({
   }
 
   return (
-    <fieldset className="space-y-2" aria-describedby={hintId} disabled={disabled}>
+    <fieldset className="space-y-2" disabled={disabled}>
       <legend id={legendId} className="lbl">
         {label}
       </legend>
@@ -82,9 +79,6 @@ export function CompulsoryDaysPicker({
           Ninguno
         </button>
       </div>
-      <p id={hintId} className="text-sm text-text-muted">
-        {hint}
-      </p>
     </fieldset>
   );
 }

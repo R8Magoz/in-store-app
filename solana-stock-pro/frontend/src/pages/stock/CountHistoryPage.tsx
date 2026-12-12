@@ -228,10 +228,9 @@ export default function CountHistoryPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl text-text">Historial</h1>
-        <p className="text-base text-text-muted mt-1">Conteos terminados. Pulsa uno para ver el detalle.</p>
       </div>
       {err ? (
         <p className="text-base text-rejected-text" role="alert">
@@ -240,9 +239,7 @@ export default function CountHistoryPage() {
       ) : null}
       {sessions.length === 0 && !err ? (
         <div className="card space-y-3">
-          <p className="text-base text-text-muted">
-            Todavía no hay conteos enviados. Cuando se envíe el primero aparecerá aquí.
-          </p>
+          <p className="text-base text-text-muted">Todavía no hay conteos enviados.</p>
           <Button onClick={() => nav('/')}>Ir al conteo</Button>
         </div>
       ) : null}
@@ -401,9 +398,6 @@ export default function CountHistoryPage() {
                   {(detail.discarded || []).length > 0 ? (
                     <section className="space-y-2" aria-label="Correcciones no enviadas">
                       <h2 className="text-base font-bold text-text">Correcciones no enviadas</h2>
-                      <p className="text-sm text-text-muted">
-                        Se descartaron al empezar un conteo nuevo. No cambiaron el stock.
-                      </p>
                       <ul className="space-y-2">
                         {detail.discarded.map((dc) => (
                           <li

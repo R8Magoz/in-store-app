@@ -15,7 +15,6 @@ export default function TendenciasPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl text-text">Tendencias</h1>
-        <p className="text-base text-text-muted">Para planificar: cómo cambia el uso y cuándo se pide a cada proveedor.</p>
       </div>
 
       {err ? <ErrorState message={err} onRetry={load} /> : null}

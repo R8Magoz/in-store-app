@@ -199,12 +199,13 @@ test.describe('Reglas de texto y cabecera', () => {
       const tabs = await box(page.getByRole('navigation', { name: 'Principal' }));
       expect(tabs.x + tabs.width, `tabs.right vs card.right at ${size.width}px`).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1);
       expect(Math.round(logo.height)).toBe(size.width < 640 ? 32 : 36);
-      // Date and time next to the logo, on the same row as the tabs; no date line under the title.
+      // Date and time at the right edge, in line with the content's right edge, on the tabs' row;
+      // no date line under the title.
       const clock = page.getByTestId('header-clock');
       await expect(clock).toBeVisible();
       const clockBox = await box(clock);
-      expect(clockBox.x, `clock after the logo at ${size.width}px`).toBeGreaterThanOrEqual(logo.x + logo.width);
-      expect(clockBox.x + clockBox.width, `clock before the tabs at ${size.width}px`).toBeLessThanOrEqual(tabs.x);
+      expect(clockBox.x, `clock after the tabs at ${size.width}px`).toBeGreaterThanOrEqual(tabs.x + tabs.width);
+      expect(Math.abs(clockBox.x + clockBox.width - (cardBox.x + cardBox.width)), `clock.right vs card.right at ${size.width}px`).toBeLessThanOrEqual(1);
       expect(Math.abs(clockBox.y + clockBox.height / 2 - (tabs.y + tabs.height / 2)), `clock and tabs on one row at ${size.width}px`).toBeLessThanOrEqual(4);
       expect(tabs.x + tabs.width, `tabs on screen at ${size.width}px`).toBeLessThanOrEqual(size.width);
       // Every tab label stays on one line (the tab itself is a 44px target).
@@ -230,6 +231,15 @@ test.describe('Reglas de texto y cabecera', () => {
         expect(shown, 'long date on laptop').toMatch(/^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo) \d{1,2} [a-z]{3}, \d{2}:\d{2}$/);
       }
       await expect(page.locator('main')).not.toContainText(/\d{1,2} de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre) de \d{4}/);
+      // Historial uses exactly Conteo's content width and side padding.
+      await page.goto('/historial');
+      const histTitle = page.getByRole('heading', { name: 'Historial', level: 1 });
+      await expect(histTitle).toBeVisible({ timeout: 20_000 });
+      const histRoot = await box(page.locator('main > div > div').first());
+      expect(Math.abs(histRoot.x - cardBox.x), `Historial left vs Conteo at ${size.width}px`).toBeLessThanOrEqual(1);
+      expect(Math.abs(histRoot.width - cardBox.width), `Historial width vs Conteo at ${size.width}px`).toBeLessThanOrEqual(1);
+      await page.goto('/');
+      await expect(h1).toBeVisible({ timeout: 20_000 });
       if (size.width === 375) {
         const counter = page.getByTestId('conteo-progreso');
         await expect(counter).toHaveText(/^\d+ de \d+ guardados$/);
@@ -248,6 +258,42 @@ test.describe('Reglas de texto y cabecera', () => {
       const menu = await box(page.getByRole('complementary', { name: 'Menú de Admin' }));
       expect(Math.abs(logo.x - menu.x), `logo.left vs menu.left at ${size.width}px`).toBeLessThanOrEqual(1);
       await expect(page.getByTestId('ajustes-volver')).toHaveCount(0);
+    }
+  });
+
+  test('Admin, laptop: Cerrar sesión ends where the page content ends', async ({ page }) => {
+    test.setTimeout(90_000);
+    await login(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    for (const [path, heading] of [
+      ['/admin/control', 'Control de stock'],
+      ['/admin/tendencias', 'Tendencias'],
+      ['/admin/productos', 'Productos'],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible({ timeout: 20_000 });
+      await page.waitForLoadState('networkidle');
+      const m = await page.evaluate(() => {
+        const main = document.querySelector('main')!;
+        let content = 0;
+        for (const el of Array.from(main.querySelectorAll('*'))) {
+          const cs = getComputedStyle(el);
+          if (cs.position === 'fixed' || cs.display === 'none' || cs.visibility === 'hidden') continue;
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) content = Math.max(content, r.bottom + window.scrollY);
+        }
+        const nav = document.querySelector('nav[aria-label="Admin"]')!;
+        const links = nav.querySelectorAll('a');
+        const lastLink = links[links.length - 1].getBoundingClientRect().bottom + window.scrollY;
+        const btn = Array.from(nav.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Cerrar sesión')!;
+        return { content, lastLink, logout: btn.getBoundingClientRect().bottom + window.scrollY };
+      });
+      // A page shorter than the menu cannot line up: Cerrar sesión then follows the menu.
+      if (m.content > m.lastLink + 80) {
+        expect(Math.abs(m.logout - m.content), `${path}: Cerrar sesión ${m.logout} vs content end ${m.content}`).toBeLessThanOrEqual(2);
+      } else {
+        expect(m.logout, `${path}: Cerrar sesión right under the menu`).toBeLessThanOrEqual(m.lastLink + 80);
+      }
     }
   });
 

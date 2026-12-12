@@ -40,11 +40,6 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
   const [newPasswordOptional, setNewPasswordOptional] = useState('');
   const [err, setErr] = useState('');
   const isAdminRole = role === 'admin';
-  const passwordHint = isAdminRole
-    ? `Mínimo ${ADMIN_MIN_PASSWORD_LENGTH} caracteres`
-    : testMode
-      ? 'Vacía: 0000, se cambia al entrar'
-      : `Mínimo ${minLength} caracteres`;
 
   useEffect(() => {
     if (!open) return;
@@ -158,11 +153,6 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
             <h2 id="user-modal-title" className="text-xl text-text">
               {editing ? 'Editar usuario' : 'Nuevo usuario'}
             </h2>
-            <p className="text-xs text-text-muted mt-0.5">
-              {editing
-                ? 'Actualiza datos, rol o acceso. La contraseña solo si necesitas una nueva temporal.'
-                : 'Credenciales iniciales; el usuario podrá operar según el rol.'}
-            </p>
           </div>
           <button
             type="button"
@@ -247,12 +237,8 @@ function UserModal({ open, editing, onClose, onSaved, actor, busy, setBusy }: Mo
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="inp"
-                aria-describedby="new-user-password-hint"
                 autoComplete="new-password"
               />
-              <p id="new-user-password-hint" className="mt-1 text-sm text-text-muted">
-                {passwordHint}
-              </p>
             </div>
           )}
           {editing && (
@@ -328,9 +314,6 @@ export default function UsuariosPage() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl md:text-3xl text-text">Usuarios</h1>
-          <p className="text-sm text-text-muted mt-1 max-w-2xl leading-relaxed">
-            Gestiona quién accede a Solana Stock: alta interna, roles y retirada de acceso sin perder el historial de la cuenta.
-          </p>
         </div>
         <SolanaButton className="shrink-0 w-full sm:w-auto" onClick={openCreate}>
           Nuevo usuario

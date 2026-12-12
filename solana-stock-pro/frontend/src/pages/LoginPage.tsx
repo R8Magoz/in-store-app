@@ -35,11 +35,9 @@ export default function LoginPage() {
         <div className="flex justify-center mb-2">
           <SolanaLogo />
         </div>
-        <p className="text-center text-text-muted text-sm mb-8">Stock: acceso interno</p>
 
         <div className="card">
           <h1 className="text-lg font-semibold text-text mb-1">Iniciar sesión</h1>
-          <p className="text-xs text-text-muted mb-6">Credenciales asignadas por administración.</p>
 
           <form onSubmit={onSubmit} className="space-y-4">
             <div>
@@ -74,7 +72,6 @@ export default function LoginPage() {
             </SolanaButton>
           </form>
         </div>
-        <p className="text-center text-[11px] text-text-faint mt-6">Uso interno del equipo Solana.</p>
       </div>
     </div>
   );

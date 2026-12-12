@@ -46,7 +46,6 @@ test.describe('WP2 Admin data', () => {
     await lunes.click();
     await form.getByRole('button', { name: 'jueves', exact: true }).click();
     await expect(lunes).toHaveAttribute('aria-pressed', 'true');
-    await expect(form.getByText('Los demás días aparece como opcional.')).toBeVisible();
 
     await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Empleados' }).click();
     await expect(page).toHaveURL(/\/admin\/empleados\/?$/);

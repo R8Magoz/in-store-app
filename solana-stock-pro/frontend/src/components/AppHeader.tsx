@@ -17,8 +17,8 @@ function segmentClass(isActive: boolean, admin = false) {
 }
 
 /**
- * The one header of the app, for every account: logo, today's date and time (Madrid) and the
- * tabs Conteo | Historial | Admin, on one row on every size.
+ * The one header of the app, for every account: logo, the tabs Conteo | Historial | Admin and,
+ * at the right edge, today's date and time (Madrid), on one row on every size.
  * Leaving Admin for Conteo or Historial ends Modo encargado (the Tienda account), as the old
  * "Volver al conteo" did; the next Admin tap asks for the password again.
  */
@@ -52,7 +52,6 @@ export function AppHeader({ width = 'max-w-6xl' }: { width?: 'max-w-6xl' | 'max-
         >
           <SolanaLogo variant="header" />
         </NavLink>
-        <HeaderClock />
         <nav
           className="mx-auto flex items-center gap-0.5 rounded-2xl border border-border bg-harina p-0.5 sm:gap-1 sm:p-1"
           aria-label="Principal"
@@ -71,6 +70,8 @@ export function AppHeader({ width = 'max-w-6xl' }: { width?: 'max-w-6xl' | 'max-
             Admin
           </NavLink>
         </nav>
+        {/* Date and time at the right edge, in line with the page content's right edge. */}
+        <HeaderClock />
       </div>
     </header>
   );

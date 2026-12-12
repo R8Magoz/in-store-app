@@ -142,9 +142,6 @@ export default function EmpleadosPage() {
     <div className="space-y-6 max-w-2xl">
       <div>
         <h1 className="text-2xl text-text">Empleados</h1>
-        <p className="text-base text-text-muted mt-1">
-          Quién hace el conteo. Se desactivan; no se borran.
-        </p>
       </div>
 
       <form className="card space-y-3" onSubmit={onCreate}>
