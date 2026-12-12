@@ -8,10 +8,12 @@ import { pool } from '../db.js';
 import { isEmailDeliveryEnabled, sendMail } from './mail.js';
 import {
   countEmailDueAt,
-  defaultTimes,
-  isNoCountEmailDue,
+  currentSlot,
+  defaultSlots,
+  isNoCountAtSlot,
   madridDayKey,
-  normaliseTimes,
+  normaliseSlots,
+  slotSends,
 } from './dailyEmailSchedule.js';
 import {
   SNAPSHOT_VERSION,
@@ -24,16 +26,16 @@ import {
 /** Counts older than this are never emailed late (e.g. after the switch was off for days). */
 const MAX_AGE_HOURS = 36;
 
-/** Daily email settings: switch, recipients (notify_emails) and send times. */
+/** Daily email settings: switch, recipients (notify_emails) and send times per weekday (slots). */
 export async function loadDailyEmailSettings(client = pool) {
   const { rows } = await client.query(
-    `SELECT notify_emails, daily_email_enabled, daily_email_times FROM app_settings WHERE id = 1`,
+    `SELECT notify_emails, daily_email_enabled, daily_email_slots FROM app_settings WHERE id = 1`,
   );
   const row = rows[0] || {};
   return {
     enabled: row.daily_email_enabled !== false,
     recipients: (row.notify_emails || []).map((e) => String(e).trim().toLowerCase()).filter(Boolean),
-    times: normaliseTimes(row.daily_email_times) || defaultTimes(),
+    slots: normaliseSlots(row.daily_email_slots) || defaultSlots(),
   };
 }
 
@@ -46,7 +48,7 @@ export async function recipientEmails(client = pool) {
  * Deliver (or only log) one built email and store its snapshot.
  * @returns {Promise<{ ok: boolean, status: string, error?: string }>}
  */
-async function deliverAndLog({ to, rendered, content, reason, sessionId, revision, day, now }) {
+async function deliverAndLog({ to, rendered, content, reason, sessionId, revision, day, now, slotAt = null }) {
   const deliveryOn = isEmailDeliveryEnabled();
   let send;
   if (to.length === 0) {
@@ -74,8 +76,8 @@ async function deliverAndLog({ to, rendered, content, reason, sessionId, revisio
 
   await pool.query(
     `INSERT INTO email_log (session_id, kind, revision, recipients, subject, provider,
-                            provider_message_id, status, error, snapshot, email_day)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+                            provider_message_id, status, error, snapshot, email_day, slot_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
     [
       sessionId,
       content.kind,
@@ -88,6 +90,7 @@ async function deliverAndLog({ to, rendered, content, reason, sessionId, revisio
       send.error || null,
       JSON.stringify(snapshot),
       day,
+      slotAt ? new Date(slotAt).toISOString() : null,
     ],
   );
   return { ok: send.ok, status, error: send.error };
@@ -100,10 +103,14 @@ async function markProcessed(sessionId, now) {
   );
 }
 
+/** One cron call at a time: the slot rules read the log, then write to it. */
+const EMAIL_LOCK_KEY = 4_221_035;
+
 /**
- * Send what is due at `now`: count emails (at the day's time, late, or corrections)
- * and at most one "no count" email per day. Idempotent. `processed` counts count emails;
- * a "no count" email is reported in `results` with `noCount: true`.
+ * Send what is due at `now`: the current send time (slot), late counts and corrections.
+ * Idempotent: a slot is never emailed twice (unique `email_log.slot_at`), and a count's own
+ * email marks it processed. `processed` counts the emails with a count (not "no count" or
+ * "Sin cambios").
  * @param {{ now?: Date }} [opts]
  */
 export async function processDueCountEmails(opts = {}) {
@@ -112,11 +119,30 @@ export async function processDueCountEmails(opts = {}) {
   if (!settings.enabled) {
     return { processed: 0, results: [{ skipped: true, reason: 'Email diario desactivado' }] };
   }
+  const lock = await pool.connect();
+  try {
+    const { rows } = await lock.query('SELECT pg_try_advisory_lock($1) AS ok', [EMAIL_LOCK_KEY]);
+    if (!rows[0].ok) return { processed: 0, results: [{ skipped: true, reason: 'En curso' }] };
+    try {
+      const results = [];
+      const slot = await processSlot({ settings, now });
+      if (slot) results.push(slot);
+      results.push(...(await processOwnEmails({ settings, now })));
+      return { processed: results.filter((r) => r.ok && r.withCount).length, results };
+    } finally {
+      await lock.query('SELECT pg_advisory_unlock($1)', [EMAIL_LOCK_KEY]);
+    }
+  } finally {
+    lock.release();
+  }
+}
+
+/** Late counts (sent after the day's last slot) and corrections: 15 minutes later, their own email. */
+async function processOwnEmails({ settings, now }) {
   const to = settings.recipients;
   const results = [];
-
-  // Only sent counts (submitted, with email_due_at set on send); closed-without-sending
-  // and abandoned counts never email.
+  // Only sent counts (submitted, with email_due_at set on send; midday counts have none);
+  // closed-without-sending and abandoned counts never email.
   const { rows: pending } = await pool.query(
     `SELECT cs.id, cs.revision, cs.started_at, cs.email_sent_revision, cs.submitted_at,
             EXISTS (SELECT 1 FROM email_log el
@@ -132,98 +158,147 @@ export async function processDueCountEmails(opts = {}) {
      ORDER BY cs.submitted_at ASC`,
     [now.toISOString(), MAX_AGE_HOURS],
   );
-
-  const due = [];
   for (const row of pending) {
     const correction =
       (row.email_sent_revision != null && Number(row.email_sent_revision) < Number(row.revision)) ||
       row.emailed_before;
-    const session = { startedAt: row.started_at, submittedAt: row.submitted_at, correction };
-    const { dueAt, reason } = countEmailDueAt(settings, session);
-    if (dueAt && now.getTime() >= dueAt.getTime()) {
-      due.push({ row, correction, reason, day: madridDayKey(row.started_at) });
-    }
-  }
-
-  // Several counts sent before the same day's time: one email, with the latest count.
-  const latestOnTime = new Map();
-  for (const d of due) {
-    if (d.reason === 'a_la_hora') latestOnTime.set(d.day, d.row.id);
-  }
-
-  for (const d of due) {
-    if (d.reason === 'a_la_hora' && latestOnTime.get(d.day) !== d.row.id) {
-      await markProcessed(d.row.id, now);
-      results.push({ sessionId: d.row.id, ok: true, superseded: true });
-      continue;
-    }
-    const content = await buildCountEmailContent(d.row.id, { correction: d.correction, now });
+    const { dueAt, reason } = countEmailDueAt(settings, {
+      startedAt: row.started_at,
+      submittedAt: row.submitted_at,
+      correction,
+    });
+    if (!dueAt || now.getTime() < dueAt.getTime()) continue;
+    const content = await buildCountEmailContent(row.id, { correction, now });
     const rendered = renderCountEmail(content);
     const out = await deliverAndLog({
       to,
       rendered,
       content,
-      reason: d.reason,
-      sessionId: d.row.id,
-      revision: d.row.revision,
-      day: d.day,
+      reason,
+      sessionId: row.id,
+      revision: row.revision,
+      day: madridDayKey(row.started_at),
       now,
     });
     if (!out.ok) {
-      results.push({ sessionId: d.row.id, ok: false, error: out.error });
+      results.push({ sessionId: row.id, ok: false, error: out.error });
       break;
     }
-    await markProcessed(d.row.id, now);
-    results.push({ sessionId: d.row.id, ok: true, subject: rendered.subject, skipped: out.status === 'skipped' });
+    await markProcessed(row.id, now);
+    results.push({ sessionId: row.id, ok: true, withCount: true, subject: rendered.subject, skipped: out.status === 'skipped' });
   }
-
-  const noCount = await processNoCountEmail({ settings, now });
-  if (noCount) results.push(noCount);
-
-  return { processed: results.filter((r) => r.ok && !r.superseded && !r.noCount).length, results };
+  return results;
 }
 
-/** At most one "Hoy no se ha enviado el conteo" email per Madrid day. */
-async function processNoCountEmail({ settings, now }) {
-  const day = madridDayKey(now);
-  // On a two-count day only the night count stops this email: a midday count does not.
-  const { rows: closedToday } = await pool.query(
-    `SELECT submitted_at AS "submittedAt"
-     FROM count_sessions
-     WHERE status = 'cerrado' AND submitted_at IS NOT NULL
-       AND turno IS DISTINCT FROM 'mediodia'
-       AND (started_at AT TIME ZONE 'Europe/Madrid')::date = $1::date`,
-    [day],
+/** Already handled: an email for this slot, or (before migration 035) the day's single email. */
+async function slotHandled(slot) {
+  const { rows } = await pool.query(
+    `SELECT 1 FROM email_log
+     WHERE status <> 'failed'
+       AND (slot_at = $1
+            OR (slot_at IS NULL AND email_day = $2::date AND created_at >= $1
+                AND jsonb_extract_path_text(snapshot, 'reason') IN ('a_la_hora', 'sin_conteo')))
+     LIMIT 1`,
+    [slot.slotAt.toISOString(), slot.day],
   );
-  // Any email already built for today (a "no count" email, or a count email) means
-  // a count was there: a later correction moves submitted_at past the time, but it
-  // must not trigger the "no count" email.
-  const { rows: logged } = await pool.query(
-    `SELECT 1 FROM email_log WHERE email_day = $1::date AND status <> 'failed' LIMIT 1`,
-    [day],
-  );
-  if (!isNoCountEmailDue(settings, { now, closedToday, alreadyLogged: logged.length > 0 })) {
-    return null;
+  return rows.length > 0;
+}
+
+/**
+ * The current slot: the "no count" email at the day's last slot when the night count is missing;
+ * otherwise the latest sent count, or "Sin cambios" when nothing changed since that day's
+ * previous email (the first slot of the day always sends).
+ */
+async function processSlot({ settings, now }) {
+  const slot = currentSlot(settings.slots, now);
+  if (!slot || (await slotHandled(slot))) return null;
+  const to = settings.recipients;
+
+  if (slot.isLast) {
+    const { rows: closedThatDay } = await pool.query(
+      `SELECT submitted_at AS "submittedAt", turno
+       FROM count_sessions
+       WHERE status = 'cerrado' AND submitted_at IS NOT NULL
+         AND (started_at AT TIME ZONE 'Europe/Madrid')::date = $1::date`,
+      [slot.day],
+    );
+    if (isNoCountAtSlot(slot.slotAt, closedThatDay)) {
+      const content = await buildNoCountContent(slot.slotAt);
+      const rendered = renderNoCountEmail(content);
+      try {
+        const out = await deliverAndLog({
+          to,
+          rendered,
+          content,
+          reason: 'sin_conteo',
+          sessionId: null,
+          revision: null,
+          day: slot.day,
+          now,
+          slotAt: slot.slotAt,
+        });
+        return { noCount: true, ok: out.ok, skipped: out.status === 'skipped', error: out.error };
+      } catch (e) {
+        if (e?.code === '23505') return null;
+        throw e;
+      }
+    }
   }
-  const content = await buildNoCountContent(now);
-  const rendered = renderNoCountEmail(content);
+
+  // The latest sent count at the slot, of either turn.
+  const { rows: latestRows } = await pool.query(
+    `SELECT id, revision, started_at FROM count_sessions
+     WHERE status = 'cerrado' AND submitted_at IS NOT NULL AND submitted_at <= $1
+     ORDER BY started_at DESC, submitted_at DESC
+     LIMIT 1`,
+    [slot.slotAt.toISOString()],
+  );
+  const latest = latestRows[0] || null;
+  // What the previous email of that day carried (a slot, a late count or a correction).
+  const { rows: prevRows } = await pool.query(
+    `SELECT session_id AS "sessionId", revision FROM email_log
+     WHERE email_day = $1::date AND session_id IS NOT NULL AND status IN ('sent', 'skipped', 'unchanged')
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [slot.day],
+  );
+  const previous = prevRows[0] || null;
+
   try {
+    if (!slotSends({ isFirst: slot.isFirst, latest, previous })) {
+      await logUnchanged({ slot, latest, now });
+      return { unchanged: true, ok: true };
+    }
+    const content = await buildCountEmailContent(latest.id, { correction: false, now });
+    const rendered = renderCountEmail(content);
     const out = await deliverAndLog({
-      to: settings.recipients,
+      to,
       rendered,
       content,
-      reason: 'sin_conteo',
-      sessionId: null,
-      revision: null,
-      day,
+      reason: 'hora',
+      sessionId: latest.id,
+      revision: latest.revision,
+      day: slot.day,
       now,
+      slotAt: slot.slotAt,
     });
-    return { noCount: true, ok: out.ok, skipped: out.status === 'skipped', error: out.error };
+    if (out.ok) await markProcessed(latest.id, now);
+    return { sessionId: latest.id, ok: out.ok, withCount: out.ok, subject: rendered.subject, skipped: out.status === 'skipped', error: out.error };
   } catch (e) {
-    // Two cron calls at once: the unique index keeps one row per day.
+    // Another call logged this slot first: nothing more to do.
     if (e?.code === '23505') return null;
     throw e;
   }
+}
+
+/** "Sin cambios": nothing new since that day's previous email; listed in Últimos envíos. */
+async function logUnchanged({ slot, latest, now }) {
+  const snapshot = { version: SNAPSHOT_VERSION, reason: 'sin_cambios', builtAt: new Date(now).toISOString(), day: slot.day, recipients: [] };
+  await pool.query(
+    `INSERT INTO email_log (session_id, kind, revision, recipients, subject, provider, status, snapshot, email_day, slot_at)
+     VALUES ($1, 'count_summary', $2, '{}', 'Sin cambios', 'none', 'unchanged', $3, $4, $5)`,
+    [latest?.id ?? null, latest?.revision ?? null, JSON.stringify(snapshot), slot.day, slot.slotAt.toISOString()],
+  );
 }
 
 /** Admin preview: the daily email for the latest closed count, as it would be built now. */

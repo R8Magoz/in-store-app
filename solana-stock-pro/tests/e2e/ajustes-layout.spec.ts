@@ -24,8 +24,7 @@ const AJUSTES_LINKS = [
   { label: 'Empleados', path: /\/admin\/empleados\/?$/ },
   { label: 'Proveedores', path: /\/admin\/proveedores\/?$/ },
   { label: 'Usuarios', path: /\/admin\/usuarios\/?$/ },
-  { label: 'Email diario', path: /\/admin\/email-diario\/?$/ },
-  { label: 'Conteos', path: /\/admin\/conteos\/?$/ },
+  { label: 'Conteos y email', path: /\/admin\/conteos-y-email\/?$/ },
   { label: 'Exportar a Excel', path: /\/admin\/exportar\/?$/ },
 ] as const;
 

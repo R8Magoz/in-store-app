@@ -10,7 +10,7 @@ import {
   loadDailyEmailSettings,
   previewLatestCountEmails,
 } from '../services/countEmails.js';
-import { normaliseTimes } from '../services/dailyEmailSchedule.js';
+import { normaliseSlots } from '../services/dailyEmailSchedule.js';
 import { loadConteosSettings, validateConteosSettings } from '../services/turnos.js';
 
 export const MAX_RECIPIENTS = 10;
@@ -178,23 +178,23 @@ router.put('/daily-email', requireAuth, requireAdmin, async (req, res, next) => 
     }
     const checked = validateRecipients(body.recipients);
     if (checked.error) return res.status(400).json({ error: checked.error });
-    const times = normaliseTimes(body.times);
-    if (!times) {
+    const slots = normaliseSlots(body.slots);
+    if (!slots) {
       return res.status(400).json({ error: 'Las horas de envío no son válidas' });
     }
     await pool.query(
       `UPDATE app_settings
-       SET daily_email_enabled = $1, notify_emails = $2, daily_email_times = $3::jsonb,
+       SET daily_email_enabled = $1, notify_emails = $2, daily_email_slots = $3::jsonb,
            updated_at = now(), updated_by = $4
        WHERE id = 1`,
-      [body.enabled, checked.emails, JSON.stringify(times), actorUserId(req)],
+      [body.enabled, checked.emails, JSON.stringify(slots), actorUserId(req)],
     );
     await writeAudit({
       actorUserId: actorUserId(req),
       action: ACTIONS.SETTINGS_UPDATED,
       entityType: 'app_settings',
       entityId: null,
-      metadata: { dailyEmail: { enabled: body.enabled, recipients: checked.emails.length, times } },
+      metadata: { dailyEmail: { enabled: body.enabled, recipients: checked.emails.length, slots } },
       req,
     });
     res.json({ dailyEmail: await loadDailyEmailSettings() });

@@ -164,6 +164,10 @@ describe('count session left open from a previous day', () => {
   });
 
   it('sent, reopened and left open overnight: confirm, close back as sent, store unsent corrections, admin applies one, no email', async () => {
+    // No send times: only a count's own email (late or correction) could go out, and none should.
+    await pool.query(
+      `UPDATE app_settings SET daily_email_slots = '{"1":[],"2":[],"3":[],"4":[],"5":[],"6":[],"7":[]}'::jsonb WHERE id = 1`,
+    );
     const agent = await login('open-days-reopened@example.com', 'user');
     const admin = await login('open-days-reopened-admin@example.com', 'admin');
     const harina = await seedProduct('Harina reabierto');

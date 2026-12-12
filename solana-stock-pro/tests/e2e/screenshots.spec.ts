@@ -903,12 +903,18 @@ test('design review screenshot set', async ({ page }) => {
   });
   await newUserDialog.getByRole('button', { name: 'Cancelar' }).click();
 
-  // ── 19 Email diario (admin session): sample recipients, one built email (delivery off) ─
+  // ── 19 Conteos y email (admin session): sample recipients, one built email (delivery off) ─
   {
-    const allDays = (value: string | null) =>
+    const allDays = (value: string[]) =>
       Object.fromEntries(['1', '2', '3', '4', '5', '6', '7'].map((k) => [k, value]));
+    // A send time at the current quarter hour (Madrid), so the cron builds the email now.
+    const madridNow = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .format(new Date())
+      .split(':')
+      .map(Number);
+    const quarter = `${String(madridNow[0]).padStart(2, '0')}:${String(Math.floor(madridNow[1] / 15) * 15).padStart(2, '0')}`;
     await page.request.put('/api/settings/daily-email', {
-      data: { enabled: true, recipients: ['sergio@solana.example', 'marc@solana.example'], times: allDays('22:00') },
+      data: { enabled: true, recipients: ['sergio@solana.example', 'marc@solana.example'], slots: allDays([quarter]) },
     });
     // Plant a sent count from an hour ago (Ana): some products below the minimum, some near it.
     {
@@ -934,35 +940,35 @@ test('design review screenshot set', async ({ page }) => {
       );
       await pool.end();
     }
-    // Build the email through the cron endpoint with a clock one day ahead (test mode only).
+    // Build the email through the cron endpoint at that send time.
     const built = await page.request.post('/api/internal/process-emails', {
       headers: { 'X-Cron-Secret': process.env.CRON_SHARED_SECRET || E2E_CRON_SECRET },
-      data: { now: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() },
+      data: { now: new Date().toISOString() },
     });
     const builtBody = await built.json().catch(() => null);
     if (!built.ok() || !builtBody?.counts?.processed) {
-      gaps.push(`19-email-diario: process-emails ${built.status()} ${JSON.stringify(builtBody)}`);
+      gaps.push(`19-conteos-y-email: process-emails ${built.status()} ${JSON.stringify(builtBody)}`);
     }
     await page.request.put('/api/settings/daily-email', {
       data: {
         enabled: true,
         recipients: ['sergio@solana.example', 'marc@solana.example'],
-        times: { ...allDays('22:00'), 7: null },
+        slots: { ...allDays(['22:00']), 1: ['06:00', '16:00', '22:00'], 7: [] },
       },
     });
 
-    await page.goto('/admin/email-diario');
-    await expect(page.getByRole('heading', { name: 'Email diario', level: 1 })).toBeVisible({ timeout: 20_000 });
+    await page.goto('/admin/conteos-y-email');
+    await expect(page.getByRole('heading', { name: 'Conteos y email', level: 1 })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('destinatario').first()).toBeVisible({ timeout: 15_000 });
-    await shot(page, '19-email-diario', 'ajustes', {
-      note: 'Admin, Email diario: switch, Destinatarios, Hora de envío (domingo Sin email), Últimos envíos',
+    await shot(page, '19-conteos-y-email', 'pagina', {
+      note: 'Conteos y email: Conteos on top; Email below with the switch, Destinatarios, Horas de envío (lunes with three times, domingo Sin email) and Últimos envíos',
     });
 
     const firstVer = page.getByTestId('ultimos-envios').getByRole('button', { name: /^Ver el email/ }).first();
     if (await firstVer.isVisible().catch(() => false)) {
       await firstVer.click();
       await expect(page.getByTestId('email-snapshot')).toBeVisible({ timeout: 10_000 });
-      await shot(page, '19-email-diario', 'ver-copia', {
+      await shot(page, '19-conteos-y-email', 'ver-copia', {
         fullPage: false,
         note: 'Ver: the stored copy of the email, exactly as built',
       });
@@ -973,12 +979,12 @@ test('design review screenshot set', async ({ page }) => {
       const snap = await (await page.request.get(`/api/settings/daily-email/envios/${list.envios[0].id}`)).json();
       const emailPage = await page.context().newPage();
       await emailPage.setContent(snap.envio.snapshot.html, { waitUntil: 'load' });
-      await shot(emailPage, '19-email-diario', 'email', {
+      await shot(emailPage, '19-conteos-y-email', 'email', {
         note: `Email diario as built (sample data from the screenshot run). Subject: ${snap.envio.snapshot.subject}`,
       });
       await emailPage.close();
     } else {
-      gaps.push('19-email-diario ver-copia: no email in Últimos envíos');
+      gaps.push('19-conteos-y-email ver-copia: no email in Últimos envíos');
     }
   }
 
@@ -1221,8 +1227,8 @@ test('design review screenshot set', async ({ page }) => {
     await pool.query(`UPDATE count_sessions SET status = 'cancelado' WHERE status = 'abierto' OR turno IS NOT NULL`);
     const on = { enabled: true, mediodiaDesde: '15:00', nocheDesde: '20:00', dias: [1, 2, 3, 4, 5, 6, 7], obligatoriosMediodia: false };
     expect((await page.request.put('/api/settings/conteos', { data: on })).ok()).toBeTruthy();
-    await page.goto('/admin/conteos');
-    await expect(page.getByRole('heading', { name: 'Conteos', level: 1 })).toBeVisible({ timeout: 15_000 });
+    await page.goto('/admin/conteos-y-email');
+    await expect(page.getByRole('heading', { name: 'Conteos', level: 2 })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('switch', { name: 'Dos conteos al día' })).toBeChecked();
     await shot(page, '22-dos-conteos', 'admin-conteos', {
       note: 'Admin, Conteos: the switch, the two times, the days with two counts, Productos obligatorios, Guardar',

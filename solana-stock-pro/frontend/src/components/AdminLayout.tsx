@@ -19,8 +19,7 @@ export const ADMIN_NAV: readonly { to: string; label: string; divider?: boolean 
   { to: '/admin/empleados', label: 'Empleados' },
   { to: '/admin/proveedores', label: 'Proveedores' },
   { to: '/admin/usuarios', label: 'Usuarios' },
-  { to: '/admin/email-diario', label: 'Email diario' },
-  { to: '/admin/conteos', label: 'Conteos' },
+  { to: '/admin/conteos-y-email', label: 'Conteos y email' },
   { to: '/admin/exportar', label: 'Exportar a Excel' },
   { to: '/admin/clave', label: 'Contraseña' },
 ];

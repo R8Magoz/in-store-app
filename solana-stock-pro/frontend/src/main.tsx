@@ -6,7 +6,6 @@ import ChangePasswordPage from './pages/ChangePasswordPage';
 import LoginPage from './pages/LoginPage';
 import ControlPage from './pages/panel/ControlPage';
 import TendenciasPage from './pages/panel/TendenciasPage';
-import ConteosPage from './pages/ajustes/ConteosPage';
 import UsuariosPage from './pages/admin/UsuariosPage';
 import DirectorioPage from './pages/admin/DirectorioPage';
 import BrandKitPage from './pages/dev/BrandKitPage';
@@ -22,7 +21,7 @@ import ProductosAjustesPage from './pages/ajustes/ProductosPage';
 import UnidadesPage from './pages/ajustes/UnidadesPage';
 import EmpleadosPage from './pages/ajustes/EmpleadosPage';
 import ExportarPage from './pages/ajustes/ExportarPage';
-import EmailDiarioPage from './pages/ajustes/EmailDiarioPage';
+import ConteosEmailPage from './pages/ajustes/ConteosEmailPage';
 import ClaveTabletPage from './pages/ajustes/ClaveTabletPage';
 import { canAccessAdmin } from './auth/access';
 import './index.css';
@@ -160,12 +159,14 @@ const router = createBrowserRouter([
                       { path: 'proveedores', element: <DirectorioPage /> },
                       // Resumen de pedido is Control de stock's Pedidos por proveedor.
                       { path: 'resumen', element: <Navigate to="/admin/control" replace /> },
-                      { path: 'email-diario', element: <EmailDiarioPage /> },
-                      { path: 'conteos', element: <ConteosPage /> },
+                      // Conteos y email: one page; the old addresses redirect to it.
+                      { path: 'conteos-y-email', element: <ConteosEmailPage /> },
+                      { path: 'email-diario', element: <Navigate to="/admin/conteos-y-email" replace /> },
+                      { path: 'conteos', element: <Navigate to="/admin/conteos-y-email" replace /> },
                       { path: 'exportar', element: <ExportarPage /> },
                       { path: 'clave', element: <ClaveTabletPage /> },
                       // Hidden surfaces (APIs and tables kept).
-                      { path: 'notificaciones', element: <Navigate to="/admin/email-diario" replace /> },
+                      { path: 'notificaciones', element: <Navigate to="/admin/conteos-y-email" replace /> },
                       { path: 'merma', element: <Navigate to="/admin" replace /> },
                       { path: 'pedidos', element: <Navigate to="/admin" replace /> },
                       { path: 'stock', element: <Navigate to="/admin" replace /> },

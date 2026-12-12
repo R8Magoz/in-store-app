@@ -66,7 +66,7 @@ export function plural(n, one, many) {
  */
 export async function buildCountEmailContent(sessionId, { correction = false, now = new Date() } = {}, client = pool) {
   const { rows: sessions } = await client.query(
-    `SELECT id, revision, started_at, submitted_at, closed_at, counted_by_name
+    `SELECT id, revision, started_at, submitted_at, closed_at, counted_by_name, turno
      FROM count_sessions WHERE id = $1`,
     [sessionId],
   );
@@ -137,6 +137,8 @@ export async function buildCountEmailContent(sessionId, { correction = false, no
     kind: correction ? 'count_correction' : 'count_summary',
     day: madridDayKey(session.started_at),
     dayLabel: madridLongDay(session.started_at),
+    // A midday count is named in the subject and title ("Conteo de mediodía del …").
+    turno: session.turno || null,
     sessionId: session.id,
     revision: session.revision,
     countedBy: session.counted_by_name || 'Sin nombre',
@@ -220,7 +222,7 @@ const HEAD_BG = '#F9F8F4';
 const TEJA = '#BC575D';
 const FONT = 'font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif';
 export const FOOTER_TEXT =
-  'Este email también queda guardado tal como se envió, en Admin, Email diario, Últimos envíos.';
+  'Este email también queda guardado tal como se envió, en Admin, Conteos y email, Últimos envíos.';
 
 /** "A, B y C". */
 export function joinY(items) {
@@ -228,11 +230,14 @@ export function joinY(items) {
   return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
 }
 
+/** "Conteo del jueves 10 de diciembre", or "Conteo de mediodía del …" for a midday count. */
+export function countName(c) {
+  return `${c.turno === 'mediodia' ? 'Conteo de mediodía' : 'Conteo'} del ${c.dayLabel}`;
+}
+
 export function countSubject(c) {
-  const base =
-    `Conteo del ${c.dayLabel}: ${c.totals.enRotura} en rotura, ` +
-    plural(c.totals.pedidos, 'pedido pendiente', 'pedidos pendientes');
-  return c.kind === 'count_correction' ? `Corrección del conteo del ${base.slice('Conteo del '.length)}` : base;
+  const base = `${countName(c)}: ${c.totals.enRotura} en rotura, ${plural(c.totals.pedidos, 'pedido pendiente', 'pedidos pendientes')}`;
+  return c.kind === 'count_correction' ? `Corrección del ${base.charAt(0).toLowerCase()}${base.slice(1)}` : base;
 }
 
 export function noCountSubject() {
@@ -286,10 +291,25 @@ function reviewRows(c) {
   return rows;
 }
 
+/** "10 Tarrinas de 500 g": a number stays with the word after it when a cell wraps (as in the app). */
+export function keepQtyTogether(text) {
+  return String(text).replace(/(\d(?:[\d.,]*\d)?) (?=\S)/g, '$1\u00a0');
+}
+
+// Narrow screens (the email must fit 320px): less padding around the card and in the table cells.
+// `!important` is needed to beat the inline styles; email clients without media queries keep them.
+const NARROW_STYLE =
+  '<style>@media only screen and (max-width:480px){' +
+  '.sol-outer{padding:12px 0 !important}' +
+  '.sol-card{padding:20px 12px !important;border-radius:0 !important;border-left:0 !important;border-right:0 !important}' +
+  '.sol-cell{padding:8px 6px !important}' +
+  '}</style>';
+
 function shell(inner, panelUrl) {
   return (
-    `<div style="${FONT};color:${INK};background:${HARINA};padding:24px 12px">` +
-    `<div style="max-width:620px;margin:0 auto;background:#FFFFFF;border:1px solid ${BORDER};border-radius:11px;padding:28px 24px">` +
+    NARROW_STYLE +
+    `<div class="sol-outer" style="${FONT};color:${INK};background:${HARINA};padding:24px 12px">` +
+    `<div class="sol-card" style="max-width:620px;margin:0 auto;background:#FFFFFF;border:1px solid ${BORDER};border-radius:11px;padding:28px 24px">` +
     `<img src="${escapeHtml(`${appUrl()}/logo.png`)}" alt="Solana" height="32" style="display:block;height:32px;width:auto;margin:0 0 20px" />` +
     inner +
     `<p style="margin:28px 0 0"><a href="${escapeHtml(panelUrl)}" ` +
@@ -306,7 +326,8 @@ export function renderCountEmail(c) {
   const subject = countSubject(c);
   const review = reviewRows(c);
   const idle = idleLine(c);
-  const title = c.kind === 'count_correction' ? `Corrección del conteo del ${c.dayLabel}` : `Conteo del ${c.dayLabel}`;
+  const name = countName(c);
+  const title = c.kind === 'count_correction' ? `Corrección del ${name.charAt(0).toLowerCase()}${name.slice(1)}` : name;
 
   // Text version: the same content.
   const t = [title, headerLine(c), ''];
@@ -342,20 +363,21 @@ export function renderCountEmail(c) {
     h.push(
       `<h2 style="margin:24px 0 4px;font-size:19px;font-weight:700">${escapeHtml(s.name)}` +
         (s.lastHecho
-          ? ` <span style="font-size:14px;font-weight:600;color:${VALOR_INUSUAL_COLOUR};white-space:nowrap">${escapeHtml(s.lastHecho)}</span>`
+          ? ` <span style="font-size:14px;font-weight:600;color:${VALOR_INUSUAL_COLOUR}">${escapeHtml(s.lastHecho)}</span>`
           : '') +
         `</h2>`,
     );
     const info = [s.deadline, s.how].filter(Boolean).join(' ');
     h.push(info ? `<p style="margin:0 0 8px;font-size:15px;font-weight:700;line-height:1.4">${escapeHtml(info)}</p>` : '<div style="height:4px"></div>');
     const th = (label, align) =>
-      `<th style="text-align:${align};padding:9px 10px;background:${HEAD_BG};border-bottom:1px solid ${BORDER};font-size:14px;font-weight:600;color:${MUTED}">${label}</th>`;
-    const td = (value, align, bold) =>
-      `<td style="text-align:${align};padding:10px;border-bottom:1px solid ${BORDER};font-size:16px;${align === 'right' ? 'white-space:nowrap;' : ''}${bold ? 'font-weight:700;' : ''}">${escapeHtml(value)}</td>`;
+      `<th class="sol-cell" style="text-align:${align};padding:9px 10px;background:${HEAD_BG};border-bottom:1px solid ${BORDER};font-size:14px;font-weight:600;color:${MUTED}">${label}</th>`;
+    // Stock stays on one line; Pedir may wrap, each number kept with its unit.
+    const td = (value, align, { bold = false, nowrap = false } = {}) =>
+      `<td class="sol-cell" style="text-align:${align};padding:10px;border-bottom:1px solid ${BORDER};font-size:16px;${nowrap ? 'white-space:nowrap;' : ''}${bold ? 'font-weight:700;' : ''}">${escapeHtml(keepQtyTogether(value))}</td>`;
     h.push(
       `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse">` +
         `<thead><tr>${th('Producto', 'left')}${th('Stock', 'right')}${th('Pedir', 'right')}</tr></thead><tbody>` +
-        s.lines.map((l) => `<tr>${td(l.product, 'left')}${td(l.stock, 'right')}${td(l.pedir, 'right', true)}</tr>`).join('') +
+        s.lines.map((l) => `<tr>${td(l.product, 'left')}${td(l.stock, 'right', { nowrap: true })}${td(l.pedir, 'right', { bold: true })}</tr>`).join('') +
         `</tbody></table>`,
     );
   }

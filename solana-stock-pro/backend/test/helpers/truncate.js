@@ -18,7 +18,8 @@ export async function truncateTables(pool) {
   // One count a day unless a test turns two counts on (Admin, Conteos).
   await pool.query(
     `UPDATE app_settings SET dos_conteos_enabled = FALSE, dos_conteos_dias = '{}',
-       obligatorios_mediodia = FALSE, conteo_mediodia_desde = '15:00', conteo_noche_desde = '20:00'
+       obligatorios_mediodia = FALSE, conteo_mediodia_desde = '15:00', conteo_noche_desde = '20:00',
+       daily_email_slots = DEFAULT
      WHERE id = 1`,
   );
 }

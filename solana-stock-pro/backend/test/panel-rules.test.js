@@ -13,7 +13,7 @@ import {
   useOverDays,
   usageTrend,
 } from '../src/services/panelRules.js';
-import { defaultTimes } from '../src/services/dailyEmailSchedule.js';
+import { defaultSlots } from '../src/services/dailyEmailSchedule.js';
 import { stockStatus } from '../src/services/stockLevel.js';
 import { formatPurchase, countedOnLine, deadlineLine } from '../src/services/panelText.js';
 
@@ -232,7 +232,7 @@ describe('Tendencias de uso', () => {
 });
 
 describe('"Conteo sin enviar" warning', () => {
-  const settings = { enabled: true, times: defaultTimes() };
+  const settings = { enabled: true, slots: defaultSlots() };
   const open = { startedAt: '2026-12-10T19:05:00Z' }; // jueves 20:05 Madrid
 
   it('appears after 2 hours open', () => {

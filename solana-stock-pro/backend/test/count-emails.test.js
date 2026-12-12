@@ -11,7 +11,7 @@ const app = createApp();
 async function resetDailyEmailSettings() {
   await pool.query(
     `UPDATE app_settings SET notify_emails = '{}', daily_email_enabled = TRUE,
-       daily_email_times = DEFAULT WHERE id = 1`,
+       daily_email_slots = DEFAULT WHERE id = 1`,
   );
 }
 
@@ -213,7 +213,7 @@ describe('daily email processing', () => {
     const admin = await agentFor('admin', 'snap-admin@example.com');
     const list = await admin.get('/api/settings/daily-email/envios');
     expect(list.status).toBe(200);
-    expect(list.body.envios[0]).toMatchObject({ status: 'skipped', reason: 'a_la_hora', day: '2026-12-10' });
+    expect(list.body.envios[0]).toMatchObject({ status: 'skipped', reason: 'hora', day: '2026-12-10' });
     const one = await admin.get(`/api/settings/daily-email/envios/${rows[0].id}`);
     expect(one.status).toBe(200);
     expect(one.body.envio.snapshot.html).toBe(snap.html);
@@ -228,7 +228,7 @@ describe('daily email processing', () => {
     await processDueCountEmails({ now: AT_TIME });
     await pool.query(
       `UPDATE app_settings SET daily_email_enabled = TRUE,
-         daily_email_times = jsonb_set(daily_email_times, '{4}', 'null') WHERE id = 1`,
+         daily_email_slots = jsonb_set(daily_email_slots, '{4}', '[]') WHERE id = 1`,
     );
     await processDueCountEmails({ now: AT_TIME });
     expect(getMockMailbox()).toHaveLength(0);
@@ -244,6 +244,63 @@ describe('daily email processing', () => {
     expect(preview.session.id).toBe(id);
     expect(preview.email.subject).toMatch(/^Conteo del jueves 10 de diciembre/);
     expect(getMockMailbox()).toHaveLength(0);
+  });
+
+  it('several send times: the first always sends, then "Sin cambios" until something new, never twice', async () => {
+    await setRecipients(['marc@solana.example']);
+    // Jueves: 06:00, 10:00 and 22:00 Madrid (05:00, 09:00 and 21:00 UTC).
+    await pool.query(
+      `UPDATE app_settings SET daily_email_slots = jsonb_set(daily_email_slots, '{4}', '["06:00","10:00","22:00"]') WHERE id = 1`,
+    );
+    const harina = await product('Harina', 10);
+    // Wednesday night's count.
+    await closedCount([[harina, 4]], { startedAt: '2026-12-09T20:00:00Z', submittedAt: '2026-12-09T20:40:00Z', by: 'Ana' });
+    await pool.query(`UPDATE count_sessions SET email_sent_revision = 1`);
+
+    // 06:00: the first send time always sends, with the latest count (Wednesday's).
+    await processDueCountEmails({ now: new Date('2026-12-10T05:00:00Z') });
+    expect(getMockMailbox()).toHaveLength(1);
+    expect(getMockMailbox()[0].subject).toMatch(/^Conteo del miércoles 9 de diciembre/);
+    // The same send time again, also from two calls at once: never twice.
+    await Promise.all([
+      processDueCountEmails({ now: new Date('2026-12-10T05:05:00Z') }),
+      processDueCountEmails({ now: new Date('2026-12-10T05:05:00Z') }),
+    ]);
+    expect(getMockMailbox()).toHaveLength(1);
+
+    // 10:00: nothing new since 06:00, so no email, logged as "Sin cambios".
+    await processDueCountEmails({ now: new Date('2026-12-10T09:00:00Z') });
+    expect(getMockMailbox()).toHaveLength(1);
+    const { rows: unchanged } = await pool.query(`SELECT status, subject FROM email_log WHERE status = 'unchanged'`);
+    expect(unchanged).toEqual([{ status: 'unchanged', subject: 'Sin cambios' }]);
+    const admin = await agentFor('admin', 'slots-admin@example.com');
+    const list = await admin.get('/api/settings/daily-email/envios');
+    expect(list.body.envios[0]).toMatchObject({ status: 'unchanged', reason: 'sin_cambios' });
+
+    // Thursday's count before 22:00: the last send time carries it.
+    await closedCount([[harina, 12]], { startedAt: '2026-12-10T19:30:00Z', submittedAt: '2026-12-10T20:48:00Z', by: 'Luis' });
+    const out = await processDueCountEmails({ now: new Date('2026-12-10T21:00:00Z') });
+    expect(out.processed).toBe(1);
+    expect(getMockMailbox()).toHaveLength(2);
+    expect(getMockMailbox()[1].subject).toMatch(/^Conteo del jueves 10 de diciembre/);
+    const { rows: slots } = await pool.query(`SELECT count(*)::int AS n FROM email_log WHERE slot_at IS NOT NULL`);
+    expect(slots[0].n).toBe(3);
+  });
+
+  it('a send time after a midday count carries it, named "mediodía"', async () => {
+    await setRecipients(['marc@solana.example']);
+    await pool.query(
+      `UPDATE app_settings SET daily_email_slots = jsonb_set(daily_email_slots, '{4}', '["16:00","22:00"]') WHERE id = 1`,
+    );
+    const harina = await product('Harina', 10);
+    const id = await closedCount([[harina, 4]], { startedAt: '2026-12-10T13:30:00Z', submittedAt: '2026-12-10T14:47:00Z' });
+    await pool.query(`UPDATE count_sessions SET turno = 'mediodia', email_due_at = NULL WHERE id = $1`, [id]);
+    await processDueCountEmails({ now: new Date('2026-12-10T15:00:00Z') });
+    expect(getMockMailbox()[0].subject).toMatch(/^Conteo de mediodía del jueves 10 de diciembre/);
+    // At 22:00 there is no night count: "no se ha enviado el conteo", with the midday line.
+    await processDueCountEmails({ now: new Date('2026-12-10T21:00:00Z') });
+    expect(getMockMailbox()).toHaveLength(2);
+    expect(getMockMailbox()[1].subject).toBe('Hoy no se ha enviado el conteo');
   });
 
   it('cron endpoint: works with the cron secret only', async () => {
@@ -267,7 +324,7 @@ describe('daily email settings API', () => {
   const body = (over = {}) => ({
     enabled: true,
     recipients: ['marc@solana.example'],
-    times: { 1: '22:00', 2: '22:00', 3: '22:00', 4: '22:00', 5: '22:00', 6: '22:00', 7: null },
+    slots: { 1: ['06:00', '10:00', '22:00'], 2: ['22:00'], 3: ['22:00'], 4: ['22:00'], 5: ['22:00'], 6: ['22:00'], 7: [] },
     ...over,
   });
 
@@ -276,14 +333,14 @@ describe('daily email settings API', () => {
     const initial = await admin.get('/api/settings/daily-email');
     expect(initial.status).toBe(200);
     expect(initial.body.dailyEmail).toMatchObject({ enabled: true, recipients: [] });
-    expect(initial.body.dailyEmail.times['1']).toBe('22:00');
+    expect(initial.body.dailyEmail.slots['1']).toEqual(['22:00']);
 
     const saved = await admin.put('/api/settings/daily-email').send(body({ recipients: [' Marc@Solana.example '] }));
     expect(saved.status).toBe(200);
     expect(saved.body.dailyEmail).toEqual({
       enabled: true,
       recipients: ['marc@solana.example'],
-      times: body().times,
+      slots: body().slots,
     });
   });
 
@@ -294,7 +351,7 @@ describe('daily email settings API', () => {
     expect((await shop.get('/api/settings/daily-email/envios')).status).toBe(403);
   });
 
-  it('refuses invalid or duplicate addresses, more than 10, and invalid times', async () => {
+  it('refuses invalid or duplicate addresses, more than 10, and invalid, repeated or more than 24 times', async () => {
     const admin = await agentFor('admin', 'daily-admin2@example.com');
     const put = (b) => admin.put('/api/settings/daily-email').send(b);
 
@@ -308,10 +365,21 @@ describe('daily email settings API', () => {
     const many = Array.from({ length: 11 }, (_, i) => `p${i}@solana.example`);
     expect((await put(body({ recipients: many }))).body.error).toBe('Como máximo 10 destinatarios');
 
-    const odd = await put(body({ times: { ...body().times, 1: '22:10' } }));
+    const odd = await put(body({ slots: { ...body().slots, 1: ['22:10'] } }));
     expect(odd.status).toBe(400);
     expect(odd.body.error).toBe('Las horas de envío no son válidas');
-    expect((await put(body({ times: { 1: '22:00' } }))).status).toBe(400);
+    expect((await put(body({ slots: { 1: ['22:00'] } }))).status).toBe(400);
+    expect((await put(body({ slots: { ...body().slots, 1: ['22:00', '22:00'] } }))).status).toBe(400);
+    const tooMany = Array.from({ length: 25 }, (_, i) => `${String(i % 24).padStart(2, '0')}:${i < 24 ? '00' : '15'}`);
+    expect((await put(body({ slots: { ...body().slots, 1: tooMany } }))).status).toBe(400);
     expect((await put(body({ enabled: 'sí' }))).status).toBe(400);
+  });
+});
+
+describe('daily email markup', () => {
+  it('keeps each number with its unit, so Pedir can wrap on a phone', async () => {
+    const { keepQtyTogether } = await import('../src/services/dailyEmail.js');
+    expect(keepQtyTogether('10 Tarrinas de 500 g')).toBe('10 Tarrinas de 500 g');
+    expect(keepQtyTogether('1,5 kg')).toBe('1,5 kg');
   });
 });
