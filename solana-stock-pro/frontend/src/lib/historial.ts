@@ -3,15 +3,16 @@
  * Pure helpers so the wording, the order and the statuses are unit-tested.
  */
 import type { CountLine, CountSession } from '../api/client';
+import { fmtCount } from './exportar';
 import { stockLevel, type StockLevel } from './stockLevel';
 
 export function plural(n: number, one: string, many: string) {
-  return `${new Intl.NumberFormat('es-ES').format(n)} ${n === 1 ? one : many}`;
+  return `${fmtCount(n)} ${n === 1 ? one : many}`;
 }
 
 /** Phone card line: "71 productos, 3 en rotura". */
 export function resumenConteo(lineCount: number, enRotura: number) {
-  return `${plural(lineCount, 'producto', 'productos')}, ${new Intl.NumberFormat('es-ES').format(enRotura)} en rotura`;
+  return `${plural(lineCount, 'producto', 'productos')}, ${fmtCount(enRotura)} en rotura`;
 }
 
 /** When a count happened: an abandoned count belongs to the day it was started. */
