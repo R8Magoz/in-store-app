@@ -66,7 +66,7 @@ async function fillDueLines(page: Page, sessionId: string, overrides: Record<str
 }
 
 test.describe('WP4 Historial + Excel', () => {
-  test('historial detail sections + export range downloads valid xlsx', { tag: '@smoke' }, async ({ page }) => {
+  test('historial list, overview + export range downloads valid xlsx', { tag: '@smoke' }, async ({ page }) => {
     test.setTimeout(240_000);
     await login(page, adminEmail, adminPassword);
 
@@ -124,43 +124,52 @@ test.describe('WP4 Historial + Excel', () => {
       (await page.request.post(`/api/stock/counts/sessions/${sessionId}/submit`, { data: { employeeId } })).ok(),
     ).toBeTruthy();
 
+    // Laptop: a grid table, one row per count; the name is the link to the overview.
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/historial');
     await expect(page.getByRole('heading', { name: 'Historial' })).toBeVisible();
+    const row = page.locator(`tr[data-session-id="${sessionId}"]`);
+    await expect(row).toBeVisible({ timeout: 15_000 });
+    await expect(row.getByRole('link', { name: employeeName })).toBeVisible();
+    await expect(row.getByText('Corregido')).toBeVisible();
+    await expect(row.locator('td').nth(1)).toHaveText(/^\d{2}:\d{2}/);
+    // At least our own product is below its minimum: the En rotura cell is tinted.
+    await expect(row.getByTestId('historial-rotura')).toHaveClass(/panel-tint-cell/);
+    await shot(page, 'list', { width: 1280, height: 800 });
+
+    // The overview: Producto, Valor, Estado; admins get Corregir and Descargar Excel.
+    await row.click();
+    await expect(page).toHaveURL(new RegExp(`/historial/${sessionId}$`));
+    await expect(page.getByRole('heading', { name: employeeName, level: 1 })).toBeVisible();
+    const lowRow = page.locator(`tr[data-product-id="${lowId}"]`);
+    await expect(lowRow.getByTestId('resumen-estado')).toHaveText('En rotura');
+    await expect(lowRow).toContainText('2');
+    await expect(page.locator(`tr[data-product-id="${productId}"]`)).toContainText('8');
+    await expect(page.getByRole('button', { name: 'Corregir', exact: true })).toBeVisible();
+    await expect(page.getByTestId('historial-excel')).toBeVisible();
+    const corrections = page.locator('[aria-label="Correcciones"]');
+    await expect(corrections.getByText('de 4 a 8', { exact: false })).toBeVisible();
+    await shot(page, 'detail', { width: 1280, height: 800 });
+
+    // Phone: one card per count with the name large and "N productos, M en rotura".
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/historial');
     const card = page.locator(`li[data-session-id="${sessionId}"]`);
     await expect(card).toBeVisible({ timeout: 15_000 });
     await expect(card.getByText(employeeName)).toBeVisible();
-    await expect(card.getByText(/en rotura/i)).toBeVisible();
-    await expect(card.getByText('Corregido')).toBeVisible();
-    await expect(card.getByText(/,\s*\d{2}:\d{2}/)).toBeVisible();
-    await expect(card.getByText('Alertas')).toHaveCount(0);
-    // Collapsed by default
-    await expect(card.getByRole('heading', { name: 'En rotura' })).toHaveCount(0);
-    await shot(page, 'list', { width: 1280, height: 800 });
-
-    await card.getByRole('button').first().click();
-    await expect(card.getByRole('heading', { name: 'En rotura' })).toBeVisible();
-    await expect(card.getByText('Faltan', { exact: true }).first()).toBeVisible();
-    await expect(card.getByRole('heading', { name: 'Correcciones' })).toBeVisible();
-    await expect(card.getByRole('heading', { name: 'Cambios desde el conteo anterior' })).toBeVisible();
-    await expect(card.getByRole('button', { name: /Sin cambios/ })).toBeVisible();
-    await expect(card.getByText(productName).first()).toBeVisible();
-    const corrections = card.locator('[aria-label="Correcciones"]');
-    await expect(corrections.getByText('Antes', { exact: true }).first()).toBeVisible();
-    await expect(corrections.getByText('Después', { exact: true }).first()).toBeVisible();
-    await expect(corrections.getByText('Quién', { exact: true }).first()).toBeVisible();
-    await expect(corrections.locator('.tabular-nums').filter({ hasText: '4' }).first()).toBeVisible();
-    await expect(corrections.locator('.tabular-nums').filter({ hasText: '8' }).first()).toBeVisible();
-    await shot(page, 'detail', { width: 1280, height: 800 });
+    await expect(card.getByText(/^\d+ productos?, \d+ en rotura$/)).toBeVisible();
+    await card.click();
+    await expect(page.getByTestId('resumen-tabla')).toBeVisible();
     await shot(page, 'detail', { width: 375, height: 812 });
 
-    // An admin downloads one month and gets an .xlsx with the four sheets.
+    // An admin downloads one month and gets an .xlsx with two sheets.
     await page.goto('/admin/exportar');
     await expect(page.getByRole('heading', { name: 'Exportar a Excel' })).toBeVisible();
     await expect(page.getByText(/Europe\/Madrid/)).toHaveCount(0);
     await page.getByRole('button', { name: 'Un mes', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Un mes', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#export-desde')).toHaveValue(/^\d{4}-\d{2}-01$/);
-    await expect(page.getByTestId('export-archivo')).toContainText(/Conteos: una fila por producto y conteo, \d+ conteos? y [\d.]+ filas?\./);
+    await expect(page.getByTestId('export-archivo')).toContainText(/Conteos: una fila por conteo enviado, \d+ conteos?\./);
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Descargar Excel' }).click(),
@@ -171,7 +180,7 @@ test.describe('WP4 Historial + Excel', () => {
     expect(filePath).toBeTruthy();
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.readFile(filePath!);
-    expect(workbook.worksheets.map((s) => s.name)).toEqual(['Resumen', 'Conteos', 'Por producto', 'Incidencias']);
+    expect(workbook.worksheets.map((s) => s.name)).toEqual(['Conteos', 'Por producto']);
     expect(workbook.getWorksheet('Conteos')!.views?.[0]?.state).toBe('frozen');
     expect(workbook.getWorksheet('Conteos')!.getRow(1).getCell(1).value).toBe('Fecha');
     await shot(page, 'exportar', { width: 1280, height: 800 });

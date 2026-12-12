@@ -13,6 +13,7 @@ import PanelFigurasPage from './pages/dev/PanelFigurasPage';
 import ConteoPage from './pages/stock/ConteoPage';
 import ConteoRevisarPage from './pages/stock/ConteoRevisarPage';
 import CountHistoryPage from './pages/stock/CountHistoryPage';
+import CountOverviewPage from './pages/stock/CountOverviewPage';
 import { ColdStartGate } from './components/ColdStartGate';
 import { StoreLayout } from './components/StoreLayout';
 import { AdminLayout } from './components/AdminLayout';
@@ -136,6 +137,7 @@ const router = createBrowserRouter([
                   { path: 'panel', element: <Navigate to="/admin/control" replace /> },
                   { path: 'conteo/revisar', element: <ConteoRevisarPage /> },
                   { path: 'historial', element: <CountHistoryPage /> },
+                  { path: 'historial/:id', element: <CountOverviewPage /> },
                   { path: 'recetas', element: <Navigate to="/" replace /> },
                   { path: 'recetas/*', element: <Navigate to="/" replace /> },
                 ],

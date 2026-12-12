@@ -15,13 +15,15 @@ describe('Exportar a Excel', () => {
   it('describes the file with the real counts', () => {
     const p: ExportPreview = {
       desde: '2026-11-01', hasta: '2026-11-30', fileName: 'x', mode: 'day', days: 30,
-      counts: 29, sentDays: 29, rows: 2088, products: 72, columns: 30, incidencias: 1,
+      counts: 29, sentDays: 29, products: 72, columns: 30,
     };
     const lines = fileLines(p);
-    expect(lines[1].text).toBe('una fila por producto y conteo, 29 conteos y 2.088 filas.');
-    expect(lines[0].text).toContain('1 incidencia');
-    expect(lines[2].strong).toBe('día');
-    expect(fileLines({ ...p, mode: 'week' })[2].strong).toBe('semana');
+    expect(lines.map((l) => l.sheet)).toEqual(['Conteos', 'Por producto']);
+    expect(lines[0].text).toBe('una fila por conteo enviado, 29 conteos.');
+    expect(lines[1].strong).toBe('día');
+    expect(fileLines({ ...p, mode: 'week' })[1].strong).toBe('semana');
+    expect(fileLines({ ...p, counts: 1 })[0].text).toBe('una fila por conteo enviado, 1 conteo.');
+    expect(fmtCount(2088)).toBe('2.088');
     expect(fmtCount(1)).toBe('1');
   });
 });

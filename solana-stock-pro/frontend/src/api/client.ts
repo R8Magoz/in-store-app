@@ -1026,10 +1026,8 @@ export type ExportPreview = {
   days: number;
   counts: number;
   sentDays: number;
-  rows: number;
   products: number;
   columns: number;
-  incidencias: number;
 };
 
 export type OrderLevel = 'critico' | 'bajo' | 'ok';

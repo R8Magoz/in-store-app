@@ -824,6 +824,37 @@
     font-weight: 400;
   }
 
+  /* Historial: each row opens the count's overview; cells centred, about 48px high. */
+  .historial-table td {
+    padding-top: var(--space-3);
+    padding-bottom: var(--space-3);
+    vertical-align: middle;
+  }
+
+  .historial-row {
+    cursor: pointer;
+  }
+
+  .historial-row:hover > td:not(.panel-tint-cell) {
+    background: var(--color-surface-warm);
+  }
+
+  .historial-name {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+  }
+
+  .historial-name:hover {
+    text-decoration: underline;
+  }
+
+  .historial-card {
+    display: grid;
+    gap: var(--space-1);
+    cursor: pointer;
+  }
+
   .panel-table tr.estado-group > :first-child {
     background: var(--color-harina);
     padding-top: var(--space-1);

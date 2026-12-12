@@ -78,7 +78,7 @@ function todayYmd() {
 }
 
 describe('WP4 historial + export', () => {
-  it('lists belowMinCount, exposes corrections, and exports the four sheets for a day', async () => {
+  it('lists belowMinCount, exposes corrections, and exports the two sheets for a day', async () => {
     const admin = await login('wp4-export-admin@example.com', 'admin');
     const agent = await login('wp4-export-user@example.com', 'user');
     const productId = await seedProduct(`WP4 Export ${Date.now()}`, 6);
@@ -147,7 +147,7 @@ describe('WP4 historial + export', () => {
     expect(exported.headers['content-type']).toMatch(/spreadsheetml/);
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(exported.body);
-    expect(workbook.worksheets.map((s) => s.name)).toEqual(['Resumen', 'Conteos', 'Por producto', 'Incidencias']);
+    expect(workbook.worksheets.map((s) => s.name)).toEqual(['Conteos', 'Por producto']);
     expect(decodeURIComponent(exported.headers['content-disposition'])).toContain('Solana conteo ');
     // No prices in the export (the app does not use them).
     for (const sheet of workbook.worksheets) {
@@ -160,9 +160,10 @@ describe('WP4 historial + export', () => {
     expect(conteos.getRow(1).getCell(1).value).toBe('Fecha');
     expect(conteos.rowCount).toBeGreaterThan(1);
     expect(conteos.getRow(2).getCell(1).value instanceof Date).toBe(true);
-    // The correction shows as the final value, with who corrected it.
+    // The corrected count is marked in the last column.
     const header = conteos.getRow(1).values;
-    expect(header[header.length - 1]).toBe('Corregido por');
+    expect(header[header.length - 1]).toBe('Corregido');
+    expect(conteos.getRow(2).getCell(8).value).toBe('Sí');
   });
 });
 
@@ -189,11 +190,10 @@ describe('Excel export access and empty periods', () => {
     expect(res.headers['content-disposition']).toContain("filename*=UTF-8''Solana%20conteos%201%20a%2030%20nov%202020.xlsx");
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(res.body);
-    expect(wb.worksheets.map((s) => s.name)).toEqual(['Resumen', 'Conteos', 'Por producto', 'Incidencias']);
+    expect(wb.worksheets.map((s) => s.name)).toEqual(['Conteos', 'Por producto']);
     expect(wb.getWorksheet('Conteos').rowCount).toBe(1);
-    expect(wb.getWorksheet('Incidencias').rowCount).toBe(1);
     const preview = await admin.get('/api/exports/preview?desde=2020-11-01&hasta=2020-11-30');
     expect(preview.status).toBe(200);
-    expect(preview.body.preview).toMatchObject({ counts: 0, rows: 0, days: 30, mode: 'day' });
+    expect(preview.body.preview).toMatchObject({ counts: 0, days: 30, mode: 'day' });
   });
 });
