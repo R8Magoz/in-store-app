@@ -44,8 +44,8 @@ test.describe('Dos conteos al día', () => {
     await page.getByRole('switch', { name: 'Dos conteos al día' }).check();
     await page.getByRole('button', { name: 'Todos' }).click();
     await expect(page.getByRole('radio', { name: 'Solo en el conteo de noche (el de mediodía es opcional)' })).toBeChecked();
-    await page.getByTestId('conteos-form').getByRole('button', { name: 'Guardar' }).click();
-    await expect(page.getByText('Guardado', { exact: true })).toBeVisible();
+    await page.getByTestId('guardar-barra').getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.getByText('Cambios guardados', { exact: true })).toBeVisible();
 
     const stamp = Date.now();
     const emp = await page.request.post('/api/employees', { data: { name: `Jordi turnos ${stamp}` } });

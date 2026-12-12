@@ -4,56 +4,59 @@
  * the days with two counts and which counts have compulsory products. Layout follows the
  * "Admin, Conteos" artboard (right column of "Revisar y dos conteos").
  */
-import { FormEvent, useEffect, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { conteosApi, userFacingApiError, type ConteosSettings } from '../../api/client';
-import { Button } from '../../components/Button';
 import { CompulsoryDaysPicker } from '../../components/CompulsoryDaysPicker';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
-import { Toast } from '../../components/Toast';
+import { sameSettings, type SectionHandle } from './sectionHandle';
 import { TIME_OPTIONS } from '../../lib/emailDiario';
 
-export function ConteosSection() {
+/** Saved by the page's single Guardar (`ref.save()`); reports unsaved changes with `onDirty`. */
+export const ConteosSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean) => void }>(function ConteosSection(
+  { onDirty },
+  ref,
+) {
   const [settings, setSettings] = useState<ConteosSettings | null>(null);
+  const [saved, setSaved] = useState<ConteosSettings | null>(null);
   const [loadErr, setLoadErr] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
-  const [saving, setSaving] = useState(false);
   const [saveErr, setSaveErr] = useState('');
-  const [toast, setToast] = useState('');
 
   useEffect(() => {
     setLoadErr('');
     conteosApi
       .get()
-      .then(({ conteos }) => setSettings(conteos))
+      .then(({ conteos }) => {
+        setSettings(conteos);
+        setSaved(conteos);
+      })
       .catch((e) => setLoadErr(userFacingApiError(e, 'No se pudieron cargar los conteos')));
   }, [reloadKey]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const t = window.setTimeout(() => setToast(''), 3000);
-    return () => window.clearTimeout(t);
-  }, [toast]);
+  const dirty = settings != null && !sameSettings(settings, saved);
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
+
+  useImperativeHandle(ref, () => ({
+    async save() {
+      if (!settings || !dirty) return null;
+      setSaveErr('');
+      try {
+        const { conteos } = await conteosApi.save(settings);
+        setSettings(conteos);
+        setSaved(conteos);
+        return null;
+      } catch (err) {
+        const msg = userFacingApiError(err, 'No se pudieron guardar los conteos');
+        setSaveErr(msg);
+        return msg;
+      }
+    },
+  }));
 
   function update(patch: Partial<ConteosSettings>) {
     setSettings((s) => (s ? { ...s, ...patch } : s));
     setSaveErr('');
-  }
-
-  async function onSave(e: FormEvent) {
-    e.preventDefault();
-    if (!settings) return;
-    setSaving(true);
-    setSaveErr('');
-    try {
-      const { conteos } = await conteosApi.save(settings);
-      setSettings(conteos);
-      setToast('Guardado');
-    } catch (err) {
-      setSaveErr(userFacingApiError(err, 'No se pudo guardar'));
-    } finally {
-      setSaving(false);
-    }
   }
 
   return (
@@ -66,7 +69,7 @@ export function ConteosSection() {
       {!settings && !loadErr ? <Skeleton rows={3} label="Cargando los conteos" /> : null}
 
       {settings ? (
-        <form className="card space-y-5" onSubmit={onSave} noValidate data-testid="conteos-form">
+        <form className="card space-y-5" onSubmit={(e) => e.preventDefault()} noValidate data-testid="conteos-form">
           <label className="flex min-h-[var(--target-min)] cursor-pointer items-start gap-3">
             <input
               type="checkbox"
@@ -151,14 +154,9 @@ export function ConteosSection() {
               {saveErr}
             </p>
           ) : null}
-          <Button type="submit" loading={saving}>
-            Guardar
-          </Button>
         </form>
       ) : null}
 
-
-      {toast ? <Toast tone="success" message={toast} className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2" /> : null}
     </section>
   );
-}
+});

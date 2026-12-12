@@ -375,3 +375,11 @@ describe('daily email settings API', () => {
     expect((await put(body({ enabled: 'sí' }))).status).toBe(400);
   });
 });
+
+describe('daily email markup', () => {
+  it('keeps each number with its unit, so Pedir can wrap on a phone', async () => {
+    const { keepQtyTogether } = await import('../src/services/dailyEmail.js');
+    expect(keepQtyTogether('10 Tarrinas de 500 g')).toBe('10 Tarrinas de 500 g');
+    expect(keepQtyTogether('1,5 kg')).toBe('1,5 kg');
+  });
+});

@@ -34,7 +34,6 @@ test.describe('Admin, Conteos y email', () => {
     }
     await expect(page.getByRole('heading', { name: 'Conteos y email', level: 1 })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole('heading', { name: 'Conteos', level: 2 })).toBeVisible();
-    const emailSection = page.getByRole('region', { name: 'Email', exact: true });
 
     const email = `encargado.${Date.now()}@solana.example`;
     await page.getByLabel('Añadir email').fill(email);
@@ -58,8 +57,17 @@ test.describe('Admin, Conteos y email', () => {
     await dialog.getByRole('button', { name: 'Copiar', exact: true }).click();
     await expect(page.getByTestId('horas-2').getByTestId('hora-envio')).toHaveText(['06:00', '16:00', '22:00']);
 
-    await emailSection.getByRole('button', { name: 'Guardar', exact: true }).click();
-    await expect(page.getByText('Email diario guardado')).toBeVisible();
+    // Leaving with unsaved changes asks first; "Seguir editando" stays on the page.
+    await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Productos' }).click();
+    const leave = page.getByRole('dialog', { name: 'Tienes cambios sin guardar' });
+    await expect(leave).toBeVisible();
+    await leave.getByRole('button', { name: 'Seguir editando' }).click();
+    await expect(page).toHaveURL(/\/admin\/conteos-y-email$/);
+
+    // One Guardar for the page saves both sections.
+    await expect(page.getByRole('button', { name: 'Guardar', exact: true })).toHaveCount(1);
+    await page.getByTestId('guardar-barra').getByRole('button', { name: 'Guardar', exact: true }).click();
+    await expect(page.getByText('Cambios guardados')).toBeVisible();
 
     await page.reload();
     await expect(page.getByTestId('destinatario').filter({ hasText: email })).toBeVisible({ timeout: 20_000 });

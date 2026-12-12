@@ -291,10 +291,25 @@ function reviewRows(c) {
   return rows;
 }
 
+/** "10 Tarrinas de 500 g": a number stays with the word after it when a cell wraps (as in the app). */
+export function keepQtyTogether(text) {
+  return String(text).replace(/(\d(?:[\d.,]*\d)?) (?=\S)/g, '$1\u00a0');
+}
+
+// Narrow screens (the email must fit 320px): less padding around the card and in the table cells.
+// `!important` is needed to beat the inline styles; email clients without media queries keep them.
+const NARROW_STYLE =
+  '<style>@media only screen and (max-width:480px){' +
+  '.sol-outer{padding:12px 0 !important}' +
+  '.sol-card{padding:20px 12px !important;border-radius:0 !important;border-left:0 !important;border-right:0 !important}' +
+  '.sol-cell{padding:8px 6px !important}' +
+  '}</style>';
+
 function shell(inner, panelUrl) {
   return (
-    `<div style="${FONT};color:${INK};background:${HARINA};padding:24px 12px">` +
-    `<div style="max-width:620px;margin:0 auto;background:#FFFFFF;border:1px solid ${BORDER};border-radius:11px;padding:28px 24px">` +
+    NARROW_STYLE +
+    `<div class="sol-outer" style="${FONT};color:${INK};background:${HARINA};padding:24px 12px">` +
+    `<div class="sol-card" style="max-width:620px;margin:0 auto;background:#FFFFFF;border:1px solid ${BORDER};border-radius:11px;padding:28px 24px">` +
     `<img src="${escapeHtml(`${appUrl()}/logo.png`)}" alt="Solana" height="32" style="display:block;height:32px;width:auto;margin:0 0 20px" />` +
     inner +
     `<p style="margin:28px 0 0"><a href="${escapeHtml(panelUrl)}" ` +
@@ -348,20 +363,21 @@ export function renderCountEmail(c) {
     h.push(
       `<h2 style="margin:24px 0 4px;font-size:19px;font-weight:700">${escapeHtml(s.name)}` +
         (s.lastHecho
-          ? ` <span style="font-size:14px;font-weight:600;color:${VALOR_INUSUAL_COLOUR};white-space:nowrap">${escapeHtml(s.lastHecho)}</span>`
+          ? ` <span style="font-size:14px;font-weight:600;color:${VALOR_INUSUAL_COLOUR}">${escapeHtml(s.lastHecho)}</span>`
           : '') +
         `</h2>`,
     );
     const info = [s.deadline, s.how].filter(Boolean).join(' ');
     h.push(info ? `<p style="margin:0 0 8px;font-size:15px;font-weight:700;line-height:1.4">${escapeHtml(info)}</p>` : '<div style="height:4px"></div>');
     const th = (label, align) =>
-      `<th style="text-align:${align};padding:9px 10px;background:${HEAD_BG};border-bottom:1px solid ${BORDER};font-size:14px;font-weight:600;color:${MUTED}">${label}</th>`;
-    const td = (value, align, bold) =>
-      `<td style="text-align:${align};padding:10px;border-bottom:1px solid ${BORDER};font-size:16px;${align === 'right' ? 'white-space:nowrap;' : ''}${bold ? 'font-weight:700;' : ''}">${escapeHtml(value)}</td>`;
+      `<th class="sol-cell" style="text-align:${align};padding:9px 10px;background:${HEAD_BG};border-bottom:1px solid ${BORDER};font-size:14px;font-weight:600;color:${MUTED}">${label}</th>`;
+    // Stock stays on one line; Pedir may wrap, each number kept with its unit.
+    const td = (value, align, { bold = false, nowrap = false } = {}) =>
+      `<td class="sol-cell" style="text-align:${align};padding:10px;border-bottom:1px solid ${BORDER};font-size:16px;${nowrap ? 'white-space:nowrap;' : ''}${bold ? 'font-weight:700;' : ''}">${escapeHtml(keepQtyTogether(value))}</td>`;
     h.push(
       `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse">` +
         `<thead><tr>${th('Producto', 'left')}${th('Stock', 'right')}${th('Pedir', 'right')}</tr></thead><tbody>` +
-        s.lines.map((l) => `<tr>${td(l.product, 'left')}${td(l.stock, 'right')}${td(l.pedir, 'right', true)}</tr>`).join('') +
+        s.lines.map((l) => `<tr>${td(l.product, 'left')}${td(l.stock, 'right', { nowrap: true })}${td(l.pedir, 'right', { bold: true })}</tr>`).join('') +
         `</tbody></table>`,
     );
   }

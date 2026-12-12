@@ -3,7 +3,8 @@
  * times per weekday (any number up to 24: add, remove, copy to other days) and Últimos envíos
  * with the stored copy of each email ("Sin cambios" rows have none).
  */
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, forwardRef, useCallback, useEffect, useImperativeHandle, useState } from 'react';
+import { sameSettings, type SectionHandle } from './sectionHandle';
 import { X } from 'lucide-react';
 import {
   dailyEmailApi,
@@ -17,7 +18,6 @@ import { Dialog } from '../../components/Dialog';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
-import { Toast } from '../../components/Toast';
 import {
   TIME_OPTIONS,
   WEEKDAYS,
@@ -31,15 +31,18 @@ import {
   removeSlot,
 } from '../../lib/emailDiario';
 
-export function EmailSection() {
+/** Saved by the page's single Guardar (`ref.save()`); reports unsaved changes with `onDirty`. */
+export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean) => void }>(function EmailSection(
+  { onDirty },
+  ref,
+) {
   const [settings, setSettings] = useState<DailyEmailSettings | null>(null);
+  const [saved, setSaved] = useState<DailyEmailSettings | null>(null);
   const [loadErr, setLoadErr] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [newEmail, setNewEmail] = useState('');
   const [addErr, setAddErr] = useState('');
-  const [saving, setSaving] = useState(false);
   const [saveErr, setSaveErr] = useState('');
-  const [toast, setToast] = useState('');
   const [envios, setEnvios] = useState<DailyEmailEnvio[] | null>(null);
   const [enviosErr, setEnviosErr] = useState('');
   const [viewing, setViewing] = useState<DailyEmailSnapshot | null>(null);
@@ -63,15 +66,38 @@ export function EmailSection() {
     setLoadErr('');
     dailyEmailApi
       .get()
-      .then(({ dailyEmail }) => setSettings(dailyEmail))
+      .then(({ dailyEmail }) => {
+        setSettings(dailyEmail);
+        setSaved(dailyEmail);
+      })
       .catch((e) => setLoadErr(userFacingApiError(e, 'No se pudo cargar el email diario')));
     loadEnvios();
   }, [reloadKey, loadEnvios]);
 
   function update(patch: Partial<DailyEmailSettings>) {
     setSettings((s) => (s ? { ...s, ...patch } : s));
-    setToast('');
+    setSaveErr('');
   }
+
+  const dirty = settings != null && !sameSettings(settings, saved);
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
+
+  useImperativeHandle(ref, () => ({
+    async save() {
+      if (!settings || !dirty) return null;
+      setSaveErr('');
+      try {
+        const { dailyEmail } = await dailyEmailApi.save(settings);
+        setSettings(dailyEmail);
+        setSaved(dailyEmail);
+        return null;
+      } catch (e) {
+        const msg = userFacingApiError(e, 'No se pudo guardar el email');
+        setSaveErr(msg);
+        return msg;
+      }
+    },
+  }));
 
   function onAdd(e: FormEvent) {
     e.preventDefault();
@@ -81,22 +107,6 @@ export function EmailSection() {
     if (err) return;
     update({ recipients: [...settings.recipients, newEmail.trim().toLowerCase()] });
     setNewEmail('');
-  }
-
-  async function onSave() {
-    if (!settings) return;
-    setSaving(true);
-    setSaveErr('');
-    setToast('');
-    try {
-      const { dailyEmail } = await dailyEmailApi.save(settings);
-      setSettings(dailyEmail);
-      setToast('Email diario guardado');
-    } catch (e) {
-      setSaveErr(userFacingApiError(e, 'No se pudo guardar'));
-    } finally {
-      setSaving(false);
-    }
   }
 
   async function openEnvio(id: string) {
@@ -272,17 +282,11 @@ export function EmailSection() {
             </ul>
           </section>
 
-          <div className="space-y-2">
-            <Button onClick={onSave} loading={saving}>
-              Guardar
-            </Button>
-            {saveErr ? (
-              <p className="text-sm text-rejected-text" role="alert">
-                {saveErr}
-              </p>
-            ) : null}
-            {toast ? <Toast tone="success" message={toast} /> : null}
-          </div>
+          {saveErr ? (
+            <p className="text-sm text-rejected-text" role="alert">
+              {saveErr}
+            </p>
+          ) : null}
         </>
       ) : null}
 
@@ -399,4 +403,4 @@ export function EmailSection() {
       </Dialog>
     </section>
   );
-}
+});
