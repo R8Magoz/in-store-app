@@ -11,9 +11,9 @@ import { NumberStepper } from '../../components/NumberStepper';
 import { ProductThumb } from '../../components/ProductThumb';
 import { StockBar } from '../../components/StockBar';
 import { Toast } from '../../components/Toast';
-import { VALOR_INUSUAL_CLASS } from '../../lib/stockLevel';
-import { barGeometry, cardValorInusual } from '../../lib/stockBar';
+import { barGeometry } from '../../lib/stockBar';
 import { TURNO_NAME, turnCards } from '../../lib/turnos';
+import { avisoPendiente } from '../../lib/conteoAviso';
 import { supplierDisplay } from '../../lib/supplierName';
 import { qtyWithUnit } from './CountFigures';
 import {
@@ -110,6 +110,19 @@ function AntesInline({ product, unit }: { product: StockProduct; unit: string })
         {product.lastCountedQty != null ? qtyWithUnit(Number(product.lastCountedQty), unit) : 'Sin dato'}
       </span>
     </p>
+  );
+}
+
+/** "OBLIGATORIOS" or "OPCIONALES" in bold between two lines. */
+function GroupDivider({ id, children }: { id: string; children: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="h-px flex-1 bg-border" aria-hidden="true" />
+      <h2 id={id} className="text-body font-bold uppercase tracking-wide text-text">
+        {children}
+      </h2>
+      <span className="h-px flex-1 bg-border" aria-hidden="true" />
+    </div>
   );
 }
 
@@ -387,7 +400,6 @@ export default function ConteoPage() {
   const remaining = Math.max(0, total - savedCount);
   // With no compulsory products that day, sending needs at least one saved product.
   const allSaved = total > 0 ? savedCount === total : inCount.some((p) => lines[p.id]?.reviewed);
-  const todayIso = new Date().toISOString();
   const isOldSession = !!session && (session.isPreviousDay ?? isPreviousMadridDay(session.startedAt));
   const showOldNotice = isOldSession && acceptedOldId !== session?.id;
 
@@ -592,9 +604,7 @@ export default function ConteoPage() {
     };
     return (
       <div className="space-y-4">
-        <div>
-          <h1 className="text-page text-text">Conteo del día</h1>
-        </div>
+        <h1 className="sr-only">Conteo del día</h1>
         <section className="card space-y-4" data-testid="conteo-sin-enviar">
           <p className="text-body text-text">El conteo del {diaYNumero(session.startedAt)} no se ha enviado.</p>
           {err && (
@@ -720,11 +730,10 @@ export default function ConteoPage() {
     const shown = drafts[product.id] ?? prefillOf(product);
     const typed = drafts[product.id] != null && drafts[product.id].trim() !== '' ? parseQty(drafts[product.id]) : null;
     const antes = product.lastCountedQty != null ? Number(product.lastCountedQty) : null;
-    // With nothing typed, the bar and the flag follow the value shown: Antes. An emptied field has none.
+    // With nothing typed, the bar follows the value shown: Antes. An emptied field has none.
     const value: number | null = drafts[product.id] != null ? typed : antes;
     const max = product.maxStock ?? null;
     const hasBar = value != null && barGeometry(value, product.minStock, max) != null;
-    const flag = value != null && cardValorInusual(value, antes, product.minStock, max);
     return (
       <article key={product.id} data-product-id={product.id} data-name={product.name} className={cardClass}>
         <div className="count-card" data-testid="conteo-tarjeta">
@@ -792,11 +801,6 @@ export default function ConteoPage() {
               <StockBar actual={value} minimo={product.minStock} maximo={max} fmt={fmtQty} />
             </div>
           ) : null}
-          {flag ? (
-            <p className={`count-card__flag text-body font-semibold ${VALOR_INUSUAL_CLASS}`} data-testid="conteo-inusual">
-              Valor inusual
-            </p>
-          ) : null}
         </div>
         {state === 'error' && saveErrors[product.id] ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -815,7 +819,10 @@ export default function ConteoPage() {
   const renderFamilies = (families: FamilyGroup[]) =>
     families.map((family) => (
       <div key={family.id} className="space-y-2" data-family-id={family.id}>
-        <p className="text-secondary text-text-muted">{family.name}</p>
+        {/* Section title style; stays at the top while its own cards scroll past. */}
+        <h3 className="conteo-familia text-section text-text" data-testid="conteo-familia">
+          {family.name}
+        </h3>
         {family.products.map((product) => renderCard(product))}
       </div>
     ));
@@ -852,22 +859,49 @@ export default function ConteoPage() {
     }
   }
   const sentToday = Boolean(closed?.closedAt && sameLocalDay(closed.closedAt));
-  // The section right under the date sits 8px below it (gap-4 minus 2).
-  const firstSectionPull = '-mt-2';
+  // No visible page title: the first line is the pending notice (or the sent card).
+  const firstSectionPull = '';
+  // The pending notice: while a count is open and not sent yet (a reopened, sent count has none),
+  // and on a one-count day before today's count is started.
+  const aviso =
+    session && !session.submittedAt
+      ? avisoPendiente({
+          turno: session.turno,
+          oldDay: isOldSession ? diaYNumero(session.startedAt) : null,
+          saved: savedCount,
+          total,
+        })
+      : !session && !twoCounts && !sentToday
+        ? avisoPendiente({})
+        : null;
+  const avisoCount = aviso?.match(/ (\d+ de \d+ guardados?\.)$/)?.[1] ?? null;
+  const avisoParts = { first: avisoCount && aviso ? aviso.slice(0, -avisoCount.length - 1) : aviso, count: avisoCount };
 
   return (
     <div className={`flex flex-col gap-4 ${session ? 'conteo-bar-pad' : 'pb-6'}`}>
-      <div>
-        <h1 className="text-page text-text">
-          {isOldSession && session
-            ? `Conteo del ${fechaCorta(session.startedAt)}`
-            : session?.turno
-              ? `Conteo de ${TURNO_NAME[session.turno]}`
-              : 'Conteo del día'}
-        </h1>
-        {/* Today's date is in the header; an old open count still says it is not today's. */}
-        {isOldSession ? <p className="text-body text-text">{`Sin enviar, hoy es ${fechaCorta(todayIso)}`}</p> : null}
-      </div>
+      {/* No visible title (the Conteo tab says where you are); kept for screen readers. */}
+      <h1 className="sr-only">
+        {isOldSession && session
+          ? `Conteo del ${fechaCorta(session.startedAt)}`
+          : session?.turno
+            ? `Conteo de ${TURNO_NAME[session.turno]}`
+            : 'Conteo del día'}
+      </h1>
+      {aviso ? (
+        <p
+          className="rounded-[var(--radius-card)] border border-aviso-border bg-aviso-bg px-4 py-2 text-body text-text"
+          data-testid="conteo-aviso"
+        >
+          {/* "3 de 12 guardados." stays on one line when the notice wraps on a phone. */}
+          {avisoParts.first}
+          {avisoParts.count ? (
+            <>
+              {' '}
+              <span className="whitespace-nowrap">{avisoParts.count}</span>
+            </>
+          ) : null}
+        </p>
+      ) : null}
 
       {showClosedBanner && (
         <section
@@ -989,14 +1023,7 @@ export default function ConteoPage() {
           aria-labelledby="conteo-obligatorios"
           data-testid="conteo-obligatorios"
         >
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 id="conteo-obligatorios" className="text-section font-semibold text-azulejo-strong">
-              Obligatorios hoy
-            </h2>
-            <p className="whitespace-nowrap text-body text-text-muted tabular-nums" data-testid="conteo-progreso">
-              {savedCount} de {total} guardados
-            </p>
-          </div>
+          <GroupDivider id="conteo-obligatorios">Obligatorios</GroupDivider>
           {renderFamilies(compulsoryFamilies)}
         </section>
       ) : null}
@@ -1007,15 +1034,7 @@ export default function ConteoPage() {
           aria-labelledby="conteo-opcionales"
           data-testid="conteo-opcionales"
         >
-          <div className="space-y-1 text-center">
-            <div className="flex items-center gap-3">
-              <span className="h-px flex-1 bg-border" aria-hidden="true" />
-              <h2 id="conteo-opcionales" className="text-body font-semibold text-text-muted">
-                Opcionales
-              </h2>
-              <span className="h-px flex-1 bg-border" aria-hidden="true" />
-            </div>
-          </div>
+          <GroupDivider id="conteo-opcionales">Opcionales</GroupDivider>
           {renderFamilies(optionalFamilies)}
         </section>
       ) : null}

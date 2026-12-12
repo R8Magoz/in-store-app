@@ -332,12 +332,18 @@
     gap: var(--space-3);
   }
 
-  .count-card__id {
-    min-width: 0;
+  /* Conteo: the family label stays at the top, under the header, while its own cards scroll past. */
+  .conteo-familia {
+    position: sticky;
+    top: var(--app-header-h, var(--store-header-offset));
+    z-index: 5;
+    margin-inline: calc(-1 * var(--space-1));
+    padding: var(--space-1);
+    background: var(--color-harina);
   }
 
-  .count-card__flag {
-    align-self: flex-start;
+  .count-card__id {
+    min-width: 0;
   }
 
   /* Antes on the name row: pushed to the right on a phone, right after the name from 640px. */

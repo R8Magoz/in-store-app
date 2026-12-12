@@ -53,13 +53,12 @@ test.describe('Estados de stock', () => {
     const input = card.getByRole('textbox', { name: 'Ahora' });
     const bar = card.getByTestId('stock-bar');
     const flag = card.getByTestId('conteo-inusual');
-    // Card v3: the status is the bar's colour; the only text is the Valor inusual flag.
+    // The status is the bar's colour; no text under the bar (no Valor inusual on the card).
     await expect(card.getByTestId('conteo-estado')).toHaveCount(0);
 
     await input.fill('8');
     await expect(bar).toHaveAttribute('data-level', 'en_rotura');
-    await expect(flag).toHaveText('Valor inusual');
-    await expect(flag).toHaveCSS('color', 'rgb(78, 85, 150)');
+    await expect(flag).toHaveCount(0);
 
     await input.fill('11');
     await expect(bar).toHaveAttribute('data-level', 'casi_minimo');
@@ -67,7 +66,7 @@ test.describe('Estados de stock', () => {
 
     await input.fill('25');
     await expect(bar).toHaveAttribute('data-level', 'encima_maximo');
-    await expect(flag).toBeVisible();
+    await expect(flag).toHaveCount(0);
     await expect(card.getByTestId('stock-bar-max')).toHaveText('Máx. 20');
 
     await input.fill('15');

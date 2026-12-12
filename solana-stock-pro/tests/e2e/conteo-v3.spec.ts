@@ -81,10 +81,20 @@ test.describe('Conteo v3', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Conteo del día', level: 1 })).toBeVisible({ timeout: 20_000 });
 
-    // Compulsory products first, then the Opcionales divider and the rest.
+    // No visible title: the first line is the pending notice with the compulsory products saved.
+    const aviso = page.getByTestId('conteo-aviso');
+    await expect(aviso).toHaveText(/^El conteo de hoy está pendiente\. 0 de \d+ guardados?\.$/);
+    // Compulsory products first, then the Opcionales divider and the rest: OBLIGATORIOS and
+    // OPCIONALES in bold between two lines, no "hoy".
     const obligSection = page.getByTestId('conteo-obligatorios');
     const optSection = page.getByTestId('conteo-opcionales');
-    await expect(obligSection.getByRole('heading', { name: 'Obligatorios hoy' })).toBeVisible();
+    const obligHeading = obligSection.getByRole('heading', { name: 'Obligatorios', exact: true });
+    await expect(obligHeading).toHaveText('Obligatorios');
+    expect(await obligHeading.evaluate((el) => [getComputedStyle(el).textTransform, getComputedStyle(el).fontWeight])).toEqual(['uppercase', '700']);
+    await expect(optSection.getByRole('heading', { name: 'Opcionales', exact: true })).toBeVisible();
+    // The family label: section title style, and it sticks under the header while its cards scroll.
+    const familia = obligSection.getByTestId('conteo-familia').first();
+    expect(await familia.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).position])).toEqual(['18px', 'sticky']);
     // No helper line under Opcionales: the section title is enough.
     await expect(optSection.getByText('Cuéntalos si te da tiempo')).toHaveCount(0);
     const card = obligSection.locator(`article[data-product-id="${obligatorio}"]`);

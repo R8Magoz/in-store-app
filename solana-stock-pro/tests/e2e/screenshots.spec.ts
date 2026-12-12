@@ -204,12 +204,12 @@ test('design review screenshot set', async ({ page }) => {
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.getByRole('button', { name: 'Siguiente pendiente' })).toHaveCount(0);
   await shot(page, '02-conteo', 'top-empty', {
-    note: 'Conteo v3 top: Obligatorios hoy with the counter, family labels, tinted compulsory cards, bottom bar',
+    note: 'Conteo top: no title, the pending notice "El conteo de hoy está pendiente. X de Y guardados.", OBLIGATORIOS between lines, family labels at 18px, bottom bar',
   });
 
   await page.evaluate(() => window.scrollBy(0, 520));
   await shot(page, '02-conteo', 'mid-scroll-sticky', {
-    note: 'Conteo mid-scroll: only the app header and the bottom bar stay fixed',
+    note: 'Conteo mid-scroll: the family label sticks under the app header while its cards scroll',
     fullPage: false,
   });
 
@@ -470,7 +470,7 @@ test('design review screenshot set', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /^Conteo del (?!día)/ })).toBeVisible({ timeout: 20_000 });
   await shot(page, '02-conteo', 'sesion-anterior', {
-    note: 'Inside an old session: title "Conteo del <día>", subtitle "Sin enviar, hoy es <hoy>"',
+    note: 'Inside an old session: the notice "El conteo del <día> está pendiente. X de Y guardados."',
     fullPage: false,
   });
   // Back to the notice, then "Empezar el conteo de hoy".
@@ -1353,7 +1353,7 @@ test('design review screenshot set', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Conteo del día' })).toBeVisible({ timeout: 20_000 });
     await shot(page, '16-cabecera-textos', 'conteo-cabecera', {
       fullPage: false,
-      note: 'Header: logo 36px (32px on phone) aligned with the title, tabs Conteo | Historial | Admin, no gear',
+      note: 'Header: logo 36px (32px on phone), tabs Conteo | Historial | Admin at 15px semibold, the date ("11 dic" below 420px), no gear',
     });
 
     await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Admin' }).click();
@@ -1384,7 +1384,7 @@ test('design review screenshot set', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible({ timeout: 15_000 });
     await shot(page, '16-cabecera-textos', 'admin-menu', {
       fullPage: false,
-      note: 'Admin menu for an admin account: name, then Panel, Productos ... Contraseña, Cerrar sesión',
+      note: 'Admin menu for an admin account at 15px semibold: name, then Control de stock, Tendencias, Productos ... Contraseña, Cerrar sesión',
     });
   }
 

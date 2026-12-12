@@ -35,7 +35,7 @@ function navClass(isActive: boolean) {
   const tone = isActive
     ? 'bg-sal text-text shadow-card border-border'
     : 'text-text-muted hover:text-text hover:bg-alpha-teja-7 border-transparent';
-  return `flex items-center min-h-[var(--target-min)] px-3 rounded-xl border text-secondary font-semibold ${tone}`;
+  return `flex items-center min-h-[var(--target-min)] px-3 rounded-xl border text-body font-semibold ${tone}`;
 }
 
 function currentLabel(pathname: string) {
@@ -138,7 +138,7 @@ export function AdminLayout() {
               <button
                 ref={menuButtonRef}
                 type="button"
-                className="flex min-h-[var(--target-min)] w-full items-center justify-between rounded-xl border border-border bg-sal px-3 text-left text-secondary font-bold text-text shadow-card"
+                className="flex min-h-[var(--target-min)] w-full items-center justify-between rounded-xl border border-border bg-sal px-3 text-left text-body font-semibold text-text shadow-card"
                 aria-expanded={menuOpen}
                 aria-haspopup="listbox"
                 aria-label="Elegir sección de Admin"
@@ -165,7 +165,7 @@ export function AdminLayout() {
                     >
                       <NavLink
                         to={item.to}
-                        className="flex min-h-[var(--target-min)] items-center px-3 text-secondary font-semibold text-text"
+                        className="flex min-h-[var(--target-min)] items-center px-3 text-body font-semibold text-text"
                         onClick={() => {
                           setMenuOpen(false);
                           menuButtonRef.current?.focus();
@@ -179,7 +179,7 @@ export function AdminLayout() {
                   <li role="option" className="mt-1 border-t border-border-light px-2 pt-2 pb-1">
                     <button
                       type="button"
-                      className="btn-primary flex min-h-[var(--target-min)] w-full items-center justify-center px-3 text-secondary font-semibold"
+                      className="btn-primary flex min-h-[var(--target-min)] w-full items-center justify-center px-3 text-body font-semibold"
                       onClick={requestLogout}
                     >
                       Cerrar sesión

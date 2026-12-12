@@ -1,6 +1,7 @@
 /**
  * The date and time in the app header, in Madrid time (pure, unit-tested):
- * long "Viernes 11 dic, 22:48" and short "Vie 11 dic" (phones, where the time does not fit).
+ * long "Viernes 11 dic, 22:48", short "Vie 11 dic" (phones, where the time does not fit) and
+ * tiny "11 dic" (narrow phones, so the 15px tabs keep their size).
  */
 const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const DAYS_SHORT = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -26,11 +27,12 @@ function madridParts(at: Date) {
   };
 }
 
-export function headerDate(at: Date = new Date()): { long: string; short: string } {
+export function headerDate(at: Date = new Date()): { long: string; short: string; tiny: string } {
   const p = madridParts(at);
   return {
     long: `${DAYS[p.weekday]} ${p.day} ${MONTHS[p.month]}, ${p.time}`,
     short: `${DAYS_SHORT[p.weekday]} ${p.day} ${MONTHS[p.month]}`,
+    tiny: `${p.day} ${MONTHS[p.month]}`,
   };
 }
 

@@ -49,7 +49,7 @@ In Control de stock the figure cards, the Estado rows and the Stock cell in Pedi
 
 No minimum: the first two never apply. No maximum: the third never applies. "Valor inusual" is a flag, not a status, in the accent colour `flag` #4E5596.
 
-On the Conteo card there is no status text: the bar under the controls is full width, its fill is the value in the field (which starts at Antes) in the status colour and moves as the value changes. Ticks mark "Mín. 8" and "Máx. 25"; without a maximum the scale goes to 1,5 × the minimum and there is no Máx. tick; with neither, there is no bar. Tick labels never wrap. The only text under the bar is the "Valor inusual" flag: below the minimum, above the maximum, or more than 3 times up or down from Antes (`cardValorInusual` in `frontend/src/lib/stockBar.ts`).
+On the Conteo card there is no status text: the bar under the controls is full width, its fill is the value in the field (which starts at Antes) in the status colour and moves as the value changes. Ticks mark "Mín. 8" and "Máx. 25"; without a maximum the scale goes to 1,5 × the minimum and there is no Máx. tick; with neither, there is no bar. Tick labels never wrap. There is no text under the bar: no status and no "Valor inusual" (Revisar y enviar, Estado de los productos and the daily email keep the flag).
 
 Compulsory cards use `obligatorio-bg` and `obligatorio-border` (azulejo at about 10 % and 30 %); optional cards stay white. The − and + buttons (`btn-step`, 52 by 48) are filled with `azulejo-soft` with an azulejo-strong glyph and border; Guardar is the only teja button on the card.
 
@@ -95,14 +95,22 @@ These apply to every UI string, API error message, email, export file content an
 - **Cerrar sesión** is the label for ending the tablet session, in the menu, the dialog title and the confirm button.
 - **Enforced in CI:** `npm run check` runs `scripts/check-copy.mjs` (dashes, arrows and the middle dot). It scans string literals and JSX text in `frontend/src/**/*.{ts,tsx}`, `backend/src/**/*.js` and `menu-v4.json`, prints `file:line` for every hit and fails. Comments, tests and `console.*` lines are exempt; a line can opt out with a `copy-check: allow` comment only when the text never reaches a person.
 
+## Conteo
+
+- No visible page title (the Conteo tab says where you are; the h1 stays for screen readers).
+- The first line, while a count is not sent, is one notice: "El conteo de hoy está pendiente. 3 de 12 guardados." ("El conteo de mediodía está pendiente." with two counts a day, "El conteo del jueves 10 está pendiente." for an open count from an earlier day; `lib/conteoAviso.ts`). It goes once the count is sent, and a reopened count being corrected has none.
+- Group dividers: a line, OBLIGATORIOS (or OPCIONALES) in bold ink, a line. No "hoy".
+- Family labels (Despensa seca, Café, Lácteos...) are section titles and stick under the header while their own cards scroll past.
+
 ## App header
 
 - One header for every page (`AppHeader`), in the same inner container as the page content (`max-w-*` and `px-4`). The logo's left edge lines up with the page title (Conteo, Historial) or the Admin menu.
 - Logo 36px tall on tablet and desktop, 32px below 640px, aspect ratio kept, no padding around the image (`SolanaLogo variant="header"`).
 - Logo and the segmented control **Conteo | Historial | Admin** sit on one line, vertically centred. No gear.
-- At the right edge of the header, in line with the right edge of the page content, the current day and time in Madrid, updated every minute, secondary (13px) muted: "Viernes 11 dic, 22:48". Below 640px it shows only "Vie 11 dic"; below 360px it is hidden so the tabs never wrap. Page titles have no date line under them.
+- At the right edge of the header, in line with the right edge of the page content, the current day and time in Madrid, updated every minute, secondary (13px) muted: "Viernes 11 dic, 22:48". Below 640px it shows only "Vie 11 dic", below 420px only "11 dic", and below 360px it is hidden: the tabs never shrink for it. Page titles have no date line under them.
 - Conteo and Historial share one content width and side padding (`StoreLayout`); Admin has its own wider layout.
 - **Less text:** no grey subtitles or helper lines under page titles, section titles or fields. Labels, values, buttons and error messages only. Search fields are white with a `text-faint` border (`.inp--search`).
+- Navigation text (the tabs, the Admin menu, `TabBar`) is body, 15px semibold, never secondary.
 - Active tab: Conteo and Historial are azulejo-strong with white text. **Admin is sol** (`--color-sol`) with dark text and a slightly darker sol border (`--color-sol-border`), so Admin mode is obvious.
 - Admin: the same header with Admin highlighted. The sidebar stretches to the content height; **Cerrar sesión** is a filled teja button (primary) at its very bottom, aligned with the end of the page content, and the last item of the phone menu. Above the menu, muted 14px, the person's name, or "Modo encargado: {nombre}, 10 min" with the time left. No "·". No "Volver al conteo": the Conteo tab goes back (and ends Modo encargado).
 

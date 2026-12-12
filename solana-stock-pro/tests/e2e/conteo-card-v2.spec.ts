@@ -28,7 +28,7 @@ async function fillPct(card: ReturnType<Page['locator']>) {
 }
 
 test.describe('Conteo card v2', () => {
-  test('the bar follows the field: 5,5 of Mín. 8 and Máx. 25 is 22 % En rotura with Valor inusual, + gives 6, 9 is Casi en el mínimo with no text', async ({ page }) => {
+  test('the bar follows the field: 5,5 of Mín. 8 and Máx. 25 is 22 % En rotura, + gives 6, 9 is Casi en el mínimo, never any text under the bar', async ({ page }) => {
     test.setTimeout(90_000);
     await login(page);
     const open = await (await page.request.get('/api/stock/counts/sessions/open')).json();
@@ -51,9 +51,9 @@ test.describe('Conteo card v2', () => {
     const input = card.locator('input[inputmode="decimal"]');
 
     await input.fill('5,5');
-    // No status text under the bar, only the Valor inusual flag (below the minimum).
+    // No text under the bar: no status and no Valor inusual.
     await expect(card.getByTestId('conteo-estado')).toHaveCount(0);
-    await expect(card.getByTestId('conteo-inusual')).toHaveText('Valor inusual');
+    await expect(card.getByTestId('conteo-inusual')).toHaveCount(0);
     await expect(card.getByTestId('stock-bar')).toHaveAttribute('data-level', 'en_rotura');
     await expect.poll(() => fillPct(card)).toBeGreaterThan(20);
     expect(await fillPct(card)).toBeLessThan(24);
@@ -62,7 +62,7 @@ test.describe('Conteo card v2', () => {
 
     await card.getByRole('button', { name: 'Sumar' }).click();
     await expect(input).toHaveValue('6');
-    await expect(card.getByTestId('conteo-inusual')).toBeVisible();
+    await expect(card.getByTestId('conteo-inusual')).toHaveCount(0);
 
     await input.fill('9');
     await expect(card.getByTestId('conteo-inusual')).toHaveCount(0);
