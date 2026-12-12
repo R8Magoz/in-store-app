@@ -99,9 +99,3 @@ export function formatExportRangeSummary(desde: string, hasta: string) {
   if (!desde || !hasta) return '';
   return `del ${formatExportDay(desde)} al ${formatExportDay(hasta)}`;
 }
-
-/** Weekday and day of the month, Europe/Madrid (e.g. "viernes 11"). */
-export function diaYNumero(iso: string, at = new Date(iso)) {
-  const day = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric' }).format(at);
-  return `${diaSemana(iso, at)} ${day}`;
-}
