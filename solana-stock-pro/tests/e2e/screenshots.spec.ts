@@ -111,6 +111,8 @@ async function shot(
     const file = `${screen}--${state}--${vp.id}.png`;
     const dest = path.join(outDir, file);
     if (opts.clip) {
+      // Centre the element first so the sticky header never covers its top edge.
+      await opts.clip.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await opts.clip.screenshot({ path: dest });
     } else {
       await page.screenshot({ path: dest, fullPage: opts.fullPage !== false });
@@ -1012,7 +1014,7 @@ test('design review screenshot set', async ({ page }) => {
     // A supplier with a long name and long Otras condiciones, with one product in rotura, to check
     // how Pedidos por proveedor wraps at 375px and 1280px.
     {
-      const { rows: unit } = await pool.query(`SELECT id FROM units ORDER BY name LIMIT 1`);
+      const { rows: unit } = await pool.query(`SELECT id FROM units ORDER BY (abrev = 'kg') DESC, name LIMIT 1`);
       const { rows: longSup } = await pool.query(
         `INSERT INTO suppliers (name, delivery_days, lead_days, cutoff_time, order_method, min_order_eur, min_order)
          VALUES ('Distribuciones Hortofrutícolas del Penedès i el Garraf', '{2,5}', 2, '11:00', 'email', 150,
