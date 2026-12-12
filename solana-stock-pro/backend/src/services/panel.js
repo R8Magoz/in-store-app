@@ -419,11 +419,13 @@ function roturaRanking(data) {
   for (const p of data.products) {
     if (!(p.min > 0)) continue;
     const r = roturaDays(dayEndSeries(data.seriesByProduct.get(p.id) || []), p.min, p.max, lastDay);
-    if (r.days > 0) rows.push({ productId: p.id, name: p.name, days: r.days, total: r.total, text: `${r.days} de ${r.total} días` });
+    if (r.days > 0) rows.push({ productId: p.id, name: p.name, days: r.days, total: r.total, text: `${r.days} de ${r.total} ${r.total === 1 ? 'día' : 'días'}` });
   }
   rows.sort((a, b) => b.days - a.days || b.days / b.total - a.days / a.total || a.name.localeCompare(b.name, 'es'));
   return rows.slice(0, 8);
 }
+
+const USO_SEMANA_MIN_DAYS = 5;
 
 /** Tendencias, chart B: average use per weekday, last 4 weeks, for the 5 most-used daily products. */
 function usoSemana(data) {
@@ -433,8 +435,9 @@ function usoSemana(data) {
   for (const p of data.products) {
     if (!isDaily(p)) continue;
     const avg = weekdayAverages(useIntervals(dayEndSeries(data.seriesByProduct.get(p.id) || [])), lastDay);
-    if (!(avg.total > 0) || avg.byWeekday.every((v) => v == null)) continue;
     const known = avg.byWeekday.filter((v) => v != null);
+    // At least 5 weekdays with data, so a row is mostly numbers, not "Sin dato".
+    if (!(avg.total > 0) || known.length < USO_SEMANA_MIN_DAYS) continue;
     const peak = Math.max(...known);
     rows.push({
       productId: p.id,

@@ -111,9 +111,12 @@ async function shot(
     const file = `${screen}--${state}--${vp.id}.png`;
     const dest = path.join(outDir, file);
     if (opts.clip) {
-      // Centre the element first so the sticky header never covers its top edge.
+      // Centre the element, and unstick the header while capturing, so the header never covers
+      // part of the element (also when it is taller than the screen).
       await opts.clip.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const unstick = await page.addStyleTag({ content: 'header { position: static !important; }' });
       await opts.clip.screenshot({ path: dest });
+      await unstick.evaluate((el) => el.remove());
     } else {
       await page.screenshot({ path: dest, fullPage: opts.fullPage !== false });
     }

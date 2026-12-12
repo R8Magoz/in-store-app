@@ -71,10 +71,10 @@ export function UsoSemanaChart({ rows }: { rows: PanelUsoSemanaRow[] }) {
                   {r.texts.map((t, i) => (
                     <div
                       key={WEEKDAYS[i]}
-                      className={`rounded-[var(--radius-control)] px-2 py-1 text-center ${i === r.peakIndex ? 'uso-pico font-semibold' : ''}`}
+                      className={`rounded-[var(--radius-control)] px-1 py-1 text-center ${i === r.peakIndex ? 'uso-pico font-semibold' : ''}`}
                     >
                       <span className="block text-xs text-text-muted">{WEEKDAYS[i]}</span>
-                      <span className="block tabular-nums text-text">{t}</span>
+                      <span className="block whitespace-nowrap tabular-nums text-text">{t}</span>
                     </div>
                   ))}
                 </div>
