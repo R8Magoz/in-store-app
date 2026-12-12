@@ -21,7 +21,11 @@ async function login(page: Page, email: string, password: string) {
 
 async function expectNoPrices(page: Page) {
   await page.waitForLoadState('networkidle');
-  const text = await page.locator('body').innerText();
+  // The supplier's minimum order in euros is an order condition, not a product price (migration
+  // 034): its label and its "Pedido mínimo: 150 €" / "mínimo 150 €" wording are allowed.
+  const text = (await page.locator('body').innerText())
+    .replace(/Pedido mínimo \(€\)/g, '')
+    .replace(/[Mm]ínimo:? [\d.,]+ €/g, '');
   expect(text).not.toContain('€');
   expect(text).not.toMatch(/\bprecio\b/i);
 }

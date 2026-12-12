@@ -1,3 +1,4 @@
+import { useMediaQuery, WIDE_QUERY } from '../../lib/useMediaQuery';
 import { ArrowDown, ArrowLeft, ArrowUp } from 'lucide-react';
 import {
   DndContext,
@@ -336,7 +337,31 @@ export default function ProductosPage() {
     return [...map.values()];
   }, [filtered]);
 
+  // Laptop and tablet in landscape: the edit panel is always open, on the first product of the
+  // list at first; picking another product switches it. Phones keep list, then edit view.
+  const wide = useMediaQuery(WIDE_QUERY);
+  const firstId = groups[0]?.products[0]?.id ?? null;
+  // Opened by this rule, not by a tap: going narrow (rotating a tablet) shows the list again.
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (!wide) {
+      if (formOpen && autoOpened.current) closeForm();
+      return;
+    }
+    if (!formOpen && !busy && firstId) {
+      autoOpened.current = true;
+      void openEdit(firstId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wide, formOpen, firstId]);
+
+  // A product opened by the auto-open can arrive after "Nuevo producto" or another click: only the
+  // latest request may fill the form.
+  const editToken = useRef(0);
+
   function openNew() {
+    autoOpened.current = false;
+    editToken.current += 1;
     setSelectedId(null);
     setDraft(emptyDraft(defaultMinStock));
     setLinks([]);
@@ -348,11 +373,13 @@ export default function ProductosPage() {
   }
 
   async function openEdit(id: string) {
+    const token = (editToken.current += 1);
     setErr('');
     setToast('');
     setBusy(true);
     try {
       const { product } = await catalogueApi.getProduct(id);
+      if (token !== editToken.current) return;
       // Only the preferred link counts as the product's supplier; none means "Sin proveedor".
       const preferred = product.suppliers?.find((s) => s.isPreferred);
       setLinks(product.suppliers || []);
@@ -631,10 +658,10 @@ export default function ProductosPage() {
 
   const formPanel = (
     <form
-      className="card space-y-3 h-full overflow-y-auto xl:sticky xl:top-4 xl:self-start"
+      className="card space-y-3 h-full overflow-y-auto lg:sticky lg:top-4 lg:self-start"
       onSubmit={(e) => void onSave(e)}
     >
-      <div className="flex items-center gap-2 xl:hidden">
+      <div className="flex items-center gap-2 lg:hidden">
         <button
           type="button"
           className="inline-flex items-center gap-1.5 min-h-[var(--target-min)] px-2 text-sm font-semibold text-link"
@@ -840,8 +867,8 @@ export default function ProductosPage() {
         />
       ) : null}
 
-      <div className={`grid grid-cols-1 gap-6 ${formOpen ? 'xl:grid-cols-2' : ''}`}>
-        <div className={`space-y-3 ${formOpen ? 'max-xl:hidden' : ''}`}>
+      <div className={`grid grid-cols-1 gap-6 ${formOpen ? 'lg:grid-cols-2' : ''}`}>
+        <div className={`space-y-3 ${formOpen ? 'max-lg:hidden' : ''}`}>
           <Field
             id="productos-buscar"
             type="search"
@@ -953,7 +980,10 @@ export default function ProductosPage() {
                               selected={selectedId === p.id}
                               checked={checkedIds.has(p.id)}
                               onToggleChecked={toggleChecked}
-                              onEdit={(id) => void openEdit(id)}
+                              onEdit={(id) => {
+                                autoOpened.current = false;
+                                void openEdit(id);
+                              }}
                               onMove={(id, dir) => void moveWithinFamily(id, dir)}
                             />
                           ))}
@@ -969,7 +999,10 @@ export default function ProductosPage() {
                             className={`flex-1 text-left min-h-[var(--target-min)] px-2 rounded-xl ${
                               selectedId === p.id ? 'bg-alpha-teja-7' : ''
                             }`}
-                            onClick={() => void openEdit(p.id)}
+                            onClick={() => {
+                              autoOpened.current = false;
+                              void openEdit(p.id);
+                            }}
                           >
                             <span className="block font-semibold text-text">{p.name}</span>
                             <span className="flex flex-wrap gap-x-3 text-sm text-text-muted">
@@ -993,7 +1026,7 @@ export default function ProductosPage() {
         </div>
 
         {formOpen ? (
-          <div className="fixed inset-0 z-50 min-h-dvh overflow-y-auto bg-harina p-4 pt-[max(1rem,env(safe-area-inset-top))] xl:static xl:z-auto xl:min-h-0 xl:overflow-visible xl:bg-transparent xl:p-0 xl:self-start">
+          <div className="fixed inset-0 z-50 min-h-dvh overflow-y-auto bg-harina p-4 pt-[max(1rem,env(safe-area-inset-top))] lg:static lg:z-auto lg:min-h-0 lg:overflow-visible lg:bg-transparent lg:p-0 lg:self-start">
             {formPanel}
           </div>
         ) : null}

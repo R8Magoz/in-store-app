@@ -1,4 +1,6 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { orderContactField } from '../../lib/orderContact';
+import { useMediaQuery, WIDE_QUERY } from '../../lib/useMediaQuery';
 import type { Supplier } from '../../api/client';
 import { eurInput, isEurInput } from '../../lib/euros';
 import { supplierDisplay } from '../../lib/supplierName';
@@ -113,6 +115,24 @@ export default function DirectorioPage() {
     void load();
   }, [load]);
 
+  // Laptop and tablet in landscape: the edit panel is always open, on the first supplier at first.
+  const wide = useMediaQuery(WIDE_QUERY);
+  const reopenId = useRef<string | null>(null);
+  // Opened by this rule, not by a tap: going narrow (rotating a tablet) shows the list again.
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (!wide) {
+      if (formOpen && autoOpened.current) closeForm();
+      return;
+    }
+    if (formOpen || !suppliers.length) return;
+    const again = suppliers.find((s) => s.id === reopenId.current);
+    reopenId.current = null;
+    openEdit(again || suppliers[0]);
+    autoOpened.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wide, formOpen, suppliers]);
+
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(''), 2500);
@@ -120,6 +140,7 @@ export default function DirectorioPage() {
   }, [toast]);
 
   function openNew() {
+    autoOpened.current = false;
     setIsNew(true);
     setSelectedId(null);
     setDraft(emptyDraft());
@@ -180,15 +201,18 @@ export default function DirectorioPage() {
     setBusy(true);
     setErr('');
     try {
+      let savedId: string;
       if (isNew || !selectedId) {
-        await catalogueApi.createSupplier(body);
+        savedId = (await catalogueApi.createSupplier(body)).supplier.id;
         setToast('Proveedor creado');
       } else {
-        await catalogueApi.patchSupplier(selectedId, body);
+        savedId = (await catalogueApi.patchSupplier(selectedId, body)).supplier.id;
         setToast('Proveedor guardado');
       }
-      closeForm();
+      // Wide screens keep the saved supplier open once the list reloads.
+      reopenId.current = savedId;
       await load();
+      closeForm();
     } catch (ex) {
       setErr(userFacingApiError(ex, 'No se pudo guardar'));
     } finally {
@@ -204,8 +228,9 @@ export default function DirectorioPage() {
       await catalogueApi.deleteSupplier(selectedId);
       setToast('Proveedor desactivado');
       setDeactivateOpen(false);
-      closeForm();
+      // Reload first, so the panel reopens (wide screens) on the fresh list.
       await load();
+      closeForm();
     } catch (ex) {
       setErr(userFacingApiError(ex, 'No se pudo desactivar'));
     } finally {
@@ -224,8 +249,9 @@ export default function DirectorioPage() {
       setToast(`Absorbido en “${keptName}” (${result.moved} movidos)`);
       setMergeOpen(false);
       setAbsorbId('');
-      closeForm();
+      // Reload first, so the panel reopens (wide screens) on the fresh list.
       await load();
+      closeForm();
     } catch (ex) {
       setErr(userFacingApiError(ex, 'No se pudo absorber el duplicado'));
     } finally {
@@ -236,6 +262,8 @@ export default function DirectorioPage() {
   const mergeCandidates = suppliers.filter((s) => s.id !== selectedId);
   const absorbTarget = mergeCandidates.find((s) => s.id === absorbId) || null;
 
+  const contactField = orderContactField(draft?.orderMethod);
+
   const formPanel =
     formOpen && draft ? (
       <form className="card space-y-3" onSubmit={(e) => void save(e)}>
@@ -243,7 +271,8 @@ export default function DirectorioPage() {
           <h2 className="text-lg font-semibold text-text">
             {isNew ? 'Nuevo proveedor' : 'Editar proveedor'}
           </h2>
-          <Button type="button" variant="ghost" onClick={closeForm}>
+          {/* From 1024px the panel is always open: no Cerrar. */}
+          <Button type="button" variant="ghost" onClick={closeForm} className="lg:hidden">
             Cerrar
           </Button>
         </div>
@@ -368,10 +397,13 @@ export default function DirectorioPage() {
             <option value="telefono">Teléfono</option>
             <option value="whatsapp">WhatsApp</option>
           </Field>
-          {draft.orderMethod ? (
+          {contactField ? (
+            // The same order_contact field; label and input type follow Cómo se pide.
             <Field
               id="prov-como-contacto"
-              label="Contacto para pedir (opcional)"
+              label={contactField.label}
+              type={contactField.type}
+              inputMode={contactField.inputMode}
               value={draft.orderContact}
               onChange={(e) => setDraft({ ...draft, orderContact: e.target.value })}
             />
@@ -497,7 +529,10 @@ export default function DirectorioPage() {
                       className={`w-full text-left px-3 py-3 min-h-[var(--target-min)] ${
                         selected ? 'bg-alpha-teja-7' : 'hover:bg-alpha-teja-7'
                       }`}
-                      onClick={() => openEdit(s)}
+                      onClick={() => {
+                        autoOpened.current = false;
+                        openEdit(s);
+                      }}
                     >
                       <span className="block font-semibold text-text">{supplierDisplay(s.name)}</span>
                       <span className="block text-sm text-text-muted mt-0.5">
