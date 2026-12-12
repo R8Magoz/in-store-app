@@ -874,6 +874,8 @@ export default function ConteoPage() {
       : !session && !twoCounts && !sentToday
         ? avisoPendiente({})
         : null;
+  const avisoCount = aviso?.match(/ (\d+ de \d+ guardados?\.)$/)?.[1] ?? null;
+  const avisoParts = { first: avisoCount && aviso ? aviso.slice(0, -avisoCount.length - 1) : aviso, count: avisoCount };
 
   return (
     <div className={`flex flex-col gap-4 ${session ? 'conteo-bar-pad' : 'pb-6'}`}>
@@ -890,7 +892,14 @@ export default function ConteoPage() {
           className="rounded-[var(--radius-card)] border border-aviso-border bg-aviso-bg px-4 py-2 text-body text-text"
           data-testid="conteo-aviso"
         >
-          {aviso}
+          {/* "3 de 12 guardados." stays on one line when the notice wraps on a phone. */}
+          {avisoParts.first}
+          {avisoParts.count ? (
+            <>
+              {' '}
+              <span className="whitespace-nowrap">{avisoParts.count}</span>
+            </>
+          ) : null}
         </p>
       ) : null}
 
