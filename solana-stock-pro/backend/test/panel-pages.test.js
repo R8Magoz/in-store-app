@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarWeekStart, orderCalendar } from '../src/services/panelRules.js';
+import { calendarWeekStart, orderCalendar, roturaDays, weekdayAverages, weekdayPeak } from '../src/services/panelRules.js';
 import { recepcionEstado, risesText, weekdayLong, weekdayShort } from '../src/services/panelText.js';
 
 // 2026-12-08 11:00 Madrid is a martes; 2026-12-07 is a lunes.
@@ -80,5 +80,43 @@ describe('Calendario de pedidos', () => {
     expect(weekdayShort('2026-12-16')).toBe('Mié');
     expect(weekdayShort('2026-12-19')).toBe('Sáb');
     expect(weekdayLong('2026-12-14')).toBe('Lunes');
+  });
+});
+
+describe('Tendencias charts', () => {
+  it('rotura: day-end counts below the minimum in the last 4 weeks', () => {
+    const dayEnd = [
+      { day: '2026-11-10', qty: 0 }, // outside the window
+      { day: '2026-11-20', qty: 3 },
+      { day: '2026-11-21', qty: 9 },
+      { day: '2026-12-10', qty: 8 }, // at the minimum: casi, not rotura
+      { day: '2026-12-11', qty: 1 },
+    ];
+    expect(roturaDays(dayEnd, 8, null, '2026-12-11')).toEqual({ days: 2, total: 4 });
+  });
+
+  it('uso por día de la semana: the average of one-day intervals per weekday', () => {
+    const intervals = [
+      { toDay: '2026-12-05', days: 1, use: 30, skipped: null }, // sábado
+      { toDay: '2026-11-28', days: 1, use: 34, skipped: null }, // sábado
+      { toDay: '2026-12-07', days: 2, use: 40, skipped: null }, // two days: total only
+      { toDay: '2026-12-08', days: 1, use: 16, skipped: null }, // martes
+      { toDay: '2026-12-09', days: 1, use: 99, skipped: 'hecho' }, // skipped
+      { toDay: '2026-10-01', days: 1, use: 50, skipped: null }, // outside the window
+    ];
+    const r = weekdayAverages(intervals, '2026-12-11');
+    expect(r.total).toBe(120);
+    expect(r.byWeekday).toEqual([null, 16, null, null, null, 32, null]);
+  });
+
+  it('highlights the busiest day only at 15 % above the weekly average and never on ties', () => {
+    // Average 20; Sábado 34 is 70 % above.
+    expect(weekdayPeak([18, 16, 17, 20, 26, 34, 9])).toEqual({ score: 0.7, peakIndex: 5 });
+    // Harina de fuerza: 3 on five days, no single busiest day.
+    expect(weekdayPeak([3, 3, 3, 2.3, 3, 3, 3]).peakIndex).toBeNull();
+    // A single busiest day under 15 % above the average.
+    expect(weekdayPeak([10, 10, 10, 10, 10, 10, 11]).peakIndex).toBeNull();
+    // "Sin dato" days are left out of the average.
+    expect(weekdayPeak([null, 1, 1, 1, 1, 6, null])).toEqual({ score: 2, peakIndex: 5 });
   });
 });

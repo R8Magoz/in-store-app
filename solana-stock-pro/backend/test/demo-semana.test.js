@@ -108,6 +108,11 @@ describe('demo data (scripts/demo-semana.mjs)', () => {
     const rows = panel.pedidos.pending.flatMap((s) => s.rows);
     expect(rows.some((r) => r.usePerDayText && r.stock >= r.min)).toBe(true);
     expect(panel.tendencias.length).toBeGreaterThan(0);
+    // Tendencias charts: at most 8 products in rotura, at most 5 in Uso por día de la semana, Lun to Dom each.
+    expect(panel.rotura.length).toBeLessThanOrEqual(8);
+    expect(panel.usoSemana.length).toBeGreaterThan(0);
+    expect(panel.usoSemana.length).toBeLessThanOrEqual(5);
+    expect(panel.usoSemana.every((r) => r.texts.length === 7)).toBe(true);
     expect(panel.recepcion.some((r) => r.kind === 'no_ha_llegado' && r.estado === 'No ha llegado' && r.productsText === 'Nada ha subido')).toBe(true);
     expect(panel.recepcion.some((r) => r.kind === 'recibido' && r.estado === 'Pedido marcado' && r.productsText.length > 0)).toBe(true);
     expect(panel.calendario.sinDias).toBeGreaterThanOrEqual(2);

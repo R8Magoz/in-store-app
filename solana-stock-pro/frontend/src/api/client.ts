@@ -644,6 +644,20 @@ export type PanelTrendRow = {
   shown: boolean;
 };
 
+/** Tendencias, "Productos más veces en rotura": days in rotura of the counted days, last 4 weeks. */
+export type PanelRoturaRow = { productId: string; name: string; days: number; total: number; text: string };
+
+/** Tendencias, "Uso por día de la semana": average use Lun to Dom (index 0 = lunes); null without data. */
+export type PanelUsoSemanaRow = {
+  productId: string;
+  name: string;
+  unit: string;
+  values: (number | null)[];
+  texts: string[];
+  /** The busiest weekday (tinted), or null. */
+  peakIndex: number | null;
+};
+
 export type PanelCalendarCell = { day: string; entrega: boolean; pedir: string | null };
 
 export type PanelCalendario = {
@@ -674,6 +688,8 @@ export type Panel = {
   };
   recepcion: PanelRecepcionRow[];
   tendencias: PanelTrendRow[];
+  rotura: PanelRoturaRow[];
+  usoSemana: PanelUsoSemanaRow[];
   calendario: PanelCalendario;
   registro: PanelRegistro;
 };

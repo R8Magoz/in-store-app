@@ -19,6 +19,9 @@ import {
   nextDelivery,
   orderCalendar,
   receptionRows,
+  roturaDays,
+  weekdayAverages,
+  weekdayPeak,
   stuckCountWarning,
   suggestQuantity,
   trendLabel,
@@ -409,6 +412,53 @@ function tendencias(data) {
   return out;
 }
 
+const ROTURA_MIN_COUNTED = 7;
+
+/** Tendencias, chart A: the 8 products with the most days in rotura in the last 4 weeks. */
+function roturaRanking(data) {
+  const lastDay = data.sessions[data.sessions.length - 1]?.day;
+  if (!lastDay) return [];
+  const rows = [];
+  for (const p of data.products) {
+    if (!(p.min > 0)) continue;
+    const r = roturaDays(dayEndSeries(data.seriesByProduct.get(p.id) || []), p.min, p.max, lastDay);
+    // At least 7 counted days in the 4 weeks, so one bad day never reads as the worst product.
+    if (r.total >= ROTURA_MIN_COUNTED && r.days > 0) rows.push({ productId: p.id, name: p.name, days: r.days, total: r.total, text: `${r.days} de ${r.total} ${r.total === 1 ? 'día' : 'días'}` });
+  }
+  rows.sort((a, b) => b.days - a.days || b.days / b.total - a.days / a.total || a.name.localeCompare(b.name, 'es'));
+  return rows.slice(0, 8);
+}
+
+const USO_SEMANA_MIN_DAYS = 5;
+
+/** Tendencias, chart B: average use per weekday, last 4 weeks, for the 5 daily products whose busiest day stands out most. */
+function usoSemana(data) {
+  const lastDay = data.sessions[data.sessions.length - 1]?.day;
+  if (!lastDay) return [];
+  const rows = [];
+  for (const p of data.products) {
+    if (!isDaily(p)) continue;
+    const avg = weekdayAverages(useIntervals(dayEndSeries(data.seriesByProduct.get(p.id) || [])), lastDay);
+    const known = avg.byWeekday.filter((v) => v != null);
+    // At least 5 weekdays with data, so a row is mostly numbers, not "Sin dato".
+    if (!(avg.total > 0) || known.length < USO_SEMANA_MIN_DAYS) continue;
+    const { score, peakIndex } = weekdayPeak(avg.byWeekday);
+    rows.push({
+      productId: p.id,
+      name: p.name,
+      unit: p.unit || '',
+      score,
+      values: avg.byWeekday,
+      texts: avg.byWeekday.map((v) => (v == null ? 'Sin dato' : fmtUse(v))),
+      peakIndex,
+    });
+  }
+  // Ranked by how much the weekday matters (busiest day against the weekly average), not by
+  // total use, which would mix kg and ud.
+  rows.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'es'));
+  return rows.slice(0, 5).map(({ score, ...r }) => r);
+}
+
 function calendario(data, today) {
   const withProducts = new Set(data.products.map((p) => p.supplierId).filter(Boolean));
   const weekStart = calendarWeekStart(today);
@@ -557,6 +607,8 @@ export async function buildPanel({ now = new Date() } = {}) {
     },
     recepcion: recepcion(data, today),
     tendencias: tendencias(data),
+    rotura: roturaRanking(data),
+    usoSemana: usoSemana(data),
     calendario: calendario(data, today),
     registro,
   };

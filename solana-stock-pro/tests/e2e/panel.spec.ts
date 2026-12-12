@@ -93,6 +93,9 @@ test.describe('Control de stock and Tendencias', () => {
       await expect(usoHeads).toHaveText(['Producto', 'Al día, últimos 7 días', 'Al día, media 4 semanas', 'Comparación', 'Cambio']);
     }
     await expect(page.getByRole('heading', { name: 'Recepción', level: 2 })).toBeVisible();
+    // The two charts follow Recepción.
+    const tendOrder = await page.locator('main h2').allInnerTexts();
+    expect(tendOrder).toEqual(['Recepción', 'Productos más veces en rotura', 'Uso por día de la semana']);
     await expect(page.getByRole('heading', { name: 'Calendario de pedidos' })).toHaveCount(0);
 
     for (const old of ['/admin/panel', '/panel']) {

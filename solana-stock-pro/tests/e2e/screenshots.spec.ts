@@ -111,9 +111,12 @@ async function shot(
     const file = `${screen}--${state}--${vp.id}.png`;
     const dest = path.join(outDir, file);
     if (opts.clip) {
-      // Centre the element first so the sticky header never covers its top edge.
+      // Centre the element, and unstick the header while capturing, so the header never covers
+      // part of the element (also when it is taller than the screen).
       await opts.clip.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const unstick = await page.addStyleTag({ content: 'header { position: static !important; }' });
       await opts.clip.screenshot({ path: dest });
+      await unstick.evaluate((el) => el.remove());
     } else {
       await page.screenshot({ path: dest, fullPage: opts.fullPage !== false });
     }
@@ -990,6 +993,14 @@ test('design review screenshot set', async ({ page }) => {
       [supplierIds],
     );
     let lastSessionId: string | null = null;
+    // A daily product with a clear Saturday peak (18 a day, 10 on other days), so Uso por día de
+    // la semana shows a highlighted day.
+    const { rows: udUnit } = await pool.query(`SELECT id FROM units ORDER BY (abrev = 'ud') DESC, name LIMIT 1`);
+    const { rows: peakProd } = await pool.query(
+      `INSERT INTO products (name, unit_base_id, min_stock, compulsory_days) VALUES ('Pan de payés', $1, 5, '{1,2,3,4,5,6,7}') RETURNING id`,
+      [udUnit[0].id],
+    );
+    let peakQty = 420;
     for (let d = 35; d >= 1; d -= 1) {
       const { rows: s } = await pool.query(
         `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, first_submitted_at, counted_by_name, revision)
@@ -999,6 +1010,15 @@ test('design review screenshot set', async ({ page }) => {
         [d, ['Ana', 'Jordi', 'Laia'][d % 3]],
       );
       lastSessionId = s[0].id;
+      if (d < 35) {
+        const dow = new Date(Date.now() - d * 86_400_000).getDay(); // 6 = sábado
+        peakQty -= dow === 6 ? 18 : 10;
+      }
+      await pool.query(`INSERT INTO count_lines (session_id, product_id, counted_qty, reviewed) VALUES ($1, $2, $3, TRUE)`, [
+        s[0].id,
+        peakProd[0].id,
+        peakQty,
+      ]);
       for (const [i, p] of prods.entries()) {
         const use = Math.max(1, Math.round(p.min / 4)) * (i % 3 === 0 && d <= 7 ? 1.3 : 1);
         // Days since the last restock: every 6 days, the last one 3 days ago.
@@ -1143,7 +1163,7 @@ test('design review screenshot set', async ({ page }) => {
     const recepcion = page.getByTestId('recepcion');
     await expect(recepcion).toBeVisible();
     await shot(page, '21-tendencias', 'completo', {
-      note: 'Tendencias: Uso (no section title; Últimos 7 días, Media 4 semanas, Comparación, Cambio), Recepción (Día, Productos que han subido, Proveedor, Estado)',
+      note: 'Tendencias: Uso, Recepción, Productos más veces en rotura, Uso por día de la semana',
     });
     await shot(page, '21-tendencias', 'arriba', { fullPage: false, note: 'Tendencias top: the title and the Uso table' });
     await recepcion.scrollIntoViewIfNeeded();
@@ -1154,6 +1174,17 @@ test('design review screenshot set', async ({ page }) => {
     for (const kind of ['recibido', 'no_ha_llegado', 'sin_pedido']) {
       if (!(await recepcion.locator(`[data-kind="${kind}"]`).count())) gaps.push(`21-tendencias recepcion: no ${kind} row`);
     }
+    const rotura = page.getByTestId('rotura-chart');
+    await shot(page, '21-tendencias', 'rotura', {
+      clip: rotura,
+      note: 'Productos más veces en rotura, últimas 4 semanas: bars on the rotura tint, "N de M días" next to each',
+    });
+    if (!(await rotura.getByTestId('rotura-row').count())) gaps.push('21-tendencias rotura: no product in rotura');
+    const usoSemana = page.getByTestId('uso-semana');
+    await shot(page, '21-tendencias', 'uso-semana', {
+      clip: usoSemana,
+      note: 'Uso por día de la semana: ranked by how much the busiest day stands out; tinted only at 15 % above the weekly average, never on ties',
+    });
   }
 
   // ── 22 Dos conteos ──────────────────────────────────────────────────────

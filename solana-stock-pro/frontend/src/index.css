@@ -844,6 +844,27 @@
     border-radius: 3px;
   }
 
+  /* Tendencias, Productos más veces en rotura: a 12px bar, the counted days on the rotura tint and
+     the days in rotura in the status colour. The number is always written next to it. */
+  .rotura-bar {
+    display: block;
+    width: 100%;
+    height: 12px;
+  }
+
+  .rotura-bar__track {
+    fill: var(--color-tint-rotura);
+  }
+
+  .rotura-bar__fill {
+    fill: var(--color-status-rotura);
+  }
+
+  /* Tendencias, Uso por día de la semana: the busiest day of each row. */
+  .uso-pico {
+    background: var(--color-azulejo-soft);
+  }
+
   /* Stored copy of an email in its dialog: tall enough to read, scrolls inside. */
   .email-snapshot {
     display: block;
