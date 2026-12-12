@@ -589,7 +589,7 @@ test('design review screenshot set', async ({ page }) => {
     );
     await pool.end();
   }
-  await page.reload();
+  await page.goto('/historial');
   await expect(page.getByText(/Todavía no hay conteos|no hay conteos/i)).toBeVisible({ timeout: 10_000 });
   await shot(page, '05-historial', 'empty', { note: 'Historial empty state' });
   await seedScreenshotData(resolveTestDatabaseUrl());
