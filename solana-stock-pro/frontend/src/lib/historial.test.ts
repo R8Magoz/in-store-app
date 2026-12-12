@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { CountLine } from '../api/client';
-import { corregido, estadoFila, filasResumen, momentoConteo, resumenConteo } from './historial';
+import { corregido, estadoFila, filasResumen, momentoConteo, plural } from './historial';
 
 const line = (p: Partial<CountLine> & { productId: string }): CountLine => ({ countedQty: 0, ...p });
 
 describe('Historial helpers', () => {
-  it('phone card line uses correct plurals', () => {
-    expect(resumenConteo(71, 3)).toBe('71 productos, 3 en rotura');
-    expect(resumenConteo(1, 0)).toBe('1 producto, 0 en rotura');
-    expect(resumenConteo(1200, 1)).toBe('1.200 productos, 1 en rotura');
+  it('phone card count uses correct plurals', () => {
+    expect(plural(71, 'producto', 'productos')).toBe('71 productos');
+    expect(plural(1, 'producto', 'productos')).toBe('1 producto');
+    expect(plural(1200, 'producto', 'productos')).toBe('1.200 productos');
   });
 
   it('an abandoned count belongs to the day it was started', () => {

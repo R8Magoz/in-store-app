@@ -227,9 +227,6 @@ export default function CountOverviewPage() {
                   <th scope="col">Producto</th>
                   <th scope="col">Cambio</th>
                   <th scope="col">Quién</th>
-                  <th scope="col" className="num">
-                    Hora
-                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -239,8 +236,10 @@ export default function CountOverviewPage() {
                     <td className="whitespace-nowrap tabular-nums text-text">
                       {`de ${fmtNum(c.oldQty)} a ${qtyText(c.newQty, c.unitAbrev || '')}`}
                     </td>
-                    <td className="text-text">{c.employeeName || 'Sin nombre'}</td>
-                    <td className="num text-text">{c.createdAt ? horaOperativa(c.createdAt) : 'Sin hora'}</td>
+                    <td className="text-text">
+                      {c.employeeName || 'Sin nombre'},{' '}
+                      <span className="whitespace-nowrap tabular-nums">{c.createdAt ? horaOperativa(c.createdAt) : 'Sin hora'}</span>
+                    </td>
                   </tr>
                 ))}
               </tbody>

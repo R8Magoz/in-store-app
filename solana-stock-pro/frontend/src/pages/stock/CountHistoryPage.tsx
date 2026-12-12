@@ -5,7 +5,8 @@ import { stockApi, userFacingApiError } from '../../api/client';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { fechaOperativa, horaOperativa } from '../../lib/fechaOperativa';
-import { corregido, momentoConteo, resumenConteo } from '../../lib/historial';
+import { fmtCount } from '../../lib/exportar';
+import { corregido, momentoConteo, plural } from '../../lib/historial';
 import { TURNO_LABEL } from '../../lib/turnos';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 
@@ -137,14 +138,20 @@ export default function CountHistoryPage() {
                       </span>
                     </td>
                     <td className="num text-text">{session.lineCount ?? 0}</td>
-                    <td
-                      className={`num font-semibold ${
-                        below > 0 ? 'panel-tint-cell panel-edge--en_rotura text-status-rotura' : 'text-text'
-                      }`}
-                      data-testid="historial-rotura"
-                    >
-                      {below}
-                    </td>
+                    {session.status === 'abandonado' ? (
+                      <td className="num text-text-muted" data-testid="historial-rotura">
+                        No se envió
+                      </td>
+                    ) : (
+                      <td
+                        className={`num font-semibold ${
+                          below > 0 ? 'panel-tint-cell panel-edge--en_rotura text-status-rotura' : 'text-text'
+                        }`}
+                        data-testid="historial-rotura"
+                      >
+                        {below}
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -177,8 +184,13 @@ export default function CountHistoryPage() {
                   {diaTabla(when)}, <span className="tabular-nums">{horaOperativa(when)}</span>
                   {session.turno ? <span data-testid="historial-turno">, {TURNO_LABEL[session.turno]}</span> : null}
                 </p>
-                <p className={`text-base ${below > 0 ? 'text-status-rotura font-semibold' : 'text-text-muted'}`}>
-                  {resumenConteo(session.lineCount ?? 0, below)}
+                <p className="text-base text-text">
+                  {plural(session.lineCount ?? 0, 'producto', 'productos')},{' '}
+                  {session.status === 'abandonado' ? (
+                    'no se envió'
+                  ) : (
+                    <span className={below > 0 ? 'font-semibold text-status-rotura' : undefined}>{`${fmtCount(below)} en rotura`}</span>
+                  )}
                 </p>
               </li>
             );
