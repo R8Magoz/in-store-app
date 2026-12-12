@@ -642,7 +642,7 @@ export type PanelCalendarCell = { day: string; entrega: boolean; pedir: string |
 export type PanelCalendario = {
   /** By weekday: short "Lun" … "Dom", long "Lunes" … "Domingo" (no dates). */
   days: { day: string; short: string; long: string }[];
-  /** Reglas: "WhatsApp, 1 día antes, mínimo 150 €", or "Sin reglas". */
+  /** Reglas: "WhatsApp, mínimo 150 €", or "Sin reglas". */
   rows: { supplierId: string; name: string; reglas: string; cells: PanelCalendarCell[] }[];
   sinDias: number;
 };

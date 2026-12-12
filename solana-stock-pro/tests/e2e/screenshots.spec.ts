@@ -1119,7 +1119,7 @@ test('design review screenshot set', async ({ page, context }) => {
     await calendario.scrollIntoViewIfNeeded();
     await shot(page, '21-tendencias', 'calendario', {
       clip: calendario,
-      note: 'Calendario de pedidos: Lun to Dom columns, Pedir HH:MM in azulejo-strong, Entrega in green, Reglas (under the name on phone), the sin días line',
+      note: 'Calendario de pedidos: Lun to Dom columns, Pedir HH:MM in azulejo-strong, Entrega in green, Reglas (ordering method and minimum in euros; on phone under the pedir lines only), the sin días line',
     });
   }
 

@@ -606,10 +606,12 @@ export function CalendarioSection({ calendario }: { calendario: PanelCalendario 
                             <span className="font-semibold text-azulejo-strong">pedir antes de las {it.pedir}</span>
                           ) : null}
                         </p>
-                        {/* Reglas under the supplier's name. */}
-                        <p className="text-sm text-text-muted" data-testid="calendario-reglas-movil">
-                          {it.reglas}
-                        </p>
+                        {/* Reglas only on the days to order, under the supplier's name. */}
+                        {it.pedir ? (
+                          <p className="text-sm text-text-muted" data-testid="calendario-reglas-movil">
+                            {it.reglas}
+                          </p>
+                        ) : null}
                       </li>
                     ))}
                   </ul>

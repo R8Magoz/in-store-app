@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { eurText, parseEuros } from '../src/services/euros.js';
-import { howToOrderLine, leadText, reglasLine } from '../src/services/panelText.js';
+import { howToOrderLine, reglasLine } from '../src/services/panelText.js';
 
 describe('Pedido mínimo (€)', () => {
   it('formats euros: whole without decimals, otherwise two with a comma', () => {
@@ -25,20 +25,19 @@ describe('Pedido mínimo (€)', () => {
 
 describe('Calendario de pedidos: Reglas', () => {
   it('all parts, joined by commas', () => {
-    expect(reglasLine({ orderMethod: 'whatsapp', leadDays: 1, minOrderEur: 150 })).toBe('WhatsApp, 1 día antes, mínimo 150 €');
+    expect(reglasLine({ orderMethod: 'whatsapp', leadDays: 1, minOrderEur: 150 })).toBe('WhatsApp, mínimo 150 €');
   });
 
   it('some parts', () => {
-    expect(reglasLine({ orderMethod: null, leadDays: 0, minOrderEur: 62.5 })).toBe('el mismo día, mínimo 62,50 €');
-    expect(reglasLine({ orderMethod: 'portal', leadDays: 2, minOrderEur: null })).toBe('Portal, 2 días antes');
+    expect(reglasLine({ orderMethod: null, leadDays: 0, minOrderEur: 150 })).toBe('Mínimo 150 €');
+    expect(reglasLine({ orderMethod: null, leadDays: 1, minOrderEur: 62.5 })).toBe('Mínimo 62,50 €');
+    expect(reglasLine({ orderMethod: 'portal', leadDays: 2, minOrderEur: null })).toBe('Portal');
   });
 
   it('none: Sin reglas', () => {
     expect(reglasLine({ orderMethod: null, leadDays: null, minOrderEur: null })).toBe('Sin reglas');
-  });
-
-  it('Antelación in words', () => {
-    expect([leadText(0), leadText(1), leadText(2)]).toEqual(['el mismo día', '1 día antes', '2 días antes']);
+    // Antelación alone is not a rule: the grid shows it.
+    expect(reglasLine({ orderMethod: null, leadDays: 1, minOrderEur: null })).toBe('Sin reglas');
   });
 });
 

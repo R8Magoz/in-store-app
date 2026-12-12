@@ -105,24 +105,19 @@ export function howToOrderLine(supplier) {
   return parts.length ? parts.join(' ') : null;
 }
 
-/** Antelación in words: "el mismo día", "1 día antes", "2 días antes". */
-export function leadText(days) {
-  const n = Number(days);
-  if (n === 0) return 'el mismo día';
-  return n === 1 ? '1 día antes' : `${n} días antes`;
-}
-
 /**
- * Calendario de pedidos, "Reglas": the parts that are set, joined by commas, e.g.
- * "WhatsApp, 1 día antes, mínimo 150 €"; "Sin reglas" with none.
+ * Calendario de pedidos, "Reglas": the ordering method and the minimum in euros, joined by a
+ * comma ("WhatsApp, mínimo 150 €", "Portal", "Mínimo 150 €"); "Sin reglas" with neither.
+ * Antelación is left out: the grid already shows it (Pedir on one day, Entrega on a later one).
  */
 export function reglasLine(supplier) {
   const parts = [];
   const how = howToOrderShort(supplier);
   if (how !== 'Sin dato') parts.push(how);
-  if (supplier?.leadDays != null && supplier.leadDays !== '') parts.push(leadText(supplier.leadDays));
   if (supplier?.minOrderEur != null) parts.push(`mínimo ${eurText(supplier.minOrderEur)}`);
-  return parts.length ? parts.join(', ') : 'Sin reglas';
+  if (!parts.length) return 'Sin reglas';
+  const line = parts.join(', ');
+  return line.charAt(0).toUpperCase() + line.slice(1);
 }
 
 /** Spanish plural of one word: caja, cajas; saco, sacos; bolsa, bolsas; pack, packs; lata, latas. */

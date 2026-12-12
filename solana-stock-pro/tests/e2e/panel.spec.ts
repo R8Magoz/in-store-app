@@ -139,7 +139,7 @@ test.describe('Control de stock and Tendencias', () => {
     await expect(heads).toHaveText(['Proveedor', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom', 'Reglas']);
     const row = cal.locator(`[data-testid="calendario-row"][data-supplier="${name}"]`);
     const reglas = row.getByTestId('calendario-reglas');
-    await expect(reglas).toHaveText('WhatsApp, 1 día antes, mínimo 150 €');
+    await expect(reglas).toHaveText('WhatsApp, mínimo 150 €');
     // Never wraps on laptop.
     const lines = await reglas.evaluate((el) => {
       const range = document.createRange();
@@ -153,8 +153,13 @@ test.describe('Control de stock and Tendencias', () => {
     const lista = cal.getByTestId('calendario-lista');
     await expect(lista).toBeVisible();
     await expect(lista.getByText('Lunes', { exact: true })).toBeVisible();
-    const item = lista.locator('li', { hasText: name }).first();
-    await expect(item.getByTestId('calendario-reglas-movil')).toHaveText('WhatsApp, 1 día antes, mínimo 150 €');
+    // Reglas sits under the "pedir antes de las" lines only, never under "entrega".
+    const pedir = lista.locator('li', { hasText: name }).filter({ hasText: 'pedir antes de las' }).first();
+    await expect(pedir.getByTestId('calendario-reglas-movil')).toHaveText('WhatsApp, mínimo 150 €');
+    for (const li of await lista.locator('li', { hasText: name }).all()) {
+      const text = await li.innerText();
+      await expect(li.getByTestId('calendario-reglas-movil')).toHaveCount(text.includes('pedir antes de las') ? 1 : 0);
+    }
   });
 
   test('Hecho collapses the supplier and its products are not suggested again; Deshacer restores it', async ({ page }) => {
