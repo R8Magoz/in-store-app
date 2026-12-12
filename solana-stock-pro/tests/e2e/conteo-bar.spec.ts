@@ -78,7 +78,7 @@ test.describe('Conteo bottom bar and optional products', () => {
     await expect(bar.getByText(/Faltan \d+ obligatorios|Falta 1 obligatorio/)).toBeVisible();
     await expect(bar.getByRole('button', { name: 'Guardar y seguir luego' })).toBeVisible();
     await expect(bar.getByRole('button', { name: 'Revisar y enviar' })).toHaveCount(0);
-    await expect(page.getByTestId('conteo-progreso')).toHaveText(/^\d+ de \d+ guardados$/);
+    await expect(page.getByTestId('conteo-aviso')).toHaveText(/^El conteo de hoy está pendiente\. \d+ de \d+ guardados?\.$/);
 
     // The optional product is under the Opcionales divider, open (no dropdowns), on a white card.
     const optionalCard = page.getByTestId('conteo-opcionales').locator(`article[data-name="${optionalName}"]`);

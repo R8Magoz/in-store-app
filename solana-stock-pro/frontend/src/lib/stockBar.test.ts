@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barGeometry, cardValorInusual } from './stockBar';
+import { barGeometry } from './stockBar';
 
 describe('Conteo card bar', () => {
   it('scales to the maximum: 5,5 of Mín. 8 and Máx. 25 fills 22 %', () => {
@@ -22,34 +22,5 @@ describe('Conteo card bar', () => {
     expect(barGeometry(-1, 8, 25)!.fillPct).toBe(0);
     expect(barGeometry(5, 0, null)).toBeNull();
     expect(barGeometry(5, 0, 10)!.minPct).toBeNull();
-  });
-});
-
-describe('Conteo card: Valor inusual', () => {
-  it('flags a value below the minimum', () => {
-    expect(cardValorInusual(6, 6, 8, 25)).toBe(true);
-    expect(cardValorInusual(8, 8, 8, 25)).toBe(false);
-  });
-
-  it('flags a value above the maximum', () => {
-    expect(cardValorInusual(26, 24, 8, 25)).toBe(true);
-    expect(cardValorInusual(25, 24, 8, 25)).toBe(false);
-  });
-
-  it('flags more than 3 times up from Antes', () => {
-    expect(cardValorInusual(31, 10, 0, null)).toBe(true);
-    expect(cardValorInusual(30, 10, 0, null)).toBe(false);
-  });
-
-  it('flags more than 3 times down from Antes', () => {
-    expect(cardValorInusual(3, 10, 0, null)).toBe(true);
-    expect(cardValorInusual(4, 10, 0, null)).toBe(false);
-  });
-
-  it('without Antes only the minimum and the maximum apply', () => {
-    expect(cardValorInusual(500, null, 8, null)).toBe(false);
-    expect(cardValorInusual(12, undefined, 8, 25)).toBe(false);
-    expect(cardValorInusual(2, null, 8, 25)).toBe(true);
-    expect(cardValorInusual(0, null, 0, null)).toBe(false);
   });
 });

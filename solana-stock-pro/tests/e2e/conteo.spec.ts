@@ -155,9 +155,9 @@ test.describe('WP3 Conteo', () => {
     for (let i = 0; i < 5; i++) await plus.click();
     await minus.click();
     await expect(card.locator('input[inputmode="decimal"]')).toHaveValue('4');
-    // Bar tick with its value; the only text under the bar is the Valor inusual flag (4 is below 6).
+    // Bar tick with its value; no text under the bar.
     await expect(card.getByTestId('stock-bar-min')).toHaveText('Mín. 6');
-    await expect(card.getByTestId('conteo-inusual')).toHaveText('Valor inusual');
+    await expect(card.getByTestId('conteo-inusual')).toHaveCount(0);
     await expect(card.getByTestId('conteo-estado')).toHaveCount(0);
 
     const saved = page.waitForResponse(
@@ -181,7 +181,7 @@ test.describe('WP3 Conteo', () => {
     if (count > 0) {
       await articles.nth(count - 1).scrollIntoViewIfNeeded();
     }
-    await expect(page.getByTestId('conteo-progreso')).toHaveText(/^\d+ de \d+ guardados$/);
+    await expect(page.getByTestId('conteo-aviso')).toHaveText(/^El conteo de hoy está pendiente\. \d+ de \d+ guardados?\.$/);
     await expect(page.getByText(/Faltan \d+ obligatorios|Falta 1 obligatorio|Obligatorios completos/)).toBeVisible();
     // "Siguiente pendiente" is gone: every compulsory product has to be registered anyway.
     await expect(page.getByRole('button', { name: 'Siguiente pendiente' })).toHaveCount(0);

@@ -188,10 +188,11 @@ test.describe('Reglas de texto y cabecera', () => {
       const card = page.locator('article[data-name]').first();
       const logo = await box(page.getByTestId('store-logo').locator('img'));
       await expect(page.getByTestId('store-gear')).toHaveCount(0);
-      const titleBox = await box(h1);
+      // No visible title on Conteo: the first line is the pending notice, which starts where the logo does.
+      const titleBox = await box(page.getByTestId('conteo-aviso'));
       const cardBox = await box(card);
 
-      expect(Math.abs(logo.x - titleBox.x), `logo.left vs title.left at ${size.width}px`).toBeLessThanOrEqual(1);
+      expect(Math.abs(logo.x - titleBox.x), `logo.left vs notice.left at ${size.width}px`).toBeLessThanOrEqual(1);
       // The tabs stay inside the content width.
       const tabs = await box(page.getByRole('navigation', { name: 'Principal' }));
       expect(tabs.x + tabs.width, `tabs.right vs card.right at ${size.width}px`).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1);
@@ -205,8 +206,9 @@ test.describe('Reglas de texto y cabecera', () => {
       expect(Math.abs(clockBox.x + clockBox.width - (cardBox.x + cardBox.width)), `clock.right vs card.right at ${size.width}px`).toBeLessThanOrEqual(1);
       expect(Math.abs(clockBox.y + clockBox.height / 2 - (tabs.y + tabs.height / 2)), `clock and tabs on one row at ${size.width}px`).toBeLessThanOrEqual(4);
       expect(tabs.x + tabs.width, `tabs on screen at ${size.width}px`).toBeLessThanOrEqual(size.width);
-      // Every tab label stays on one line (the tab itself is a 44px target).
+      // Every tab label stays on one line at 15px semibold (the tab itself is a 44px target).
       for (const tab of await page.getByRole('navigation', { name: 'Principal' }).getByRole('link').all()) {
+        expect(await tab.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight])).toEqual(['15px', '600']);
         const lines = await tab.evaluate((el) => {
           const range = document.createRange();
           range.selectNodeContents(el);
@@ -222,7 +224,10 @@ test.describe('Reglas de texto y cabecera', () => {
           .join('')
           .trim(),
       );
-      if (size.width < 640) {
+      if (size.width < 420) {
+        // Narrow phone: the tabs keep 15px and the date shortens to "11 dic".
+        expect(shown, 'shortest date on a narrow phone').toMatch(/^\d{1,2} [a-z]{3}$/);
+      } else if (size.width < 640) {
         expect(shown, 'short date on phone').toMatch(/^(Lun|Mar|Mié|Jue|Vie|Sáb|Dom) \d{1,2} [a-z]{3}$/);
       } else {
         expect(shown, 'long date on laptop').toMatch(/^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo) \d{1,2} [a-z]{3}, \d{2}:\d{2}$/);
@@ -238,9 +243,7 @@ test.describe('Reglas de texto y cabecera', () => {
       await page.goto('/');
       await expect(h1).toBeVisible({ timeout: 20_000 });
       if (size.width === 375) {
-        const counter = page.getByTestId('conteo-progreso');
-        await expect(counter).toHaveText(/^\d+ de \d+ guardados$/);
-        await expectOneLine(counter, 'Obligatorios hoy counter');
+        await expect(page.getByTestId('conteo-aviso')).toHaveText(/^El conteo de hoy está pendiente\. \d+ de \d+ guardados?\.$/);
       }
     }
   });

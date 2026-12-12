@@ -108,9 +108,9 @@ test.describe('Tarjeta de Conteo: Antes y Ahora', () => {
       await expect(a.getByTestId('stock-bar-min')).toHaveText('Mín. 10');
       // The field starts at Antes ("Ahora" stays for screen readers only).
       await expect(a.getByRole('textbox', { name: 'Ahora' })).toHaveValue('8');
-      // No status text: only the Valor inusual flag (8 is below 10).
+      // No text under the bar: no status and no Valor inusual.
       await expect(a.getByTestId('conteo-estado')).toHaveCount(0);
-      await expect(a.getByTestId('conteo-inusual')).toHaveText('Valor inusual');
+      await expect(a.getByTestId('conteo-inusual')).toHaveCount(0);
       await expect(a).not.toContainText(/\b(hoy|ayer)\b/i);
       await expect(a).not.toContainText('·');
       await expectNoPills(a);

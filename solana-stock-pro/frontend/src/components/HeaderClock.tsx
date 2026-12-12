@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { headerDate, msToNextMinute } from '../lib/headerDate';
 
 /**
- * Today's day and time in Madrid, next to the logo, updated every minute. Below 640px only the
- * short day ("Vie 11 dic") so the logo, the date and the three tabs stay on one row; below 360px
- * it is left out rather than wrap or push the tabs.
+ * Today's day and time in Madrid at the right of the header, updated every minute. The 15px tabs
+ * never shrink for it: below 640px only the short day ("Vie 11 dic"), below 420px only "11 dic",
+ * and below 360px it is left out.
  */
 export function HeaderClock() {
   const [now, setNow] = useState(() => new Date());
@@ -23,8 +23,11 @@ export function HeaderClock() {
   return (
     <p className="header-clock shrink-0 whitespace-nowrap text-right text-secondary text-text-muted" data-testid="header-clock">
       <span className="hidden sm:inline">{d.long}</span>
-      <span className="sm:hidden" aria-hidden="true">
+      <span className="hidden min-[420px]:inline sm:hidden" aria-hidden="true">
         {d.short}
+      </span>
+      <span className="min-[420px]:hidden" aria-hidden="true">
+        {d.tiny}
       </span>
       <span className="sr-only sm:hidden">{d.long}</span>
     </p>
