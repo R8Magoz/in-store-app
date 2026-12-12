@@ -11,11 +11,13 @@ describe('Historial helpers', () => {
     expect(plural(1200, 'producto', 'productos')).toBe('1.200 productos');
   });
 
-  it('an abandoned count belongs to the day it was started', () => {
+  it('first send time; an abandoned count belongs to the time it was started', () => {
     const base = { startedAt: 'A', submittedAt: 'B', closedAt: 'C' };
     expect(momentoConteo({ ...base, status: 'abandonado' })).toBe('A');
     expect(momentoConteo({ ...base, status: 'cerrado' })).toBe('B');
     expect(momentoConteo({ startedAt: 'A', submittedAt: null, closedAt: 'C', status: 'cerrado' })).toBe('C');
+    // A corrected count keeps the time it was first sent.
+    expect(momentoConteo({ ...base, firstSubmittedAt: 'F', status: 'cerrado' })).toBe('F');
   });
 
   it('corrected after a reopen or with corrections', () => {
@@ -24,7 +26,7 @@ describe('Historial helpers', () => {
     expect(corregido({ revision: 1, correctionCount: 1 })).toBe(true);
   });
 
-  it('status per row, "Sin mínimo" with neither a minimum nor a maximum', () => {
+  it('status per row, none with neither a minimum nor a maximum', () => {
     expect(estadoFila({ countedQty: 2, minStock: 6 })).toBe('en_rotura');
     expect(estadoFila({ countedQty: 7, minStock: 6 })).toBe('casi_minimo');
     expect(estadoFila({ countedQty: 30, minStock: 6, maxStock: 25 })).toBe('encima_maximo');

@@ -11,17 +11,22 @@ export function plural(n: number, one: string, many: string) {
   return `${fmtCount(n)} ${n === 1 ? one : many}`;
 }
 
-/** When a count happened: an abandoned count belongs to the day it was started. */
-export function momentoConteo(session: Pick<CountSession, 'status' | 'startedAt' | 'submittedAt' | 'closedAt'>) {
+/**
+ * When a count happened: the time it was first sent (a correction never moves it). An abandoned
+ * count was never sent and belongs to the time it was started.
+ */
+export function momentoConteo(
+  session: Pick<CountSession, 'status' | 'startedAt' | 'submittedAt' | 'closedAt' | 'firstSubmittedAt'>,
+) {
   if (session.status === 'abandonado') return session.startedAt;
-  return session.submittedAt || session.closedAt || session.startedAt;
+  return session.firstSubmittedAt || session.submittedAt || session.closedAt || session.startedAt;
 }
 
 export function corregido(session: Pick<CountSession, 'revision' | 'correctionCount'>) {
   return (session.revision ?? 0) > 1 || (session.correctionCount ?? 0) > 0;
 }
 
-/** A product's status in the overview; "sin_limites" when it has neither a minimum nor a maximum. */
+/** A product's status in the overview; "sin_limites" (an empty cell) with neither a minimum nor a maximum. */
 export type EstadoFila = StockLevel | 'sin_limites';
 
 export const ESTADO_FILA_LABEL: Record<EstadoFila, string> = {
@@ -29,7 +34,7 @@ export const ESTADO_FILA_LABEL: Record<EstadoFila, string> = {
   casi_minimo: 'Casi en el mínimo',
   encima_maximo: 'Por encima del máximo',
   ok: 'Correcto',
-  sin_limites: 'Sin mínimo',
+  sin_limites: '',
 };
 
 export function estadoFila(line: Pick<CountLine, 'countedQty' | 'minStock' | 'maxStock'>): EstadoFila {

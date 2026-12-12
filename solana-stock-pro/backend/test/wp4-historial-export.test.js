@@ -167,6 +167,55 @@ describe('WP4 historial + export', () => {
   });
 });
 
+describe('Historial and Excel order by the first send', () => {
+  it('lists counts newest first by the time first sent, also after a correction, and the Excel log matches', async () => {
+    const admin = await login('wp4-order-admin@example.com', 'admin');
+    const insert = async (name, firstSent, lastSent, revision) => {
+      const { rows } = await pool.query(
+        `INSERT INTO count_sessions (status, started_at, closed_at, submitted_at, first_submitted_at, revision, counted_by_name)
+         VALUES ('cerrado', $2::timestamptz - interval '20 minutes', $3, $3, $2, $4, $1) RETURNING id`,
+        [name, firstSent, lastSent, revision],
+      );
+      return rows[0].id;
+    };
+    // 3 Nov 2026 in Madrid (CET, UTC+1): sent at 10:00, 11:00 (corrected at 14:00) and 12:00.
+    const a = await insert('Orden A', '2026-11-03T09:00:00Z', '2026-11-03T09:00:00Z', 1);
+    const b = await insert('Orden B', '2026-11-03T10:00:00Z', '2026-11-03T13:00:00Z', 2);
+    const c = await insert('Orden C', '2026-11-03T11:00:00Z', '2026-11-03T11:00:00Z', 1);
+
+    const list = await admin.get('/api/stock/counts/sessions?status=cerrado,abandonado');
+    expect(list.status).toBe(200);
+    const ours = list.body.sessions.filter((s) => [a, b, c].includes(s.id));
+    expect(ours.map((s) => s.id)).toEqual([c, b, a]);
+    expect(new Date(ours[1].firstSubmittedAt).toISOString()).toBe('2026-11-03T10:00:00.000Z');
+
+    const detail = await admin.get(`/api/stock/counts/sessions/${b}`);
+    expect(new Date(detail.body.session.firstSubmittedAt).toISOString()).toBe('2026-11-03T10:00:00.000Z');
+
+    const exported = await admin
+      .post('/api/exports/counts.xlsx')
+      .buffer(true)
+      .parse((res, callback) => {
+        const chunks = [];
+        res.setEncoding('binary');
+        res.on('data', (chunk) => chunks.push(Buffer.from(chunk, 'binary')));
+        res.on('end', () => callback(null, Buffer.concat(chunks)));
+      })
+      .send({ desde: '2026-11-03', hasta: '2026-11-03' });
+    expect(exported.status).toBe(200);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(exported.body);
+    const conteos = workbook.getWorksheet('Conteos');
+    const rows = [2, 3, 4].map((r) => [conteos.getRow(r).getCell(3).value, conteos.getRow(r).getCell(5).value]);
+    expect(rows).toEqual([
+      ['12:00', 'Orden C'],
+      ['11:00', 'Orden B'],
+      ['10:00', 'Orden A'],
+    ]);
+    expect(conteos.getRow(3).getCell(8).value).toBe('Sí');
+  });
+});
+
 describe('Excel export access and empty periods', () => {
   it('only admins can download or preview; the Tienda account gets 403', async () => {
     const shop = await login('export-shop@example.com', 'user');

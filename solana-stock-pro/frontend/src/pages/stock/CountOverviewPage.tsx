@@ -30,9 +30,8 @@ function qtyText(n: number, unit = '') {
 }
 
 function EstadoCell({ row }: { row: FilaResumen }) {
-  if (row.estado === 'sin_limites') {
-    return <td className="text-text-muted">{ESTADO_FILA_LABEL.sin_limites}</td>;
-  }
+  // No minimum and no maximum: no status, the cell stays empty.
+  if (row.estado === 'sin_limites') return <td data-testid="resumen-estado" />;
   const tinted = row.estado !== 'ok';
   return (
     <td
