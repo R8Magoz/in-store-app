@@ -536,72 +536,47 @@ test('design review screenshot set', async ({ page }) => {
   // ── 05 Historial ────────────────────────────────────────────────────────
   await page.goto('/historial');
   await expect(page.getByRole('heading', { name: 'Historial' })).toBeVisible();
-  await shot(page, '05-historial', 'list', { note: 'Historial collapsed list (includes an Abandonado count)' });
-  const abandonedCard = page
-    .locator('li[data-session-id]')
-    .filter({ has: page.getByText('Abandonado', { exact: true }) })
-    .first();
-  if (await abandonedCard.count()) {
-    await abandonedCard.getByRole('button').first().click();
-    await expect(abandonedCard.getByText('No se envió', { exact: false })).toBeVisible({ timeout: 10_000 });
-    await shot(page, '05-historial', 'detail-abandonado', { note: 'Historial: Abandonado badge and detail' });
-    await abandonedCard.getByRole('button').first().click();
+  await shot(page, '05-historial', 'list', {
+    note: 'Historial: grid table on laptop (Día, Hora, Contado por, Productos, En rotura), one card per count on phone',
+  });
+  const historialItem = (filter: { hasText?: string } = {}) =>
+    page.locator('[data-session-id]').filter(filter).first();
+  const backToList = async () => {
+    await page.getByRole('link', { name: 'Volver a la lista' }).click();
+    await expect(page.getByRole('heading', { name: 'Historial' })).toBeVisible({ timeout: 10_000 });
+  };
+  const abandonedItem = historialItem({ hasText: 'Abandonado' });
+  if (await abandonedItem.count()) {
+    await abandonedItem.click();
+    await expect(page.getByText('No se envió', { exact: false })).toBeVisible({ timeout: 10_000 });
+    await shot(page, '05-historial', 'detail-abandonado', { note: 'Historial overview of an abandoned count: only the saved products' });
+    await backToList();
   } else {
     gaps.push('05-historial detail-abandonado: no Abandonado session in list');
   }
-  const correctedCard = page
-    .locator('li[data-session-id]')
-    .filter({ has: page.getByText('Corregido') })
-    .first();
-  const detailCard = (await correctedCard.count())
-    ? correctedCard
-    : page.locator('li[data-session-id]').first();
-  if (await detailCard.count()) {
-    await detailCard.getByRole('button').first().click();
-    await expect(detailCard.getByRole('heading', { name: 'Correcciones' })).toBeVisible({
-      timeout: 10_000,
+  const correctedItem = historialItem({ hasText: 'Corregido' });
+  const detailItem = (await correctedItem.count()) ? correctedItem : historialItem();
+  if (await detailItem.count()) {
+    await detailItem.click();
+    await expect(page.getByTestId('resumen-tabla')).toBeVisible({ timeout: 10_000 });
+    await shot(page, '05-historial', 'detail', {
+      note: 'Historial overview (shop view): Producto, Valor, Estado as a tinted cell, compulsory first; no Corregir or Excel',
     });
-    await shot(page, '05-historial', 'detail-corrections', {
-      note: 'Historial expanded detail with Correcciones',
-    });
-    const cambios = detailCard.locator('[aria-label="Cambios desde el conteo anterior"]');
-    if (await cambios.isVisible().catch(() => false)) {
-      await shot(page, '16-cabecera-textos', 'historial-cambios', {
-        clip: cambios,
-        note: 'Historial "Cambios desde el conteo anterior": phone line reads "de X a Y kg", wide layout in columns',
-      });
-    } else {
-      gaps.push('16-cabecera-textos historial-cambios: Cambios section not shown');
-    }
+    await backToList();
   } else {
     gaps.push('05-historial detail: no sessions in list');
   }
 
-  // Reopened count closed back as sent: "Correcciones no enviadas" (shop view, then admin view).
+  // Admin view of a reopened count sent again: Corregir, Descargar Excel and Correcciones no enviadas.
   if (reopenedId) {
-    const reopenedCard = page.locator(`li[data-session-id="${reopenedId}"]`);
-    await reopenedCard.getByRole('button').first().click();
-    await expect(reopenedCard.getByRole('heading', { name: 'Correcciones no enviadas' })).toBeVisible({
-      timeout: 10_000,
-    });
-    await reopenedCard.getByRole('heading', { name: 'Correcciones no enviadas' }).scrollIntoViewIfNeeded();
-    await shot(page, '05-historial', 'correcciones-no-enviadas', {
-      note: 'Historial: Correcciones no enviadas (shop view, no apply button)',
-      fullPage: false,
-    });
     await logoutViaUi(page);
     await login(page, adminEmail, adminPassword);
-    await page.goto('/historial');
-    await expect(page.getByRole('heading', { name: 'Historial' })).toBeVisible({ timeout: 15_000 });
-    const adminCard = page.locator(`li[data-session-id="${reopenedId}"]`);
-    await adminCard.getByRole('button').first().click();
-    await expect(adminCard.getByRole('button', { name: 'Aplicar corrección' }).first()).toBeVisible({
+    await page.goto(`/historial/${reopenedId}`);
+    await expect(page.getByRole('button', { name: 'Aplicar corrección' }).first()).toBeVisible({
       timeout: 10_000,
     });
-    await adminCard.getByRole('heading', { name: 'Correcciones no enviadas' }).scrollIntoViewIfNeeded();
-    await shot(page, '05-historial', 'correcciones-no-enviadas-admin', {
-      note: 'Historial: Correcciones no enviadas with Aplicar corrección (admin)',
-      fullPage: false,
+    await shot(page, '05-historial', 'detail-admin', {
+      note: 'Historial overview (admin): Corregir, Descargar Excel, Correcciones no enviadas with Aplicar corrección',
     });
   }
 
@@ -614,7 +589,7 @@ test('design review screenshot set', async ({ page }) => {
     );
     await pool.end();
   }
-  await page.reload();
+  await page.goto('/historial');
   await expect(page.getByText(/Todavía no hay conteos|no hay conteos/i)).toBeVisible({ timeout: 10_000 });
   await shot(page, '05-historial', 'empty', { note: 'Historial empty state' });
   await seedScreenshotData(resolveTestDatabaseUrl());

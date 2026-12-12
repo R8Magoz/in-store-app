@@ -51,16 +51,8 @@ function plural(n: number, one: string, many: string) {
 export function fileLines(p: ExportPreview): { sheet: string; text: string; strong?: string; after?: string }[] {
   const unit = p.mode === 'day' ? 'día' : p.mode === 'week' ? 'semana' : 'mes';
   return [
-    {
-      sheet: 'Resumen',
-      text: `periodo, número de conteos y las incidencias del periodo (${plural(p.incidencias, 'incidencia', 'incidencias')}).`,
-    },
-    {
-      sheet: 'Conteos',
-      text: `una fila por producto y conteo, ${plural(p.counts, 'conteo', 'conteos')} y ${plural(p.rows, 'fila', 'filas')}.`,
-    },
-    { sheet: 'Por producto', text: 'un producto por fila y una columna por ', strong: unit, after: '.' },
-    { sheet: 'Incidencias', text: 'en rotura, casi en el mínimo, por encima del máximo y valor inusual.' },
+    { sheet: 'Conteos', text: `una fila por conteo enviado, ${plural(p.counts, 'conteo', 'conteos')}.` },
+    { sheet: 'Por producto', text: 'el proveedor, un producto por fila y una columna por ', strong: unit, after: '.' },
   ];
 }
 

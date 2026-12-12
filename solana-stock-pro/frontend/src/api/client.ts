@@ -790,6 +790,8 @@ export type CountSession = {
   correctionCount?: number;
   submittedAt?: string | null;
   emailDueAt?: string | null;
+  /** When the count was first sent; a correction moves submittedAt, never this. */
+  firstSubmittedAt?: string | null;
   revision?: number;
   countedByName?: string | null;
   countedByEmployeeId?: string | null;
@@ -1026,10 +1028,8 @@ export type ExportPreview = {
   days: number;
   counts: number;
   sentDays: number;
-  rows: number;
   products: number;
   columns: number;
-  incidencias: number;
 };
 
 export type OrderLevel = 'critico' | 'bajo' | 'ok';

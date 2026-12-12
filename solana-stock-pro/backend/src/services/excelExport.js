@@ -1,7 +1,10 @@
 /**
  * Excel export for any period (Ajustes, Exportar a Excel) and per count (Historial).
  *
- * Four sheets, always the same: Resumen, Conteos, Por producto, Incidencias.
+ * Two sheets, always the same (round 3):
+ * - Conteos: a log of counts, one row per sent count (Fecha, Día, Hora, Turno, Contado por,
+ *   Productos contados, En rotura, Corregido). No product detail.
+ * - Por producto: Proveedor, Producto, Unidad, Mínimo and the period columns.
  * "Por producto" adapts to the period: up to 31 days one column per day (stock counted);
  * up to 6 months one column per ISO week (that week's use, from the Panel's use rule);
  * beyond, one column per month (that month's use). Weekly-counted products have no use
@@ -12,13 +15,7 @@
  */
 import ExcelJS from 'exceljs';
 import { pool } from '../db.js';
-import {
-  STOCK_STATUS_COLOURS,
-  STOCK_STATUS_LABELS,
-  VALOR_INUSUAL_COLOUR,
-  isValorInusual,
-  stockStatus,
-} from './stockLevel.js';
+import { stockStatus } from './stockLevel.js';
 import { addDays, dayDiff, dayEndSeries, useIntervals } from './panelRules.js';
 import { TURNO_LABEL } from './turnos.js';
 import { isoWeekdayOfDayKey, madridDayKey } from './dailyEmailSchedule.js';
@@ -31,24 +28,7 @@ const WEEKDAYS_SHORT = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
 
-export const SHEET_NAMES = ['Resumen', 'Conteos', 'Por producto', 'Incidencias'];
-
-/** The status words, from the one shared rule (services/stockLevel.js). */
-export const STATUS_TEXT = {
-  ok: STOCK_STATUS_LABELS.ok,
-  casi_minimo: STOCK_STATUS_LABELS.casi_minimo,
-  en_rotura: STOCK_STATUS_LABELS.en_rotura,
-  encima_maximo: STOCK_STATUS_LABELS.encima_maximo,
-  inusual: 'Valor inusual',
-};
-
-const STATUS_COLOUR = {
-  ok: STOCK_STATUS_COLOURS.ok,
-  casi_minimo: STOCK_STATUS_COLOURS.casi_minimo,
-  en_rotura: STOCK_STATUS_COLOURS.en_rotura,
-  encima_maximo: STOCK_STATUS_COLOURS.encima_maximo,
-  inusual: VALOR_INUSUAL_COLOUR,
-};
+export const SHEET_NAMES = ['Conteos', 'Por producto'];
 
 const HEADER_FILL = 'FFE8E9F3';
 const DATE_FMT = 'dd/mm/yyyy';
@@ -180,84 +160,40 @@ export function periodColumns(desde, hasta, mode = exportMode(desde, hasta)) {
 
 /* ------------------------------------------------------------------ rows */
 
-function fmtNum(n) {
-  return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(Number(n) || 0);
-}
-
-function withUnit(n, unit) {
-  return unit ? `${fmtNum(n)} ${unit}` : fmtNum(n);
-}
-
-/** Estado of one counted value: the stock status, or "Valor inusual" when the status is otherwise fine. */
-export function rowStatus(qty, previous, min, max) {
-  const s = stockStatus(qty, min, max);
-  if (s === 'en_rotura' || s === 'encima_maximo') return s;
-  if (isValorInusual(qty, previous)) return 'inusual';
-  return s;
-}
-
-/** Detalle for Incidencias. */
-export function incidenciaDetail(kind, row) {
-  const contado = `Contado ${withUnit(row.qty, row.unit)}`;
-  if (kind === 'en_rotura') {
-    return `${contado}, mínimo ${withUnit(row.min, row.unit)}${Number(row.qty) <= 0 ? ', sin stock' : ''}`;
-  }
-  if (kind === 'casi_minimo') return `${contado}, mínimo ${withUnit(row.min, row.unit)}`;
-  if (kind === 'encima_maximo') return `${contado}, máximo ${withUnit(row.max, row.unit)}`;
-  return `De ${fmtNum(row.previous)} a ${withUnit(row.qty, row.unit)} entre dos conteos seguidos`;
-}
-
 /**
- * Conteos rows and Incidencias events for the sessions inside the period.
+ * Conteos: one row per sent count inside the period, newest first. Productos contados = the
+ * products saved in that count; En rotura = those of them below the minimum; Corregido = the
+ * count was corrected after it was sent.
  * @param {ExportData} data
  */
-export function buildRows(data) {
+export function buildCountLog(data) {
   const products = new Map(data.products.map((p) => [p.id, p]));
-  const sessions = new Map(data.sessions.map((s) => [s.id, s]));
-  const conteos = [];
+  const perSession = new Map();
   for (const [productId, series] of data.series) {
     const p = products.get(productId);
     if (!p) continue;
-    for (let i = 0; i < series.length; i += 1) {
-      const point = series[i];
+    for (const point of series) {
       if (point.day < data.desde || point.day > data.hasta) continue;
-      const s = sessions.get(point.sessionId);
-      const previous = i > 0 ? series[i - 1].qty : null;
-      conteos.push({
-        day: point.day,
-        time: s.time,
-        turno: s.turno || null,
-        sortKey: s.sentAt,
-        countedBy: s.by,
-        family: p.family || '',
-        product: p.name,
-        unit: p.unit || '',
-        previous,
-        qty: point.qty,
-        diff: previous == null ? null : point.qty - previous,
-        min: p.min,
-        max: p.max,
-        status: rowStatus(point.qty, previous, p.min, p.max),
-        stockStatus: stockStatus(point.qty, p.min, p.max),
-        inusual: isValorInusual(point.qty, previous),
-        supplier: p.supplierName || 'Sin proveedor',
-        correctedBy: data.corrections.get(`${point.sessionId}|${productId}`) || '',
-      });
+      if (!perSession.has(point.sessionId)) perSession.set(point.sessionId, { counted: 0, enRotura: 0 });
+      const t = perSession.get(point.sessionId);
+      t.counted += 1;
+      if (stockStatus(point.qty, p.min, p.max) === 'en_rotura') t.enRotura += 1;
     }
   }
-  // Newest count first; inside a count, by family and product.
-  conteos.sort(
-    (a, b) =>
-      String(b.sortKey).localeCompare(String(a.sortKey)) ||
-      a.family.localeCompare(b.family, 'es') ||
-      a.product.localeCompare(b.product, 'es'),
-  );
-  const incidencias = [];
-  for (const r of conteos) {
-    if (r.stockStatus !== 'ok') incidencias.push({ day: r.day, product: r.product, kind: r.stockStatus, detail: incidenciaDetail(r.stockStatus, r) });
-    if (r.inusual) incidencias.push({ day: r.day, product: r.product, kind: 'inusual', detail: incidenciaDetail('inusual', r) });
-  }
-  return { conteos, incidencias };
+  const corrected = new Set([...data.corrections.keys()].map((k) => k.split('|')[0]));
+  return data.sessions
+    .filter((s) => s.day >= data.desde && s.day <= data.hasta)
+    .map((s) => ({
+      day: s.day,
+      time: s.time,
+      turno: s.turno || null,
+      sortKey: s.sentAt,
+      countedBy: s.by,
+      counted: perSession.get(s.id)?.counted ?? 0,
+      enRotura: perSession.get(s.id)?.enRotura ?? 0,
+      corrected: Number(s.revision) > 1 || corrected.has(s.id),
+    }))
+    .sort((a, b) => String(b.sortKey).localeCompare(String(a.sortKey)));
 }
 
 function isWeekly(p) {
@@ -283,7 +219,7 @@ export function buildPorProducto(data, mode, columns) {
       return pts.length ? pts[pts.length - 1].qty : null;
     };
     if (mode === 'day') {
-      rows.push({ product: p.name, unit: p.unit || '', min: p.min, values: columns.map((c) => lastIn(c.from, c.to)) });
+      rows.push({ supplier: p.supplierName || 'Sin proveedor', product: p.name, unit: p.unit || '', min: p.min, values: columns.map((c) => lastIn(c.from, c.to)) });
       continue;
     }
     const weekly = isWeekly(p);
@@ -301,6 +237,7 @@ export function buildPorProducto(data, mode, columns) {
     const withData = values.filter((v) => v != null);
     const media = !weekly && withData.length ? Math.round((withData.reduce((a, b) => a + b, 0) / withData.length) * 10) / 10 : null;
     rows.push({
+      supplier: p.supplierName || 'Sin proveedor',
       product: p.name,
       unit: p.unit || '',
       min: p.min,
@@ -315,8 +252,7 @@ export function buildPorProducto(data, mode, columns) {
 
 /** Live preview for the Exportar screen. */
 export function exportPreview(data) {
-  const { conteos, incidencias } = buildRows(data);
-  const sentDays = new Set(data.sessions.filter((s) => s.day >= data.desde && s.day <= data.hasta).map((s) => s.day));
+  const sessionsIn = data.sessions.filter((s) => s.day >= data.desde && s.day <= data.hasta);
   const mode = exportMode(data.desde, data.hasta);
   return {
     desde: data.desde,
@@ -324,12 +260,10 @@ export function exportPreview(data) {
     fileName: exportFileName(data.desde, data.hasta),
     mode,
     days: dayDiff(data.desde, data.hasta) + 1,
-    counts: data.sessions.filter((s) => s.day >= data.desde && s.day <= data.hasta).length,
-    sentDays: sentDays.size,
-    rows: conteos.length,
+    counts: sessionsIn.length,
+    sentDays: new Set(sessionsIn.map((s) => s.day)).size,
     products: data.products.filter((p) => p.isActive !== false).length,
     columns: periodColumns(data.desde, data.hasta, mode).length,
-    incidencias: incidencias.length,
   };
 }
 
@@ -354,21 +288,11 @@ function finishTable(ws, headerRow, columnCount, lastRow) {
   };
 }
 
-function colour(cell, status) {
-  cell.font = { color: { argb: `FF${STATUS_COLOUR[status].slice(1)}` } };
-}
-
-function madridLongDateTime(at) {
-  const date = new Intl.DateTimeFormat('es-ES', { timeZone: MADRID, day: 'numeric', month: 'long', year: 'numeric' }).format(at);
-  const time = new Intl.DateTimeFormat('es-ES', { timeZone: MADRID, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
-  return `${date}, ${time}`;
-}
-
 /**
  * @typedef {{
  *   desde: string, hasta: string, generatedAt: Date, generatedBy: string,
  *   products: { id, name, family, unit, min, max, supplierId, supplierName, compulsoryDays, isActive }[],
- *   sessions: { id, day, time, sentAt, by }[],
+ *   sessions: { id, day, time, sentAt, by, turno, revision }[],
  *   series: Map<string, { day: string, qty: number, sessionId: string }[]>,
  *   corrections: Map<string, string>,
  *   hechoDates: Map<string, string[]>,
@@ -380,79 +304,41 @@ export function buildExportWorkbook(data) {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Solana';
   wb.created = data.generatedAt;
-  const { conteos, incidencias } = buildRows(data);
   const mode = exportMode(data.desde, data.hasta);
   const columns = periodColumns(data.desde, data.hasta, mode);
-  const sessionsIn = data.sessions.filter((s) => s.day >= data.desde && s.day <= data.hasta);
-  const sentDays = new Set(sessionsIn.map((s) => s.day)).size;
-  const days = dayDiff(data.desde, data.hasta) + 1;
 
-  // 1. Resumen
-  const resumen = wb.addWorksheet('Resumen');
-  resumen.columns = [
-    { header: 'Dato', key: 'dato', width: 30 },
-    { header: 'Valor', key: 'valor', width: 44 },
-  ];
-  const count = (pred) => conteos.filter(pred).length;
-  const resumenRows = [
-    ['Periodo', periodText(data.desde, data.hasta)],
-    ['Generado', `${madridLongDateTime(data.generatedAt)}, por ${data.generatedBy}`],
-    ['Conteos enviados', `${sentDays} de ${days} ${days === 1 ? 'día' : 'días'}`],
-    ['Productos activos', data.products.filter((p) => p.isActive !== false).length],
-    ['Veces en rotura', count((r) => r.stockStatus === 'en_rotura')],
-    ['Veces casi en el mínimo', count((r) => r.stockStatus === 'casi_minimo')],
-    ['Veces por encima del máximo', count((r) => r.stockStatus === 'encima_maximo')],
-    ['Valores inusuales', count((r) => r.inusual)],
-  ];
-  for (const [dato, valor] of resumenRows) resumen.addRow({ dato, valor });
-  finishTable(resumen, 1, 2, resumen.rowCount);
-
-  // 2. Conteos
+  // 1. Conteos: one row per sent count.
   const ws = wb.addWorksheet('Conteos');
   ws.columns = [
     { header: 'Fecha', key: 'fecha', width: 12, style: { numFmt: DATE_FMT } },
     { header: 'Día', key: 'dia', width: 11 },
     { header: 'Hora', key: 'hora', width: 8 },
     { header: 'Turno', key: 'turno', width: 10 },
-    { header: 'Contado por', key: 'por', width: 16 },
-    { header: 'Familia', key: 'familia', width: 18 },
-    { header: 'Producto', key: 'producto', width: 30 },
-    { header: 'Unidad', key: 'unidad', width: 8 },
-    { header: 'Antes', key: 'antes', width: 10 },
-    { header: 'Ahora', key: 'ahora', width: 10 },
-    { header: 'Diferencia', key: 'diferencia', width: 11 },
-    { header: 'Mínimo', key: 'minimo', width: 10 },
-    { header: 'Estado', key: 'estado', width: 22 },
-    { header: 'Proveedor', key: 'proveedor', width: 26 },
-    { header: 'Corregido por', key: 'corregido', width: 16 },
+    { header: 'Contado por', key: 'por', width: 18 },
+    { header: 'Productos contados', key: 'productos', width: 18 },
+    { header: 'En rotura', key: 'rotura', width: 10 },
+    { header: 'Corregido', key: 'corregido', width: 11 },
   ];
-  for (const r of conteos) {
-    const row = ws.addRow({
+  for (const r of buildCountLog(data)) {
+    ws.addRow({
       fecha: excelDate(r.day),
       dia: WEEKDAYS[parts(r.day).dow],
       hora: r.time,
       // Mediodía or Noche on two-count days; an empty cell on one-count days.
       turno: r.turno ? TURNO_LABEL[r.turno] : null,
       por: r.countedBy,
-      familia: r.family,
-      producto: r.product,
-      unidad: r.unit,
-      antes: r.previous,
-      ahora: r.qty,
-      diferencia: r.diff,
-      minimo: r.min > 0 ? r.min : null,
-      estado: STATUS_TEXT[r.status],
-      proveedor: r.supplier,
-      corregido: r.correctedBy,
+      productos: r.counted,
+      rotura: r.enRotura,
+      corregido: r.corrected ? 'Sí' : null,
     });
-    colour(row.getCell('estado'), r.status);
   }
-  finishTable(ws, 1, 15, ws.rowCount);
+  finishTable(ws, 1, 8, ws.rowCount);
 
-  // 3. Por producto
+  // 2. Por producto
   const pp = wb.addWorksheet('Por producto');
   const porProducto = buildPorProducto(data, mode, columns);
   const fixed = [
+    { header: 'Proveedor', key: 'proveedor', width: 26 },
     { header: 'Producto', key: 'producto', width: 30 },
     { header: 'Unidad', key: 'unidad', width: 8 },
     { header: 'Mínimo', key: 'minimo', width: 10 },
@@ -483,7 +369,12 @@ export function buildExportWorkbook(data) {
     titles.getCell(i + 1).value = c.header;
   });
   for (const r of porProducto) {
-    const values = { producto: r.weekly ? `${r.product} (stock contado)` : r.product, unidad: r.unit, minimo: r.min > 0 ? r.min : null };
+    const values = {
+      proveedor: r.supplier,
+      producto: r.weekly ? `${r.product} (stock contado)` : r.product,
+      unidad: r.unit,
+      minimo: r.min > 0 ? r.min : null,
+    };
     r.values.forEach((v, i) => {
       values[`c${i}`] = v;
     });
@@ -494,22 +385,9 @@ export function buildExportWorkbook(data) {
     pp.addRow(values);
   }
   finishTable(pp, headerRow, ppColumns.length, pp.rowCount);
-  if (mode !== 'day') pp.views = [{ state: 'frozen', ySplit: 2, xSplit: 1 }];
-  else pp.views = [{ state: 'frozen', ySplit: 1, xSplit: 1 }];
-
-  // 4. Incidencias
-  const inc = wb.addWorksheet('Incidencias');
-  inc.columns = [
-    { header: 'Fecha', key: 'fecha', width: 12, style: { numFmt: DATE_FMT } },
-    { header: 'Producto', key: 'producto', width: 30 },
-    { header: 'Tipo', key: 'tipo', width: 22 },
-    { header: 'Detalle', key: 'detalle', width: 48 },
-  ];
-  for (const e of incidencias) {
-    const row = inc.addRow({ fecha: excelDate(e.day), producto: e.product, tipo: STATUS_TEXT[e.kind], detalle: e.detail });
-    colour(row.getCell('tipo'), e.kind);
-  }
-  finishTable(inc, 1, 4, inc.rowCount);
+  // Proveedor and Producto stay visible while scrolling sideways.
+  if (mode !== 'day') pp.views = [{ state: 'frozen', ySplit: 2, xSplit: 2 }];
+  else pp.views = [{ state: 'frozen', ySplit: 1, xSplit: 2 }];
 
   return wb;
 }
@@ -520,7 +398,7 @@ export function buildExportWorkbook(data) {
 export async function loadExportData({ desde, hasta, now = new Date(), userId = null }, client = pool) {
   const from = addDays(desde, -LOOKBACK_DAYS);
   const { rows: sessions } = await client.query(
-    `SELECT id, started_at, counted_by_name, turno, COALESCE(first_submitted_at, submitted_at) AS sent_at
+    `SELECT id, started_at, counted_by_name, turno, revision, COALESCE(first_submitted_at, submitted_at) AS sent_at
      FROM count_sessions
      WHERE status = 'cerrado' AND submitted_at IS NOT NULL
        AND (started_at AT TIME ZONE 'Europe/Madrid')::date BETWEEN $1::date AND $2::date
@@ -571,6 +449,7 @@ export async function loadExportData({ desde, hasta, now = new Date(), userId = 
     time: new Intl.DateTimeFormat('es-ES', { timeZone: MADRID, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(s.sent_at)),
     by: s.counted_by_name || 'Sin nombre',
     turno: s.turno || null,
+    revision: Number(s.revision) || 1,
   }));
   const order = new Map(sessionList.map((s, i) => [s.id, i]));
   const series = new Map();

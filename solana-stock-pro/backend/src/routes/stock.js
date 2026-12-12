@@ -150,6 +150,7 @@ router.get('/counts/sessions', requireAuth, async (req, res, next) => {
     let sql = `SELECT cs.id, cs.status, cs.started_at AS "startedAt", cs.closed_at AS "closedAt",
                       cs.notes, cs.started_by AS "startedBy", cs.closed_by AS "closedBy",
                       cs.submitted_at AS "submittedAt", cs.email_due_at AS "emailDueAt",
+                      cs.first_submitted_at AS "firstSubmittedAt",
                       cs.revision, cs.counted_by_name AS "countedByName",
                       cs.counted_by_employee_id AS "countedByEmployeeId",
                       cs.turno,
@@ -176,7 +177,11 @@ router.get('/counts/sessions', requireAuth, async (req, res, next) => {
       params.push(statuses);
       sql += ` AND cs.status = ANY($${params.length}::text[])`;
     }
-    sql += ` ORDER BY cs.started_at DESC LIMIT 100`;
+    // Historial: newest first by the time a count was first sent (a correction never moves it);
+    // an abandoned count was never sent and sorts by when it was started.
+    sql += ` ORDER BY CASE WHEN cs.status = 'abandonado' THEN cs.started_at
+                           ELSE COALESCE(cs.first_submitted_at, cs.submitted_at, cs.started_at) END DESC
+             LIMIT 100`;
     const { rows } = await pool.query(sql, params);
     res.json({ sessions: rows });
   } catch (e) {
@@ -247,6 +252,7 @@ router.get('/counts/sessions/:id', requireAuth, async (req, res, next) => {
       `SELECT id, status, started_at AS "startedAt", closed_at AS "closedAt",
               notes, started_by AS "startedBy", closed_by AS "closedBy",
               submitted_at AS "submittedAt", email_due_at AS "emailDueAt", revision,
+              first_submitted_at AS "firstSubmittedAt",
               counted_by_name AS "countedByName",
               counted_by_employee_id AS "countedByEmployeeId",
               compulsory_product_ids AS "compulsoryProductIds", turno

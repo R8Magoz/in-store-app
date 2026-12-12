@@ -106,7 +106,7 @@ async function startSession(page: Page) {
 }
 
 test.describe('Reglas de texto y cabecera', () => {
-  test('Revisar shows "antes: 8 kg" and Historial Cambios shows "de 12 a 2 kg"', async ({ page }) => {
+  test('Revisar shows "antes: 8 kg" and the Historial overview keeps "2 kg" on one line', async ({ page }) => {
     test.setTimeout(180_000);
     await login(page);
     await cancelOpenSession(page);
@@ -145,13 +145,10 @@ test.describe('Reglas de texto y cabecera', () => {
     await expect(page.getByRole('heading', { name: 'Historial' })).toBeVisible();
     const card = page.locator(`li[data-session-id="${second}"]`);
     await expect(card).toBeVisible({ timeout: 15_000 });
-    await card.getByRole('button').first().click();
-    const cambios = card.locator('[aria-label="Cambios desde el conteo anterior"]');
-    await expect(cambios).toBeVisible();
-    const cambioRow = cambios.locator('li').filter({ hasText: `Copia cambio ${stamp}` }).first();
-    await expect(cambioRow).toContainText('de 12 a 2 kg');
-    await expectOneLine(cambioRow.getByTestId('cambio-valor'), 'Cambios value');
-    await expectOneLine(cambioRow.getByTestId('cambio-diferencia'), 'Cambios difference');
+    await card.click();
+    const valor = page.locator(`tr[data-product-id="${cambioId}"]`).getByTestId('resumen-valor');
+    await expect(valor).toHaveText('2\u00A0kg');
+    await expectOneLine(valor, 'Historial overview value');
   });
 
   test('Admin uses the app header (no "Ajustes") and the session menu says "Cerrar sesión"', async ({ page }) => {

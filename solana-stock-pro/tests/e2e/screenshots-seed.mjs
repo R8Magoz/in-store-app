@@ -41,15 +41,16 @@ async function ensureEmployee(pool, name) {
   return rows[0].id;
 }
 
-async function closedSession(pool, { employeeId, employeeName, startedAt, closedAt, revision, lines, corrections }) {
+async function closedSession(pool, { employeeId, employeeName, startedAt, closedAt, firstSentAt, revision, lines, corrections }) {
   const { rows } = await pool.query(
     `INSERT INTO count_sessions (
-       status, started_at, closed_at, submitted_at, revision,
+       status, started_at, closed_at, submitted_at, first_submitted_at, revision,
        counted_by_employee_id, counted_by_name
      ) VALUES (
-       'cerrado', $1, $2, $2, $3, $4, $5
+       'cerrado', $1, $2, $2, $6, $3, $4, $5
      ) RETURNING id`,
-    [startedAt, closedAt, revision, employeeId, employeeName],
+    // first_submitted_at: the first send; submitted_at moves with a correction.
+    [startedAt, closedAt, revision, employeeId, employeeName, firstSentAt ?? closedAt],
   );
   const sessionId = rows[0].id;
   for (const line of lines) {
@@ -257,6 +258,8 @@ export async function seedScreenshotData(connectionString) {
         employeeId: anaId,
         employeeName: 'Ana García',
         startedAt: new Date(Date.now() - 1 * 86400_000).toISOString(),
+        // First sent an hour after it was started, corrected an hour later.
+        firstSentAt: new Date(Date.now() - 1 * 86400_000 + 3600_000).toISOString(),
         closedAt: new Date(Date.now() - 1 * 86400_000 + 7200_000).toISOString(),
         revision: 2,
         lines: historyProducts
