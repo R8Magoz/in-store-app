@@ -355,6 +355,29 @@ export function weekdayAverages(intervals, lastDay, windowDays = CHART_WINDOW_DA
   return { total, byWeekday: lists.map((l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null)) };
 }
 
+/** A weekday stands out at 15 % or more above the product's weekly average. */
+export const WEEKDAY_PEAK_MIN = 0.15;
+
+/**
+ * How much the weekday matters for one product: the busiest day against the weekly average
+ * (the mean of the weekdays with data). `score` = (busiest − average) / average ranks the
+ * products; `peakIndex` is the busiest day only when it is at least 15 % above the average and
+ * no other day ties with it (compared as shown, one decimal); otherwise null.
+ * @param {(number|null)[]} values index 0 = lunes
+ * @returns {{ score: number, peakIndex: number | null }}
+ */
+export function weekdayPeak(values) {
+  const known = values.filter((v) => v != null);
+  if (!known.length) return { score: 0, peakIndex: null };
+  const avg = known.reduce((a, b) => a + b, 0) / known.length;
+  const shown = (v) => Math.round(v * 10) / 10;
+  const peak = Math.max(...known);
+  const score = avg > 0 ? (peak - avg) / avg : 0;
+  const ties = known.filter((v) => shown(v) === shown(peak)).length;
+  const peakIndex = ties === 1 && score >= WEEKDAY_PEAK_MIN - 1e-9 ? values.indexOf(peak) : null;
+  return { score, peakIndex };
+}
+
 /* ------------------------------------------------------------------ Calendario */
 
 /** First day of the Calendario de pedidos: today when it is Monday, otherwise next Monday. */

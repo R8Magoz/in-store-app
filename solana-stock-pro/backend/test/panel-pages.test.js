@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarWeekStart, orderCalendar, roturaDays, weekdayAverages } from '../src/services/panelRules.js';
+import { calendarWeekStart, orderCalendar, roturaDays, weekdayAverages, weekdayPeak } from '../src/services/panelRules.js';
 import { recepcionEstado, risesText, weekdayLong, weekdayShort } from '../src/services/panelText.js';
 
 // 2026-12-08 11:00 Madrid is a martes; 2026-12-07 is a lunes.
@@ -107,5 +107,16 @@ describe('Tendencias charts', () => {
     const r = weekdayAverages(intervals, '2026-12-11');
     expect(r.total).toBe(120);
     expect(r.byWeekday).toEqual([null, 16, null, null, null, 32, null]);
+  });
+
+  it('highlights the busiest day only at 15 % above the weekly average and never on ties', () => {
+    // Average 20; Sábado 34 is 70 % above.
+    expect(weekdayPeak([18, 16, 17, 20, 26, 34, 9])).toEqual({ score: 0.7, peakIndex: 5 });
+    // Harina de fuerza: 3 on five days, no single busiest day.
+    expect(weekdayPeak([3, 3, 3, 2.3, 3, 3, 3]).peakIndex).toBeNull();
+    // A single busiest day under 15 % above the average.
+    expect(weekdayPeak([10, 10, 10, 10, 10, 10, 11]).peakIndex).toBeNull();
+    // "Sin dato" days are left out of the average.
+    expect(weekdayPeak([null, 1, 1, 1, 1, 6, null])).toEqual({ score: 2, peakIndex: 5 });
   });
 });

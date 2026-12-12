@@ -1166,7 +1166,7 @@ test('design review screenshot set', async ({ page }) => {
     const usoSemana = page.getByTestId('uso-semana');
     await shot(page, '21-tendencias', 'uso-semana', {
       clip: usoSemana,
-      note: 'Uso por día de la semana: the 5 most-used daily products, average Lun to Dom, the busiest day tinted and in bold',
+      note: 'Uso por día de la semana: ranked by how much the busiest day stands out; tinted only at 15 % above the weekly average, never on ties',
     });
   }
 
