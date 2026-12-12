@@ -451,10 +451,10 @@ export function UsoSection({ rows }: { rows: PanelTrendRow[] }) {
                   <tr>
                     <th scope="col">Producto</th>
                     <th scope="col" className="num">
-                      Últimos 7 días
+                      Al día, últimos 7 días
                     </th>
                     <th scope="col" className="num">
-                      Media 4 semanas
+                      Al día, media 4 semanas
                     </th>
                     <th scope="col" className="min-w-[10rem]">
                       Comparación

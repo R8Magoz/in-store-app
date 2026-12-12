@@ -87,6 +87,11 @@ test.describe('Control de stock and Tendencias', () => {
     // Uso has no section title (the page title and the table's header row are enough); then Recepción.
     await expect(page.getByTestId('uso')).toBeVisible();
     await expect(page.getByText('Uso en los últimos 7 días')).toHaveCount(0);
+    // Laptop column headers say the values are per day (when there is any trend to show).
+    const usoHeads = page.getByTestId('uso').locator('thead th');
+    if (await usoHeads.count()) {
+      await expect(usoHeads).toHaveText(['Producto', 'Al día, últimos 7 días', 'Al día, media 4 semanas', 'Comparación', 'Cambio']);
+    }
     await expect(page.getByRole('heading', { name: 'Recepción', level: 2 })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Calendario de pedidos' })).toHaveCount(0);
 
