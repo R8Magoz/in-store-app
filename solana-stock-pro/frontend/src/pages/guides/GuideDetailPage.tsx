@@ -266,16 +266,16 @@ export default function GuideDetailPage({ basePath }: Props) {
   if (err && !draft) {
     return (
       <div className="space-y-4">
-        <Link to={basePath} className="text-sm font-semibold text-teja hover:underline">
+        <Link to={basePath} className="text-secondary font-semibold text-teja hover:underline">
           Volver al listado
         </Link>
-        <p className="text-rejected-text text-sm">{err}</p>
+        <p className="text-rejected-text text-secondary">{err}</p>
       </div>
     );
   }
 
   if (!draft) {
-    return <p className="text-sm text-text-muted">Cargando guía…</p>;
+    return <p className="text-secondary text-text-muted">Cargando guía…</p>;
   }
 
   const steps = draft.steps;
@@ -283,7 +283,7 @@ export default function GuideDetailPage({ basePath }: Props) {
   return (
     <div className={`space-y-6 ${editing ? 'pb-28' : 'pb-8'}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <Link to={basePath} className="text-sm font-semibold text-teja hover:underline">
+        <Link to={basePath} className="text-secondary font-semibold text-teja hover:underline">
           Volver al listado
         </Link>
         {isAdmin && !editing && (
@@ -305,11 +305,11 @@ export default function GuideDetailPage({ basePath }: Props) {
       </div>
 
       {toast && (
-        <div className="rounded-xl bg-teja text-white px-4 py-2 text-sm font-semibold shadow-card">
+        <div className="rounded-xl bg-teja text-white px-4 py-2 text-secondary font-semibold shadow-card">
           {toast}
         </div>
       )}
-      {err && <p className="text-sm toast toast--error rounded-lg px-3 py-2">{err}</p>}
+      {err && <p className="text-secondary toast toast--error rounded-lg px-3 py-2">{err}</p>}
 
       <div className="card !p-0 overflow-hidden">
         {(draft.coverImageUrl || editing) && (
@@ -317,7 +317,7 @@ export default function GuideDetailPage({ basePath }: Props) {
             {draft.coverImageUrl ? (
               <img src={draft.coverImageUrl} alt="" className="w-full h-full object-cover" />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-text-muted text-sm">Sin portada</div>
+              <div className="w-full h-full flex items-center justify-center text-text-muted text-secondary">Sin portada</div>
             )}
           </div>
         )}
@@ -331,10 +331,10 @@ export default function GuideDetailPage({ basePath }: Props) {
                 { value: 'receta', label: 'Receta' },
                 { value: 'procedimiento', label: 'Procedimiento' },
               ]}
-              className="!w-auto text-[11px] font-bold uppercase"
+              className="!w-auto text-secondary font-bold uppercase"
             />
             {!draft.isPublished && (
-              <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
+              <span className="text-secondary font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
                 Borrador, la tienda no la ve
               </span>
             )}
@@ -345,7 +345,7 @@ export default function GuideDetailPage({ basePath }: Props) {
             value={draft.title}
             onChange={(v) => touch((d) => ({ ...d, title: v }))}
             as="h1"
-            className="text-2xl md:text-3xl text-text"
+            className="text-page text-text"
           />
 
           {editing && (
@@ -354,7 +354,7 @@ export default function GuideDetailPage({ basePath }: Props) {
               value={draft.coverImageUrl || ''}
               onChange={(v) => touch((d) => ({ ...d, coverImageUrl: v }))}
               placeholder="URL de portada (opcional)"
-              className="text-sm"
+              className="text-secondary"
             />
           )}
 
@@ -365,7 +365,7 @@ export default function GuideDetailPage({ basePath }: Props) {
             options={categories.map((c) => ({ value: c.id, label: c.name }))}
             displayLabel={draft.category?.name}
             emptyLabel="Sin categoría"
-            className="text-sm text-azulejo font-semibold"
+            className="text-secondary text-azulejo font-semibold"
           />
 
           <EditableText
@@ -373,13 +373,13 @@ export default function GuideDetailPage({ basePath }: Props) {
             value={draft.summary || ''}
             onChange={(v) => touch((d) => ({ ...d, summary: v }))}
             multiline
-            className="text-sm text-text-muted leading-relaxed"
+            className="text-secondary text-text-muted leading-relaxed"
             placeholder="Resumen"
           />
 
-          <div className="flex flex-wrap gap-4 text-sm text-text">
+          <div className="flex flex-wrap gap-4 text-secondary text-text">
             <div>
-              <span className="text-[11px] font-bold uppercase text-text-muted block">Prep.</span>
+              <span className="text-secondary font-bold uppercase text-text-muted block">Prep.</span>
               <EditableNumber
                 editing={editing}
                 value={draft.prepMinutes}
@@ -390,7 +390,7 @@ export default function GuideDetailPage({ basePath }: Props) {
             </div>
             {draft.type === 'receta' && (
               <div>
-                <span className="text-[11px] font-bold uppercase text-text-muted block">Lote</span>
+                <span className="text-secondary font-bold uppercase text-text-muted block">Lote</span>
                 <div className="flex items-center gap-2">
                   <EditableNumber
                     editing={editing}
@@ -416,28 +416,28 @@ export default function GuideDetailPage({ basePath }: Props) {
 
       {/* Videos principales */}
       <section className="space-y-3">
-        <h2 className="text-xl text-text">Vídeos</h2>
+        <h2 className="text-section text-text">Vídeos</h2>
         {draft.videos.length === 0 && !editing && (
           <div className="relative w-full aspect-video rounded-xl border border-border bg-surface-warm flex flex-col items-center justify-center gap-2">
             <span
-              className="w-12 h-12 rounded-full border-2 border-text inline-flex items-center justify-center text-lg text-text"
+              className="w-12 h-12 rounded-full border-2 border-text inline-flex items-center justify-center text-section text-text"
               aria-hidden
             >
               ▶
             </span>
-            <p className="text-base text-text">Vídeo próximamente</p>
+            <p className="text-body text-text">Vídeo próximamente</p>
           </div>
         )}
-        {draft.videos.length === 0 && editing && <p className="text-base text-text-muted">Sin vídeos principales.</p>}
+        {draft.videos.length === 0 && editing && <p className="text-body text-text-muted">Sin vídeos principales.</p>}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {draft.videos.map((v) => (
             <div key={v.id} className="space-y-2">
               <VideoEmbed provider={v.provider} externalId={v.externalId} startSeconds={v.startSeconds} title={v.title} />
-              <p className="text-sm font-semibold text-text">{v.title}</p>
+              <p className="text-secondary font-semibold text-text">{v.title}</p>
               {editing && (
                 <SolanaButton
                   variant="ghost"
-                  className="!min-h-[40px] !text-xs"
+                  className="!min-h-[40px] !text-secondary"
                   onClick={() =>
                     touch((d) => ({
                       ...d,
@@ -471,9 +471,9 @@ export default function GuideDetailPage({ basePath }: Props) {
       {draft.type === 'receta' && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="text-xl text-text">Ingredientes</h2>
+            <h2 className="text-section text-text">Ingredientes</h2>
             {!editing && draft.ingredients.length > 0 && (
-              <label className="text-sm text-text flex items-center gap-2">
+              <label className="text-secondary text-text flex items-center gap-2">
                 Lotes
                 <input
                   type="number"
@@ -493,7 +493,7 @@ export default function GuideDetailPage({ basePath }: Props) {
                   <>
                     <div className="flex-1 min-w-0 space-y-1">
                       {ing.productId ? (
-                        <p className="text-sm font-semibold text-text">{ing.productName || 'Producto'}</p>
+                        <p className="text-secondary font-semibold text-text">{ing.productName || 'Producto'}</p>
                       ) : (
                         <input
                           value={ing.freeTextName || ''}
@@ -504,7 +504,7 @@ export default function GuideDetailPage({ basePath }: Props) {
                               return { ...d, ingredients };
                             })
                           }
-                          className="w-full rounded-lg border border-border px-2 py-1.5 text-sm min-h-[40px]"
+                          className="w-full rounded-lg border border-border px-2 py-1.5 text-secondary min-h-[40px]"
                         />
                       )}
                     </div>
@@ -519,7 +519,7 @@ export default function GuideDetailPage({ basePath }: Props) {
                           return { ...d, ingredients };
                         })
                       }
-                      className="w-24 rounded-lg border border-border px-2 py-1.5 text-sm min-h-[40px]"
+                      className="w-24 rounded-lg border border-border px-2 py-1.5 text-secondary min-h-[40px]"
                     />
                     <select
                       value={ing.unitId || ''}
@@ -530,7 +530,7 @@ export default function GuideDetailPage({ basePath }: Props) {
                           return { ...d, ingredients };
                         })
                       }
-                      className="rounded-lg border border-border px-2 py-1.5 text-sm min-h-[40px]"
+                      className="rounded-lg border border-border px-2 py-1.5 text-secondary min-h-[40px]"
                     >
                       <option value="">Ninguna</option>
                       {units.map((u) => (
@@ -549,11 +549,11 @@ export default function GuideDetailPage({ basePath }: Props) {
                         })
                       }
                       placeholder="Nota"
-                      className="w-full sm:w-40 rounded-lg border border-border px-2 py-1.5 text-sm min-h-[40px]"
+                      className="w-full sm:w-40 rounded-lg border border-border px-2 py-1.5 text-secondary min-h-[40px]"
                     />
                     <SolanaButton
                       variant="ghost"
-                      className="!min-h-[40px] !text-xs"
+                      className="!min-h-[40px] !text-secondary"
                       onClick={() =>
                         touch((d) => ({
                           ...d,
@@ -565,7 +565,7 @@ export default function GuideDetailPage({ basePath }: Props) {
                     </SolanaButton>
                   </>
                 ) : (
-                  <p className="text-sm text-text">
+                  <p className="text-secondary text-text">
                     <span className="font-bold tabular-nums">
                       {formatQty((ing.quantity || 0) * scale)}
                       {ing.unit?.abrev ? ` ${ing.unit.abrev}` : ''}
@@ -579,7 +579,7 @@ export default function GuideDetailPage({ basePath }: Props) {
           </ul>
           {editing && (
             <div className="space-y-2 rounded-xl border border-dashed border-border p-3">
-              <SolanaButton variant="secondary" className="!text-xs" onClick={() => addIngredient('free')}>
+              <SolanaButton variant="secondary" className="!text-secondary" onClick={() => addIngredient('free')}>
                 + Texto libre
               </SolanaButton>
               <input
@@ -594,7 +594,7 @@ export default function GuideDetailPage({ basePath }: Props) {
                     <li key={p.id}>
                       <button
                         type="button"
-                        className="w-full text-left px-3 py-2 text-sm hover:bg-alpha-teja-7"
+                        className="w-full text-left px-3 py-2 text-secondary hover:bg-alpha-teja-7"
                         onClick={() => addIngredient('product', p)}
                       >
                         {p.name}
@@ -610,9 +610,9 @@ export default function GuideDetailPage({ basePath }: Props) {
 
       {/* Steps */}
       <section className="space-y-3">
-        <h2 className="text-xl text-text">Pasos</h2>
+        <h2 className="text-section text-text">Pasos</h2>
         {steps.length === 0 && !editing && (
-          <p className="text-sm text-text-muted">Sin pasos. La ficha es de ingredientes o de servicio.</p>
+          <p className="text-secondary text-text-muted">Sin pasos. La ficha es de ingredientes o de servicio.</p>
         )}
 
         {/* Mobile: one step */}
@@ -651,7 +651,7 @@ export default function GuideDetailPage({ basePath }: Props) {
             >
               Anterior
             </SolanaButton>
-            <span className="text-sm text-text-muted self-center">
+            <span className="text-secondary text-text-muted self-center">
               {mobileStep + 1} / {steps.length || 1}
             </span>
             <SolanaButton
@@ -757,16 +757,16 @@ function StepCard({
   return (
     <article className="card space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-teja">Paso {index + 1}</p>
+        <p className="text-secondary font-bold uppercase tracking-wider text-teja">Paso {index + 1}</p>
         {editing && (
           <div className="flex flex-wrap gap-1">
-            <SolanaButton variant="ghost" className="!min-h-[36px] !text-xs !px-2" onClick={onMoveUp} aria-label="Subir">
+            <SolanaButton variant="ghost" className="!min-h-[36px] !text-secondary !px-2" onClick={onMoveUp} aria-label="Subir">
               <ArrowUp size={16} strokeWidth={1.75} aria-hidden="true" />
             </SolanaButton>
-            <SolanaButton variant="ghost" className="!min-h-[36px] !text-xs !px-2" onClick={onMoveDown} aria-label="Bajar">
+            <SolanaButton variant="ghost" className="!min-h-[36px] !text-secondary !px-2" onClick={onMoveDown} aria-label="Bajar">
               <ArrowDown size={16} strokeWidth={1.75} aria-hidden="true" />
             </SolanaButton>
-            <SolanaButton variant="ghost" className="!min-h-[36px] !text-xs !px-2" onClick={onRemove}>
+            <SolanaButton variant="ghost" className="!min-h-[36px] !text-secondary !px-2" onClick={onRemove}>
               Quitar
             </SolanaButton>
           </div>
@@ -777,7 +777,7 @@ function StepCard({
         value={step.instruction}
         onChange={(v) => onChange({ ...step, instruction: v })}
         multiline
-        className="text-sm text-text leading-relaxed"
+        className="text-secondary text-text leading-relaxed"
         placeholder="Instrucción del paso"
       />
       {(editing || step.tip) && (
@@ -787,7 +787,7 @@ function StepCard({
           onChange={(v) => onChange({ ...step, tip: v })}
           multiline
           rows={2}
-          className="text-sm text-azulejo italic"
+          className="text-secondary text-azulejo italic"
           placeholder="Consejo (opcional)"
         />
       )}
@@ -804,7 +804,7 @@ function StepCard({
       {!editing && step.timerSeconds ? (
         <SolanaButton
           variant="secondary"
-          className="!text-xs"
+          className="!text-secondary"
           onClick={() => setTimerLeft(step.timerSeconds || 0)}
         >
           {timerLeft !== null && timerLeft > 0 ? `Quedan ${timerLeft}s` : `Temporizador ${step.timerSeconds}s`}
@@ -826,7 +826,7 @@ function StepCard({
             placeholder="Vídeo del paso (URL)"
             className="inp"
           />
-          <SolanaButton variant="secondary" className="!text-xs" onClick={onAddVideo} disabled={!pasteUrl.trim()}>
+          <SolanaButton variant="secondary" className="!text-secondary" onClick={onAddVideo} disabled={!pasteUrl.trim()}>
             Pegar enlace
           </SolanaButton>
         </div>

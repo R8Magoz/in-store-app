@@ -112,7 +112,7 @@ export default function EmpleadosPage() {
     }
     return (
       <div className="flex flex-wrap items-center gap-2 justify-between">
-        <p className="text-base font-semibold text-text">{emp.name}</p>
+        <p className="text-body font-semibold text-text">{emp.name}</p>
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
@@ -141,7 +141,7 @@ export default function EmpleadosPage() {
   return (
     <div className="space-y-6 max-w-2xl">
       <div>
-        <h1 className="text-2xl text-text">Empleados</h1>
+        <h1 className="text-page text-text">Empleados</h1>
       </div>
 
       <form className="card space-y-3" onSubmit={onCreate}>
@@ -158,15 +158,15 @@ export default function EmpleadosPage() {
       </form>
 
       {err ? (
-        <p className="text-base text-rejected-text" role="alert">
+        <p className="text-body text-rejected-text" role="alert">
           {err}
         </p>
       ) : null}
 
       {!employees ? (
-        <p className="text-base text-text-muted">Cargando…</p>
+        <p className="text-body text-text-muted">Cargando…</p>
       ) : employees.length === 0 ? (
-        <p className="card text-base text-text-muted">Todavía no hay empleados.</p>
+        <p className="card text-body text-text-muted">Todavía no hay empleados.</p>
       ) : (
         <div className="space-y-4">
           <ul className="card p-0 divide-y divide-border-light overflow-hidden">
@@ -176,7 +176,7 @@ export default function EmpleadosPage() {
               </li>
             ))}
             {active.length === 0 ? (
-              <li className="px-4 py-3 text-base text-text-muted">No hay empleados activos.</li>
+              <li className="px-4 py-3 text-body text-text-muted">No hay empleados activos.</li>
             ) : null}
           </ul>
 
@@ -188,7 +188,7 @@ export default function EmpleadosPage() {
                 aria-expanded={inactiveOpen}
                 onClick={() => setInactiveOpen((v) => !v)}
               >
-                <span className="text-base font-semibold text-text">
+                <span className="text-body font-semibold text-text">
                   Desactivados ({inactive.length})
                 </span>
                 {inactiveOpen ? (

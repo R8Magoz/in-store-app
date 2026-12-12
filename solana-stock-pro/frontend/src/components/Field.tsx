@@ -87,18 +87,18 @@ export function Field(props: FieldProps) {
           />
         )}
         {unit != null && props.as !== 'select' ? (
-          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-sm text-text-muted">
+          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-secondary text-text-muted">
             {unit}
           </span>
         ) : null}
       </div>
       {hint && !error ? (
-        <p id={`${id}-hint`} className="text-sm text-text-muted">
+        <p id={`${id}-hint`} className="text-secondary text-text-muted">
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-error`} className="text-sm text-rejected-text" role="alert">
+        <p id={`${id}-error`} className="text-secondary text-rejected-text" role="alert">
           {error}
         </p>
       ) : null}

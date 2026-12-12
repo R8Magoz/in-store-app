@@ -95,7 +95,7 @@ function prefillOf(product: StockProduct) {
 function SupplierLine({ product }: { product: StockProduct }) {
   if (!product.preferredSupplierName) return null;
   return (
-    <p className="break-words text-[13px] text-text-muted" data-testid="conteo-supplier">
+    <p className="break-words text-secondary text-text-muted" data-testid="conteo-supplier">
       {supplierDisplay(product.preferredSupplierName)}
     </p>
   );
@@ -104,9 +104,9 @@ function SupplierLine({ product }: { product: StockProduct }) {
 /** "Antes 3 kg" on the name row: the last counted value, or "Sin dato". */
 function AntesInline({ product, unit }: { product: StockProduct; unit: string }) {
   return (
-    <p className="count-card__antes flex-none whitespace-nowrap pt-0.5 text-[13px] text-text-muted">
+    <p className="count-card__antes flex-none whitespace-nowrap pt-0.5 text-secondary text-text-muted">
       Antes{' '}
-      <span className="text-[15px] font-semibold text-text tabular-nums" data-testid="conteo-antes">
+      <span className="text-body font-semibold text-text tabular-nums" data-testid="conteo-antes">
         {product.lastCountedQty != null ? qtyWithUnit(Number(product.lastCountedQty), unit) : 'Sin dato'}
       </span>
     </p>
@@ -126,13 +126,13 @@ function Thumb({ product, size, onOpen }: { product: StockProduct; size: string;
         imgUrl={product.imgUrl}
         colorToken={product.familyColorToken}
         sizeClass={size}
-        textClass="text-lg"
+        textClass="text-body"
       />
     </button>
   ) : (
     // No photo: a plain letter tile, nothing to open and no "Sin foto" cue on Conteo.
     <span className="shrink-0" aria-hidden="true">
-      <ProductThumb name={product.name} colorToken={product.familyColorToken} sizeClass={size} textClass="text-lg" />
+      <ProductThumb name={product.name} colorToken={product.familyColorToken} sizeClass={size} textClass="text-body" />
     </span>
   );
 }
@@ -593,12 +593,12 @@ export default function ConteoPage() {
     return (
       <div className="space-y-4">
         <div>
-          <h1 className="text-2xl text-text">Conteo del día</h1>
+          <h1 className="text-page text-text">Conteo del día</h1>
         </div>
         <section className="card space-y-4" data-testid="conteo-sin-enviar">
-          <p className="text-base text-text">El conteo del {diaYNumero(session.startedAt)} no se ha enviado.</p>
+          <p className="text-body text-text">El conteo del {diaYNumero(session.startedAt)} no se ha enviado.</p>
           {err && (
-            <p className="text-base text-rejected-text" role="alert">
+            <p className="text-body text-rejected-text" role="alert">
               {err}
             </p>
           )}
@@ -647,12 +647,12 @@ export default function ConteoPage() {
           }}
           destructive
         >
-          <p className="text-base text-text">
+          <p className="text-body text-text">
             {unsent.length === 1
               ? `Se descartará 1 corrección sin enviar: ${unsentText}.`
               : `Se descartarán ${unsent.length} correcciones sin enviar: ${unsentText}.`}
           </p>
-          <p className="text-base text-text-muted mt-2">
+          <p className="text-body text-text-muted mt-2">
             Quedarán en el Historial como correcciones no enviadas.
           </p>
         </Dialog>
@@ -687,11 +687,11 @@ export default function ConteoPage() {
           <div className="flex items-center gap-3">
             <Thumb product={product} size="w-10 h-10" onOpen={() => setPhotoProduct(product)} />
             <div className="min-w-0 flex-1">
-              <h3 className="min-w-0 break-words text-base font-bold text-text">{product.name}</h3>
+              <h3 className="min-w-0 break-words text-body font-bold text-text">{product.name}</h3>
               <SupplierLine product={product} />
             </div>
             <div className="flex shrink-0 flex-col items-end sm:flex-row sm:items-center sm:gap-x-3">
-              <p className="whitespace-nowrap text-base">
+              <p className="whitespace-nowrap text-body">
                 {state === 'pending' ? (
                   <span className="inline-flex items-center gap-1 font-semibold text-pending-text">
                     <Clock size={16} strokeWidth={2.25} aria-hidden="true" />
@@ -706,7 +706,7 @@ export default function ConteoPage() {
               </p>
               <button
                 type="button"
-                className="-mb-2 min-h-[var(--target-min)] text-base font-semibold text-link underline underline-offset-2 sm:mb-0"
+                className="-mb-2 min-h-[var(--target-min)] text-body font-semibold text-link underline underline-offset-2 sm:mb-0"
                 onClick={() => reopenCard(product, registered)}
               >
                 Cambiar
@@ -734,7 +734,7 @@ export default function ConteoPage() {
             <div className="min-w-0 flex-1">
               {/* Antes stays top right on a phone; a long name wraps in its own column. */}
               <div className="flex items-start gap-x-3">
-                <h3 className="min-w-0 flex-1 break-words text-[17px] font-bold leading-tight text-text sm:flex-initial">
+                <h3 className="min-w-0 flex-1 break-words text-card leading-tight text-text sm:flex-initial">
                   {product.name}
                 </h3>
                 <AntesInline product={product} unit={unit} />
@@ -793,14 +793,14 @@ export default function ConteoPage() {
             </div>
           ) : null}
           {flag ? (
-            <p className={`count-card__flag text-base font-semibold ${VALOR_INUSUAL_CLASS}`} data-testid="conteo-inusual">
+            <p className={`count-card__flag text-body font-semibold ${VALOR_INUSUAL_CLASS}`} data-testid="conteo-inusual">
               Valor inusual
             </p>
           ) : null}
         </div>
         {state === 'error' && saveErrors[product.id] ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <p className="text-sm text-rejected-text" role="alert">
+            <p className="text-secondary text-rejected-text" role="alert">
               {saveErrors[product.id]}
             </p>
             <Button variant="secondary" onClick={() => void guardar(product)}>
@@ -815,7 +815,7 @@ export default function ConteoPage() {
   const renderFamilies = (families: FamilyGroup[]) =>
     families.map((family) => (
       <div key={family.id} className="space-y-2" data-family-id={family.id}>
-        <p className="text-[13px] text-text-muted">{family.name}</p>
+        <p className="text-secondary text-text-muted">{family.name}</p>
         {family.products.map((product) => renderCard(product))}
       </div>
     ));
@@ -858,7 +858,7 @@ export default function ConteoPage() {
   return (
     <div className={`flex flex-col gap-4 ${session ? 'conteo-bar-pad' : 'pb-6'}`}>
       <div>
-        <h1 className="text-2xl text-text">
+        <h1 className="text-page text-text">
           {isOldSession && session
             ? `Conteo del ${fechaCorta(session.startedAt)}`
             : session?.turno
@@ -866,7 +866,7 @@ export default function ConteoPage() {
               : 'Conteo del día'}
         </h1>
         {/* Today's date is in the header; an old open count still says it is not today's. */}
-        {isOldSession ? <p className="text-base text-text">{`Sin enviar, hoy es ${fechaCorta(todayIso)}`}</p> : null}
+        {isOldSession ? <p className="text-body text-text">{`Sin enviar, hoy es ${fechaCorta(todayIso)}`}</p> : null}
       </div>
 
       {showClosedBanner && (
@@ -875,10 +875,10 @@ export default function ConteoPage() {
           aria-labelledby="conteo-enviado"
           data-testid="conteo-enviado"
         >
-          <h2 id="conteo-enviado" className="text-lg font-semibold text-approved-text">
+          <h2 id="conteo-enviado" className="text-card text-approved-text">
             Conteo enviado
           </h2>
-          <p className="text-base text-text">
+          <p className="text-body text-text">
             {closed.countedByName ? `Por ${closed.countedByName}, ` : ''}
             {(() => {
               const when = sameLocalDay(closed.closedAt)
@@ -888,7 +888,7 @@ export default function ConteoPage() {
             })()}
           </p>
           {sentToday ? (
-            <p className="text-base text-text-muted">Puedes corregirlo hoy hasta las 23:59.</p>
+            <p className="text-body text-text-muted">Puedes corregirlo hoy hasta las 23:59.</p>
           ) : null}
           {(isAdmin || sentToday) && (
             <Button
@@ -911,7 +911,7 @@ export default function ConteoPage() {
       )}
 
       {err && (
-        <p className="text-base text-rejected-text" role="alert">
+        <p className="text-body text-rejected-text" role="alert">
           {err}
         </p>
       )}
@@ -927,8 +927,8 @@ export default function ConteoPage() {
                 aria-label={c.title}
                 data-testid={`turno-${c.turno}`}
               >
-                <h2 className="text-lg font-semibold text-approved-text">{c.title}</h2>
-                <p className="text-base text-text">
+                <h2 className="text-card text-approved-text">{c.title}</h2>
+                <p className="text-body text-text">
                   {c.sent.countedByName ? `Por ${c.sent.countedByName}, hoy` : 'Hoy'} a las {horaMadrid(c.sent.submittedAt)}.
                 </p>
                 <Button
@@ -943,10 +943,10 @@ export default function ConteoPage() {
             ) : (
               <section key={c.turno} className="card space-y-3" aria-label={c.title} data-testid={`turno-${c.turno}`}>
                 <div>
-                  <h2 className="text-lg font-semibold text-text">{c.title}</h2>
-                  <p className="text-base text-text-muted">{c.fromText}</p>
+                  <h2 className="text-card text-text">{c.title}</h2>
+                  <p className="text-body text-text-muted">{c.fromText}</p>
                 </div>
-                {c.blockedText ? <p className="text-base text-pending-text">{c.blockedText}</p> : null}
+                {c.blockedText ? <p className="text-body text-pending-text">{c.blockedText}</p> : null}
                 <Button
                   disabled={!c.canStart || turnBusy !== null}
                   loading={turnBusy === c.turno}
@@ -980,7 +980,7 @@ export default function ConteoPage() {
       )}
 
       {session && inCount.length === 0 ? (
-        <p className="card text-base text-text-muted">No hay productos para contar hoy.</p>
+        <p className="card text-body text-text-muted">No hay productos para contar hoy.</p>
       ) : null}
 
       {session && compulsory.length > 0 ? (
@@ -990,10 +990,10 @@ export default function ConteoPage() {
           data-testid="conteo-obligatorios"
         >
           <div className="flex items-baseline justify-between gap-3">
-            <h2 id="conteo-obligatorios" className="text-lg font-semibold text-azulejo-strong">
+            <h2 id="conteo-obligatorios" className="text-section font-semibold text-azulejo-strong">
               Obligatorios hoy
             </h2>
-            <p className="whitespace-nowrap text-base text-text-muted tabular-nums" data-testid="conteo-progreso">
+            <p className="whitespace-nowrap text-body text-text-muted tabular-nums" data-testid="conteo-progreso">
               {savedCount} de {total} guardados
             </p>
           </div>
@@ -1010,7 +1010,7 @@ export default function ConteoPage() {
           <div className="space-y-1 text-center">
             <div className="flex items-center gap-3">
               <span className="h-px flex-1 bg-border" aria-hidden="true" />
-              <h2 id="conteo-opcionales" className="text-base font-semibold text-text-muted">
+              <h2 id="conteo-opcionales" className="text-body font-semibold text-text-muted">
                 Opcionales
               </h2>
               <span className="h-px flex-1 bg-border" aria-hidden="true" />
@@ -1024,13 +1024,13 @@ export default function ConteoPage() {
         <div className="conteo-bar fixed inset-x-0 bottom-0 z-20 border-t border-border bg-sal" data-conteo-bar>
           <div className="conteo-bar__row mx-auto max-w-6xl px-4 flex flex-col justify-center gap-0.5">
             {offlineCount > 0 ? (
-              <p className="text-sm font-semibold text-pending-text" role="status">
+              <p className="text-secondary font-semibold text-pending-text" role="status">
                 Sin conexión:{' '}
                 {offlineCount === 1 ? '1 cambio pendiente' : `${offlineCount} cambios pendientes`}
               </p>
             ) : null}
             <div className="flex items-center justify-between gap-2">
-              <p className="min-w-0 text-base font-semibold" aria-live="polite" data-testid="conteo-faltan">
+              <p className="min-w-0 text-body font-semibold" aria-live="polite" data-testid="conteo-faltan">
                 {allSaved ? (
                   <span className="text-status-ok">Obligatorios completos</span>
                 ) : total === 0 ? (

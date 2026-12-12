@@ -18,7 +18,7 @@ export default function ControlPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-3xl text-text">Control de stock</h1>
+      <h1 className="text-page text-text">Control de stock</h1>
 
       {panel?.warning ? (
         <section
@@ -27,7 +27,7 @@ export default function ControlPage() {
           data-testid="aviso-conteo"
         >
           {/* "Conteo sin enviar. Último conteo: viernes 11 a las 21:41." Nothing else. */}
-          <p className="text-base text-text">
+          <p className="text-body text-text">
             <span className="font-semibold text-aviso-text">Conteo sin enviar.</span> {panel.warning.text}
           </p>
         </section>

@@ -32,7 +32,7 @@ export function TabBar({ items, className = '', 'aria-label': ariaLabel = 'Princ
           end={item.end}
           className={({ isActive }) =>
             [
-              'relative flex min-h-[var(--target-min)] flex-1 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-control)] px-2 text-center text-[length:var(--text-caption)] font-semibold',
+              'relative flex min-h-[var(--target-min)] flex-1 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-control)] px-2 text-center text-secondary font-semibold',
               isActive ? 'bg-teja text-sal' : 'text-text-muted hover:text-text hover:bg-alpha-teja-7',
             ].join(' ')
           }

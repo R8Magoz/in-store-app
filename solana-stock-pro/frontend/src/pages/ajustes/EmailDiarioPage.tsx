@@ -18,6 +18,7 @@ import { Dialog } from '../../components/Dialog';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
+import { Table, Td, Th } from '../../components/Table';
 import {
   TIME_OPTIONS,
   WEEKDAYS,
@@ -121,7 +122,7 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
 
   return (
     <section className="space-y-3" aria-labelledby="email-title">
-      <h2 id="email-title" className="text-xl font-semibold text-text">
+      <h2 id="email-title" className="text-section font-semibold text-text">
         Email
       </h2>
 
@@ -132,10 +133,10 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
         <>
           <section className="card flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="text-lg font-semibold text-text">Enviar el email diario</h3>
+              <h3 className="text-card text-text">Enviar el email diario</h3>
             </div>
             <label className="flex items-center gap-3 min-h-[var(--target-min)] cursor-pointer">
-              <span className="text-base font-semibold text-text">{settings.enabled ? 'Activado' : 'Desactivado'}</span>
+              <span className="text-body font-semibold text-text">{settings.enabled ? 'Activado' : 'Desactivado'}</span>
               <input
                 type="checkbox"
                 role="switch"
@@ -148,14 +149,14 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
           </section>
 
           <section className="card space-y-3" aria-labelledby="destinatarios-title">
-            <h3 id="destinatarios-title" className="text-lg font-semibold text-text">
+            <h3 id="destinatarios-title" className="text-card text-text">
               Destinatarios
             </h3>
             {settings.recipients.length ? (
               <ul className="rounded-[var(--radius-control)] border border-border-light divide-y divide-border-light">
                 {settings.recipients.map((email) => (
                   <li key={email} className="flex items-center justify-between gap-3 px-3 py-2" data-testid="destinatario">
-                    <span className="text-base text-text break-all">{email}</span>
+                    <span className="text-body text-text break-all">{email}</span>
                     <Button
                       variant="secondary"
                       aria-label={`Quitar ${email}`}
@@ -167,7 +168,7 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
                 ))}
               </ul>
             ) : (
-              <p className="text-base text-text-muted">Ninguno.</p>
+              <p className="text-body text-text-muted">Ninguno.</p>
             )}
             <form className="space-y-1" onSubmit={onAdd} noValidate>
               <label className="lbl" htmlFor="email-diario-nuevo">
@@ -192,7 +193,7 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
                 <Button type="submit">Añadir</Button>
               </div>
               {addErr ? (
-                <p id="email-diario-nuevo-error" className="text-sm text-rejected-text" role="alert">
+                <p id="email-diario-nuevo-error" className="text-secondary text-rejected-text" role="alert">
                   {addErr}
                 </p>
               ) : null}
@@ -200,7 +201,7 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
           </section>
 
           <section className="card space-y-3" aria-labelledby="hora-envio-title">
-            <h3 id="hora-envio-title" className="text-lg font-semibold text-text">
+            <h3 id="hora-envio-title" className="text-card text-text">
               Horas de envío
             </h3>
             <ul className="divide-y divide-border-light rounded-[var(--radius-control)] border border-border-light" data-testid="horas-envio">
@@ -210,8 +211,8 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
                 return (
                   <li key={d.key} className="space-y-2 px-3 py-3" data-testid={`horas-${d.key}`}>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="w-24 shrink-0 text-base font-semibold text-text">{d.label}</span>
-                      {list.length === 0 ? <span className="text-base text-text-muted">Sin email</span> : null}
+                      <span className="w-24 shrink-0 text-body font-semibold text-text">{d.label}</span>
+                      {list.length === 0 ? <span className="text-body text-text-muted">Sin email</span> : null}
                       {list.map((t) => (
                         <span
                           key={t}
@@ -272,7 +273,7 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
                       </Button>
                     </div>
                     {slotErr[d.key] ? (
-                      <p className="text-sm text-rejected-text" role="alert">
+                      <p className="text-secondary text-rejected-text" role="alert">
                         {slotErr[d.key]}
                       </p>
                     ) : null}
@@ -283,7 +284,7 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
           </section>
 
           {saveErr ? (
-            <p className="text-sm text-rejected-text" role="alert">
+            <p className="text-secondary text-rejected-text" role="alert">
               {saveErr}
             </p>
           ) : null}
@@ -291,7 +292,7 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
       ) : null}
 
       <section className="card space-y-3" aria-labelledby="envios-title">
-        <h3 id="envios-title" className="text-lg font-semibold text-text">
+        <h3 id="envios-title" className="text-card text-text">
           Últimos envíos
         </h3>
         {enviosErr ? <ErrorState message={enviosErr} onRetry={loadEnvios} /> : null}
@@ -300,48 +301,42 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
           <EmptyState title="Aún no hay envíos" description="El primero aparece aquí en cuanto se prepare el email." />
         ) : null}
         {envios && envios.length > 0 ? (
-          <table className="w-full border-collapse" data-testid="ultimos-envios">
+          <Table testId="ultimos-envios">
             <thead>
-              <tr className="bg-harina">
-                <th scope="col" className="text-left text-sm font-semibold text-text-muted px-3 py-2">
-                  Día
-                </th>
-                <th scope="col" className="text-left text-sm font-semibold text-text-muted px-3 py-2">
-                  Hora
-                </th>
-                <th scope="col" className="text-left text-sm font-semibold text-text-muted px-3 py-2">
-                  Resultado
-                </th>
-                <th scope="col" className="px-3 py-2">
+              <tr>
+                <Th fit>Día</Th>
+                <Th num>Hora</Th>
+                <Th main>Resultado</Th>
+                <Th fit>
                   <span className="sr-only">Ver</span>
-                </th>
+                </Th>
               </tr>
             </thead>
             <tbody>
               {envios.map((e) => (
-                <tr key={e.id} className="border-t border-border-light align-top">
-                  <td className="px-3 py-2 text-base text-text">{envioDayLabel(e.day)}</td>
-                  <td className="px-3 py-2 text-base text-text tabular-nums">{envioTime(e.builtAt)}</td>
-                  <td className="px-3 py-2 text-base text-text">{envioResult(e)}</td>
-                  <td className="px-3 py-1 text-right">
+                <tr key={e.id}>
+                  <Td fit>{envioDayLabel(e.day)}</Td>
+                  <Td num>{envioTime(e.builtAt)}</Td>
+                  <Td main>{envioResult(e)}</Td>
+                  <Td fit className="text-right">
                     {e.status === 'unchanged' ? null : (
-                    <button
-                      type="button"
-                      className="text-link min-h-[var(--target-min)] px-2 text-base"
-                      aria-label={`Ver el email del ${envioDayLabel(e.day)}, ${envioTime(e.builtAt)}`}
-                      onClick={() => openEnvio(e.id)}
-                    >
-                      Ver
-                    </button>
+                      <button
+                        type="button"
+                        className="min-h-[var(--target-min)] px-2 text-link"
+                        aria-label={`Ver el email del ${envioDayLabel(e.day)}, ${envioTime(e.builtAt)}`}
+                        onClick={() => openEnvio(e.id)}
+                      >
+                        Ver
+                      </button>
                     )}
-                  </td>
+                  </Td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         ) : null}
         {viewErr ? (
-          <p className="text-sm text-rejected-text" role="alert">
+          <p className="text-secondary text-rejected-text" role="alert">
             {viewErr}
           </p>
         ) : null}
@@ -364,7 +359,7 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
         <fieldset className="space-y-1">
           <legend className="lbl">Días</legend>
           {WEEKDAYS.filter((d) => d.key !== copyFrom).map((d) => (
-            <label key={d.key} className="flex min-h-[var(--target-min)] cursor-pointer items-center gap-3 text-base text-text">
+            <label key={d.key} className="flex min-h-[var(--target-min)] cursor-pointer items-center gap-3 text-body text-text">
               <input
                 type="checkbox"
                 className="size-5 accent-teja"
@@ -387,7 +382,7 @@ export const EmailSection = forwardRef<SectionHandle, { onDirty: (dirty: boolean
       >
         {viewing ? (
           <div className="space-y-2">
-            <p className="text-sm text-text-muted">
+            <p className="text-secondary text-text-muted">
               Para: {viewing.snapshot.recipients.length ? viewing.snapshot.recipients.join(', ') : 'Ninguno'}
             </p>
             {/* The stored HTML, exactly as built. Sandboxed: no scripts, no same-origin access. */}

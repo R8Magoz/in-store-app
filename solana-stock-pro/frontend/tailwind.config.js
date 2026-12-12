@@ -2,6 +2,16 @@
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
+    // The six text styles only (BRAND.md, "Type"); Tailwind's own sizes (text-sm, text-lg...) are gone.
+    fontSize: {
+      page: ['var(--text-page)', { lineHeight: '1.25', fontWeight: '600' }],
+      section: ['var(--text-section)', { lineHeight: '1.35', fontWeight: '600' }],
+      card: ['var(--text-card)', { lineHeight: '1.4', fontWeight: '600' }],
+      body: ['var(--text-body)', { lineHeight: '1.5' }],
+      kpi: ['var(--text-kpi)', { lineHeight: '1', fontWeight: '700' }],
+      secondary: ['var(--text-secondary)', { lineHeight: '1.4' }],
+      input: ['var(--text-input)', { lineHeight: '1.5' }],
+    },
     extend: {
       colors: {
         oliva: 'var(--color-oliva)',
@@ -76,11 +86,6 @@ export default {
           'sans-serif',
         ],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
-      },
-      fontSize: {
-        body: ['var(--text-body)', { lineHeight: '1.5' }],
-        secondary: ['var(--text-secondary)', { lineHeight: '1.4' }],
-        caption: ['var(--text-caption)', { lineHeight: '1.4' }],
       },
       borderRadius: {
         control: 'var(--radius-control)',

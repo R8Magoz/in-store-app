@@ -41,7 +41,7 @@ function RequireAuth() {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-text-muted text-sm">
+      <div className="min-h-screen flex items-center justify-center text-text-muted text-secondary">
         Cargando sesión…
       </div>
     );
@@ -80,7 +80,7 @@ function LoginGate() {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-text-muted text-sm">
+      <div className="min-h-screen flex items-center justify-center text-text-muted text-secondary">
         Cargando…
       </div>
     );
@@ -96,7 +96,7 @@ function ChangePasswordGate() {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-text-muted text-sm">
+      <div className="min-h-screen flex items-center justify-center text-text-muted text-secondary">
         Cargando…
       </div>
     );

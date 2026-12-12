@@ -74,8 +74,8 @@ export default function GuidesListPage({ basePath }: Props) {
     <div className="space-y-6 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl text-text">Recetas</h1>
-          <p className="text-base text-text-muted mt-1">Preparaciones de la tienda.</p>
+          <h1 className="text-page text-text">Recetas</h1>
+          <p className="text-body text-text-muted mt-1">Preparaciones de la tienda.</p>
         </div>
         {isAdmin && (
           <SolanaButton className="w-full sm:w-auto shrink-0" onClick={createGuide} disabled={busy}>
@@ -119,7 +119,7 @@ export default function GuidesListPage({ basePath }: Props) {
       </form>
 
       {err && (
-        <p className="text-base text-rejected-text" role="alert">
+        <p className="text-body text-rejected-text" role="alert">
           {err}
         </p>
       )}
@@ -131,13 +131,13 @@ export default function GuidesListPage({ basePath }: Props) {
               {g.coverImageUrl ? (
                 <img src={g.coverImageUrl} alt="" className="h-36 w-full object-cover" />
               ) : (
-                <span className="h-36 w-full bg-surface-warm inline-flex items-center justify-center text-3xl font-bold text-text-muted">
+                <span className="h-36 w-full bg-surface-warm inline-flex items-center justify-center text-kpi text-text-muted">
                   {g.title.slice(0, 1).toUpperCase()}
                 </span>
               )}
               <span className="p-3">
-                <span className="block text-base font-semibold text-text">{g.title}</span>
-                <span className="block text-sm text-text-muted mt-1">
+                <span className="block text-body font-semibold text-text">{g.title}</span>
+                <span className="block text-secondary text-text-muted mt-1">
                   {g.prepMinutes ? `${g.prepMinutes} min` : 'Sin tiempo de preparación'}
                 </span>
               </span>
@@ -147,7 +147,7 @@ export default function GuidesListPage({ basePath }: Props) {
       </ul>
 
       {visible.length === 0 && !err && (
-        <p className="text-center text-sm text-text-muted py-10">
+        <p className="text-center text-secondary text-text-muted py-10">
           {isAdmin ? 'No hay guías con estos filtros.' : 'Todavía no hay recetas publicadas.'}
         </p>
       )}

@@ -166,10 +166,10 @@ export function Dialog({
         className="modal-panel outline-none"
         tabIndex={-1}
       >
-        <h2 id={titleId} className="text-lg font-semibold text-text mb-2">
+        <h2 id={titleId} className="text-section font-semibold text-text mb-2">
           {title}
         </h2>
-        <div className="text-base text-text space-y-3 mb-4">{children}</div>
+        <div className="text-body text-text space-y-3 mb-4">{children}</div>
         {stackedActions ? (
           <div className="flex flex-col gap-2">
             {stackedActions.map((a) => (

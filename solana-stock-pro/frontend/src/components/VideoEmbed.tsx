@@ -24,7 +24,7 @@ export function VideoEmbed({ provider, externalId, startSeconds = 0, title = 'V√
   const [loaded, setLoaded] = useState(false);
   const src = embedSrc(provider, externalId, startSeconds);
   if (!src) {
-    return <p className="text-sm text-text-muted">V√≠deo no disponible</p>;
+    return <p className="text-secondary text-text-muted">V√≠deo no disponible</p>;
   }
 
   return (
@@ -33,7 +33,7 @@ export function VideoEmbed({ provider, externalId, startSeconds = 0, title = 'V√
         <button
           type="button"
           onClick={() => setLoaded(true)}
-          className="absolute inset-0 flex items-center justify-center text-sm font-semibold text-text hover:bg-alpha-teja-7/80"
+          className="absolute inset-0 flex items-center justify-center text-secondary font-semibold text-text hover:bg-alpha-teja-7/80"
         >
           Cargar v√≠deo
         </button>

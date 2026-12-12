@@ -67,7 +67,7 @@ export default function ConteosEmailPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <h1 className="text-2xl text-text">Conteos y email</h1>
+      <h1 className="text-page text-text">Conteos y email</h1>
       <ConteosSection ref={conteos} onDirty={onDirtyConteos} />
       <EmailSection ref={email} onDirty={onDirtyEmail} />
 
@@ -77,7 +77,7 @@ export default function ConteosEmailPage() {
         data-testid="guardar-barra"
       >
         {saveErr ? (
-          <p className="text-sm text-rejected-text" role="alert">
+          <p className="text-secondary text-rejected-text" role="alert">
             {saveErr}
           </p>
         ) : null}
@@ -131,7 +131,7 @@ export default function ConteosEmailPage() {
           },
         ]}
       >
-        <p className="text-base text-text">
+        <p className="text-body text-text">
           {dirtyConteos && dirtyEmail ? 'Conteos y email.' : dirtyConteos ? 'Conteos.' : 'Email.'}
         </p>
       </Dialog>

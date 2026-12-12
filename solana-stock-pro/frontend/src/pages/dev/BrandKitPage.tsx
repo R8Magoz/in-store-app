@@ -40,48 +40,48 @@ export default function BrandKitPage() {
     <div className="min-h-screen bg-harina text-text px-4 py-8">
       <div className="max-w-4xl mx-auto space-y-10 pb-24">
         <header className="space-y-2">
-          <h1 className="text-2xl font-semibold font-mono">Guía de marca: Solana Stock</h1>
-          <p className="text-base text-text-muted">
+          <h1 className="text-page font-semibold font-mono">Guía de marca: Solana Stock</h1>
+          <p className="text-body text-text-muted">
             WP0 foundations. Cuerpo proporcional, mono solo en cantidades y el logo.
           </p>
-          <a className="text-link text-base font-semibold" href="#componentes">
+          <a className="text-link text-body font-semibold" href="#componentes">
             Ir a componentes
           </a>
         </header>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold">Paleta</h2>
+          <h2 className="text-section font-semibold">Paleta</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
             {swatches.map((s) => (
               <Card key={s.name} className="space-y-2">
                 <div className={`h-14 rounded-control ${s.cls}`} />
-                <p className="text-caption font-semibold">{s.name}</p>
-                <p className="text-caption text-text-muted">{s.note}</p>
+                <p className="text-secondary font-semibold">{s.name}</p>
+                <p className="text-secondary text-text-muted">{s.note}</p>
               </Card>
             ))}
           </div>
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold">Logo (solo sal / sol / oliva)</h2>
+          <h2 className="text-section font-semibold">Logo (solo sal / sol / oliva)</h2>
           <div className="flex flex-wrap gap-4 items-center">
             <Card className="flex flex-col items-center gap-2">
               <SolanaLogo surface="sal" />
-              <span className="text-caption text-text-muted">sal</span>
+              <span className="text-secondary text-text-muted">sal</span>
             </Card>
             <div className="card flex flex-col items-center gap-2 bg-sol shadow-card">
               <SolanaLogo surface="sol" />
-              <span className="text-caption text-text-muted">sol</span>
+              <span className="text-secondary text-text-muted">sol</span>
             </div>
             <div className="card flex flex-col items-center gap-2 bg-oliva shadow-card">
               <SolanaLogo surface="oliva" />
-              <span className="text-caption text-text-muted">oliva</span>
+              <span className="text-secondary text-text-muted">oliva</span>
             </div>
           </div>
         </section>
 
         <section id="componentes" className="space-y-4">
-          <h2 className="text-lg font-semibold">Componentes</h2>
+          <h2 className="text-section font-semibold">Componentes</h2>
 
           <Card className="space-y-3 max-w-md">
             <Field id="kit-correo" label="Correo" value={email} onChange={(e) => setEmail(e.target.value)} />

@@ -64,15 +64,15 @@ export default function MermaPage({ basePath }: Props) {
   return (
     <div className="space-y-5 max-w-lg">
       <div>
-        <Link to={basePath} className="text-base font-semibold text-link hover:underline">
+        <Link to={basePath} className="text-body font-semibold text-link hover:underline">
           Volver a Stock
         </Link>
-        <h1 className="text-2xl md:text-3xl text-text mt-2">Registrar merma</h1>
-        <p className="text-base text-text-muted mt-1">Descuenta stock con un motivo obligatorio.</p>
+        <h1 className="text-page text-text mt-2">Registrar merma</h1>
+        <p className="text-body text-text-muted mt-1">Descuenta stock con un motivo obligatorio.</p>
       </div>
 
-      {toast && <p className="text-base text-approved-text">{toast}</p>}
-      {err && <p className="text-base text-rejected-text">{err}</p>}
+      {toast && <p className="text-body text-approved-text">{toast}</p>}
+      {err && <p className="text-body text-rejected-text">{err}</p>}
 
       <div className="card space-y-3">
         <Field

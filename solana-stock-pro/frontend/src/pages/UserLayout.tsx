@@ -5,7 +5,7 @@ import { SolanaButton } from '../components/SolanaButton';
 import { SolanaLogo } from '../components/SolanaLogo';
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
-  `inline-flex items-center min-h-11 px-3 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
+  `inline-flex items-center min-h-11 px-3 py-2 rounded-lg text-secondary font-semibold transition-colors whitespace-nowrap ${
     isActive ? 'bg-teja text-sal shadow-card' : 'text-text hover:bg-alpha-teja-7'
   }`;
 
@@ -26,11 +26,11 @@ export default function UserLayout() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <SolanaLogo />
-              <p className="text-sm text-text-muted">Portal tienda</p>
+              <p className="text-secondary text-text-muted">Portal tienda</p>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-sm text-text-muted max-w-[220px] truncate">{user?.fullName || user?.email}</span>
-              <SolanaButton variant="secondary" className="!text-sm !min-h-11" onClick={() => logout()}>
+              <span className="text-secondary text-text-muted max-w-[220px] truncate">{user?.fullName || user?.email}</span>
+              <SolanaButton variant="secondary" className="!text-secondary !min-h-11" onClick={() => logout()}>
                 Salir
               </SolanaButton>
             </div>

@@ -13,7 +13,7 @@ type Props = {
 export function ErrorState({ message, onRetry, className = '' }: Props) {
   return (
     <div className={`card space-y-3 ${className}`.trim()} role="alert">
-      <p className="text-base text-text">{message}</p>
+      <p className="text-body text-text">{message}</p>
       <Button type="button" variant="secondary" onClick={onRetry}>
         Reintentar
       </Button>

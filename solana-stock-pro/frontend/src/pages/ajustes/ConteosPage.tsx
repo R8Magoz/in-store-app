@@ -61,7 +61,7 @@ export const ConteosSection = forwardRef<SectionHandle, { onDirty: (dirty: boole
 
   return (
     <section className="space-y-3" aria-labelledby="conteos-title">
-      <h2 id="conteos-title" className="text-xl font-semibold text-text">
+      <h2 id="conteos-title" className="text-section font-semibold text-text">
         Conteos
       </h2>
 
@@ -80,7 +80,7 @@ export const ConteosSection = forwardRef<SectionHandle, { onDirty: (dirty: boole
               onChange={(e) => update({ enabled: e.target.checked })}
             />
             <span className="min-w-0">
-              <span className="block text-lg font-semibold text-text">Dos conteos al día</span>
+              <span className="block text-card text-text">Dos conteos al día</span>
             </span>
           </label>
 
@@ -135,7 +135,7 @@ export const ConteosSection = forwardRef<SectionHandle, { onDirty: (dirty: boole
                 { value: false, label: 'Solo en el conteo de noche (el de mediodía es opcional)' },
                 { value: true, label: 'En los dos conteos' },
               ].map((o) => (
-                <label key={String(o.value)} className="flex min-h-[var(--target-min)] cursor-pointer items-center gap-3 text-base text-text">
+                <label key={String(o.value)} className="flex min-h-[var(--target-min)] cursor-pointer items-center gap-3 text-body text-text">
                   <input
                     type="radio"
                     name="obligatorios-mediodia"
@@ -150,7 +150,7 @@ export const ConteosSection = forwardRef<SectionHandle, { onDirty: (dirty: boole
           </fieldset>
 
           {saveErr ? (
-            <p className="text-base text-rejected-text" role="alert">
+            <p className="text-body text-rejected-text" role="alert">
               {saveErr}
             </p>
           ) : null}

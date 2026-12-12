@@ -13,7 +13,7 @@ function segmentClass(isActive: boolean, admin = false) {
       : 'bg-azulejo-strong border-azulejo-strong text-sal shadow-card'
     : 'border-transparent text-text hover:bg-alpha-teja-7';
   // Three segments must fit a 375px phone next to the logo and the short date (8px sides, 2px gaps and padding there).
-  return `inline-flex items-center justify-center min-h-[var(--target-min)] min-w-[3.5rem] px-2 sm:min-w-[4.5rem] sm:px-4 text-sm font-semibold rounded-xl border ${tone}`;
+  return `inline-flex items-center justify-center min-h-[var(--target-min)] min-w-[3.5rem] px-2 sm:min-w-[4.5rem] sm:px-4 text-secondary font-semibold rounded-xl border ${tone}`;
 }
 
 /**

@@ -106,7 +106,7 @@ export function NumberStepper({
           id={`${id}-error`}
           // Out of the flow in rows with a button beside the stepper: when the message appears or
           // clears (on blur), the button must not move under the finger.
-          className={`text-sm text-rejected-text ${
+          className={`text-secondary text-rejected-text ${
             compact || labelClassName ? 'absolute left-0 right-0 top-full mt-0.5 z-10' : ''
           }`}
           role="alert"

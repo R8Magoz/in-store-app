@@ -15,8 +15,8 @@ type Props = {
 export function EmptyState({ title, description, action, className = '' }: Props) {
   return (
     <div className={`card space-y-3 text-center ${className}`.trim()}>
-      <p className="text-base font-semibold text-text">{title}</p>
-      {description ? <p className="text-base text-text-muted">{description}</p> : null}
+      <p className="text-body font-semibold text-text">{title}</p>
+      {description ? <p className="text-body text-text-muted">{description}</p> : null}
       {action ? (
         <Button type="button" variant="secondary" onClick={action.onClick}>
           {action.label}

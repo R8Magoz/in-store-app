@@ -7,6 +7,7 @@ import { canAccessAdmin } from '../../auth/access';
 import { useAuth } from '../../auth/AuthContext';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { Table, Td, Th } from '../../components/Table';
 import { saveBlob } from '../../lib/exportar';
 import { fechaOperativa, horaOperativa, madridDayKey } from '../../lib/fechaOperativa';
 import { ESTADO_FILA_LABEL, corregido, filasResumen, momentoConteo, type FilaResumen } from '../../lib/historial';
@@ -31,17 +32,19 @@ function qtyText(n: number, unit = '') {
 
 function EstadoCell({ row }: { row: FilaResumen }) {
   // No minimum and no maximum: no status, the cell stays empty.
-  if (row.estado === 'sin_limites') return <td data-testid="resumen-estado" />;
+  if (row.estado === 'sin_limites') return <Td num data-testid="resumen-estado" />;
   const tinted = row.estado !== 'ok';
   return (
-    <td
+    <Td
+      num
+      wrap
       className={`font-semibold ${STOCK_LEVEL_TEXT_CLASS[row.estado]} ${
         tinted ? `panel-tint-cell ${STOCK_LEVEL_EDGE_CLASS[row.estado]}` : ''
       }`.trim()}
       data-testid="resumen-estado"
     >
       {ESTADO_FILA_LABEL[row.estado]}
-    </td>
+    </Td>
   );
 }
 
@@ -118,7 +121,7 @@ export default function CountOverviewPage() {
   }
 
   const back = (
-    <Link to="/historial" className="inline-flex min-h-[var(--target-min)] items-center gap-2 text-base text-link">
+    <Link to="/historial" className="inline-flex min-h-[var(--target-min)] items-center gap-2 text-body text-link">
       <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
       Volver a la lista
     </Link>
@@ -129,7 +132,7 @@ export default function CountOverviewPage() {
       <div className="space-y-4">
         {back}
         {err ? (
-          <p className="text-base text-rejected-text" role="alert">
+          <p className="text-body text-rejected-text" role="alert">
             {err}
           </p>
         ) : (
@@ -154,18 +157,18 @@ export default function CountOverviewPage() {
       {back}
       <div className="space-y-1">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-2xl font-bold text-text">{session.countedByName || 'Sin nombre'}</h1>
+          <h1 className="text-page text-text">{session.countedByName || 'Sin nombre'}</h1>
           {corregido(session) && !abandoned ? <Badge tone="pending">Corregido</Badge> : null}
           {abandoned ? <Badge tone="neutral">Abandonado</Badge> : null}
         </div>
-        <p className="text-base text-text">
+        <p className="text-body text-text">
           {fecha.charAt(0).toUpperCase() + fecha.slice(1)}, <span className="tabular-nums">{horaOperativa(when)}</span>
           {session.turno ? <span>, {TURNO_LABEL[session.turno]}</span> : null}
         </p>
       </div>
 
       {err ? (
-        <p className="text-base text-rejected-text" role="alert">
+        <p className="text-body text-rejected-text" role="alert">
           {err}
         </p>
       ) : null}
@@ -187,20 +190,17 @@ export default function CountOverviewPage() {
         </div>
       ) : null}
 
-      {abandoned ? <p className="text-base text-text">No se envió: no cambió el stock.</p> : null}
+      {abandoned ? <p className="text-body text-text">No se envió: no cambió el stock.</p> : null}
 
       {rows.length === 0 ? (
-        <p className="text-base text-text-muted">No se contó ningún producto.</p>
+        <p className="text-body text-text-muted">No se contó ningún producto.</p>
       ) : (
-        <div className="panel-table-wrap" data-testid="resumen-tabla">
-          <table className="panel-table panel-table--grid">
+        <Table testId="resumen-tabla">
             <thead>
               <tr>
-                <th scope="col">Producto</th>
-                <th scope="col" className="num">
-                  Valor
-                </th>
-                <th scope="col">Estado</th>
+                <Th main>Producto</Th>
+                <Th num>Valor</Th>
+                <Th num>Estado</Th>
               </tr>
             </thead>
             <tbody>
@@ -212,48 +212,42 @@ export default function CountOverviewPage() {
                 />
               ))}
             </tbody>
-          </table>
-        </div>
+        </Table>
       )}
 
       {corrections.length > 0 ? (
         <section className="space-y-2" aria-label="Correcciones">
-          <h2 className="text-lg font-semibold text-text">Correcciones</h2>
-          <div className="panel-table-wrap">
-            <table className="panel-table panel-table--grid">
+          <h2 className="text-section font-semibold text-text">Correcciones</h2>
+          <Table>
               <thead>
                 <tr>
-                  <th scope="col">Producto</th>
-                  <th scope="col">Cambio</th>
-                  <th scope="col">Quién</th>
+                  <Th main>Producto</Th>
+                  <Th num>Cambio</Th>
+                  <Th>Quién</Th>
                 </tr>
               </thead>
               <tbody>
                 {corrections.map((c) => (
                   <tr key={c.id}>
-                    <td className="text-text">{c.productName || 'Sin nombre'}</td>
-                    <td className="whitespace-nowrap tabular-nums text-text">
-                      {`de ${fmtNum(c.oldQty)} a ${qtyText(c.newQty, c.unitAbrev || '')}`}
-                    </td>
-                    <td className="text-text">
-                      {c.employeeName || 'Sin nombre'},{' '}
-                      <span className="whitespace-nowrap tabular-nums">{c.createdAt ? horaOperativa(c.createdAt) : 'Sin hora'}</span>
-                    </td>
+                    <Td main>{c.productName || 'Sin nombre'}</Td>
+                    <Td num>{`de ${fmtNum(c.oldQty)} a ${qtyText(c.newQty, c.unitAbrev || '')}`}</Td>
+                    <Td>
+                      {c.employeeName || 'Sin nombre'}, <span className="whitespace-nowrap">{c.createdAt ? horaOperativa(c.createdAt) : 'Sin hora'}</span>
+                    </Td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </Table>
         </section>
       ) : null}
 
       {isAdmin && discarded.length > 0 ? (
         <section className="space-y-2" aria-label="Correcciones no enviadas">
-          <h2 className="text-lg font-semibold text-text">Correcciones no enviadas</h2>
+          <h2 className="text-section font-semibold text-text">Correcciones no enviadas</h2>
           <ul className="space-y-2">
             {discarded.map((dc) => (
               <li key={dc.id} className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-base text-text tabular-nums">
+                <span className="text-body text-text tabular-nums">
                   {correctionText(dc.productName, dc.sentQty, dc.discardedQty, dc.unitAbrev)}
                 </span>
                 {dc.appliedAt ? (
@@ -282,16 +276,16 @@ function FilaConGrupo({ row, group }: { row: FilaResumen; group: string | null }
     <>
       {group ? (
         <tr className="estado-group">
-          <th scope="rowgroup" colSpan={3} className="text-sm font-semibold text-text-muted">
+          <th scope="rowgroup" colSpan={3} className="text-secondary font-semibold text-text-muted">
             {group}
           </th>
         </tr>
       ) : null}
       <tr data-testid="resumen-fila" data-product-id={row.productId}>
-        <td className="text-text">{row.name}</td>
-        <td className="num font-semibold text-text">
+        <Td main>{row.name}</Td>
+        <Td num className="font-semibold">
           <span data-testid="resumen-valor">{qtyText(row.qty, row.unit)}</span>
-        </td>
+        </Td>
         <EstadoCell row={row} />
       </tr>
     </>

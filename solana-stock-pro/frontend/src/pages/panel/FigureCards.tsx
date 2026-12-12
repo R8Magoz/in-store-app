@@ -26,8 +26,8 @@ export function FigureCards({ figures, active, onToggle }: Props) {
             onClick={() => onToggle(f.status)}
             className={`card panel-figure ${STOCK_LEVEL_EDGE_CLASS[f.status]} flex w-full min-w-0 items-center justify-between gap-2 text-left`}
           >
-            <span className={`min-w-0 text-sm font-semibold sm:text-base ${colour}`}>{f.title}</span>
-            <span className={`shrink-0 text-3xl font-bold leading-none tabular-nums ${colour}`} data-testid="figure-count">
+            <span className={`min-w-0 text-body font-semibold ${colour}`}>{f.title}</span>
+            <span className={`shrink-0 text-kpi leading-none tabular-nums ${colour}`} data-testid="figure-count">
               {f.count}
             </span>
           </button>

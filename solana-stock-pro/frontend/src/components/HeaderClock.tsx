@@ -21,7 +21,7 @@ export function HeaderClock() {
   }, []);
   const d = headerDate(now);
   return (
-    <p className="header-clock shrink-0 whitespace-nowrap text-right text-xs text-text-muted sm:text-sm" data-testid="header-clock">
+    <p className="header-clock shrink-0 whitespace-nowrap text-right text-secondary text-text-muted" data-testid="header-clock">
       <span className="hidden sm:inline">{d.long}</span>
       <span className="sm:hidden" aria-hidden="true">
         {d.short}

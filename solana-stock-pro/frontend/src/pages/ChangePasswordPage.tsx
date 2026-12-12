@@ -46,7 +46,7 @@ export default function ChangePasswordPage() {
         </div>
 
         <div className="card">
-          <h1 className="text-lg font-semibold text-text mb-1">Definir contraseña</h1>
+          <h1 className="text-section font-semibold text-text mb-1">Definir contraseña</h1>
 
           <form onSubmit={onSubmit} className="space-y-4">
             <div>
@@ -92,7 +92,7 @@ export default function ChangePasswordPage() {
             </SolanaButton>
           </form>
         </div>
-        {user && <p className="text-center text-[11px] text-text-faint mt-4 truncate max-w-full">{user.email}</p>}
+        {user && <p className="text-center text-secondary text-text-faint mt-4 truncate max-w-full">{user.email}</p>}
       </div>
     </div>
   );

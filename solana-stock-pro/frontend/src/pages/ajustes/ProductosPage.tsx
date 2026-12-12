@@ -60,7 +60,7 @@ function productMetaParts(p: Product): string[] {
 
 /** Quiet admin cue on a product row ("Sin foto", "Sin proveedor"): plain muted text, no dot. */
 function RowCue({ label }: { label: string }) {
-  return <span className="shrink-0 text-sm text-text-muted">{label}</span>;
+  return <span className="shrink-0 text-secondary text-text-muted">{label}</span>;
 }
 
 function hasSupplier(p: Product) {
@@ -148,7 +148,7 @@ function SortableProductRow({ product: p, mode, selected, checked, onToggleCheck
         <span className="block font-semibold text-text break-words" data-testid="producto-nombre">
           {p.name}
         </span>
-        <span className="flex flex-wrap items-center gap-x-3 text-sm text-text-muted" data-testid="producto-detalles">
+        <span className="flex flex-wrap items-center gap-x-3 text-secondary text-text-muted" data-testid="producto-detalles">
           {productMetaParts(p).map((part, i) => (
             <span key={i} className="min-w-0 break-words">
               {part}
@@ -664,14 +664,14 @@ export default function ProductosPage() {
       <div className="flex items-center gap-2 lg:hidden">
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 min-h-[var(--target-min)] px-2 text-sm font-semibold text-link"
+          className="inline-flex items-center gap-1.5 min-h-[var(--target-min)] px-2 text-secondary font-semibold text-link"
           onClick={closeForm}
         >
           <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
           Volver a la lista
         </button>
       </div>
-      <h2 className="text-lg font-semibold text-text">
+      <h2 className="text-section font-semibold text-text">
         {selectedId ? 'Editar producto' : 'Nuevo producto'}
       </h2>
 
@@ -681,10 +681,10 @@ export default function ProductosPage() {
             name={draft.name || 'P'}
             imgUrl={draft.imgUrl}
             sizeClass="w-40 h-40"
-            textClass="text-4xl"
+            textClass="text-kpi"
           />
         ) : (
-          <p className="w-40 h-40 text-base text-text-muted border border-dashed border-border rounded-xl flex items-center justify-center text-center px-2">
+          <p className="w-40 h-40 text-body text-text-muted border border-dashed border-border rounded-xl flex items-center justify-center text-center px-2">
             Sin foto
           </p>
         )}
@@ -752,7 +752,7 @@ export default function ProductosPage() {
 
       {showUnitChangeHint ? (
         <div
-          className="rounded-xl border border-pending-text/40 bg-pending-bg px-3 py-2 text-sm text-pending-text"
+          className="rounded-xl border border-pending-text/40 bg-pending-bg px-3 py-2 text-secondary text-pending-text"
           role="alert"
         >
           Si la unidad es incorrecta y ya hay movimientos: crea un producto nuevo con la unidad
@@ -823,7 +823,7 @@ export default function ProductosPage() {
           checked={draft.isActive}
           onChange={(e) => setDraft((d) => ({ ...d, isActive: e.target.checked }))}
         />
-        <span className="text-base text-text">Activo</span>
+        <span className="text-body text-text">Activo</span>
       </label>
 
       <Button type="submit" loading={busy}>
@@ -836,7 +836,7 @@ export default function ProductosPage() {
     <div className="space-y-6 max-w-5xl">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl text-text">Productos</h1>
+          <h1 className="text-page text-text">Productos</h1>
         </div>
         <Button type="button" onClick={openNew}>
           Nuevo producto
@@ -844,11 +844,11 @@ export default function ProductosPage() {
       </div>
 
       {err ? (
-        <p className="text-base text-rejected-text" role="alert">
+        <p className="text-body text-rejected-text" role="alert">
           {err}
         </p>
       ) : null}
-      {toast ? <p className="text-base text-approved-text">{toast}</p> : null}
+      {toast ? <p className="text-body text-approved-text">{toast}</p> : null}
       {undo ? (
         <Toast
           tone="success"
@@ -887,7 +887,7 @@ export default function ProductosPage() {
               <button
                 key={key}
                 type="button"
-                className={`min-h-[var(--target-min)] px-3 rounded-lg text-sm font-semibold whitespace-nowrap ${
+                className={`min-h-[var(--target-min)] px-3 rounded-lg text-secondary font-semibold whitespace-nowrap ${
                   filter === key ? 'bg-azulejo-strong text-sal' : 'text-text-muted'
                 }`}
                 aria-pressed={filter === key}
@@ -913,7 +913,7 @@ export default function ProductosPage() {
                 <button
                   key={key}
                   type="button"
-                  className={`min-h-[var(--target-min)] px-3 rounded-xl border text-sm font-semibold ${
+                  className={`min-h-[var(--target-min)] px-3 rounded-xl border text-secondary font-semibold ${
                     listMode === key
                       ? 'bg-azulejo-strong text-sal border-azulejo-strong'
                       : 'bg-sal text-text border-border'
@@ -933,7 +933,7 @@ export default function ProductosPage() {
               role="region"
               aria-label="Productos seleccionados"
             >
-              <p className="text-base text-text flex-1">
+              <p className="text-body text-text flex-1">
                 {checkedIds.size === 1 ? '1 seleccionado' : `${checkedIds.size} seleccionados`}
               </p>
               <Button
@@ -1005,7 +1005,7 @@ export default function ProductosPage() {
                             }}
                           >
                             <span className="block font-semibold text-text">{p.name}</span>
-                            <span className="flex flex-wrap gap-x-3 text-sm text-text-muted">
+                            <span className="flex flex-wrap gap-x-3 text-secondary text-text-muted">
                               <span>{p.unitAbrev || 'Sin unidad'}</span>
                               <span>Inactivo</span>
                             </span>
@@ -1016,7 +1016,7 @@ export default function ProductosPage() {
                   );
                 return (
                   <section key={group.id} className="border-b border-border-light last:border-0">
-                    <h3 className="px-4 py-2 text-sm font-bold text-text bg-surface-warm">{group.name}</h3>
+                    <h3 className="px-4 py-2 text-secondary font-bold text-text bg-surface-warm">{group.name}</h3>
                     {listBody}
                   </section>
                 );
@@ -1045,9 +1045,9 @@ export default function ProductosPage() {
         }}
       >
         <div className="space-y-3">
-          <p className="text-base text-text">Para {productosText(checkedIds.size)}.</p>
+          <p className="text-body text-text">Para {productosText(checkedIds.size)}.</p>
           <CompulsoryDaysPicker idPrefix="bulk-dias" value={bulkDays} onChange={setBulkDays} />
-          <p className="text-sm text-text-muted">{compulsoryDaysText(bulkDays)}</p>
+          <p className="text-secondary text-text-muted">{compulsoryDaysText(bulkDays)}</p>
         </div>
       </Dialog>
 
@@ -1073,7 +1073,7 @@ export default function ProductosPage() {
             onChange={(e) => setAssignSearch(e.target.value)}
           />
           {assignOptions.length === 0 ? (
-            <p className="text-base text-text-muted">No hay proveedores activos con ese nombre.</p>
+            <p className="text-body text-text-muted">No hay proveedores activos con ese nombre.</p>
           ) : (
             <ul className="max-h-[45vh] overflow-y-auto rounded-xl border border-border divide-y divide-border-light" aria-label="Proveedores activos">
               {assignOptions.map((sup) => (
@@ -1087,7 +1087,7 @@ export default function ProductosPage() {
                       onChange={() => setAssignSupplierId(sup.id)}
                       style={{ accentColor: 'var(--color-teja)' }}
                     />
-                    <span className="text-base text-text">{sup.name}</span>
+                    <span className="text-body text-text">{sup.name}</span>
                   </label>
                 </li>
               ))}

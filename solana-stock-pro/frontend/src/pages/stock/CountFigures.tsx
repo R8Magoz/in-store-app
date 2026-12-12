@@ -10,8 +10,8 @@ export function qtyWithUnit(n: number, unit: string) {
 export function Figure({ label, value, testId }: { label: string; value: string; testId: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[13px] text-text-muted">{label}</dt>
-      <dd className="text-[15px] text-text tabular-nums" data-testid={testId}>
+      <dt className="text-secondary text-text-muted">{label}</dt>
+      <dd className="text-body text-text tabular-nums" data-testid={testId}>
         {value}
       </dd>
     </div>

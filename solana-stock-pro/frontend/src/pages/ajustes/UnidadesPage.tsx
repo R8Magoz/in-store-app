@@ -27,7 +27,7 @@ function StepControl({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <span id={id} className="text-sm text-text-muted" aria-hidden="true">
+      <span id={id} className="text-secondary text-text-muted" aria-hidden="true">
         Paso de + y −
       </span>
       <div
@@ -40,7 +40,7 @@ function StepControl({
             key={opt.value}
             type="button"
             disabled={disabled}
-            className={`min-h-[var(--target-min)] min-w-[var(--target-min)] px-3 rounded-lg text-sm font-semibold ${
+            className={`min-h-[var(--target-min)] min-w-[var(--target-min)] px-3 rounded-lg text-secondary font-semibold ${
               value === opt.value ? 'bg-azulejo-strong text-sal' : 'text-text-muted'
             }`}
             aria-pressed={value === opt.value}
@@ -142,18 +142,18 @@ export default function UnidadesPage() {
   return (
     <div className="space-y-6 max-w-xl">
       <div>
-        <h1 className="text-2xl text-text">Unidades y familias</h1>
+        <h1 className="text-page text-text">Unidades y familias</h1>
       </div>
 
       {err ? (
-        <p className="text-base text-rejected-text" role="alert">
+        <p className="text-body text-rejected-text" role="alert">
           {err}
         </p>
       ) : null}
-      {msg ? <p className="text-base text-approved-text">{msg}</p> : null}
+      {msg ? <p className="text-body text-approved-text">{msg}</p> : null}
 
       <section className="card space-y-3" aria-labelledby="unidades-min">
-        <h2 id="unidades-min" className="text-lg font-semibold text-text">
+        <h2 id="unidades-min" className="text-section font-semibold text-text">
           Mínimo por defecto
         </h2>
         <Field
@@ -188,7 +188,7 @@ export default function UnidadesPage() {
       </section>
 
       <section className="card space-y-3" aria-labelledby="unidades-lista">
-        <h2 id="unidades-lista" className="text-lg font-semibold text-text">
+        <h2 id="unidades-lista" className="text-section font-semibold text-text">
           Lista de unidades
         </h2>
         <ul className="divide-y divide-border-light border border-border rounded-xl overflow-hidden">
@@ -199,7 +199,7 @@ export default function UnidadesPage() {
               data-unit-abrev={u.abrev}
             >
               {/* Phone: name and Desactivar on line 1, the step control on line 2. Wider: one line. */}
-              <span className="order-1 flex-1 min-w-0 text-sm font-semibold text-text">
+              <span className="order-1 flex-1 min-w-0 text-secondary font-semibold text-text">
                 {u.name} ({u.abrev})
                 {u.isActive === false ? <span className="ml-2 font-normal text-text-muted">inactiva</span> : null}
               </span>
@@ -266,13 +266,13 @@ export default function UnidadesPage() {
       </section>
 
       <section className="card space-y-3" aria-labelledby="unidades-familias">
-        <h2 id="unidades-familias" className="text-lg font-semibold text-text">
+        <h2 id="unidades-familias" className="text-section font-semibold text-text">
           Familias
         </h2>
         <ul className="divide-y divide-border-light border border-border rounded-xl overflow-hidden">
           {families.map((f) => (
             <li key={f.id} className="flex flex-wrap items-center gap-2 px-3 py-2 min-h-[var(--target-min)]">
-              <span className="flex-1 text-sm font-semibold text-text">
+              <span className="flex-1 text-secondary font-semibold text-text">
                 {f.name}
                 {f.isActive === false ? <span className="ml-2 font-normal text-text-muted">inactiva</span> : null}
               </span>
