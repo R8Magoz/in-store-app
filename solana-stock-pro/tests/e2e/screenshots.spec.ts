@@ -96,7 +96,7 @@ async function shot(
   page: Page,
   screen: string,
   state: string,
-  opts: { fullPage?: boolean; clip?: Locator; note?: string } = {},
+  opts: { fullPage?: boolean; clip?: Locator; note?: string; ready?: (width: number) => Promise<void> } = {},
 ) {
   if (onlyPrefixes.length && !onlyPrefixes.some((p) => screen.startsWith(p))) {
     // Leave the page in the same state as a captured shot (laptop viewport), so a filtered
@@ -108,6 +108,7 @@ async function shot(
   for (const vp of CAPTURE_VIEWPORTS) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.waitForTimeout(120);
+    if (opts.ready) await opts.ready(vp.width);
     const file = `${screen}--${state}--${vp.id}.png`;
     const dest = path.join(outDir, file);
     if (opts.clip) {
@@ -644,7 +645,12 @@ test('design review screenshot set', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible({ timeout: 15_000 });
 
   // ── 07 Productos ────────────────────────────────────────────────────────
-  await shot(page, '07-ajustes-productos', 'list-activos', { note: 'Productos Activos list' });
+  await shot(page, '07-ajustes-productos', 'list-activos', {
+    note: 'Productos: from 1024px the edit panel is always open, on the first product; phones show the list',
+    ready: async (w) => {
+      if (w >= 1024) await expect(page.getByRole('heading', { name: 'Editar producto' })).toBeVisible({ timeout: 10_000 });
+    },
+  });
   await page.getByRole('button', { name: 'Inactivos', exact: true }).click();
   await shot(page, '07-ajustes-productos', 'list-inactivos', { note: 'Productos Inactivos' });
   await page.getByRole('button', { name: 'Activos', exact: true }).click();
@@ -815,7 +821,12 @@ test('design review screenshot set', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Proveedores', exact: true })).toBeVisible({
     timeout: 10_000,
   });
-  await shot(page, '10-ajustes-proveedores', 'list', { note: 'Proveedores list' });
+  await shot(page, '10-ajustes-proveedores', 'list', {
+    note: 'Proveedores: from 1024px the edit panel is always open, on the first supplier; phones show the list',
+    ready: async (w) => {
+      if (w >= 1024) await expect(page.locator('#prov-nombre')).toBeVisible({ timeout: 10_000 });
+    },
+  });
   const supplierRow = page.getByTestId('supplier-row').first();
   await expect(supplierRow).toBeVisible({ timeout: 10_000 });
   await supplierRow.click();
@@ -851,6 +862,20 @@ test('design review screenshot set', async ({ page }) => {
       clip: pedidos,
       note: 'Proveedor: Días de reparto, Antelación, Hora límite, Cómo se pide, Pedido mínimo (€), Otras condiciones (all optional)',
     });
+    // The contact field follows Cómo se pide: label and input type per method, hidden with none.
+    for (const [method, slug] of [
+      ['portal', 'metodo-portal'],
+      ['email', 'metodo-email'],
+      ['whatsapp', 'metodo-whatsapp'],
+      ['telefono', 'metodo-telefono'],
+      ['', 'metodo-ninguno'],
+    ] as const) {
+      await page.locator('#prov-como').selectOption(method);
+      await shot(page, '10-ajustes-proveedores', slug, {
+        clip: pedidos,
+        note: `Cómo se pide "${method || 'Sin indicar'}": ${method ? 'the contact field with its own label and input type' : 'no contact field'}`,
+      });
+    }
   }
 
   // ── 11 Usuarios (needs real admin session — Editar is hidden for elevated tablet) ─
