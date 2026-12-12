@@ -65,9 +65,9 @@ async function namesInFamilySection(page: Page, familyName: string) {
 }
 
 async function namesInConteoFamily(page: Page, familyName: string) {
-  // Conteo v3: each family is a small label over its cards, no dropdown.
+  // Each family is a sticky label (conteo-familia) over its cards, no dropdown.
   const families = page.locator('[data-family-id]').filter({
-    has: page.locator('p', { hasText: new RegExp(`^${familyName}$`) }),
+    has: page.getByTestId('conteo-familia').filter({ hasText: new RegExp(`^${familyName}$`) }),
   });
   return families.locator('article[data-name]').evaluateAll((nodes) =>
     nodes.map((n) => n.getAttribute('data-name') || ''),
